@@ -1,3 +1,4 @@
+import { ParticlePool } from './particles.js'
 import { tiers } from './data/tiers.js'
 import { weapons } from './data/weapons.js'
 import { pets } from './data/pets.js'
@@ -18,6 +19,10 @@ export function loadImages() {
     ...pets.map((p) => p.id),
     ...mobArt,
     'mob_boss',
+    'crystal',
+    'ui_armor',
+    'ui_forge',
+    'ui_ticket',
     'hero_cast',
     'hero_hurt',
     'hero_awaken',
@@ -32,6 +37,31 @@ export function loadImages() {
           const im = new Image()
           im.onload = () => {
             images[key] = im
+            if (key.startsWith('mob_') || key === 'crystal') {
+              const mask = document.createElement('canvas')
+              mask.width = mask.height = 224
+              const c = mask.getContext('2d')
+              c.drawImage(im, 0, 0, 224, 224)
+              c.globalCompositeOperation = 'source-in'
+              c.fillStyle = 'white'
+              c.fillRect(0, 0, 224, 224)
+              images[key + '_hit'] = mask
+              if (key === 'mob_slime') {
+                const gold = document.createElement('canvas')
+                gold.width = gold.height = 224
+                const tone = gold.getContext('2d')
+                tone.drawImage(im, 0, 0, 224, 224)
+                tone.globalCompositeOperation = 'source-atop'
+                tone.fillStyle = '#ffb400bb'
+                tone.fillRect(0, 0, 224, 224)
+                tone.globalCompositeOperation = 'multiply'
+                tone.drawImage(im, 0, 0, 224, 224)
+                tone.globalCompositeOperation = 'source-atop'
+                tone.fillStyle = '#ffb80088'
+                tone.fillRect(0, 0, 224, 224)
+                images.gold = gold
+              }
+            }
             resolve()
           }
           im.onerror = () => resolve()
@@ -88,13 +118,10 @@ export function glint(c, x, y, r, col) {
   c.fillStyle = col
   c.beginPath()
   c.moveTo(x, y - r)
-  for (const [a, b, d, e] of [
-    [0.1, -0.1, 0.72, 0],
-    [0.1, 0.1, 0, 1],
-    [-0.1, 0.1, -0.72, 0],
-    [-0.1, -0.1, 0, -1],
-  ])
-    c.quadraticCurveTo(x + r * a, y + r * b, x + r * d, y + r * e)
+  c.quadraticCurveTo(x + r * 0.1, y - r * 0.1, x + r * 0.72, y)
+  c.quadraticCurveTo(x + r * 0.1, y + r * 0.1, x, y + r)
+  c.quadraticCurveTo(x - r * 0.1, y + r * 0.1, x - r * 0.72, y)
+  c.quadraticCurveTo(x - r * 0.1, y - r * 0.1, x, y - r)
   c.fill()
 }
 export function glow(c, x, y, r, color) {
@@ -151,8 +178,116 @@ export function starfield(c, w, h, t) {
     glint(c, w * a, y, 1 + v * 4, 'rgba(255,237,202,' + (0.5 + 0.4 * Math.sin(t * 2 + a * 19)) + ')')
   }
 }
+
+const dust = Array.from({ length: 230 }, (_, i) => [
+  Math.sin(i * 388.13) * 0.5 + 0.5,
+  (i * 0.61803398875) % 1,
+  (i * 0.817) % 1,
+])
+export function deepSpace(c, w, h, g, zoom) {
+  const t = g.elapsed
+  c.save()
+  c.fillStyle = '#090922c9'
+  c.fillRect(0, 0, w, h)
+  c.translate(w * 0.5 - ((g.x * zoom * 0.035) % w), h * 0.46 - ((g.y * zoom * 0.035) % h))
+  c.rotate(-0.28)
+  const radius = Math.hypot(w, h) * 2
+  for (let i = 90; i < radius; i += 123) {
+    c.strokeStyle = i % 2 ? '#a291ee16' : '#b4b5ff0e'
+    c.beginPath()
+    c.ellipse(0, 0, i, i * 0.73, 0, 0, TAU)
+    c.stroke()
+  }
+  for (let i = 0; i < 16; i++) {
+    c.rotate(TAU / 16)
+    c.beginPath()
+    c.moveTo(0, 64)
+    c.lineTo(0, radius)
+    c.strokeStyle = '#c1bbff09'
+    c.stroke()
+  }
+  c.restore()
+  c.save()
+  for (let i = 0; i < dust.length; i++) {
+    const p = dust[i],
+      near = i > 155,
+      par = near ? 0.43 : 0.14
+    const x = (((p[0] * w - g.x * par) % w) + w) % w,
+      y = (((p[1] * h - g.y * par - t * par * 5) % h) + h) % h
+    const r = (near ? 1.5 : 1) * (0.45 + p[2])
+    c.globalAlpha = (near ? 0.55 : 0.32) * (0.78 + 0.22 * Math.sin(t * 1.6 + i * 5))
+    c.fillStyle = near ? '#ffe7be' : '#b4b2ff'
+    c.fillRect(x, y, r, r)
+  }
+  c.restore()
+}
+const motes = {
+  wp_wand: ['#eab0ff', 'star'],
+  wp_sword: ['#aea6ff', 'spark'],
+  wp_moon: ['#ffe5ad', 'ring'],
+  wp_lightning: ['#9ab7ff', 'spark'],
+  wp_flame: ['#ff9766', 'ember'],
+  wp_scythe: ['#d586fe', 'star'],
+  wp_orb: ['#9d77ff', 'orb'],
+  wp_chain: ['#ef78ff', 'spark'],
+  wp_bow: ['#ffdb78', 'spark'],
+  wp_book: ['#ff7e84', 'ember'],
+  pet_owl: ['#85deff', 'ring'],
+  pet_starfox: ['#ff97d7', 'orb'],
+  pet_cat: ['#fce5a8', 'star'],
+  pet_fatfish: ['#6effce', 'orb'],
+  pet_phoenix: ['#ff832e', 'ember'],
+  pet_dragonlet: ['#f0a4ff', 'spark'],
+}
+function patrolShot(c, pool, src, f, mx, my, size) {
+  const [col, shape] = motes[src.key]
+  const x = src.x + (mx - src.x) * f,
+    y = src.y + (my - src.y) * f - size * 0.18 * Math.sin(Math.PI * f)
+  const dir = Math.atan2(my - src.y - size * 0.18 * Math.PI * Math.cos(Math.PI * f), mx - src.x)
+  const lightning = src.key === 'wp_lightning' || src.key === 'wp_chain'
+  c.save()
+  c.globalCompositeOperation = 'lighter'
+  if (lightning) {
+    c.beginPath()
+    c.moveTo(src.x, src.y)
+    for (let k = 1; k < 9; k++)
+      c.lineTo(
+        src.x + ((x - src.x) * k) / 9,
+        src.y + ((y - src.y) * k) / 9 + Math.sin(k * 3 + f * 18) * 7,
+      )
+    c.lineTo(x, y)
+    c.strokeStyle = col
+    c.lineWidth = 1.6
+    c.stroke()
+  }
+  const n = src.key === 'pet_starfox' ? 3 : 1
+  for (let k = 0; k < n; k++) {
+    const py = y + (k - (n - 1) * 0.5) * 15 * Math.sin(Math.PI * f)
+    glow(c, x, py, 17, col)
+    if (src.key === 'wp_sword' || src.key === 'wp_moon' || src.key === 'wp_scythe')
+      sprite(c, src.key, x, py, 32, src.key === 'wp_sword' ? dir + Math.PI / 2 : f * 8)
+    else if (src.key === 'wp_flame' || src.key === 'pet_dragonlet') sprite(c, 'wp_flame', x, py, 58, dir)
+    else glint(c, x, py, 9, '#fff9cf')
+    pool.emit(
+      x,
+      py,
+      -Math.cos(dir) * 45,
+      -Math.sin(dir) * 45,
+      shape,
+      shape === 'ring' ? 2 : 4,
+      shape === 'ring' ? 10 : 0.1,
+      '#fff8da',
+      col,
+      0.23,
+      3,
+    )
+  }
+  c.restore()
+}
 // Patrol runs on visible time only. The save layer accounts for hidden time.
 export function patrol(canvas, s, onDrop) {
+  const particles = new ParticlePool(),
+    center = { x: 0, y: 0 }
   let last = -1,
     index = 0,
     afterKill = -1,
@@ -161,12 +296,15 @@ export function patrol(canvas, s, onDrop) {
     prevHit = 0,
     loot,
     petAt = {}
-  return function draw(t) {
+  return function draw(t, dt = 1 / 60) {
+    particles.step(dt)
     const { c, w, h } = fit(canvas),
       x = w / 2,
       y = h * 0.475 + Math.sin(t * 2) * 4
     const narrow = w < 600,
       size = Math.min(h * 0.84, w * 0.585, 360) * (1 + 0.025 * (s.tier - 1))
+    center.x = x
+    center.y = y
     starfield(c, w, h, t)
     const r = Math.min(size * 0.51, h * 0.42),
       spread = Math.min(w * 0.282, r * 1.56)
@@ -204,6 +342,8 @@ export function patrol(canvas, s, onDrop) {
         return pos
       })
     if (last < 0) last = t
+    if (t - last >= 0.6 && t - last < 0.96 && now > 0.85 && pts.length)
+      patrolShot(c, particles, pts[(index + 1) % pts.length], (t - last - 0.6) / 0.36, mx, my, size)
     if (t - last >= 0.96 && now > 0.85 && pts.length) {
       last = t
       index = (index + 1) % pts.length
@@ -216,8 +356,12 @@ export function patrol(canvas, s, onDrop) {
         p.atk * p.dmg * amp * (0.8 + bonus * 0.2) * (Math.random() < p.crit ? p.critDmg : 1),
       )
       prevHit = damage
+      particles.spray(mx, my, 7, motes[src][0], 135)
       hp = Math.max(0, hp - Math.max(0.25, damage / (180 * 2.15 ** (s.tier - 1))))
       if (hp <= 0) {
+        particles.spray(mx, my, 28, '#ffd877', 148, 'star', center)
+        particles.spray(mx, my, 12, '#bc93ff', 105, 'orb', center)
+        particles.ring(mx, my, 42, '#ffd891')
         loot = patrolLoot(s.tier)
         s.exp += loot.exp
         s.stardust += loot.stardust
@@ -230,23 +374,7 @@ export function patrol(canvas, s, onDrop) {
       }
     }
     const since = t - last
-    if (since < 0.34 && pts[index]) {
-      const pos = pts[index],
-        f = since / 0.34
-      c.save()
-      c.globalAlpha = 1 - f
-      c.strokeStyle = '#ffd9ff'
-      c.shadowBlur = 10
-      c.shadowColor = '#ff8dfb'
-      c.lineWidth = 2
-      c.beginPath()
-      c.moveTo(pos.x, pos.y)
-      c.quadraticCurveTo(x, y - size * 0.47, mx, my)
-      c.stroke()
-      glint(c, mx, my, enemySize * 0.6 * f, '#ffe6ab')
-      c.restore()
-    }
-    if (since < 0.76 && prevHit && now > 0.85)
+    if (since < 0.76 && prevHit && t - afterKill > 0.85)
       label(c, '−' + prevHit, mx, my - enemySize * 0.42 - since * 20, '#fff1a6', 14)
     hero(c, s.tier, x, y, size, t)
     pts.forEach(({ x: px, y: py, key }) => {
@@ -258,8 +386,8 @@ export function patrol(canvas, s, onDrop) {
         if (f < 0.55) {
           if (key === 'pet_cat' || key === 'pet_fatfish')
             px += (mx - px) * Math.sin((f / 0.55) * Math.PI)
-          if (key === 'pet_owl') circle(c, mx, my, enemySize * f * 2, '#9adeff', 2)
-          if (key === 'pet_fatfish') circle(c, x, y, r * f, '#7affd9', 2)
+          if (key === 'pet_owl' && f < dt) particles.ring(mx, my, enemySize, '#9adeff')
+          if (key === 'pet_fatfish' && f < dt) particles.ring(x, y, r, '#7affd9')
           if (key === 'pet_phoenix')
             for (let i = 0; i < 6; i++) glint(c, mx + (i - 2) * 15, my - h * 0.5 + f * h, 12, '#ffbf59')
           if (key === 'pet_dragonlet') sprite(c, 'wp_flame', (mx + px) / 2, my, enemySize)
@@ -277,5 +405,6 @@ export function patrol(canvas, s, onDrop) {
         Math.sin(t * 2) * 0.15,
       )
     })
+    particles.draw(c)
   }
 }

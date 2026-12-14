@@ -1,3 +1,15 @@
+import { ParticlePool, Trail } from './particles.js'
+import {
+  blessings,
+  tickEvents,
+  onKill,
+  supply,
+  banner,
+  duelBoss,
+  summonCrystals,
+  crystalPoints,
+  enemyShots,
+} from './encounters.js'
 import { tiers, tierAt, scaleAt, xpNeed, hpScale, mobLimit } from './data/tiers.js'
 import { stats, keys } from './data/items.js'
 import { weapons, weapon, resonance } from './data/weapons.js'
@@ -53,6 +65,7 @@ export function settle(s, g) {
   bump(s, 'runs')
   bump(s, 'kills', g.kills)
   if (g.won) bump(s, 'wins')
+  if (g.won && g.mode === 'rush') s.rushWins++
   return gain
 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -65,7 +78,8 @@ export const passiveDesc = {
   vital: '最大生命 +20%，回复 35% 生命',
   magnet: '拾取范围增加 45',
 }
-export const skillName = (id, n) => passives[id] || (n >= 5 ? weapon(id).superName : weapon(id).name)
+export const skillName = (id, n) =>
+  blessings[id]?.[0] || passives[id] || (n >= 5 ? weapon(id).superName : weapon(id).name)
 const origin = (p, a, d) => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d })
 export class Game {
   constructor(s, mode, w = 420, h = 720) {
@@ -96,6 +110,22 @@ export class Game {
     this.shots = []
     this.drops = []
     this.fx = []
+    this.particles = new ParticlePool()
+    this.swordPoints = Array.from({ length: 8 }, () => ({ x: 0, y: 0 }))
+    this.swordPositions = []
+    this.swordTrails = Array.from({ length: 8 }, () => new Trail())
+    this.hostile = []
+    this.meteors = []
+    this.shake = 0
+    this.petGlow = 0
+    this.siege = 0
+    this.frenzy = 0
+    this.nextEvent = 40
+    this.streak = this.bestStreak = this.comboPower = this.comboBuff = this.chainTime = 0
+    this.still = this.traveled = this.rage = this.absorbed = 0
+    this.pulseTimer = 12
+    this.raged = false
+    this.emission = 0
     this.zones = []
     this.levels = Object.fromEntries(s.escort.map((id) => [id, this.duel ? s.weapons[id] : 1]))
     this.cd = {}
@@ -163,19 +193,21 @@ export class Game {
         (1 + Math.min(1.8, this.elapsed / 340)),
     }
     if (this.mobs.length >= mobLimit(this.elapsed)) {
-      if (!boss && !elite) return
-      const slot = this.mobs.findIndex((e) => !e.boss && !e.elite)
+      if (kind === 'normal') return
+      let slot = this.mobs.findIndex((e) => e.kind === 'normal')
+      if (slot < 0 && boss) slot = this.mobs.findIndex((e) => !e.boss)
       if (slot < 0) return
       this.mobs.splice(slot, 1)
     }
     this.mobs.push(m)
+    return m
   }
   nearest(p = this, exclude = null) {
     let found,
       best = Infinity
     for (const m of this.mobs) {
       if (m.hp <= 0 || exclude?.has(m)) continue
-      const d = (p.x - m.x) ** 2 + (p.y - m.y) ** 2
+      const d = (p.x - m.x) ** 2 + (p.y - m.y) ** 2 - (this.duel && m.kind === 'crystal' ? 1e7 : 0)
       if (d < best) {
         found = m
         best = d
@@ -184,6 +216,11 @@ export class Game {
     return found
   }
   effect(type, p, r, col, time = 0.38, extra = {}) {
+    if (type === 'ring') {
+      this.particles.ring(p.x, p.y, r, col, time)
+      return
+    }
+    if (type === 'ray') this.particles.spray(extra.tx, extra.ty, 7, '#dbc2ff', 170)
     if (this.fx.length >= 145) this.fx.shift()
     this.fx.push({ type, x: p.x, y: p.y, r, col, time, left: time, ...extra })
   }
@@ -196,19 +233,33 @@ export class Game {
     this.hp = Math.min(this.p.hp, this.hp + n)
   }
   damage(m, amount, proc = true, execute = false) {
-    if (m.hp <= 0) return
+    if (m.hp <= 0 || m.ritual) return
     const p = this.p,
-      crit = execute || Math.random() < p.crit
+      crit = execute || Math.random() < p.crit + (this.comboBuff > 0 ? this.comboPower : 0)
     let amountDone = amount * p.dmg * (crit ? p.critDmg : 1) * (m.weak > 0 ? 1.35 : 1)
+    if (this.rage > 0 || m.exposed > 0) amountDone *= 2
+    if (m.shielded) amountDone *= 0.12
     if (proc && Math.random() < p.combo) amountDone *= 2
     if (crit && p.sets[2] >= 4 && proc) m.burn = 2
     if (proc && Math.random() < p.stun) m.stun = 0.8
     if (proc && p.lifesteal) this.heal(Math.min(m.hp, amountDone) * p.lifesteal)
-    if (m.hit <= 0 && this.fx.length < 85)
+    if ((crit || m.hit <= 0) && this.fx.length < 85)
       this.effect('number', m, 0, crit ? '#ffdb68' : '#fff', 0.45, {
+        crit,
         str: (crit ? '✦' : '') + Math.round(amountDone),
       })
     m.hp -= amountDone
+    if (this.duel && m.boss && !m.summoned && m.hp <= m.max * 0.5) m.hp = m.max * 0.5
+    const dir = angle(this, m)
+    if (!m.boss && m.kind !== 'crystal') {
+      m.pushX = Math.cos(dir) * 68
+      m.pushY = Math.sin(dir) * 68
+    }
+    this.particles.spray(m.x, m.y, 4, crit ? '#ffcb63' : '#ebcaff', 115)
+    if (crit) {
+      this.shake = Math.max(this.shake, 0.075)
+      if (proc && this.levels.nova) this.aoe(m, 90, p.atk * 1.25, '#ffbd76', 0, false)
+    }
     m.hit = 0.09
     if (proc && p.sets[1] >= 4 && Math.random() < 0.25) this.chain(m, 3, p.atk * 0.8, false)
   }
@@ -236,7 +287,7 @@ export class Game {
     }
   }
   hurtBy(m) {
-    if (this.inv > 0 || this.ult > 0) return
+    if (!m || this.inv > 0 || this.ult > 0) return
     const p = this.p,
       dodge = Math.random() < p.dodge
     this.inv = 0.64
@@ -247,6 +298,14 @@ export class Game {
       n -= absorb
       this.hp -= n
       this.hurt = 0.22
+      if (this.levels.frost) this.aoe(this, 170, p.atk, '#85d9ff', 1.5, false)
+      if (this.levels.rage && !this.raged && this.hp <= p.hp * 0.3) {
+        this.raged = true
+        this.hp = Math.max(1, this.hp)
+        this.inv = this.rage = 3
+        this.particles.flare(this.x, this.y, 146, '#ff675f')
+        banner(this, '逆鳞之怒', '无敌 · 双倍伤害', 2)
+      }
       play('hurt')
     } else this.text('闪避', this, '#78ffc8')
     if (p.sets[4] >= 4 || Math.random() < p.counter) this.aoe(this, 165, 1.8 * p.atk, '#ffcb6c')
@@ -256,6 +315,8 @@ export class Game {
     this.ult = 6.5
     this.charge = 28
     this.flash = 0.45
+    this.particles.flare(this.x, this.y, Math.hypot(this.w, this.h) * 0.52, '#ffbcf4')
+    this.shake = 0.18
     this.aoe(this, Math.hypot(this.w, this.h) * 0.6, this.p.atk * 4, '#ffd77d', 1.5)
     this.text('星界觉醒')
     play('skill')
@@ -266,6 +327,7 @@ export class Game {
       x: source.x,
       y: source.y,
       key,
+      trail: new Trail(),
       a,
       dmg,
       speed: 400,
@@ -276,6 +338,37 @@ export class Game {
       seen: new Set(),
       ...opt,
     })
+  }
+  meteor(p, r, dmg, fire = 0) {
+    this.meteors.push({ x: p.x, y: p.y, r, dmg, fire, left: 0.34 })
+  }
+  moveMeteors(dt) {
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const m = this.meteors[i]
+      m.left -= dt
+      if (m.left > 0) {
+        const t = m.left / 0.34
+        this.particles.emit(
+          m.x + 52 * t,
+          m.y - 178 * t,
+          this.particles.rand() * 60,
+          -90,
+          'spark',
+          2.5,
+          0,
+          '#ffe784',
+          '#ff7132',
+          0.22,
+        )
+        continue
+      }
+      this.meteors.splice(i, 1)
+      this.aoe(m, m.r, m.dmg, '#ffa04b')
+      this.particles.ring(m.x, m.y, m.r * 1.42, '#ffe2ac', 0.55)
+      this.particles.spray(m.x, m.y, 18, '#ff9645', 250)
+      this.shake = Math.max(this.shake, 0.145)
+      if (m.fire) this.zone('fire', m, m.r * 0.85, m.dmg * 0.21, m.fire)
+    }
   }
   zone(kind, at, r, dmg, duration, echo = false) {
     this.zones.push({ kind, x: at.x, y: at.y, r, dmg, left: duration, tick: 0, echo })
@@ -357,9 +450,7 @@ export class Game {
       case 'wp_book':
         for (let i = 0; i < (max ? 10 : n + 1); i++) {
           const m = pick(this.mobs)
-          this.effect('meteor', m, 65, '#ffa76e')
-          this.aoe(m, 68 * range, d * 1.3, '#ff984a')
-          this.zone('fire', m, 58 * range, d * 0.27, max ? 3 : 1.5)
+          this.meteor(m, 68 * range, d * 1.3, max ? 3 : 1.5)
         }
         break
       case 'wp_bow':
@@ -376,12 +467,23 @@ export class Game {
   }
   blades() {
     const n = this.levels.wp_sword
-    if (!n) return []
+    if (!n) {
+      this.swordPositions.length = 0
+      return this.swordPositions
+    }
     const pair = resonance(this.levels, 'wp_sword'),
       count = n === 5 ? 8 : n + 1
     const ref = this.s.refines.wp_sword
     const r = (pair ? 125 : 81) * this.p.range * (ref?.type === 2 ? 1 + ref.value * 0.01 : 1)
-    return Array.from({ length: count }, (_, i) => origin(this, this.orbit + (i * TAU) / count, r))
+    this.swordPositions.length = count
+    for (let i = 0; i < count; i++) {
+      const point = this.swordPoints[i],
+        a = this.orbit + (i * TAU) / count
+      point.x = this.x + Math.cos(a) * r
+      point.y = this.y + Math.sin(a) * r
+      this.swordPositions[i] = point
+    }
+    return this.swordPositions
   }
   petAction(id) {
     const d = this.p.atk * (0.85 + 0.22 * this.s.pets[id]),
@@ -389,8 +491,11 @@ export class Game {
     this.cd[id] = pet(id).cd
     if (id === 'pet_fatfish') {
       this.heal(this.p.hp * 0.08)
+      this.petGlow = 0.9
       this.aoe(this, 165, d, '#76ffdc')
-      for (const e of this.mobs) if (dist(this, e) < 165) Object.assign(e, origin(e, angle(this, e), 65))
+      for (const e of this.mobs)
+        if (dist(this, e) < 165 && !(this.duel && (e.boss || e.kind === 'crystal')))
+          Object.assign(e, origin(e, angle(this, e), 65))
       this.text('生命 +8%', this, '#74ffc0')
     }
     if (id === 'pet_starfox' && m)
@@ -404,7 +509,7 @@ export class Game {
       for (const e of this.mobs) {
         this.damage(e, d * 2)
         e.burn = 3
-        this.effect('meteor', e, 32, '#ffb34c')
+        this.particles.spray(e.x, e.y, 4, '#ffbf6b', 105, 'ember')
       }
     if (id === 'pet_cat') {
       const drop = this.drops.find((b) => dist(this, b) < 345)
@@ -415,9 +520,11 @@ export class Game {
     }
   }
   moveShots(dt) {
+    this.moveMeteors(dt)
     const spawned = this.shots.length
     for (let i = 0; i < spawned; i++) {
       const b = this.shots[i]
+      b.trail.push(b.x, b.y)
       b.age += dt
       if (b.homing) {
         const m = this.nearest(b, b.seen)
@@ -433,21 +540,26 @@ export class Game {
             b.a = angle(b, this)
             b.speed = 350
           }
-          Object.assign(b, origin(b, b.a, b.speed * dt))
+          {
+            b.x += Math.cos(b.a) * b.speed * dt
+            b.y += Math.sin(b.a) * b.speed * dt
+          }
         }
         if (b.age >= 0.62 && !b.returned) {
           b.returned = true
           b.seen.clear()
         }
-      } else Object.assign(b, origin(b, b.a, b.speed * dt))
+      } else {
+        b.x += Math.cos(b.a) * b.speed * dt
+        b.y += Math.sin(b.a) * b.speed * dt
+      }
       for (const m of this.mobs) {
         if (m.hp <= 0 || b.seen.has(m) || dist(m, b) > m.r + b.r) continue
         b.seen.add(m)
         this.damage(m, b.dmg)
         if (b.blast) this.aoe(m, 55, b.dmg * 0.45, '#ffaee4')
         if (b.echo && b.key === 'wp_wand' && Math.random() < 0.38) {
-          this.effect('meteor', m, 40, '#ffc668')
-          this.aoe(m, 80, b.dmg * 1.5, '#ffc668')
+          this.meteor(m, 80, b.dmg * 1.5)
         }
         if (b.split) {
           b.split = false
@@ -464,7 +576,7 @@ export class Game {
       for (const m of this.mobs) {
         const d = dist(z, m)
         if (d > z.r + m.r) continue
-        if (z.kind === 'gravity')
+        if (z.kind === 'gravity' && m.kind !== 'crystal' && !(this.duel && m.boss))
           Object.assign(m, origin(m, angle(m, z), Math.min(d, dt * (m.boss ? 40 : 170))))
         if (z.tick <= 0) this.damage(m, z.dmg)
       }
@@ -502,18 +614,27 @@ export class Game {
       m.hit -= dt
       m.slow -= dt
       m.weak -= dt
-      if (m.burn > 0) {
+      if (m.burn > 0 && !m.ritual) {
         m.hp -= this.p.atk * 0.7 * dt
         m.burn -= dt
       }
       if (m.hp <= 0) {
         this.kills++
-        this.effect('burst', m, m.r * 1.5, '#f3aef5')
+        this.particles.spray(
+          m.x,
+          m.y,
+          m.boss ? 25 : 9,
+          m.kind === 'crystal' ? '#82ffde' : '#f3aef5',
+          192,
+          'star',
+        )
+        this.particles.ring(m.x, m.y, m.r * 1.9, '#f4beff', 0.3)
         if (m.boss) this.bossKills++
         if (this.duel) {
-          this.finish(true)
+          if (m.boss) this.finish(true)
           return false
         }
+        onKill(this, m)
         const gem = Math.random() < 0.009 * this.p.drop
         const drop = {
           x: m.x,
@@ -528,10 +649,32 @@ export class Game {
         if (m.boss || m.elite) this.chests.push(m.boss ? 'boss' : 'elite')
         return false
       }
+      if (m.kind === 'crystal') return true
+      if (this.duel && m.boss) {
+        duelBoss(this, m, dt)
+        return true
+      }
+      if (m.pushX || m.pushY) {
+        m.x += m.pushX * dt
+        m.y += m.pushY * dt
+        m.pushX *= Math.max(0, 1 - 13 * dt)
+        m.pushY *= Math.max(0, 1 - 13 * dt)
+      }
       const d = dist(this, m),
         a = angle(m, this),
         stop = m.stun > 0
-      if (d > Math.hypot(this.w, this.h) * 0.93 && !m.boss && !m.elite) return false
+      if (m.kind === 'gold') {
+        if ((m.escape -= dt) <= 0 || d > Math.hypot(this.w, this.h)) return false
+        if (!stop) {
+          const dir = a + Math.PI + Math.sin(this.elapsed * 5) * 0.7
+          m.x += Math.cos(dir) * m.speed * dt
+          m.y += Math.sin(dir) * m.speed * dt
+        }
+        return true
+      }
+      if (d > Math.hypot(this.w, this.h) * 0.93 && m.kind === 'normal') return false
+      if (m.kind === 'siege' && d > Math.hypot(this.w, this.h) * 0.72)
+        Object.assign(m, origin(this, a + Math.PI, 166))
       if (!stop) {
         if (d > m.r + 7)
           Object.assign(m, origin(m, a, m.speed * dt * (m.slow > 0 || this.slow > 0 ? 0.55 : 1)))
@@ -551,7 +694,20 @@ export class Game {
     })
   }
   collect(b) {
-    this.xp += b.xp * (this.mods.includes(3) ? 1.5 : 1)
+    if (b.supply) {
+      supply(this, b.supply)
+      return
+    }
+    this.xp += b.xp * (this.mods.includes(3) ? 1.5 : 1) * (this.frenzy > 0 ? 2 : 1)
+    if (b.xp > 0) {
+      this.absorbed++
+      const m = this.nearest()
+      if (this.levels.thorn && m)
+        this.shot('spike', angle(this, m), this.p.atk * 0.7, { homing: true, speed: 470, r: 6 })
+      if (this.levels.ward && this.absorbed % 10 === 0)
+        this.shield = Math.max(this.shield, Math.min(this.p.hp * 0.3, this.shield + this.p.hp * 0.06))
+    }
+    this.particles.spray(this.x, this.y, 2, '#59feca', 79, 'orb')
     this.gems += b.gem
     this.coins += b.coin
     if (b.gem) this.text('星晶 +' + b.gem, b, '#73faff')
@@ -559,11 +715,13 @@ export class Game {
   dropsStep(dt) {
     this.drops = this.drops.filter((b) => {
       const d = dist(b, this)
-      if (d < 16) {
+      if (b.supply && (b.life -= dt) <= 0) return false
+      if (d < (b.supply ? 30 : 16)) {
         this.collect(b)
         return false
       }
-      if (this.ult > 0 || d < this.magnet || b.pull) {
+      if (this.ult > 0 || d < (b.supply ? 54 : this.magnet) || b.pull) {
+        if (this.emitNow) this.particles.emit(b.x, b.y, 0, 0, 'orb', 3, 0, '#a2ffe9', '#53ced1', 0.16)
         b.pull = true
         Object.assign(b, origin(b, angle(b, this), Math.min(d, dt * (this.ult > 0 ? 910 : 480))))
       }
@@ -575,12 +733,21 @@ export class Game {
     const opts = [],
       owned = available.filter((id) => this.levels[id])
     if (owned.length) opts.push(pick(owned))
-    const pool = [...available, ...Object.keys(passives)].filter((id) => !opts.includes(id))
+    const pool = [
+      ...available,
+      ...Object.keys(passives),
+      ...Object.keys(blessings).filter((id) => !this.levels[id]),
+    ].filter((id) => !opts.includes(id))
     while (opts.length < 3) opts.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
     return opts
   }
   upgrade(id) {
     const n = (this.levels[id] || 0) + 1
+    if (blessings[id]) {
+      if (n > 1) return
+      this.levels[id] = 1
+      return '✦ 秘法祝福 · ' + blessings[id][0]
+    }
     if (id === 'power') this.p.atk *= 1.15
     else if (id === 'haste') this.p.cd = Math.max(0.26, this.p.cd * 0.92)
     else if (id === 'magnet') this.magnet += 45
@@ -593,6 +760,7 @@ export class Game {
       const pair = resonance(this.levels, id)
       this.text(pair ? '共鸣 · ' + pair[2] : '超武 · ' + weapon(id).superName)
       this.flash = 0.48
+      this.particles.flare(this.x, this.y, 208, '#ffe1a3')
     }
     return skillName(id, n) + ' Lv.' + n
   }
@@ -626,11 +794,53 @@ export class Game {
   step(dt) {
     if (this.state !== 'playing') return
     this.elapsed += dt
-    for (const key of ['inv', 'ult', 'charge', 'slow', 'flash', 'hurt', 'cast'])
+    this.particles.step(dt)
+    this.emission -= dt
+    this.emitNow = this.emission <= 0
+    if (this.emitNow) {
+      this.emission = 0.045
+      for (const z of this.zones)
+        this.particles.rise(z.x, z.y, z.r, z.kind === 'gravity' ? '#c79aff' : '#ffa366')
+      if (this.ult > 0 || this.rage > 0 || this.petGlow > 0 || this.slow > 0)
+        this.particles.rise(this.x, this.y, 85, '#ffe7ab')
+      for (const e of this.fx)
+        if (e.type === 'arc') {
+          const a = e.a - 2.36 + 4.72 * (1 - e.left / e.time)
+          this.particles.spray(
+            e.x + Math.cos(a) * e.r,
+            e.y + Math.sin(a) * e.r,
+            3,
+            e.left > 0.15 ? '#cd85ff' : '#ffc96d',
+            95,
+            'star',
+          )
+        }
+    }
+    for (const key of [
+      'inv',
+      'ult',
+      'charge',
+      'slow',
+      'flash',
+      'hurt',
+      'cast',
+      'shake',
+      'rage',
+      'frenzy',
+      'chainTime',
+      'comboBuff',
+      'petGlow',
+    ])
       this[key] = Math.max(0, this[key] - dt)
     if (this.cat) this.cat.left -= dt
-    this.fx = this.fx.filter((f) => (f.left -= dt) > 0)
-    const speed = 166 * this.p.speed * dt
+    let alive = 0
+    for (const fx of this.fx) if ((fx.left -= dt) > 0) this.fx[alive++] = fx
+    this.fx.length = alive
+    const speed = 166 * this.p.speed * dt * (1 + (this.comboBuff > 0 ? this.comboPower : 0))
+    if (this.levels.wp_sword) {
+      const positions = this.blades()
+      for (let i = 0; i < positions.length; i++) this.swordTrails[i].push(positions[i].x, positions[i].y)
+    }
     this.x += this.move.x * speed
     this.y += this.move.y * speed
     if (this.duel) {
@@ -638,12 +848,30 @@ export class Game {
       this.y = Math.max(-185, Math.min(185, this.y))
     }
     this.orbit += dt * (resonance(this.levels, 'wp_sword') ? 6 : 3.2)
+    tickEvents(this, dt, Math.hypot(this.move.x, this.move.y) * speed)
     this.waveStep(dt)
-    for (const id in this.cd) this.cd[id] -= dt * (id.startsWith('wp_') && this.ult > 0 ? 1.6 : 1)
+    const haste =
+      (this.ult > 0 ? 1.6 : 1) *
+      (this.frenzy > 0 ? 1.4 : 1) *
+      (this.levels.turret && this.still >= 1 ? 2 : 1)
+    for (const id in this.cd) this.cd[id] -= dt * (id.startsWith('wp_') ? haste : 1)
     for (const id of Object.keys(this.levels))
       if (id.startsWith('wp_') && !(this.cd[id] > 0)) this.castWeapon(id, this.levels[id])
     for (const id of this.s.petTeam) if (id !== 'pet_dragonlet' && !(this.cd[id] > 0)) this.petAction(id)
     this.moveShots(dt)
+    if (this.duel) {
+      const boss = this.mobs.find((m) => m.boss)
+      if (boss && boss.hp > 0 && !boss.summoned && boss.hp <= boss.max * 0.5) {
+        if (!boss.ritual) {
+          boss.telegraph = null
+          boss.dash = null
+          boss.ritual = { left: 0.85, points: crystalPoints(boss) }
+          banner(this, '星晶即将降临', '靠近绿色符文，击碎星晶', 0.85)
+        }
+        if ((boss.ritual.left -= dt) <= 0) summonCrystals(this, boss)
+      }
+      enemyShots(this, dt)
+    }
     this.enemies(dt)
     if (this.state === 'over') return
     if (this.hp <= 0 || (this.duel && this.elapsed >= 30)) {
@@ -656,9 +884,12 @@ export class Game {
     else if (this.xp >= xpNeed(this.lv)) {
       this.xp -= xpNeed(this.lv)
       this.lv++
+      this.flash = 0.23
+      this.particles.flare(this.x, this.y, Math.hypot(this.w, this.h) * 0.44, '#9beaff')
       if (this.tier !== tierAt(this.lv)) {
         this.tier = tierAt(this.lv)
         this.flash = 0.75
+        this.particles.flare(this.x, this.y, Math.hypot(this.w, this.h) * 0.6, '#ffe9ad')
         this.text('进化 · ' + tiers[this.tier - 1].name)
       }
       this.choices = this.options()

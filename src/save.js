@@ -2,6 +2,8 @@ import { weapons } from './data/weapons.js'
 import { pets } from './data/pets.js'
 import { petSlots, weaponSlots } from './data/tiers.js'
 import { slots, items, keys } from './data/items.js'
+import { milestones } from './data/story.js'
+import { bagLimit } from './inventory.js'
 export const SAVE_KEY = 'astral-dragon-v1'
 const map = (arr, val) => Object.fromEntries(arr.map((x) => [x.id, val]))
 export function dateKey(d = new Date()) {
@@ -28,6 +30,10 @@ export function fresh() {
     essence: 3,
     equipped: Object.fromEntries(slots.map((_, i) => [i, null])),
     pending: [],
+    bag: [],
+    loadouts: [null, null],
+    story: 0,
+    rushWins: 0,
     weapons: { ...map(weapons, 0), wp_wand: 1 },
     escort: ['wp_wand'],
     refines: map(weapons, null),
@@ -108,6 +114,35 @@ export function validate(s) {
   })
   guard(Array.isArray(s.pending) && s.pending.length <= 10)
   s.pending.forEach(validateItem)
+  // Version 1 is also the encrypted account payload. Never change the storage namespace.
+  if (s.bag === undefined) s.bag = []
+  if (s.story === undefined) s.story = 0
+  if (s.loadouts === undefined) s.loadouts = [null, null]
+  if (s.rushWins === undefined)
+    s.rushWins =
+      s.rogueBest?.daily?.elapsed < 180 && s.rogueBest?.rush?.elapsed >= 180 ? s.totals.wins : 0
+  guard(num(s.story, milestones.length) && num(s.rushWins))
+  guard(Array.isArray(s.bag) && s.bag.length <= bagLimit)
+  s.bag.forEach(validateItem)
+  const ids = new Map()
+  for (const piece of [...Object.values(s.equipped), ...s.bag, ...s.pending]) {
+    if (!piece) continue
+    guard(piece.locked === undefined || typeof piece.locked === 'boolean')
+    if (piece.uid !== undefined) {
+      guard(
+        num(piece.uid, Number.MAX_SAFE_INTEGER, 1) && !ids.has(piece.uid) && !s.pending.includes(piece),
+      )
+      ids.set(piece.uid, items[piece.id].slot)
+    }
+  }
+  guard(Array.isArray(s.loadouts) && s.loadouts.length === 2)
+  for (const plan of s.loadouts)
+    if (plan !== null)
+      guard(
+        Array.isArray(plan) &&
+          plan.length === 10 &&
+          plan.every((id, k) => id === null || ids.get(id) === k),
+      )
   for (const { id } of weapons) {
     const r = s.refines[id]
     guard(num(s.weapons[id], 5) && (r === null || (num(r.type, 2) && num(r.value, 15, 1))))

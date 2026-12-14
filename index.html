@@ -72,7 +72,7 @@
 </dialog>
 <div id="app" hidden>
 <header>
- <button class="profile" data-do="tiers"><img class="avatar" src="assets/icon.png" alt=""><span><strong id="realm"></strong><small>战力 <b id="power"></b></small></span></button>
+ <button class="profile" data-do="tiers"><img class="avatar" src="assets/icon.png" alt=""><span><small id="who"></small><strong id="realm"></strong><small>战力 <b id="power"></b></small></span></button>
  <div class="resources">
   <button data-do="wallet" aria-label="星晶"><img alt="" src="assets/ui_gem.webp"><span id="crystals"></span></button>
   <button data-do="wallet" aria-label="星尘"><img alt="" src="assets/ui_dust.webp"><span id="stardust"></span></button>
@@ -88,6 +88,7 @@
   <button data-do="abyss"><svg viewBox="0 0 24 24"><path d="M3 2l4 1 11 12-3 3L3 6ZM13 20l7-7m-3 4 5 5M14 8l4-5 4-1-1 4-5 5M8 14l-3 3m-3 5 5-5M4 13l7 7"/></svg>星渊试炼</button>
  </nav>
  <section id="home">
+  <button id="story" data-do="story"><b>主线</b><span></span><em></em></button>
   <div class="stage">
     <canvas id="patrol"></canvas>
     <aside class="left">
@@ -106,7 +107,7 @@
   <div id="forgeZone">
     <button class="side" data-do="furnace"><img src="assets/ui_forge.webp" alt="">聚星炉 <small id="forgeLv"></small></button>
     <button class="shard" data-do="hit" aria-label="聚星晶石"><span></span><img alt="" src="assets/crystal.webp"></button>
-    <button class="side" data-do="ten"><span class="ten"><img src="assets/ui_gem.webp" alt=""><b>×10</b></span>十连自动<small id="tenHint"></small></button>
+    <button class="side" data-do="ten"><span class="ten"><img src="assets/ui_gem.webp" alt=""><b id="tenCount">×5</b></span><span id="batchLabel">五连快速</span><small id="tenHint"></small></button>
   </div>
   <footer>
     <button data-do="gear"><img src="assets/ui_armor.webp" alt="">装备</button>

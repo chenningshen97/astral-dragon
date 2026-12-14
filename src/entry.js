@@ -1,3 +1,4 @@
+import { restoreMissing } from './vault.js'
 import { names, readRecord, signIn } from './accounts.js'
 import { SAVE_KEY, load } from './save.js'
 import { qr } from './vendor.js'
@@ -149,6 +150,9 @@ export function initGate(onEnter) {
   $('mobileHelp').onclick = phoneHelp
   $('closePhone').onclick = () => $('phoneDialog').close()
   showGate()
+  restoreMissing().then(() => {
+    if (!registering && !backup) $('localList').hidden = !names().length
+  })
 }
 function localAddresses() {
   const fromLauncher = new URLSearchParams(location.hash.slice(1)).getAll('lan')

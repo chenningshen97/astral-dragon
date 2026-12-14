@@ -1,6 +1,7 @@
 // No remote identity service. One authenticated, encrypted save per local profile.
 // WebCrypto handles PBKDF2 on HTTPS. The local bundle also works on LAN HTTP.
 import { seal, pbkdf2Async, sha256 } from './vendor.js'
+import { mirror, recordCopy, historyFor } from './vault.js'
 import { accrue, fresh, validate } from './save.js'
 
 const prefix = 'astral-dragon.account.v1:'
@@ -71,44 +72,101 @@ export function readRecord(raw) {
   }
 }
 
+function unlockState(record, key) {
+  const unlocked = seal(key, from64(record.nonce), bytes(prefix + record.name)).decrypt(
+    from64(record.data),
+  )
+  return validate(JSON.parse(new TextDecoder().decode(unlocked)))
+}
+export async function checkpoints(session) {
+  const list = await historyFor(session.id)
+  const result = []
+  for (const { raw } of list) {
+    try {
+      const record = readRecord(raw)
+      if (record.name === session.name) result.push(unlockState(record, session.key))
+    } catch {}
+  }
+  return result
+}
 export async function signIn({ username, password, register = false, initial = null, backup = null }) {
   const name = accountName(username)
   if (!password || !password.trim()) throw Error('请输入密码。')
   if (password.length > 128 || (register && password.length < 8)) throw Error('密码需要 8～128 个字符。')
   const id = storageKey(name),
+    copy = await mirror(id),
     raw = localStorage.getItem(id)
-  if ((register || backup) && raw !== null) throw Error('该账号已在本机存在，请登录或改用其他名称。')
-  if (!register && !backup && raw === null) throw Error('本机没有该账号，请先注册或导入账号备份。')
-  const record = register ? null : readRecord(backup || raw)
-  if (record && storageKey(record.name) !== id) throw Error('账号与备份不一致。')
-  const salt = record ? from64(record.salt) : random(16)
-  const key = await derive(password, salt)
+  if ((register || backup) && (raw !== null || copy !== null))
+    throw Error('该账号已在本机存在，请登录或改用其他名称。')
+  if (!register && !backup && raw === null && !copy)
+    throw Error('本机没有该账号，请先注册或导入账号备份。')
+  let session, state
+  const candidates = register
+    ? [null]
+    : backup
+      ? [backup]
+      : [...new Set([raw, copy].filter((v) => v !== null))]
+  const keys = new Map()
   try {
-    const session = { id, name: record?.name || name, key, salt, previous: raw }
-    let state
-    if (record) {
-      try {
-        const unlocked = seal(key, from64(record.nonce), bytes(prefix + record.name)).decrypt(
-          from64(record.data),
-        )
-        state = validate(JSON.parse(new TextDecoder().decode(unlocked)))
-      } catch {
-        throw Error('密码错误或存档受损，请重试。')
+    for (const candidate of candidates) {
+      let record
+      if (!register) {
+        try {
+          record = readRecord(candidate)
+        } catch {
+          continue
+        }
+        if (storageKey(record.name) !== id) continue
       }
-      accrue(state)
-    } else state = initial ? validate(initial()) : fresh()
+      const salt = record ? from64(record.salt) : random(16)
+      const tag = to64(salt)
+      if (!keys.has(tag)) keys.set(tag, await derive(password, salt))
+      const key = keys.get(tag)
+      let data
+      if (record) {
+        try {
+          data = unlockState(record, key)
+        } catch {
+          continue
+        }
+      } else data = initial ? validate(initial()) : fresh()
+      const rev =
+        Number.isSafeInteger(data.revision) &&
+        data.revision >= 0 &&
+        data.revision < Number.MAX_SAFE_INTEGER - 1
+          ? data.revision
+          : 0
+      if (session && rev <= session.revision) continue
+      state = data
+      session = {
+        id,
+        name: record?.name || name,
+        key,
+        salt,
+        previous: raw,
+        revision: rev,
+        recovered: !backup && !register && candidate !== raw,
+        checkpoint: candidate,
+      }
+    }
+    if (!session) throw Error('密码错误或存档受损，已保留原文件。')
+    if (!register) accrue(state)
     state.auto = false
     persistProfile(session, state)
     return { session, state }
-  } catch (error) {
-    key.fill(0)
-    throw error
+  } catch (e) {
+    session = null
+    throw e
+  } finally {
+    for (const key of keys.values()) if (key !== session?.key) key.fill(0)
   }
 }
 export function persistProfile(session, state) {
   const { id, key, name, salt } = session
-  if (localStorage.getItem(id) !== session.previous) throw Error('此账号在其他页面已更新，请重新登录。')
+  if (localStorage.getItem(id) !== session.previous)
+    throw Error('此账号已在其他页面更新。本页已暂停保存，请导出存档码或重新登录。')
   state.lastSavedAt = Date.now()
+  state.revision = ++session.revision
   const nonce = random(24)
   const data = seal(key, nonce, bytes(prefix + name)).encrypt(bytes(JSON.stringify(state)))
   const raw = JSON.stringify({
@@ -119,7 +177,10 @@ export function persistProfile(session, state) {
     data: to64(data),
   })
   localStorage.setItem(id, raw)
+  if (localStorage.getItem(id) !== raw) throw Error('未能核验存档，请导出存档码')
   session.previous = raw
+  session.mirroring = recordCopy(id, raw, state.revision, session.checkpoint)
+  session.checkpoint = null
 }
 export function downloadBackup(session) {
   const url = URL.createObjectURL(new Blob([session.previous], { type: 'application/json' }))

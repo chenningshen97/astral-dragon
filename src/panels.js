@@ -1,3 +1,6 @@
+import { blessings } from './encounters.js'
+import { bagLimit, guarded, plans, referenced } from './inventory.js'
+import { batchSize } from './cultivation.js'
 import { tiers, weaponSlots, petSlots } from './data/tiers.js'
 import { slots, rarities, sets, items, traits, keys, stats, forgeCost, forgeOdds } from './data/items.js'
 import { weapons, weapon, starCost, pairs, refines, resonance } from './data/weapons.js'
@@ -138,7 +141,7 @@ export function duelPanel(s) {
     kv('下一个境界', t.name) +
     kv('所需修为', fmt(s.exp) + ' / ' + fmt(t.exp)) +
     kv('首领生命 / 攻击', fmt(t.hp) + ' / ' + fmt(t.atk)) +
-    `<p>30 秒内击败龙王，晋升后获得星晶 ×${t.crystals} 和${t.reward}。失败保留全部修为。拖动走位避开红圈，技能自动攻击。</p>` +
+    `<p>30 秒内击败龙王，晋升后获得星晶 ×${t.crystals} 和${t.reward}。失败保留全部修为。红线出现时向侧面闪避，穿过星弹缺口。半血后靠近两颗回血星晶，自动攻击会优先锁定星晶。击碎两颗可让龙王虚弱 6 秒。</p>` +
     btn('begin:duel', s.exp < t.exp ? '修为不足' : '开始渡劫', 'wide gold', s.exp < t.exp)
   )
 }
@@ -169,7 +172,7 @@ export function furnace(s) {
 }
 export function autoPanel(s) {
   return (
-    title('十连自动筛选') +
+    title((s.tier < 4 ? '五连快速' : '十连极速') + ' · 自动筛选') +
     '<p>保留同时满足已勾选条件的装备，其他装备自动炼化。连续锻造遇到保留装备时会暂停。</p>' +
     [
       ['better', '战力更高'],
@@ -181,12 +184,16 @@ export function autoPanel(s) {
           `<label class="card"><input type="checkbox" data-filter="${k}" ${s.filters[k] ? 'checked' : ''}> ${v}</label>`,
       )
       .join('') +
-    (s.tier < 4
-      ? '<p>第 4 阶「霜月剑姬」解锁</p>'
-      : group(
-          btn('batch', '十连 · 10 星晶', '', s.crystals < 10),
-          btn('auto', s.auto ? '停止自动' : '连续锻造', 'gold', s.crystals < 10 && !s.auto),
-        ))
+    (s.tier < 4 ? '<p>第 4 阶升级为十连极速锻造</p>' : '') +
+    group(
+      btn(
+        'batch',
+        (s.tier < 4 ? '五连' : '十连') + ' · ' + batchSize(s) + ' 星晶',
+        '',
+        s.crystals < batchSize(s),
+      ),
+      btn('auto', '连续锻造', 'gold', s.crystals < batchSize(s)),
+    )
   )
 }
 const gearName = (x) =>
@@ -229,13 +236,97 @@ export function comparison(s) {
         '</span>',
     ) +
     `<div class="compare">${card('<small>当前穿戴</small>' + detail(s.equipped[slot], slot))}${card('<small>新装备</small>' + detail(x), 'selected')}</div>` +
-    '<p>换装后原装备将自动炼化</p>' +
-    group(btn('recycle', '炼化'), btn('equip', '一键换装', 'gold'))
+    '<p>' +
+    (guarded(s, s.equipped[slot])
+      ? '原装备受保护，换下时移入背包'
+      : s.equipped[slot]
+        ? '换装会炼化旧装备，可先存入背包再交换'
+        : '可直接穿戴，或留在背包中凑套装') +
+    '</p>' +
+    group(
+      btn('recycle', '炼化'),
+      btn('stash', s.bag.length === bagLimit ? '背包已满' : '存入背包', '', s.bag.length >= bagLimit),
+      btn('equip', '一键换装', 'gold', guarded(s, s.equipped[slot]) && s.bag.length >= bagLimit),
+    ) +
+    (s.bag.length === bagLimit ? btn('bag', '整理背包', 'wide') : '')
+  )
+}
+const lockedNote = (s, x) => (x?.locked ? '已锁定' : referenced(s, x) ? '配装保护' : '')
+function planPanel(s, p) {
+  const best = p.sets.indexOf(Math.max(...p.sets))
+  const n = p.sets[best]
+  return (
+    `<div class="suit-status"><div><b>${n ? sets[best].name : '套装进度'}</b> <em>${n}/4</em>
+  <div class="segments">${[1, 2, 3, 4].map((k) => '<i class="' + (n >= k ? 'lit' : '') + '"></i>').join('')}</div></div>
+  ${btn('bag', '背包 ' + s.bag.length + '/' + bagLimit, 'gold')}</div>` +
+    '<div class="plans">' +
+    plans
+      .map((label, i) => {
+        const plan = s.loadouts[i],
+          count = plan?.filter(Boolean).length
+        const active = plan?.every(
+          (id, k) => (s.equipped[k]?.uid || null) === id && !!s.equipped[k] === !!id,
+        )
+        return `<div class="plan ${active ? 'in-use' : ''}"><button data-do="${plan ? 'applyPlan' : 'manage'}:${i}">${label}<small>${plan ? (active ? '使用中' : '切换 · ' + count + ' 件') : '保存当前'}</small></button><button data-do="manage:${i}" aria-label="管理${label}">⋯</button></div>`
+      })
+      .join('') +
+    '</div>'
+  )
+}
+export function manage(s, i) {
+  const count = Object.values(s.equipped).filter(Boolean).length
+  return (
+    title(plans[i]) +
+    '<p>记录当前 ' +
+    count +
+    ' 件装备及空槽。切换时与背包交换，被方案引用的物品会自动获得炼化保护。</p>' +
+    btn('savePlan:' + i, s.loadouts[i] ? '以当前穿戴覆盖此方案' : '保存当前穿戴', 'gold wide', !count) +
+    (s.loadouts[i] ? btn('clearPlan:' + i, '清除方案，保留装备', 'wide') : '') +
+    btn('gear', '返回装备', 'wide')
+  )
+}
+export function bag(s) {
+  let grid = ''
+  for (let i = 0; i < bagLimit; i++) {
+    const x = s.bag[i]
+    grid += x
+      ? `<button class="card" data-do="piece:${i}">${itemIcon(x.id, x.q)}${gearName(x)}<small>${lockedNote(s, x) || rarities[x.q].name}</small></button>`
+      : '<div class="bag-empty">空位</div>'
+  }
+  return (
+    '<p>点击物品可以穿戴、锁定或炼化。穿戴时原装备放回背包。</p><div class="bag-grid">' +
+    grid +
+    '</div>' +
+    group(
+      btn('gear', '返回装备'),
+      s.pending.length ? btn('compare', '待处理 ' + s.pending.length + ' 件', 'gold') : '',
+    )
+  )
+}
+export function piece(s, i) {
+  const x = s.bag[i],
+    delta = stats(s, x).power - stats(s).power
+  return (
+    card(
+      detail(x) +
+        '<p>换装战力 ' +
+        (delta > 0 ? '+' : '') +
+        fmt(delta) +
+        (referenced(s, x) ? ' · 配装保护' : '') +
+        '</p>',
+    ) +
+    group(
+      btn('lock:' + i, x.locked ? '解锁' : '锁定'),
+      btn('salvage:' + i, '炼化', '', guarded(s, x)),
+      btn('wear:' + i, '穿戴', 'gold'),
+    ) +
+    btn('bag', '返回背包', 'wide')
   )
 }
 export function gear(s) {
   const p = stats(s)
   return (
+    planPanel(s, p) +
     group(
       ...['atk', 'hp', 'def'].map(
         (k, i) => `<b>${['攻击', '生命', '防御'][i]} <em>${fmt(p[k])}</em></b>`,
@@ -248,7 +339,7 @@ export function gear(s) {
     slots
       .map(
         (v, i) =>
-          `<button class="card slot-card" data-do="slot:${i}">${itemIcon(s.equipped[i]?.id ?? i, s.equipped[i]?.q, !s.equipped[i])}<span><small>${v}</small>${gearName(s.equipped[i])}</span></button>`,
+          `<button class="card slot-card" data-do="slot:${i}">${itemIcon(s.equipped[i]?.id ?? i, s.equipped[i]?.q, !s.equipped[i])}<span><small>${v}${s.equipped[i]?.locked ? ' · 锁' : ''}</small>${gearName(s.equipped[i])}</span></button>`,
       )
       .join('') +
     '</div>' +
@@ -262,7 +353,20 @@ export function gear(s) {
       .join('')
   )
 }
-export const slotPanel = (s, i) => card(detail(s.equipped[i], i)) + btn('gear', '返回装备', 'wide')
+export const slotPanel = (s, i) =>
+  card(detail(s.equipped[i], i)) +
+  (s.equipped[i]
+    ? group(
+        btn('lockEquipped:' + i, s.equipped[i].locked ? '解锁' : '锁定'),
+        btn(
+          'takeOff:' + i,
+          s.bag.length === bagLimit ? '背包已满' : '卸入背包',
+          '',
+          s.bag.length === bagLimit,
+        ),
+      )
+    : '') +
+  btn('gear', '返回装备', 'wide')
 export function codex(s) {
   return (
     title('已收集 ' + s.collection.length + ' / 60') +
@@ -326,7 +430,7 @@ export function weaponPanel(s) {
 export function petPanel(s) {
   return (
     title('出战 ' + s.petTeam.length + ' / ' + petSlots(s.tier)) +
-    `<p>第 3、6 阶各解锁一个出战位。重复召唤获得碎片。<br>SR 64% · SSR 28% · UR 8%　星尘 ${fmt(s.stardust)}</p>` +
+    `<p>开局可出战 1 只，第 3、6 阶各加 1 位。重复召唤获得碎片。<br>SR 64% · SSR 28% · UR 8%　星尘 ${fmt(s.stardust)}</p>` +
     group(
       btn('draw:ticket', '星灵券 ×1（' + s.petTickets + '）', 'gold', !s.petTickets),
       btn('draw:dust', '星尘 ×' + drawCost, '', s.stardust < drawCost),
@@ -377,7 +481,7 @@ export function lobby(s) {
         }</small><small>最佳　${b.lv ? 'Lv.' + b.lv + ' · ' + b.kills + ' 击杀 · ' + b.scale + '×' : '暂无记录'}</small></div><em>出战 〉</em></button>`
       })
       .join('') +
-    '</div><p>拖动移动或使用 WASD / 方向键，点击觉醒或按空格释放。<br>自动攻击，拾取经验升级，双武满级可触发共鸣。</p></div>'
+    '</div><p>拖动移动或使用 WASD / 方向键，点击觉醒或按空格释放。<br>每 40 秒触发事件，拾取经验可选秘法祝福。两件搭档神器满级触发共鸣。</p></div>'
   )
 }
 export function choices(g) {
@@ -388,6 +492,9 @@ export function choices(g) {
         const n = (g.levels[id] || 0) + 1,
           w = weapon(id),
           pair = resonance({ ...g.levels, [id]: n }, id)
+        const blessing = blessings[id]
+        if (blessing)
+          return `<button class="choice card mystic" data-do="pick:${i}">${img(blessing[2], 'thumb')}<div class="grow"><em>✦ 秘法祝福</em> <b>${blessing[0]}</b><small>${blessing[1]}</small></div></button>`
         return `<button class="choice card" data-do="pick:${i}">${img(w ? id : { power: 'ui_sword', vital: 'ui_armor', haste: 'ui_dust', magnet: 'ui_gem' }[id], 'thumb')}<div class="grow"><b>${skillName(id, n)}</b> <em>${n === 5 && w ? '超武 ' : ''}Lv.${n}</em><small>${w ? w.desc : passiveDesc[id]}</small>${pair ? '<em>共鸣 · ' + pair[2] + '</em>' : ''}</div></button>`
       })
       .join('')
@@ -421,7 +528,8 @@ export function summary(g, gain) {
       : card(
           kv('存活时间', clock(g.elapsed)) +
             kv('等级 / 体型', 'Lv.' + g.lv + ' · ' + g.scale.toFixed(2) + '×') +
-            kv('击杀 / 龙王', g.kills + ' / ' + g.bossKills),
+            kv('击杀 / 龙王', g.kills + ' / ' + g.bossKills) +
+            kv('最高连杀', g.bestStreak),
         ) +
         '<p>' +
         gains(gain) +

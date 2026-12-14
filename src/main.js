@@ -1,4 +1,6 @@
-import { persistProfile, downloadBackup } from './accounts.js'
+import { currentGoal, claimGoal } from './data/story.js'
+import * as inv from './inventory.js'
+import { persistProfile, downloadBackup, checkpoints, names } from './accounts.js'
 import { initGate, showGate, phoneHelp } from './entry.js'
 import { tiers } from './data/tiers.js'
 import { slots, stats, rarities } from './data/items.js'
@@ -24,6 +26,8 @@ let session = null,
   toastTimer,
   joy,
   autoTimer
+let historyStates = [],
+  conflict = false
 let drawPatrol = patrol($('patrol'), s, () => update())
 const held = new Set()
 const soundIcon = () =>
@@ -34,8 +38,29 @@ function notify(str) {
   $('toast').classList.add('show')
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2100)
 }
+function stopStalePage() {
+  if (!session || conflict) return
+  conflict = true
+  s.auto = false
+  pause()
+  open(
+    'unsaved',
+    '该账号已在其他页面更新',
+    '<p>已暂停本页，避免覆盖较新的进度。你可以先复制本页存档码，再重新登录。</p><textarea id="code" aria-label="存档码" readonly></textarea>' +
+      group(btn('export', '复制本页进度'), btn('leaveUnsaved', '返回登录', 'gold')),
+    true,
+  )
+}
+window.addEventListener('storage', (e) => {
+  if (
+    session &&
+    (e.key === session.id || e.key === null) &&
+    localStorage.getItem(session.id) !== session.previous
+  )
+    stopStalePage()
+})
 function save() {
-  if (!active) return false
+  if (!active || conflict) return false
   let ok = false
   try {
     if (session) {
@@ -43,6 +68,7 @@ function save() {
       ok = true
     } else ok = persist(s)
   } catch (e) {
+    if (session && e.name === 'Error' && e.message.startsWith('此账号')) queueMicrotask(stopStalePage)
     if ($('lamp').dataset.failed !== 'yes')
       notify(e.name === 'Error' ? e.message : '未能写入存档，请导出存档码。')
   }
@@ -55,6 +81,16 @@ function update() {
   checkDay(s)
   const p = stats(s),
     next = tiers[s.tier]
+  $('who').textContent = session?.name || '游客'
+  const goal = currentGoal(s)
+  $('story').classList.toggle('ready', !!goal?.ready)
+  $('story').querySelector('span').textContent = goal ? goal.name : '星途圆满 · 全部达成'
+  $('story').querySelector('em').textContent = goal
+    ? goal.ready
+      ? '领取奖励'
+      : goal.count + '/' + goal.n + '  〉'
+    : '✦'
+  $('story').disabled = !goal
   $('realm').textContent = tiers[s.tier - 1].name
   $('power').textContent = fmt(p.power)
   for (const id of ['crystals', 'stardust', 'petTickets']) {
@@ -66,7 +102,9 @@ function update() {
   $('promote').classList.toggle('ready', !!next && s.exp >= next.exp)
   $('promote').textContent = next ? '渡劫突破' : '太初之境'
   $('forgeLv').textContent = 'Lv.' + s.forgeLv
-  $('tenHint').textContent = s.tier < 4 ? '四阶解锁' : s.auto ? '停止自动' : '筛选设置'
+  $('tenCount').textContent = '×' + cult.batchSize(s)
+  $('batchLabel').textContent = s.tier < 4 ? '五连快速' : '十连极速'
+  $('tenHint').textContent = s.auto ? '停止自动' : '筛选设置'
   $('hitLabel').textContent = s.pending.length ? '查看装备' : '敲碎星晶'
   $('sound').innerHTML = soundIcon()
   mute(s.muted)
@@ -116,7 +154,8 @@ function settings() {
     btn('switchAccount', session ? '退出并切换' : '登录 / 注册') +
     '</div>' +
     group(btn('phone', '手机扫码游玩'), session ? btn('backup', '导出账号备份') : '') +
-    '<small>' +
+    (session ? btn('history', '查看历史存档', 'wide') : '') +
+    '<small id="mirrorStatus"></small><small>' +
     (session
       ? '备份含当前进度和账号，换设备后在登录页导入，使用原密码解锁。'
       : '本机游客进度会保留，注册时可复制到新账号。') +
@@ -137,6 +176,9 @@ function panel(id, arg) {
     tiers: ['境界之路', ui.realms],
     break: ['渡劫突破', ui.duelPanel],
     gear: ['我的装备', ui.gear],
+    bag: ['暂存背包 · ' + s.bag.length + '/12', ui.bag],
+    piece: ['背包装备', (x) => ui.piece(x, arg)],
+    manage: ['配装方案', (x) => ui.manage(x, arg)],
     weapons: ['本命神器', ui.weaponPanel],
     pets: ['星灵伙伴', ui.petPanel],
     furnace: ['聚星炉', ui.furnace],
@@ -165,6 +207,14 @@ function panel(id, arg) {
   open(id, name, render(s))
   if (id === 'settings') {
     $('profileLabel').textContent = session?.name || '游客'
+    if (session) {
+      const node = $('mirrorStatus')
+      const time = new Date(s.lastSavedAt).toLocaleTimeString('zh-CN', { hour12: false })
+      session.mirroring.then((ok) => {
+        node.textContent =
+          '本机保存于 ' + time + (ok ? ' · 加密副本已写入' : ' · 无法写入副本，请导出备份')
+      })
+    }
     $('cacheState').textContent = navigator.serviceWorker?.controller
       ? '离线缓存已就绪'
       : 'serviceWorker' in navigator
@@ -191,7 +241,7 @@ function switchView(id) {
 function scheduleAuto() {
   clearTimeout(autoTimer)
   if (!s.auto) return
-  if (s.crystals < 10) {
+  if (s.crystals < cult.batchSize(s)) {
     s.auto = false
     commit()
     notify('星晶不足，已停止自动锻造')
@@ -199,11 +249,11 @@ function scheduleAuto() {
   }
   autoTimer = setTimeout(() => {
     if (!s.auto) return
-    if (document.hidden || dialog || busy || game) {
+    if (document.hidden || dialog || busy || game || conflict) {
       scheduleAuto()
       return
     }
-    smash(10)
+    smash(cult.batchSize(s))
   }, 1500)
 }
 function smash(n) {
@@ -226,10 +276,11 @@ function smash(n) {
   setTimeout(() => {
     shard.classList.remove('strike')
     busy = false
+    if (conflict) return
     if (s.pending.length) {
       play('loot')
       panel('compare')
-    } else notify('十件装备已自动炼化')
+    } else notify(n + ' 件装备已自动炼化')
     scheduleAuto()
   }, 430)
 }
@@ -287,6 +338,10 @@ function gameDialog() {
     const reels = [...document.querySelectorAll('.reels span')]
     let count = 0
     const roll = setInterval(() => {
+      if (dialog !== 'chest' || game !== g) {
+        clearInterval(roll)
+        return
+      }
       count++
       reels.forEach((reel, i) => {
         if (count < 8 + i * 4)
@@ -319,6 +374,7 @@ function gameDialog() {
 async function handle(key) {
   const [op, a, b] = key.split(':')
   if (busy || !active) return
+  if (conflict && !['leaveUnsaved', 'export'].includes(op)) return
   checkDay(s)
   if (op === 'sound') {
     s.muted = !s.muted
@@ -335,7 +391,7 @@ async function handle(key) {
     begin(a)
     return
   }
-  if (game) {
+  if (game && !conflict) {
     if (op === 'pause') pause()
     if (op === 'resume') {
       game.state = 'playing'
@@ -382,6 +438,9 @@ async function handle(key) {
     return
   }
   if (op === 'leaveUnsaved' && dialog === 'unsaved') {
+    game = null
+    $('battle').hidden = true
+    $('app').classList.remove('fighting')
     logout()
     return
   }
@@ -418,16 +477,84 @@ async function handle(key) {
       return
     case 'batch':
       close()
-      smash(10)
+      smash(cult.batchSize(s))
       return
     case 'auto':
       s.auto = true
       close()
-      smash(10)
+      smash(cult.batchSize(s))
       break
+    case 'story': {
+      const goal = currentGoal(s)
+      if (!goal) return
+      if (!goal.ready) {
+        if (goal.to === 'abyss') switchView('abyss')
+        else panel(goal.to)
+        return
+      }
+      claimGoal(s)
+      play('star')
+      notify('主线达成 · ' + ui.currencies[goal.currency] + ' +' + goal.reward)
+      break
+    }
+    case 'wear':
+      inv.fromBag(s, +a)
+      panel('gear')
+      break
+    case 'lock':
+      s.bag[a].locked = !s.bag[a].locked
+      panel('piece', a)
+      break
+    case 'lockEquipped':
+      s.equipped[a].locked = !s.equipped[a].locked
+      panel('slot', a)
+      break
+    case 'takeOff':
+      inv.takeOff(s, +a)
+      panel('gear')
+      break
+    case 'salvage':
+      if (!inv.guarded(s, s.bag[a]))
+        open(
+          'salvage',
+          '确认炼化',
+          '<p>炼化后无法找回这件装备。</p>' +
+            group(btn('piece:' + a, '取消'), btn('salvageNow:' + a, '确认炼化', 'danger')),
+        )
+      return
+    case 'salvageNow':
+      if (dialog === 'salvage') {
+        const gain = cult.recycleBag(s, +a)
+        if (gain) notify('修为 +' + gain.exp + ' · 星尘 +' + gain.stardust)
+        panel('bag')
+      }
+      break
+    case 'applyPlan': {
+      const msg = inv.applyPlan(s, +a)
+      notify(msg || '已切换 · ' + inv.plans[a])
+      panel('gear')
+      break
+    }
+    case 'savePlan':
+      if (inv.savePlan(s, +a)) notify('已保存 · ' + inv.plans[a])
+      panel('gear')
+      break
+    case 'clearPlan':
+      s.loadouts[a] = null
+      panel('gear')
+      break
+    case 'stash':
     case 'equip':
     case 'recycle': {
-      const gain = cult.decide(s, op === 'equip')
+      let gain
+      if (op === 'stash') {
+        if (!inv.putAway(s)) return
+        notify('已存入背包 · ' + s.bag.length + '/12')
+      } else gain = cult.decide(s, op === 'equip')
+      if (gain === false) {
+        notify('原装备受保护，请先清理背包')
+        return
+      }
       if (gain) notify('炼化获得 ' + gain.exp + ' 修为 · ' + gain.stardust + ' 星尘')
       play('loot')
       if (s.pending.length) panel('compare')
@@ -482,6 +609,43 @@ async function handle(key) {
       }
       break
     }
+    case 'history': {
+      if (!session) return
+      const account = session,
+        list = await checkpoints(account)
+      if (account !== session || dialog !== 'settings') return
+      historyStates = list
+      open(
+        'history',
+        '历史存档 · ' + session.name,
+        '<p>仅显示本账号的本机加密快照。恢复前会保留当前进度。</p>' +
+          (list
+            .map(
+              (state, i) =>
+                `<button class="card snapshot" data-do="restoreState:${i}"><b>${new Date(state.lastSavedAt).toLocaleString('zh-CN', { hour12: false })}</b><small>第 ${state.tier} 阶 · 聚星炉 Lv.${state.forgeLv} · 星晶 ${state.crystals} · 装备 ${Object.values(state.equipped).filter(Boolean).length} 件</small></button>`,
+            )
+            .join('') || '<p>还没有快照，或浏览器不允许使用本机数据库。</p>') +
+          btn('settings', '返回设置', 'wide'),
+      )
+      return
+    }
+    case 'restoreState':
+      if (dialog === 'history')
+        open(
+          'restoreState',
+          '恢复历史进度',
+          '<p>用所选存档替换当前进度？</p>' +
+            group(btn('settings', '取消'), btn('restoreNow:' + a, '确认恢复', 'gold')),
+        )
+      return
+    case 'restoreNow':
+      if (dialog === 'restoreState' && session && historyStates[a]) {
+        session.checkpoint = session.previous
+        replace(historyStates[a])
+        historyStates = []
+        notify('已恢复历史进度')
+      }
+      return
     case 'export': {
       save()
       const code = $('code')
@@ -492,7 +656,11 @@ async function handle(key) {
         await navigator.clipboard.writeText(code.value)
         notify('已复制存档码')
       } catch {
-        notify('存档码已选中，请手动复制')
+        let copied = false
+        try {
+          copied = document.execCommand('copy')
+        } catch {}
+        notify(copied ? '已复制存档码' : '存档码已选中，请手动复制')
       }
       return
     }
@@ -500,6 +668,7 @@ async function handle(key) {
       try {
         const data = decode($('code').value)
         accrue(data)
+        if (session) session.checkpoint = session.previous
         replace(data)
         notify('存档已恢复')
       } catch {
@@ -519,16 +688,35 @@ async function handle(key) {
       open(
         'confirm',
         '最后确认',
-        '<p>重置后无法撤销，确定从启星幼龙重新开始？</p>' +
+        '<p>确定清空当前角色的进度，从启星幼龙重新开始？</p>' +
           group(btn('close', '保留进度'), btn('erase', '确认清空', 'danger')),
       )
       return
     case 'erase':
-      if (dialog === 'confirm') replace(fresh())
+      if (dialog === 'confirm') {
+        if (session) session.checkpoint = session.previous
+        replace(fresh())
+      }
       return
   }
   commit()
 }
+const editable = (target) => target.closest?.('input,textarea,[contenteditable="true"]')
+for (const type of ['contextmenu', 'selectstart', 'dragstart', 'gesturestart', 'gesturechange'])
+  document.addEventListener(
+    type,
+    (e) => {
+      if (!editable(e.target)) e.preventDefault()
+    },
+    { passive: false },
+  )
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1 && !editable(e.target) && e.cancelable) e.preventDefault()
+  },
+  { passive: false },
+)
 document.addEventListener('pointerdown', unlock)
 document.addEventListener('click', (event) => {
   if (event.target === $('veil') && !locked) close()
@@ -554,7 +742,7 @@ function input() {
   game.move = { x: x / d, y: y / d }
 }
 document.addEventListener('keydown', (e) => {
-  if ($('phoneDialog').open || !active) return
+  if ($('phoneDialog').open || !active || conflict) return
   if (e.code === 'Escape') {
     if (!dialog) pause()
     else if (!locked) close()
@@ -620,7 +808,7 @@ function showLoadout() {
 function frame(now) {
   const dt = Math.min(0.12, Math.max(0, (now - prev) / 1000))
   prev = now
-  if (active && !document.hidden) {
+  if (active && !conflict && !document.hidden) {
     if (game) {
       if (!dialog) {
         for (let n = dt; n > 0; n -= 1 / 60) game.step(Math.min(n, 1 / 60))
@@ -671,6 +859,8 @@ function logout() {
   away = false
   session?.key.fill(0)
   session = null
+  conflict = false
+  historyStates = []
   clearTimeout(autoTimer)
   clearTimeout(toastTimer)
   $('toast').classList.remove('show')
@@ -696,10 +886,12 @@ function enter(next, state) {
   prev = performance.now()
   world = 0
   replace(state)
+  if (next?.recovered) notify('已从加密副本恢复账号进度')
+  if (next && navigator.storage?.persist) navigator.storage.persist().catch(() => {})
 }
 initGate(enter)
 try {
-  if (sessionStorage.getItem('playing-guest') === '1') {
+  if (!names().length && sessionStorage.getItem('playing-guest') === '1') {
     $('guest').click()
   }
 } catch {}

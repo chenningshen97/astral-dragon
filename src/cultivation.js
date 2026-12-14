@@ -4,6 +4,14 @@ import { starCost } from './data/weapons.js'
 import { shardsNeeded, drawCost, drawPet } from './data/pets.js'
 import { bump } from './save.js'
 
+import { guarded, bagLimit } from './inventory.js'
+export const batchSize = (s) => (s.tier >= 4 ? 10 : 5)
+export function recycleBag(s, i) {
+  const x = s.bag[i]
+  if (!x || guarded(s, x)) return
+  s.bag.splice(i, 1)
+  return refineLoot(s, x)
+}
 export function refineLoot(s, item) {
   const count = (item.q + 1) * 2.65 ** (item.tier - 1)
   const exp = Math.round(16 * count),
@@ -21,7 +29,7 @@ export function keep(s, item) {
   )
 }
 export function forge(s, n = 1) {
-  if (s.pending.length || s.crystals < n || ![1, 10].includes(n) || (n === 10 && s.tier < 4)) return
+  if (s.pending.length || s.crystals < n || (n !== 1 && n !== batchSize(s))) return
   s.crystals -= n
   bump(s, 'forge', n)
   let top = 0
@@ -35,11 +43,18 @@ export function forge(s, n = 1) {
   return top
 }
 export function decide(s, equip) {
-  const x = s.pending.shift()
+  const x = s.pending[0]
   if (!x) return
   const k = items[x.id].slot,
     old = s.equipped[k]
+  const protect = guarded(s, old)
+  if (equip && protect && s.bag.length >= bagLimit) return false
+  s.pending.shift()
   if (equip) s.equipped[k] = x
+  if (equip && protect) {
+    s.bag.push(old)
+    return
+  }
   const recycle = equip ? old : x
   return recycle && refineLoot(s, recycle)
 }
