@@ -8,8 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="小龙娘">
-<link rel="apple-touch-icon" href="./assets/icon.png">
-<link rel="icon" href="./assets/icon.png">
+<meta name="application-name" content="小龙娘">
+<meta name="description" content="小龙娘 · 星界修途与星渊试炼：移动优先的星界养成与星渊试炼 Web 游戏，可添加到主屏幕离线游玩。">
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./styles.css">
 <title>小龙娘 · 星界修途与星渊试炼</title>
@@ -22,6 +25,13 @@
    <h1>小龙娘</h1><div class="tagline">星界修途 <span>✦</span> 星渊试炼</div>
   </div>
   <div class="gate">
+   <div id="resumeBox" hidden>
+    <div><small>上次登录</small><b id="resumeName"></b></div>
+    <button type="button" id="resumeBtn" class="btn gold">一键继续</button>
+   </div>
+   <button id="guest" class="btn gold wide" type="button">一键开始（游客）</button>
+   <small id="guestHint">先体验，进度可稍后绑定账号</small>
+   <div class="gate-or"><span>或使用本机账号</span></div>
    <div class="gate-tabs">
     <button id="loginTab" aria-pressed="true">账号登录</button>
     <button id="registerTab" aria-pressed="false">注册账号</button>
@@ -48,10 +58,12 @@
      </div>
      <label id="copyOption" hidden><input type="checkbox" id="copyGuest"> 复制本机游客进度，保留原存档</label>
     </div>
+    <label id="rememberOption" class="remember" title="会在这台设备保存解锁密钥，共用设备请取消勾选">
+     <input type="checkbox" id="rememberDevice" checked> 本机记住登录，下次可一键继续
+    </label>
     <div id="authError" role="alert" hidden></div>
     <button class="btn gold wide" id="signIn" disabled type="submit">登录游戏</button>
    </form>
-   <button id="guest">游客进入</button>
    <div class="gate-tools">
     <button id="restore">导入账号备份</button>
     <input type="file" id="backupInput" accept=".json,application/json" hidden>
@@ -91,6 +103,10 @@
   <button id="story" data-do="story"><b>主线</b><span></span><em></em></button>
   <div class="stage">
     <canvas id="patrol"></canvas>
+    <div id="guideTip" hidden role="note">
+     <span><b>新手三步</b> 点晶石 → 选装备 → 去试炼</span>
+     <button type="button" data-do="dismissGuide" aria-label="关闭新手提示">×</button>
+    </div>
     <aside class="left">
      <button data-do="sign"><img src="assets/ui_gift.webp" alt="">签到</button>
      <button data-do="offline"><img src="assets/ui_chest.webp" alt="">巡游收益</button>
@@ -128,6 +144,10 @@
 </div>
 <div id="veil" hidden><section id="modal" role="dialog" aria-modal="true" aria-labelledby="title"></section></div>
 <div id="toast" role="status"></div>
+<div id="updateReady" hidden role="status" aria-live="polite">
+ <span>新版本已就绪</span>
+ <button type="button" id="reloadApp">点击刷新</button>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

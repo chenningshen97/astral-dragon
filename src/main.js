@@ -1,11 +1,22 @@
 import { currentGoal, claimGoal } from './data/story.js'
 import * as inv from './inventory.js'
-import { persistProfile, downloadBackup, checkpoints, names } from './accounts.js'
+import {
+  persistProfile,
+  downloadBackup,
+  backupFile,
+  canShareBackup,
+  backupTime,
+  markBackup,
+  forgetSession,
+  checkpoints,
+  names,
+} from './accounts.js'
 import { initGate, showGate, phoneHelp } from './entry.js'
 import { tiers } from './data/tiers.js'
 import { slots, stats, rarities } from './data/items.js'
 import { weapons, resonance } from './data/weapons.js'
-import { fresh, accrue, persist, encode, decode, claim, dateKey, checkDay } from './save.js'
+import { fresh, accrue, persist, encode, decode, claim, dateKey, checkDay, SAVE_KEY } from './save.js'
+import { APP_VERSION } from './version.js'
 import { play, mute, unlock } from './audio.js'
 import { Game, settle, modes } from './roguelike.js'
 import * as cult from './cultivation.js'
@@ -27,7 +38,17 @@ let session = null,
   joy,
   autoTimer
 let historyStates = [],
-  conflict = false
+  conflict = false,
+  guestBase = null
+const GUIDE_KEY = 'astral-dragon.guide.v1'
+const OFFLINE_POPUP_MIN = 60
+const flag = (key) => {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
 let drawPatrol = patrol($('patrol'), s, () => update())
 const held = new Set()
 const soundIcon = () =>
@@ -39,25 +60,32 @@ function notify(str) {
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2100)
 }
 function stopStalePage() {
-  if (!session || conflict) return
+  if (!active || conflict) return
   conflict = true
   s.auto = false
   pause()
+  const account = !!session
   open(
     'unsaved',
-    '该账号已在其他页面更新',
-    '<p>已暂停本页，避免覆盖较新的进度。你可以先复制本页存档码，再重新登录。</p><textarea id="code" aria-label="存档码" readonly></textarea>' +
+    account ? '该账号已在其他页面更新' : '游客进度已在其他页面更新',
+    '<p>已暂停本页，避免覆盖较新的进度。你可以先复制本页存档码，再' +
+      (account ? '重新登录' : '返回登录页继续') +
+      '。</p><textarea id="code" aria-label="存档码" readonly></textarea>' +
       group(btn('export', '复制本页进度'), btn('leaveUnsaved', '返回登录', 'gold')),
     true,
   )
 }
 window.addEventListener('storage', (e) => {
-  if (
-    session &&
-    (e.key === session.id || e.key === null) &&
-    localStorage.getItem(session.id) !== session.previous
-  )
-    stopStalePage()
+  if (!active || conflict) return
+  if (session) {
+    if (
+      (e.key === session.id || e.key === null) &&
+      localStorage.getItem(session.id) !== session.previous
+    )
+      stopStalePage()
+  } else if (e.key === SAVE_KEY || e.key === null) {
+    if (localStorage.getItem(SAVE_KEY) !== guestBase) stopStalePage()
+  }
 })
 function save() {
   if (!active || conflict) return false
@@ -66,7 +94,14 @@ function save() {
     if (session) {
       persistProfile(session, s)
       ok = true
-    } else ok = persist(s)
+    } else {
+      if (localStorage.getItem(SAVE_KEY) !== guestBase) {
+        queueMicrotask(stopStalePage)
+        return false
+      }
+      ok = persist(s)
+      if (ok) guestBase = localStorage.getItem(SAVE_KEY)
+    }
   } catch (e) {
     if (session && e.name === 'Error' && e.message.startsWith('此账号')) queueMicrotask(stopStalePage)
     if ($('lamp').dataset.failed !== 'yes')
@@ -115,6 +150,7 @@ function update() {
     achievements: ui.tasks(s, false).some((x) => x.can),
   }))
     action(key).classList.toggle('dot', !!val)
+  $('guideTip').hidden = !(s.totals.forge === 0 && s.totals.runs === 0 && !flag(GUIDE_KEY))
 }
 function commit() {
   update()
@@ -148,24 +184,43 @@ function replace(data) {
   if (s.offline.exp) panel('offline')
   else if (s.pending.length) panel('compare')
 }
+function backupStatusText() {
+  if (!session) return '游客进度未加密；注册本机账号后可导出加密备份。'
+  const at = backupTime(session)
+  if (!at) return '尚未导出账号备份；清除浏览器数据会丢失进度。'
+  const old = Date.now() - at > 7 * 86400000
+  return (
+    '上次导出备份：' +
+    new Date(at).toLocaleString('zh-CN', { hour12: false }) +
+    (old ? ' · 已超过 7 天，建议重新导出' : '')
+  )
+}
+function refreshBackupStatus() {
+  const node = $('backupStatus')
+  if (node) node.textContent = backupStatusText()
+}
 function settings() {
   return (
     '<div class="account-box"><div class="account-bar"><div><small>当前账号</small><b id="profileLabel"></b></div>' +
     btn('switchAccount', session ? '退出并切换' : '登录 / 注册') +
     '</div>' +
-    group(btn('phone', '手机扫码游玩'), session ? btn('backup', '导出账号备份') : '') +
+    group(
+      btn('phone', '手机安装与备份'),
+      session ? btn('backup', '导出账号备份') : '',
+      session && canShareBackup() ? btn('shareBackup', '分享备份') : '',
+    ) +
     (session ? btn('history', '查看历史存档', 'wide') : '') +
-    '<small id="mirrorStatus"></small><small>' +
+    '<small id="mirrorStatus"></small><small id="backupStatus"></small><small>' +
     (session
-      ? '备份含当前进度和账号，换设备后在登录页导入，使用原密码解锁。'
+      ? '备份含当前进度和账号；换设备或添加到主屏幕后，在登录页导入，使用原密码解锁。'
       : '本机游客进度会保留，注册时可复制到新账号。') +
     '</small></div>' +
     group(btn('sound', s.muted ? '开启音效' : '关闭音效'), btn('wallet', '资源详情')) +
     '<p>每 5 秒自动保存。清除浏览器数据会删除进度。存档码只含游戏进度，未加密，请自行保管。</p>' +
     '<textarea id="code" aria-label="存档码" rows="3" placeholder="在这里粘贴 Base64 存档码"></textarea>' +
     group(btn('export', '复制存档码', 'gold'), btn('import', '导入存档码')) +
-    '<p>iPhone 请用 Safari 通过 HTTPS 打开，选择「分享 → 添加到主屏幕」。首次联网缓存完成后即可离线游玩。</p>' +
-    '<small id="cacheState">离线缓存检查中</small>' +
+    '<p>iPhone 请用 Safari 通过 HTTPS 打开，点「手机安装与备份」或「分享 → 添加到主屏幕」。首次联网缓存完成后即可离线游玩；安装前先导出备份。</p>' +
+    '<small id="cacheState">离线缓存检查中</small><small id="versionLabel"></small>' +
     btn('reset', '重置存档', 'danger wide')
   )
 }
@@ -223,6 +278,8 @@ function panel(id, arg) {
     navigator.serviceWorker?.ready.then(() => {
       if ($('cacheState')) $('cacheState').textContent = '离线缓存已就绪'
     })
+    $('versionLabel').textContent = '版本 v' + APP_VERSION + ' · 存档格式 1'
+    refreshBackupStatus()
   }
   return true
 }
@@ -444,13 +501,48 @@ async function handle(key) {
     logout()
     return
   }
+  if (op === 'dismissGuide') {
+    try {
+      localStorage.setItem(GUIDE_KEY, '1')
+    } catch {}
+    $('guideTip').hidden = true
+    return
+  }
   if (op === 'phone') {
     phoneHelp()
     return
   }
   if (op === 'backup' && session) {
-    if (save()) downloadBackup(session)
-    else notify('未能保存最新进度，请复制存档码。')
+    if (save()) {
+      downloadBackup(session)
+      markBackup(session)
+      refreshBackupStatus()
+      notify('已导出账号备份')
+    } else notify('未能保存最新进度，请复制存档码。')
+    return
+  }
+  if (op === 'shareBackup' && session) {
+    if (!save()) {
+      notify('未能保存最新进度，请复制存档码。')
+      return
+    }
+    try {
+      await navigator.share({
+        files: [backupFile(session)],
+        title: '小龙娘账号备份',
+        text: '小龙娘本机账号备份，导入时使用原密码解锁。',
+      })
+      markBackup(session)
+      refreshBackupStatus()
+      notify('备份已分享')
+    } catch (e) {
+      if (e?.name !== 'AbortError') {
+        downloadBackup(session)
+        markBackup(session)
+        refreshBackupStatus()
+        notify('系统分享不可用，已改为下载备份')
+      }
+    }
     return
   }
   if (panel(op, a)) return
@@ -844,12 +936,18 @@ function resume() {
   accrue(s)
   prev = performance.now()
   commit()
-  if (!dialog && !game && s.offline.exp) panel('offline')
+  if (!dialog && !game && s.offline.exp && s.offline.seconds >= OFFLINE_POPUP_MIN) panel('offline')
 }
 window.addEventListener('pagehide', hide)
 window.addEventListener('pageshow', resume)
 window.addEventListener('blur', resetInput)
-document.addEventListener('visibilitychange', () => (document.hidden ? hide() : resume()))
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hide()
+  else {
+    resume()
+    checkUpdate()
+  }
+})
 setInterval(() => {
   if (active && !away) commit()
 }, 5000)
@@ -857,9 +955,11 @@ function logout() {
   const name = session?.name || ''
   active = false
   away = false
+  if (session) forgetSession()
   session?.key.fill(0)
   session = null
   conflict = false
+  guestBase = null
   historyStates = []
   clearTimeout(autoTimer)
   clearTimeout(toastTimer)
@@ -879,15 +979,28 @@ function enter(next, state) {
   session = next
   active = true
   away = false
+  conflict = false
   try {
+    guestBase = next ? null : localStorage.getItem(SAVE_KEY)
     if (next) sessionStorage.removeItem('playing-guest')
     else sessionStorage.setItem('playing-guest', '1')
-  } catch {}
+  } catch {
+    guestBase = null
+  }
   prev = performance.now()
   world = 0
   replace(state)
   if (next?.recovered) notify('已从加密副本恢复账号进度')
   if (next && navigator.storage?.persist) navigator.storage.persist().catch(() => {})
+}
+let swRegistration = null,
+  hadController = !!navigator.serviceWorker?.controller
+function checkUpdate() {
+  swRegistration?.update().catch(() => {})
+}
+function showUpdateReady() {
+  const bar = $('updateReady')
+  if (bar) bar.hidden = false
 }
 initGate(enter)
 try {
@@ -895,6 +1008,24 @@ try {
     $('guest').click()
   }
 } catch {}
-if ('serviceWorker' in navigator)
-  navigator.serviceWorker.register('./sw.js').catch(() => notify('离线缓存未就绪'))
+$('reloadApp').onclick = () => {
+  if (!active || save()) location.reload()
+  else notify('保存失败，请先导出备份或复制存档码')
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) {
+      hadController = true
+      return
+    }
+    showUpdateReady()
+  })
+  navigator.serviceWorker
+    .register('./sw.js', { updateViaCache: 'none' })
+    .then((registration) => {
+      swRegistration = registration
+      registration.update().catch(() => {})
+    })
+    .catch(() => notify('离线缓存未就绪'))
+}
 loadImages().then(() => requestAnimationFrame(frame))

@@ -814,6 +814,77 @@ input[type='checkbox'] {
   transform: translate(-50%, 0);
   opacity: 1;
 }
+#updateReady {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(14px + var(--safe));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 92vw;
+  padding: 9px 12px 9px 16px;
+  border-radius: 22px;
+  border: 1px solid #ffe3a4;
+  background: #24163ff2;
+  color: #fff4d8;
+  font-size: 13px;
+  box-shadow: 0 4px 24px #09031a;
+  backdrop-filter: blur(8px);
+}
+#updateReady button {
+  flex: none;
+  background: linear-gradient(#ffeabe, #ebb366);
+  color: #502652;
+  border-radius: 14px;
+  padding: 6px 12px;
+  font-weight: bold;
+  font-size: 13px;
+}
+#guideTip {
+  position: absolute;
+  z-index: 6;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 94%;
+  padding: 6px 7px 6px 12px;
+  border-radius: 18px;
+  border: 1px solid #f4d1998a;
+  background: #1b1239e8;
+  color: #f3e9ff;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 4px 18px #08031c99;
+  backdrop-filter: blur(8px);
+}
+#guideTip b {
+  color: #ffd88d;
+  font-family: var(--serif);
+  margin-right: 3px;
+  letter-spacing: 0.5px;
+}
+#guideTip button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff12;
+  color: #ffe4a8;
+  font-size: 17px;
+  line-height: 1;
+}
+@media (max-height: 485px) {
+  #guideTip {
+    display: none;
+  }
+}
 #abyss {
   overflow: auto;
   min-height: 0;
@@ -1721,13 +1792,96 @@ input[type='checkbox'] {
   border-radius: 14px;
 }
 #signIn {
-  margin-top: 23px;
+  margin-top: 14px;
 }
 #guest {
-  margin-top: 11px;
+  margin-top: 0;
+  height: 48px;
+}
+.gate.has-resume #guest {
+  height: 44px;
+  font-size: 15px;
   background: linear-gradient(#9675cc36, #3e26576b);
   border: 1px solid #b397e388;
   color: #f3ebff;
+  box-shadow: none;
+}
+.gate.has-resume #guestHint {
+  font-size: 11px;
+  color: #b9acd6;
+}
+#guestHint {
+  display: block;
+  text-align: center;
+  color: #cdc2e7;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.gate-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 6px;
+  color: #c6badf;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.gate-or:before,
+.gate-or:after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d4c2f055);
+}
+.gate-or:after {
+  transform: scaleX(-1);
+}
+.gate-or span {
+  flex: none;
+}
+.gate-tabs {
+  margin-top: 8px;
+}
+#resumeBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid #f1d49580;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #5d3b8a70, #2a1b4f99);
+  text-align: left;
+}
+#resumeBox small {
+  display: block;
+  font-size: 11px;
+  color: #d3c5ee;
+}
+#resumeBox b {
+  display: block;
+  color: #ffe3a8;
+  overflow-wrap: anywhere;
+}
+#resumeBox .btn {
+  flex: none;
+  min-height: 36px;
+  padding: 7px 14px;
+}
+.gate label.remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: #d8cdee;
+  line-height: 1.5;
+  margin: 13px 0 0;
+  cursor: pointer;
+}
+.gate label.remember input {
+  flex: none;
+  margin-top: 2px;
 }
 .gate-tools {
   justify-content: center;
@@ -1793,6 +1947,16 @@ input[type='checkbox'] {
   background: white;
   border-radius: 14px;
   image-rendering: pixelated;
+}
+#qrView .btn {
+  margin: 8px auto 4px;
+}
+#phoneTips {
+  white-space: pre-line;
+  line-height: 1.75;
+}
+#backupStatus {
+  color: #f6d79b;
 }
 #qrURL {
   overflow-wrap: anywhere;
@@ -1944,17 +2108,36 @@ input[type='checkbox'] {
 }
 @media (max-height: 720px) and (orientation: portrait) {
   .welcome-hero {
-    width: min(47vw, 22vh);
+    width: min(43vw, 19vh);
   }
   .welcome-layout {
-    gap: 10px;
+    gap: 8px;
   }
   .welcome-art h1 {
-    font-size: 30px;
+    font-size: 28px;
     margin-bottom: 1px;
   }
   .gate {
-    padding: 16px 20px 12px;
+    padding: 13px 20px 10px;
+  }
+  .gate-or {
+    margin: 10px 0 4px;
+  }
+  .gate-tabs {
+    margin-bottom: 12px;
+  }
+  .gate label.remember {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+  #guest {
+    height: 42px;
+  }
+  #signIn {
+    margin-top: 12px;
+  }
+  .gate-tools {
+    margin-top: 4px;
   }
 }
 @media (max-width: 780px) and (orientation: landscape) {

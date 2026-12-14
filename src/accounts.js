@@ -5,6 +5,8 @@ import { mirror, recordCopy, historyFor } from './vault.js'
 import { accrue, fresh, validate } from './save.js'
 
 const prefix = 'astral-dragon.account.v1:'
+const resumeStore = 'astral-dragon.resume.v1'
+const backupPrefix = 'astral-dragon.backup.v1:'
 const rounds = 600000
 const utf8 = new TextEncoder()
 const bytes = (str) => utf8.encode(str)
@@ -52,6 +54,51 @@ async function derive(password, salt) {
   } finally {
     input.fill(0)
   }
+}
+// Opt-in "remember this device": stores the derived unlock key so the welcome
+// screen can offer one-tap resume. Explicit logout clears it.
+function remembered() {
+  try {
+    const raw = localStorage.getItem(resumeStore)
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    if (
+      !data ||
+      typeof data.id !== 'string' ||
+      typeof data.name !== 'string' ||
+      typeof data.key !== 'string' ||
+      data.id !== storageKey(data.name) ||
+      accountName(data.name) !== data.name
+    )
+      return null
+    const key = from64(data.key)
+    if (key.length !== 32) return null
+    return { id: data.id, name: data.name, key }
+  } catch {
+    return null
+  }
+}
+export function rememberedName() {
+  const saved = remembered()
+  if (!saved) return ''
+  saved.key.fill(0)
+  return saved.name
+}
+export function rememberSession(session) {
+  try {
+    localStorage.setItem(
+      resumeStore,
+      JSON.stringify({ id: session.id, name: session.name, key: to64(session.key) }),
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+export function forgetSession() {
+  try {
+    localStorage.removeItem(resumeStore)
+  } catch {}
 }
 export function readRecord(raw) {
   try {
@@ -161,6 +208,50 @@ export async function signIn({ username, password, register = false, initial = n
     for (const key of keys.values()) if (key !== session?.key) key.fill(0)
   }
 }
+export async function resumeRemembered() {
+  const saved = remembered()
+  if (!saved) throw Error('没有可继续的本机登录，请重新输入密码。')
+  try {
+    const raw = localStorage.getItem(saved.id),
+      copy = await mirror(saved.id)
+    const candidates = [...new Set([raw, copy].filter((v) => v !== null))]
+    let session, state
+    for (const candidate of candidates) {
+      try {
+        const record = readRecord(candidate)
+        if (record.name !== saved.name || storageKey(record.name) !== saved.id) continue
+        const data = unlockState(record, saved.key)
+        const rev =
+          Number.isSafeInteger(data.revision) &&
+          data.revision >= 0 &&
+          data.revision < Number.MAX_SAFE_INTEGER - 1
+            ? data.revision
+            : 0
+        if (session && rev <= session.revision) continue
+        state = data
+        session = {
+          id: saved.id,
+          name: record.name,
+          key: saved.key,
+          salt: from64(record.salt),
+          previous: raw,
+          revision: rev,
+          recovered: !raw || candidate !== raw,
+          checkpoint: candidate,
+        }
+      } catch {}
+    }
+    if (!session) throw Error('本机登录信息已失效，请重新输入密码。')
+    accrue(state)
+    state.auto = false
+    persistProfile(session, state)
+    return { session, state }
+  } catch (e) {
+    saved.key.fill(0)
+    forgetSession()
+    throw e
+  }
+}
 export function persistProfile(session, state) {
   const { id, key, name, salt } = session
   if (localStorage.getItem(id) !== session.previous)
@@ -182,11 +273,53 @@ export function persistProfile(session, state) {
   session.mirroring = recordCopy(id, raw, state.revision, session.checkpoint)
   session.checkpoint = null
 }
+function backupStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0')
+  return (
+    d.getFullYear() +
+    p(d.getMonth() + 1) +
+    p(d.getDate()) +
+    '-' +
+    p(d.getHours()) +
+    p(d.getMinutes())
+  )
+}
+function backupName(session) {
+  return 'astral-' + session.name + '-' + backupStamp() + '.json'
+}
+export function backupFile(session) {
+  return new File([session.previous], backupName(session), { type: 'application/json' })
+}
+export function canShareBackup() {
+  try {
+    return (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [backupFile({ name: '玩家', previous: '{}' })] })
+    )
+  } catch {
+    return false
+  }
+}
+export function backupTime(session) {
+  try {
+    const at = Number(localStorage.getItem(backupPrefix + session.id))
+    return Number.isFinite(at) && at > 0 ? at : 0
+  } catch {
+    return 0
+  }
+}
+export function markBackup(session) {
+  try {
+    localStorage.setItem(backupPrefix + session.id, String(Date.now()))
+  } catch {}
+}
 export function downloadBackup(session) {
   const url = URL.createObjectURL(new Blob([session.previous], { type: 'application/json' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = 'astral-' + session.name + '.json'
+  link.download = backupName(session)
   document.body.append(link)
   link.click()
   link.remove()
