@@ -1,0 +1,12 @@
+{
+  "id": "./",
+  "name": "小龙娘 · 星界修途与星渊试炼",
+  "short_name": "小龙娘",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0a22",
+  "theme_color": "#100d2b",
+  "icons": [{ "src": "./assets/icon.png", "type": "image/png", "sizes": "512x512", "purpose": "any" }]
+}

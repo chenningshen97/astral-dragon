@@ -1,0 +1,179 @@
+import { weapons } from './data/weapons.js'
+import { pets } from './data/pets.js'
+import { petSlots, weaponSlots } from './data/tiers.js'
+import { slots, items, keys } from './data/items.js'
+export const SAVE_KEY = 'astral-dragon-v1'
+const map = (arr, val) => Object.fromEntries(arr.map((x) => [x.id, val]))
+export function dateKey(d = new Date()) {
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+const counters = () => ({ forge: 0, runs: 0, kills: 0, draw: 0, wins: 0, patrol: 0 })
+const daily = () => ({ ...counters(), date: dateKey(), sign: '', claimed: [] })
+const best = () => ({ lv: 0, kills: 0, scale: 0, elapsed: 0 })
+export function fresh() {
+  return {
+    version: 1,
+    lastSavedAt: Date.now(),
+    tier: 1,
+    exp: 0,
+    crystals: 45,
+    stardust: 1200,
+    petTickets: 5,
+    forgeLv: 1,
+    cores: 0,
+    essence: 3,
+    equipped: Object.fromEntries(slots.map((_, i) => [i, null])),
+    pending: [],
+    weapons: { ...map(weapons, 0), wp_wand: 1 },
+    escort: ['wp_wand'],
+    refines: map(weapons, null),
+    pets: map(pets, 0),
+    shards: map(pets, 0),
+    petTeam: [],
+    rogueBest: { rush: best(), endless: best(), daily: best() },
+    daily: daily(),
+    totals: counters(),
+    achievements: [],
+    collection: [],
+    filters: { better: true, epic: false, special: false },
+    muted: false,
+    offline: { seconds: 0, exp: 0, stardust: 0 },
+    auto: false,
+  }
+}
+export function checkDay(s) {
+  if (s.daily.date !== dateKey()) s.daily = daily()
+}
+export function bump(s, k, n = 1) {
+  checkDay(s)
+  s.totals[k] += n
+  s.daily[k] += n
+}
+export function patrolLoot(t) {
+  return { exp: Math.round(5 * 2.65 ** (t - 1)), stardust: Math.round(7 * 1.8 ** (t - 1)) }
+}
+export function accrue(s, now = Date.now()) {
+  const duration = Math.max(
+    0,
+    Math.min(43200 - s.offline.seconds, Math.floor((now - s.lastSavedAt) / 1000)),
+  )
+  if (duration > 0) {
+    const loot = patrolLoot(s.tier),
+      count = Math.floor((s.offline.seconds + duration) / 4) - Math.floor(s.offline.seconds / 4)
+    s.offline.seconds += duration
+    for (const k of ['exp', 'stardust']) s.offline[k] += count * loot[k]
+  }
+  s.lastSavedAt = now
+  checkDay(s)
+}
+export function claim(s) {
+  s.exp += s.offline.exp
+  s.stardust += s.offline.stardust
+  s.offline = { seconds: 0, exp: 0, stardust: 0 }
+}
+function guard(v) {
+  if (!v) throw Error('存档格式或数值无效')
+}
+const num = (n, hi = Number.MAX_SAFE_INTEGER, lo = 0) => Number.isSafeInteger(n) && n >= lo && n <= hi
+function validateItem(x) {
+  guard(
+    x &&
+      num(x.id, 59) &&
+      num(x.q, 6) &&
+      num(x.tier, 8, 1) &&
+      ['atk', 'hp', 'def'].every((k) => num(x[k], 1e8, 1)),
+  )
+  guard(
+    Object.entries(x.affixes).every(
+      ([k, v]) => keys.includes(k) && Number.isFinite(v) && v >= 0 && v <= 0.1,
+    ),
+  )
+}
+export function validate(s) {
+  guard(s?.version === 1 && num(s.tier, 8, 1) && num(s.forgeLv, 20, 1))
+  for (const k of ['exp', 'lastSavedAt', 'crystals', 'petTickets', 'stardust', 'cores', 'essence'])
+    guard(num(s[k]))
+  guard(num(s.offline.seconds, 43200) && num(s.offline.exp) && num(s.offline.stardust))
+  guard(Object.keys(s.equipped).length === 10)
+  slots.forEach((_, i) => {
+    const x = s.equipped[i]
+    if (x !== null) {
+      validateItem(x)
+      guard(items[x.id].slot === i)
+    }
+  })
+  guard(Array.isArray(s.pending) && s.pending.length <= 10)
+  s.pending.forEach(validateItem)
+  for (const { id } of weapons) {
+    const r = s.refines[id]
+    guard(num(s.weapons[id], 5) && (r === null || (num(r.type, 2) && num(r.value, 15, 1))))
+  }
+  for (const { id } of pets) guard(num(s.pets[id], 5) && num(s.shards[id]))
+  for (const [a, all, d, max] of [
+    [s.petTeam, pets, s.pets, petSlots(s.tier)],
+    [s.escort, weapons, s.weapons, weaponSlots(s.tier)],
+  ]) {
+    guard(
+      Array.isArray(a) &&
+        new Set(a).size === a.length &&
+        a.length <= max &&
+        a.every((id) => all.some((p) => p.id === id) && d[id] > 0),
+    )
+  }
+  guard(s.escort.length > 0)
+  for (const k of Object.keys(counters())) guard(num(s.totals[k]) && num(s.daily[k]))
+  for (const mode of ['rush', 'daily', 'endless']) {
+    const b = s.rogueBest[mode]
+    guard(
+      num(b.kills) &&
+        num(b.elapsed) &&
+        num(b.lv) &&
+        Number.isFinite(b.scale) &&
+        b.scale >= 0 &&
+        b.scale <= 3,
+    )
+  }
+  for (const a of [s.daily.claimed, s.collection, s.achievements])
+    guard(Array.isArray(a) && new Set(a).size === a.length && a.every((i) => num(i, 59)))
+  for (const k of ['better', 'epic', 'special']) guard(typeof s.filters[k] === 'boolean')
+  guard(typeof s.muted === 'boolean' && typeof s.auto === 'boolean')
+  guard(typeof s.daily.sign === 'string' && typeof s.daily.date === 'string')
+  return s
+}
+export function encode(s) {
+  return btoa(
+    Array.from(new TextEncoder().encode(JSON.stringify(s)), (c) => String.fromCharCode(c)).join(''),
+  )
+}
+export function decode(code) {
+  return validate(
+    JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.trim()), (v) => v.charCodeAt(0)))),
+  )
+}
+export function persist(s) {
+  try {
+    s.lastSavedAt = Date.now()
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s))
+    return true
+  } catch {
+    return false
+  }
+}
+export function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY)
+    if (!raw) return fresh()
+    const s = validate(JSON.parse(raw))
+    accrue(s)
+    return s
+  } catch {
+    try {
+      localStorage.setItem(SAVE_KEY + '-backup', localStorage.getItem(SAVE_KEY))
+    } catch {}
+    return fresh()
+  }
+}
