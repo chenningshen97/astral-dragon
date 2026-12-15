@@ -1529,7 +1529,7 @@ input[type='checkbox'] {
   pointer-events: none;
   left: 14px;
   bottom: calc(16px + var(--safe));
-  max-width: calc(100% - 132px);
+  max-width: calc(100% - 218px);
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -2557,5 +2557,340 @@ canvas,
     left: -65%;
     top: 65px;
     width: 62%;
+  }
+}
+/* Astral campaign */
+.journeys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.journeys button,
+.stage-head {
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 38% 20%, #74409cbd, #1c1139ea 85%);
+  border: 1px solid #d4a96e9e;
+  box-shadow: inset 0 0 18px #bc78ff32;
+  padding: 14px 4px;
+  text-shadow: 0 2px 5px #180929;
+}
+.journeys button {
+  grid-template-columns: auto auto;
+  text-align: left;
+  column-gap: 8px;
+}
+.journeys img {
+  grid-row: 1/3;
+  width: clamp(50px, 6vw, 85px);
+}
+.journeys b {
+  color: #ffe6b5;
+  font-size: 18px;
+  align-self: end;
+}
+.journeys small {
+  align-self: start;
+  color: #e3d2fb;
+}
+.stage-head {
+  grid-template-columns: auto 1fr;
+  text-align: left;
+  gap: 12px;
+  margin: 6px auto 12px;
+  padding: 6px 12px;
+}
+.stage-head img {
+  width: 76px;
+}
+.stage-head strong {
+  font-size: 18px;
+  color: var(--gold);
+}
+.route {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  padding: 6px 0;
+  gap: 2px;
+}
+.route span {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  height: 30px;
+  color: #c6bcdc;
+  background: #160d2d96;
+  border: 1px solid #dbc0ff3b;
+  border-radius: 6px;
+}
+.route .done {
+  color: #71f4cc;
+  background: #135052;
+}
+.route .here {
+  background: linear-gradient(#ffefb4, #f8b869);
+  color: #361a45;
+  font-weight: bold;
+}
+.stock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #fff2c5;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.stock img {
+  width: 26px;
+  height: 26px;
+}
+.unique {
+  color: #ffdc6a;
+  background: #4b2c4875;
+  border-radius: 8px;
+  padding: 6px;
+  margin: 5px 0;
+  font-size: 14px;
+}
+.unique small {
+  color: #ffe2a1;
+}
+.slot-card.aura-1 {
+  --glow: #67e5c3;
+}
+.slot-card.aura-2 {
+  --glow: #78bfff;
+}
+.slot-card.aura-3 {
+  --glow: #d58eff;
+}
+.slot-card.aura-4 {
+  --glow: #ff8873;
+}
+.slot-card.aura-5 {
+  --glow: #ffdc6c;
+}
+.slot-card:not(.aura-0) {
+  border-color: var(--glow);
+  box-shadow:
+    inset 0 0 10px color-mix(in srgb, var(--glow) 48%, transparent),
+    0 0 6px var(--glow);
+}
+.raid-score {
+  background: #210f3bce;
+  border-radius: 10px;
+  color: var(--gold);
+  text-align: center;
+  padding: 4px;
+}
+#pilot {
+  position: absolute;
+  top: 15px;
+  left: max(6px, env(safe-area-inset-left));
+  color: #ffedc2;
+  background: #271640df;
+  border-radius: 14px;
+  border: 1px solid #eec475;
+  padding: 8px;
+  font-size: 12px;
+  touch-action: none;
+}
+#dash {
+  position: absolute;
+  bottom: calc(28px + var(--safe));
+  right: calc(max(env(safe-area-inset-right), 22px) + 98px);
+  width: 73px;
+  height: 73px;
+  border: 1px solid #e5ba81;
+  border-radius: 50%;
+  background: #39235f url(assets/ui_tower.webp) center/cover;
+  box-shadow: 0 0 19px #c792ff92;
+  touch-action: none;
+}
+#dash span {
+  display: inline-block;
+  background: #1e0d3ece;
+  padding: 4px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #ffe9aa;
+}
+#dash.waiting {
+  filter: grayscale(0.85);
+}
+#loadout {
+  pointer-events: none;
+}
+@media (max-width: 760px) {
+  .journeys {
+    gap: 5px;
+    margin-bottom: 9px;
+  }
+  .journeys button {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    padding: 5px 0;
+    border-radius: 12px;
+  }
+  .journeys b,
+  .journeys small {
+    align-self: center;
+  }
+  .journeys b {
+    font-size: 14px;
+  }
+  .journeys small {
+    font-size: 11px;
+  }
+  .journeys img {
+    width: 48px;
+  }
+  #abyss {
+    padding: 10px 8px calc(10px + var(--safe));
+  }
+  .lobby h3 {
+    font-size: 20px;
+    margin: 6px;
+  }
+  .lobby p {
+    font-size: 12px;
+    margin: 5px auto;
+  }
+  .lobby .modes {
+    gap: 7px;
+    margin: 8px auto;
+  }
+  .lobby .mode {
+    padding: 8px;
+  }
+  .lobby .mode img {
+    max-width: 64px;
+  }
+  .lobby .mode strong {
+    font-size: 16px;
+  }
+  .lobby .mode small {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  #pilot {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+  #hud {
+    font-size: 12px;
+    width: 68%;
+  }
+  #hud strong {
+    font-size: 16px;
+  }
+}
+@media (max-height: 540px) {
+  #dash {
+    bottom: calc(18px + var(--safe));
+    width: 58px;
+    height: 58px;
+    right: calc(max(env(safe-area-inset-right), 22px) + 74px);
+  }
+  #dash span {
+    font-size: 11px;
+  }
+  .journeys {
+    margin-bottom: 4px;
+  }
+  .journeys button {
+    padding: 2px;
+  }
+  .journeys img {
+    width: 36px;
+  }
+  .lobby .modes {
+    margin: 5px auto;
+  }
+  .lobby .mode {
+    padding: 5px;
+  }
+  .lobby .mode img {
+    width: 8vh;
+  }
+  .lobby h3 {
+    font-size: 16px;
+    margin: 0;
+  }
+  .lobby p {
+    margin: 2px;
+  }
+}
+@media (max-width: 590px), (max-height: 540px) {
+  #realm {
+    font-size: 11px;
+    letter-spacing: 0;
+    max-width: none;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .profile small,
+  .profile b {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 360px) {
+  #realm {
+    font-size: 10px;
+  }
+  .profile {
+    gap: 5px;
+  }
+  .profile b {
+    font-size: 9px;
+  }
+}
+#hud {
+  left: 50%;
+}
+@media (max-width: 590px) {
+  #hud {
+    width: calc(100% - 118px);
+  }
+  #hud .row {
+    white-space: nowrap;
+    gap: 3px;
+  }
+  #hud .row b {
+    font-size: clamp(10px, 3vw, 13px);
+  }
+  #hud .row strong {
+    font-size: 15px;
+  }
+}
+.card small.fx-tag {
+  color: #ffcf64;
+  font-size: 11px;
+}
+.slot-card.aura-1,
+.slot-card.aura-2,
+.slot-card.aura-3,
+.slot-card.aura-4,
+.slot-card.aura-5 {
+  box-shadow:
+    inset 0 0 7px #d198f950,
+    0 0 6px var(--glow);
+}
+
+@media (max-width: 590px) {
+  #loadout img {
+    width: 25px;
+  }
+  #loadout {
+    gap: 3px;
+    left: 8px;
+    max-width: calc(100% - 210px);
   }
 }

@@ -13,12 +13,14 @@ export function recycleBag(s, i) {
   return refineLoot(s, x)
 }
 export function refineLoot(s, item) {
-  const count = (item.q + 1) * 2.65 ** (item.tier - 1)
-  const exp = Math.round(16 * count),
+  const count = (item.q + 1) * Math.pow(1.36, item.tier - 1)
+  const exp = Math.round(2.3 * count),
     stardust = Math.round(12 * count)
+  const forgeEssence = item.q + 1 + Math.floor(item.tier / 4)
+  s.forgeEssence += forgeEssence
   s.exp += exp
   s.stardust += stardust
-  return { exp, stardust }
+  return { exp, stardust, forgeEssence }
 }
 export function keep(s, item) {
   const { better, epic, special } = s.filters
@@ -28,13 +30,24 @@ export function keep(s, item) {
     (!special || item.affixes.crit || item.affixes.lifesteal)
   )
 }
-export function forge(s, n = 1) {
-  if (s.pending.length || s.crystals < n || (n !== 1 && n !== batchSize(s))) return
-  s.crystals -= n
+export function forge(s, n = 1, target = -1) {
+  if (
+    target !== -1 &&
+    (!Number.isInteger(target) ||
+      target < 0 ||
+      target >= 6 ||
+      n !== 1 ||
+      !s.targetedCrystals[target])
+  )
+    return
+  if (s.pending.length || (target === -1 && s.crystals < n) || (n !== 1 && n !== batchSize(s)))
+    return
+  if (target === -1) s.crystals -= n
+  else s.targetedCrystals[target]--
   bump(s, 'forge', n)
   let top = 0
   for (let i = 0; i < n; i++) {
-    const x = rollItem(s)
+    const x = rollItem(s, Math.random, target)
     if (!s.collection.includes(x.id)) s.collection.push(x.id)
     top = Math.max(top, x.q)
     if (n === 1 || keep(s, x)) s.pending.push(x)
@@ -65,11 +78,21 @@ export function upgradeForge(s) {
   s.forgeLv++
   return true
 }
-export function promote(s) {
+export function canPromote(s) {
   const t = tiers[s.tier]
-  if (!t || s.exp < t.exp) return false
+  return !!t && s.exp >= t.exp && s.tribulationCores >= t.cores
+}
+export function promote(s, duel = null) {
+  const t = tiers[s.tier]
+  if (!canPromote(s)) return false
+  if (
+    t.cores &&
+    !(duel?.duel && duel.s === s && duel.tier === s.tier && duel.state === 'over' && duel.won)
+  )
+    return false
+  s.tribulationCores -= t.cores
   s.exp -= t.exp
-  s.crystals += t.crystals
+  for (const [k, n] of Object.entries(t.gift)) s[k] += n
   s.tier++
   return true
 }
@@ -115,7 +138,7 @@ export function toggle(s, id) {
     if (!isPet && team.length === 1) return '至少保留一件护航神器'
     team.splice(team.indexOf(id), 1)
   } else if (team.length >= (isPet ? petSlots : weaponSlots)(s.tier)) {
-    return isPet ? '星灵槽已满，第 3、6 阶增开槽位' : '护航位已满，第 2、5 阶增开槽位'
+    return isPet ? '星灵槽已满，第 3、6 重增开槽位' : '护航位已满，第 2、5 重增开槽位'
   } else team.push(id)
   return ''
 }

@@ -1,3 +1,4 @@
+import { grades, rank } from './campaign.js'
 import { supplyNames } from './encounters.js'
 import { circle, hero, fit, sprite, glint, glow, label, deepSpace, TAU, mobArt } from './art.js'
 import { xpNeed, tiers } from './data/tiers.js'
@@ -158,7 +159,7 @@ function telegraph(c, m, t) {
 function drawEnemy(c, m, t, boss) {
   const size = m.r * (m.boss ? 3.35 : 2.85),
     rot = 0.08 * Math.sin(t * 6 + m.x)
-  const key = m.boss ? 'mob_boss' : m.kind === 'crystal' ? 'crystal' : mobArt[m.i]
+  const key = m.art || (m.boss ? 'mob_boss' : m.kind === 'crystal' ? 'crystal' : mobArt[m.i])
   if (m.kind === 'crystal') {
     if (boss && boss.shielded) {
       c.save()
@@ -172,8 +173,9 @@ function drawEnemy(c, m, t, boss) {
       glint(c, m.x + (boss.x - m.x) * f, m.y + (boss.y - m.y) * f, 8, '#b9ffde')
       c.restore()
     }
-    field(c, m.x, m.y, 33, t, '#45ffd3')
-    glow(c, m.x, m.y, 36, '#34ffa6')
+    field(c, m.x, m.y, 33, t, m.amplifier ? '#ffbf57' : '#45ffd3')
+    glow(c, m.x, m.y, 36, m.amplifier ? '#ffb344' : '#34ffa6')
+    if (m.amplifier) label(c, '增幅', m.x, m.y - 41, '#ffd573', 13)
   } else if (m.kind === 'gold' || m.kind === 'siege') {
     circle(c, m.x, m.y, m.r + 4, '#ffcf72', 1.4)
     if (m.kind === 'gold') {
@@ -182,7 +184,10 @@ function drawEnemy(c, m, t, boss) {
     }
   } else if (m.elite) glow(c, m.x, m.y, m.r * 2, '#ff6766')
   else if (m.i === 1 || m.boss) glow(c, m.x, m.y, m.r * 1.75, '#b488ffa1')
-  if (m.aim) field(c, m.aim.x, m.aim.y, 76, t * 3, '#ff264e')
+  if (m.aim) {
+    field(c, m.aim.x, m.aim.y, 76, t * 3, '#ff264e')
+    if (m.guardian) circle(c, m.aim.x, m.aim.y, Math.max(2, (74 * m.aim.left) / 0.9), '#ffb1a0', 2)
+  }
   sprite(c, m.kind === 'gold' ? 'gold' : key, m.x, m.y, size, rot)
   if (m.hit > 0) sprite(c, key + '_hit', m.x, m.y, size, rot, Math.min(0.91, m.hit * 10))
   if (m.stun > 0) glint(c, m.x, m.y - m.r, 8, '#ffe96b')
@@ -205,7 +210,7 @@ export function renderGame(canvas, g, joy) {
   const { c, w, h } = fit(canvas),
     t = g.elapsed
   if (!w || !h) return
-  const zoom = g.duel
+  const zoom = g.fixed
     ? Math.min(1.5, w / 404, h / 555)
     : Math.min(1.35, Math.max(0.47, Math.min(w / 380, h / 575)))
   g.w = w / zoom
@@ -213,9 +218,12 @@ export function renderGame(canvas, g, joy) {
   deepSpace(c, w, h, g, zoom)
   c.save()
   const shake = g.shake * 17
-  c.translate(w / 2 + Math.sin(180 * t) * shake, h * (g.duel ? 0.55 : 0.5) + Math.cos(204 * t) * shake)
+  c.translate(
+    w / 2 + Math.sin(180 * t) * shake,
+    h * (g.fixed ? 0.55 : 0.5) + Math.cos(204 * t) * shake,
+  )
   c.scale(zoom, zoom)
-  if (!g.duel) c.translate(-g.x, -g.y)
+  if (!g.fixed) c.translate(-g.x, -g.y)
   else {
     c.strokeStyle = '#ecc1ff48'
     c.lineWidth = 1.5
@@ -247,11 +255,16 @@ export function renderGame(canvas, g, joy) {
     if (z.kind === 'gravity') radiant(c, 'wp_orb', z.x, z.y, z.r * 1.45, t * 2, '#8919ef43', 0.64)
     c.restore()
   }
+  if (g.parry > 0) {
+    field(c, g.x, g.y, 63, t * 4, '#ffd152')
+    circle(c, g.x, g.y, 47, '#eac1ff', 3)
+    glow(c, g.x, g.y, 62, '#cb96ff77')
+  }
   if (g.ult > 0 || g.shield > 0 || g.rage > 0)
     field(c, g.x, g.y, g.ult > 0 ? 107 : 54, t * 1.6, g.rage > 0 ? '#ff714b' : '#ffd886')
   if (g.slow > 0 || g.petGlow > 0)
     field(c, g.x, g.y, g.petGlow > 0 ? 165 : 188, -t, g.petGlow > 0 ? '#57ffc1' : '#88dfff')
-  const boss = g.mobs.find((m) => m.boss)
+  const boss = g.mobs.find((m) => m.boss || m.guardian)
   if (boss) telegraph(c, boss, t)
   if (boss?.ritual)
     for (const point of boss.ritual.points) {
@@ -352,6 +365,10 @@ export function renderGame(canvas, g, joy) {
 }
 function battleStatus(g, boss) {
   const buffs = []
+  if (boss?.parryWeak > 0) buffs.push('易伤 +50%')
+  if (g.amplify > 0) buffs.push('增幅 +60% · ' + Math.ceil(g.amplify) + 's')
+  if (g.critTime > 0) buffs.push('必定暴击')
+  if (g.bloodTime > 0) buffs.push('嗜血加速')
   if (g.streak >= 5) buffs.push(g.streak + ' 连杀')
   if (g.comboBuff > 0) buffs.push('连杀增益 ' + Math.ceil(g.comboBuff) + 's')
   if (g.frenzy > 0) buffs.push('狂热 ' + Math.ceil(g.frenzy) + 's')
@@ -373,14 +390,24 @@ function battleStatus(g, boss) {
   )
 }
 export function hud(g) {
-  const boss = g.mobs.find((m) => m.boss)
+  const boss = g.mobs.find((m) => m.boss || m.guardian)
   return (
     '<div class="row"><b>' +
-    modes[g.mode] +
+    (modes[g.mode] + (g.round?.number ? ' ' + g.round.number : '')) +
     '</b><strong>' +
-    clock(g.duel ? Math.ceil(30 - g.elapsed) : g.elapsed) +
+    clock(
+      g.adventure
+        ? Math.max(0, Math.ceil(g.limit - g.elapsed))
+        : g.duel
+          ? Math.ceil(30 - g.elapsed)
+          : g.elapsed,
+    ) +
     '</strong><b>' +
-    (g.duel ? tiers[g.tier - 1].name : '击杀 ' + g.kills) +
+    (g.raid
+      ? '评级 ' + grades[rank(g.totalDamage)]
+      : g.duel
+        ? tiers[g.tier - 1].name
+        : '击杀 ' + g.kills + (g.speedFloor ? '/60' : '')) +
     '</b></div>' +
     '<div class="bar"><i style="width:' +
     (100 * g.hp) / g.p.hp +
@@ -390,7 +417,7 @@ export function hud(g) {
     g.p.hp +
     (g.shield > 0 ? '　护盾 ' + Math.ceil(g.shield) : '') +
     '</span></div>' +
-    (g.duel
+    (g.fixed
       ? ''
       : '<div class="bar xp"><i style="width:' +
         Math.min(100, (100 * g.xp) / xpNeed(g.lv)) +
@@ -401,13 +428,19 @@ export function hud(g) {
         '　' +
         g.scale.toFixed(2) +
         '×</span></div>') +
-    (boss
-      ? '<div class="bar boss"><i style="width:' +
-        (100 * boss.hp) / boss.max +
-        '%"></i><span>深渊星龙王 · ' +
-        Math.ceil(boss.hp) +
-        '</span></div>'
-      : '') +
+    (g.raid
+      ? '<div class="raid-score">总伤害　' +
+        Math.floor(g.totalDamage).toLocaleString('en-US') +
+        '</div>'
+      : boss
+        ? '<div class="bar boss"><i style="width:' +
+          (100 * boss.hp) / boss.max +
+          '%"></i><span>' +
+          (boss.art === 'mob_boss_void' ? '虚空吞星巨鲲' : boss.boss ? '深渊星龙王' : '守关精英') +
+          ' · ' +
+          Math.ceil(boss.hp) +
+          '</span></div>'
+        : '') +
     battleStatus(g, boss)
   )
 }

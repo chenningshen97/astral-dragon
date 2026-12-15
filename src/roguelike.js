@@ -1,3 +1,5 @@
+import { adventures, setup, waves, afterRoundStep, settleAdventure, pilot } from './campaign.js'
+import { sets } from './data/items.js'
 import { ParticlePool, Trail } from './particles.js'
 import {
   blessings,
@@ -17,7 +19,16 @@ import { pet } from './data/pets.js'
 import { dateKey, bump } from './save.js'
 import { TAU } from './art.js'
 import { play } from './audio.js'
-export const modes = { rush: '星渊速通', endless: '无尽星渊', daily: '每日词缀秘境', duel: '渡劫突破' }
+export const modes = {
+  rush: '星渊速通',
+  endless: '无尽星渊',
+  daily: '每日词缀秘境',
+  duel: '渡劫突破',
+  campaign: '星界主线',
+  tower: '无尽镇魔塔',
+  raid: '深渊讨伐',
+  ...Object.fromEntries(sets.map((set, i) => ['target' + i, set.name.slice(0, -1) + '星域'])),
+}
 export const modifiers = [
   '双倍魔物与星晶掉落',
   '暴击伤害 300%',
@@ -31,7 +42,10 @@ export function dailyMods(day = dateKey()) {
   seed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 0
   const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
   const list = modifiers.map((_, i) => i)
-  return [list.splice(Math.floor(next() * list.length), 1)[0], list[Math.floor(next() * list.length)]]
+  return [
+    list.splice(Math.floor(next() * list.length), 1)[0],
+    list[Math.floor(next() * list.length)],
+  ]
 }
 export function carry(s) {
   const p = stats(s)
@@ -50,13 +64,23 @@ export function rewards({ kills, elapsed, bossKills, lv }) {
   }
 }
 export function settle(s, g) {
-  if (g.settled || g.duel) return
+  if (g.s !== s || g.settled || g.duel || g.state !== 'over') return
   g.settled = true
+  if (g.adventure) return settleAdventure(s, g)
+  if (!g.won && g.elapsed < 10) {
+    bump(s, 'runs')
+    return {}
+  }
   const gain = rewards(g)
+  if (g.won || g.bossKills) gain.tribulationCores = 2 + g.bossKills
+  if (g.won && g.target >= 0) {
+    s.targetWins[g.target]++
+    s.targetedCrystals[g.target]++
+  }
   gain.crystals += g.gems
   gain.stardust += g.coins
   for (const [k, v] of Object.entries(gain)) s[k] += v
-  const best = s.rogueBest[g.mode]
+  const best = s.rogueBest[g.mode] || {}
   for (const k of ['lv', 'kills', 'scale', 'elapsed'])
     best[k] = Math.max(
       best[k],
@@ -85,10 +109,26 @@ export class Game {
   constructor(s, mode, w = 420, h = 720) {
     this.mode = mode
     this.duel = mode === 'duel'
+    this.adventure = adventures.includes(mode)
+    this.fixed = this.duel || this.adventure
+    this.target = /^target[0-5]$/.test(mode) ? Number(mode.slice(-1)) : -1
+    if (this.target >= 0)
+      this.tint = ['#1f79da', '#7822d0', '#dc502b', '#ba234d', '#287881', '#d08b42'][this.target]
+    this.raidDay = dateKey()
+    this.dashCD =
+      this.parry =
+      this.critTime =
+      this.bloodTime =
+      this.aegisCD =
+      this.casts =
+      this.down =
+        0
+    this.amplify = 0
+    this.nextMeteor = 5
     this.w = w
     this.h = h
     this.s = s
-    this.p = this.duel ? stats(s) : carry(s)
+    this.p = this.fixed ? stats(s) : carry(s)
     this.mods = mode === 'daily' ? dailyMods() : []
     if (this.mods.includes(1)) this.p.critDmg = 3
     if (this.mods.includes(2)) this.p.speed *= 1.4
@@ -104,8 +144,8 @@ export class Game {
     this.bossKills = 0
     this.coins = 0
     this.gems = 0
-    this.tier = this.duel ? s.tier : 1
-    this.scale = this.duel ? tiers[s.tier - 1].scale : this.p.scale
+    this.tier = this.fixed ? s.tier : 1
+    this.scale = this.fixed ? tiers[s.tier - 1].scale * this.p.scale : this.p.scale
     this.mobs = []
     this.shots = []
     this.drops = []
@@ -127,7 +167,7 @@ export class Game {
     this.raged = false
     this.emission = 0
     this.zones = []
-    this.levels = Object.fromEntries(s.escort.map((id) => [id, this.duel ? s.weapons[id] : 1]))
+    this.levels = Object.fromEntries(s.escort.map((id) => [id, this.fixed ? s.weapons[id] : 1]))
     this.cd = {}
     this.ult = 0
     this.charge = 0
@@ -146,6 +186,7 @@ export class Game {
     this.hurt = 0
     this.flash = 0
     this.cast = 0
+    if (this.adventure) setup(this)
     if (this.duel) this.spawn('boss')
   }
   spawn(kind = 'normal') {
@@ -166,7 +207,7 @@ export class Game {
             0.5 +
             r,
         )
-    const t = tiers[this.s.tier],
+    const t = tiers[this.s.tier] || tiers[tiers.length - 1],
       k = hpScale(this.elapsed, this.bossKills)
     const hp = this.duel
       ? t.hp
@@ -192,6 +233,11 @@ export class Game {
         (this.mods.includes(5) ? 1.25 : 1) *
         (1 + Math.min(1.8, this.elapsed / 340)),
     }
+    // Targeted domains keep the rush timeline while featuring their own enemies.
+    if (this.target >= 0 && !boss && kind !== 'crystal' && kind !== 'gold') {
+      const picks = ['mob_eye', 'mob_phantom', 'mob_bat', 'mob_phantom', 'mob_golem', 'mob_slime']
+      if (elite || i === 0) m.art = picks[this.target]
+    }
     if (this.mobs.length >= mobLimit(this.elapsed)) {
       if (kind === 'normal') return
       let slot = this.mobs.findIndex((e) => e.kind === 'normal')
@@ -207,7 +253,7 @@ export class Game {
       best = Infinity
     for (const m of this.mobs) {
       if (m.hp <= 0 || exclude?.has(m)) continue
-      const d = (p.x - m.x) ** 2 + (p.y - m.y) ** 2 - (this.duel && m.kind === 'crystal' ? 1e7 : 0)
+      const d = (p.x - m.x) ** 2 + (p.y - m.y) ** 2 - (this.fixed && m.kind === 'crystal' ? 1e7 : 0)
       if (d < best) {
         found = m
         best = d
@@ -232,23 +278,83 @@ export class Game {
       this.shield = Math.min(this.p.hp * 0.6, this.shield + Math.max(0, this.hp + n - this.p.hp))
     this.hp = Math.min(this.p.hp, this.hp + n)
   }
-  damage(m, amount, proc = true, execute = false) {
+  has(id) {
+    return this.p.effects.has(id)
+  }
+  dash() {
+    if (this.state !== 'playing' || this.dashCD > 0 || this.down > 0) return false
+    this.dashCD = 4.5
+    this.parry = 0.45
+    this.parried = false
+    const target = this.nearest()
+    const a =
+      this.move.x || this.move.y
+        ? Math.atan2(this.move.y, this.move.x)
+        : target
+          ? angle(target, this)
+          : this.direction
+    for (let i = 0; i < 7; i++) {
+      this.particles.spray(this.x, this.y, 3, '#dfbcff', 90, 'star')
+      this.x += Math.cos(a) * 10
+      this.y += Math.sin(a) * 10
+    }
+    this.bound()
+    this.particles.ring(this.x, this.y, 54, '#ffe69a', 0.45)
+    play('skill')
+    return true
+  }
+  bound() {
+    if (!this.fixed) return
+    this.x = Math.max(-155, Math.min(155, this.x))
+    this.y = Math.max(-185, Math.min(185, this.y))
+  }
+  battleMultiplier(m) {
+    const size = this.has('giant_might') ? 1 + 0.08 * Math.floor((this.scale - 1 + 1e-6) / 0.2) : 1
+    return size * (this.amplify > 0 ? 1.6 : 1) * (m.parryWeak > 0 ? 1.5 : 1)
+  }
+  damage(m, amount, proc = true, execute = false, area = false) {
     if (m.hp <= 0 || m.ritual) return
     const p = this.p,
-      crit = execute || Math.random() < p.crit + (this.comboBuff > 0 ? this.comboPower : 0)
+      crit =
+        this.critTime > 0 ||
+        execute ||
+        Math.random() < p.crit + (this.comboBuff > 0 ? this.comboPower : 0)
     let amountDone = amount * p.dmg * (crit ? p.critDmg : 1) * (m.weak > 0 ? 1.35 : 1)
+    if (this.affix === 0 && !area && proc && Math.random() < 0.38 * (1 - Math.min(1, p.combo))) {
+      this.text('幽影闪避', m)
+      return
+    }
+    if (this.affix === 3) {
+      amountDone *= 0.65
+    }
+    amountDone *= this.battleMultiplier(m)
     if (this.rage > 0 || m.exposed > 0) amountDone *= 2
     if (m.shielded) amountDone *= 0.12
     if (proc && Math.random() < p.combo) amountDone *= 2
+    if (this.has('execute_edge') && !m.boss && m.kind !== 'crystal' && m.hp < m.max * 0.25) {
+      amountDone = Math.max(m.hp, amountDone)
+      m.executed = true
+    }
     if (crit && p.sets[2] >= 4 && proc) m.burn = 2
     if (proc && Math.random() < p.stun) m.stun = 0.8
-    if (proc && p.lifesteal) this.heal(Math.min(m.hp, amountDone) * p.lifesteal)
+    if (proc && p.lifesteal) this.heal(Math.max(0, Math.min(m.hp, amountDone)) * p.lifesteal)
     if ((crit || m.hit <= 0) && this.fx.length < 85)
       this.effect('number', m, 0, crit ? '#ffdb68' : '#fff', 0.45, {
         crit,
         str: (crit ? '✦' : '') + Math.round(amountDone),
       })
-    m.hp -= amountDone
+    if (this.raid && m.boss) this.totalDamage += amountDone
+    else m.hp -= amountDone
+    if (
+      this.has('execute_edge') &&
+      !m.boss &&
+      m.kind !== 'crystal' &&
+      m.hp > 0 &&
+      m.hp < m.max * 0.25
+    ) {
+      m.hp = 0
+      m.executed = true
+    }
     if (this.duel && m.boss && !m.summoned && m.hp <= m.max * 0.5) m.hp = m.max * 0.5
     const dir = angle(this, m)
     if (!m.boss && m.kind !== 'crystal') {
@@ -257,9 +363,16 @@ export class Game {
     }
     this.particles.spray(m.x, m.y, 4, crit ? '#ffcb63' : '#ebcaff', 115)
     if (crit) {
+      if (this.has('blood_frenzy')) {
+        this.heal(p.hp * 0.03)
+        this.bloodTime = 2
+      }
       this.shake = Math.max(this.shake, 0.075)
       if (proc && this.levels.nova) this.aoe(m, 90, p.atk * 1.25, '#ffbd76', 0, false)
     }
+    // Reflect only after applying damage: a counter can kill this same enemy.
+    if (this.affix === 3 && !area && proc && this.inv <= 0 && this.parry <= 0)
+      this.hurtBy({ atk: Math.min(p.hp * 0.035, amountDone * 0.08) })
     m.hit = 0.09
     if (proc && p.sets[1] >= 4 && Math.random() < 0.25) this.chain(m, 3, p.atk * 0.8, false)
   }
@@ -267,7 +380,7 @@ export class Game {
     this.effect('ring', p, r, col)
     for (const m of this.mobs)
       if (dist(p, m) < r + m.r) {
-        this.damage(m, dmg, proc)
+        this.damage(m, dmg, proc, false, true)
         if (stun) m.stun = stun
       }
   }
@@ -287,12 +400,40 @@ export class Game {
     }
   }
   hurtBy(m) {
-    if (!m || this.inv > 0 || this.ult > 0) return
+    if (!m) return
+    if (this.parry > 0) {
+      if (!this.parried) {
+        this.parried = true
+        this.inv = Math.max(this.inv, 0.64)
+        if (this.has('dodge_crit')) this.critTime = 3
+        const boss = this.mobs.find((x) => x.boss || x.guardian)
+        if (boss) boss.parryWeak = 2.5
+        this.shake = 0.26
+        this.flash = 0.55
+        this.particles.flare(this.x, this.y, 132, '#ffce57')
+        this.particles.ring(this.x, this.y, 178, '#b074ff', 0.5)
+        banner(this, '完美弹反', boss ? '守关者易伤 +50% · 2.5 秒' : '星盾抵消伤害', 1.1)
+        play('star')
+      }
+      return
+    }
+    if (this.inv > 0 || this.ult > 0) return
     const p = this.p,
       dodge = Math.random() < p.dodge
     this.inv = 0.64
     if (!dodge) {
       let n = Math.max(m.atk * 0.16, m.atk - p.def * 0.57)
+      const trigger =
+        this.has('dragon_aegis') &&
+        this.aegisCD <= 0 &&
+        this.hp - Math.max(0, n - this.shield) < p.hp * 0.35
+      if (trigger) {
+        this.aegisCD = 18
+        this.shield += p.hp * 0.25
+        this.text('不屈龙盾')
+      }
+      if (this.has('dragon_aegis') && this.shield > 0 && this.aegisCD > 0 && m.hp > 0)
+        this.damage(m, n * 1.2, false)
       const absorb = Math.min(n, this.shield)
       this.shield -= absorb
       n -= absorb
@@ -307,11 +448,14 @@ export class Game {
         banner(this, '逆鳞之怒', '无敌 · 双倍伤害', 2)
       }
       play('hurt')
-    } else this.text('闪避', this, '#78ffc8')
+    } else {
+      this.text('闪避', this, '#78ffc8')
+      if (this.has('dodge_crit')) this.critTime = 3
+    }
     if (p.sets[4] >= 4 || Math.random() < p.counter) this.aoe(this, 165, 1.8 * p.atk, '#ffcb6c')
   }
   awaken() {
-    if (this.charge > 0 || this.state !== 'playing') return
+    if (this.down > 0 || this.charge > 0 || this.state !== 'playing') return
     this.ult = 6.5
     this.charge = 28
     this.flash = 0.45
@@ -374,12 +518,25 @@ export class Game {
     this.zones.push({ kind, x: at.x, y: at.y, r, dmg, left: duration, tick: 0, echo })
   }
   castWeapon(id, n) {
+    if (!this.nearest()) return
+    this.volley(id, n, 1)
+    if (this.has('double_cast') && ++this.casts % 4 === 0) {
+      this.volley(id, n, 2)
+      this.particles.ring(this.x, this.y, 88, '#ffea88')
+    }
+  }
+  volley(id, n, strength) {
     const target = this.nearest()
     if (!target) return
     const p = this.p,
       ref = this.s.refines[id],
       buff = (k) => (ref?.type === k ? ref.value / 100 : 0)
-    const d = p.atk * (1 + (n - 1) * 0.33) * (1 + buff(0)) * (1 + 0.09 * (this.s.weapons[id] || 0))
+    const d =
+      p.atk *
+      strength *
+      (1 + (n - 1) * 0.33) *
+      (1 + buff(0)) *
+      (1 + 0.09 * (this.s.weapons[id] || 0))
     const range = p.range * (1 + buff(2)),
       a = angle(this, target),
       max = n === 5,
@@ -445,7 +602,8 @@ export class Game {
             const fin = m.hp / m.max < 0.28
             this.damage(m, fin && !m.boss ? Math.max(d * 2, m.hp) : d * (max ? 3 : 1.8), true, fin)
           }
-        if (pair) for (let i = 0; i < 6; i++) this.shot('arrow', a + (i * TAU) / 6, d, { homing: true })
+        if (pair)
+          for (let i = 0; i < 6; i++) this.shot('arrow', a + (i * TAU) / 6, d, { homing: true })
         break
       case 'wp_book':
         for (let i = 0; i < (max ? 10 : n + 1); i++) {
@@ -494,7 +652,7 @@ export class Game {
       this.petGlow = 0.9
       this.aoe(this, 165, d, '#76ffdc')
       for (const e of this.mobs)
-        if (dist(this, e) < 165 && !(this.duel && (e.boss || e.kind === 'crystal')))
+        if (dist(this, e) < 165 && !(this.fixed && (e.boss || e.kind === 'crystal')))
           Object.assign(e, origin(e, angle(this, e), 65))
       this.text('生命 +8%', this, '#74ffc0')
     }
@@ -576,9 +734,9 @@ export class Game {
       for (const m of this.mobs) {
         const d = dist(z, m)
         if (d > z.r + m.r) continue
-        if (z.kind === 'gravity' && m.kind !== 'crystal' && !(this.duel && m.boss))
+        if (z.kind === 'gravity' && m.kind !== 'crystal' && !(this.fixed && m.boss))
           Object.assign(m, origin(m, angle(m, z), Math.min(d, dt * (m.boss ? 40 : 170))))
-        if (z.tick <= 0) this.damage(m, z.dmg)
+        if (z.tick <= 0) this.damage(m, z.dmg, true, false, true)
       }
       if (z.tick <= 0) z.tick = 0.28
       if (z.left <= 0 && z.echo) this.aoe(z, z.r * 1.25, z.dmg * 10, '#ff8838')
@@ -586,6 +744,7 @@ export class Game {
     this.zones = this.zones.filter((z) => z.left > 0)
   }
   waveStep(dt) {
+    if (this.adventure) return waves(this)
     if (this.duel) return
     this.spawnIn -= dt
     if (this.spawnIn <= 0) {
@@ -614,8 +773,12 @@ export class Game {
       m.hit -= dt
       m.slow -= dt
       m.weak -= dt
-      if (m.burn > 0 && !m.ritual) {
-        m.hp -= this.p.atk * 0.7 * dt
+      if (m.parryWeak > 0) m.parryWeak -= dt
+      if (m.burn > 0 && !m.ritual && m.hp > 0) {
+        const burn = this.p.atk * 0.7 * dt * this.battleMultiplier(m)
+        if (this.raid && m.boss) this.totalDamage += burn
+        else m.hp -= burn
+        if (this.duel && m.boss && !m.summoned) m.hp = Math.max(m.max * 0.5, m.hp)
         m.burn -= dt
       }
       if (m.hp <= 0) {
@@ -630,6 +793,18 @@ export class Game {
         )
         this.particles.ring(m.x, m.y, m.r * 1.9, '#f4beff', 0.3)
         if (m.boss) this.bossKills++
+        if (this.has('chain_nova') && Math.random() < 0.25) {
+          this.effect('bolt', m, 118, '#c69bff')
+          this.aoe(m, 118, this.p.atk * 1.6, '#c69bff', 0.3, false)
+        }
+        if (this.adventure) {
+          if (m.amplifier) {
+            this.amplify = 8
+            this.particles.flare(m.x, m.y, 122, '#ffc961')
+            banner(this, '星界增幅', '全伤 +60% · 8 秒')
+          }
+          return false
+        }
         if (this.duel) {
           if (m.boss) this.finish(true)
           return false
@@ -639,7 +814,7 @@ export class Game {
         const drop = {
           x: m.x,
           y: m.y,
-          xp: Math.round((12 + this.elapsed * 0.028) * (m.elite ? 4 : 1)),
+          xp: (m.executed ? 2 : 1) * Math.round((12 + this.elapsed * 0.028) * (m.elite ? 4 : 1)),
           coin: Math.random() < 0.23 ? 4 : 0,
           gem: gem ? (this.mods.includes(0) ? 2 : 1) : 0,
           pull: this.kills <= 5 || m.elite,
@@ -650,7 +825,19 @@ export class Game {
         return false
       }
       if (m.kind === 'crystal') return true
-      if (this.duel && m.boss) {
+      if (m.guardian) {
+        if (m.aim) {
+          if ((m.aim.left -= dt) <= 0) {
+            if (dist(this, m.aim) < 74) this.hurtBy(m)
+            this.effect('ring', m.aim, 74, '#ff536e')
+            m.aim = null
+          }
+        } else if ((m.nextRing -= dt) <= 0 && !m.telegraph && !m.dash) {
+          m.aim = { x: this.x, y: this.y, left: 0.9 }
+          m.nextRing = 5
+        }
+      }
+      if ((this.duel && m.boss) || m.guardian) {
         duelBoss(this, m, dt)
         return true
       }
@@ -705,7 +892,10 @@ export class Game {
       if (this.levels.thorn && m)
         this.shot('spike', angle(this, m), this.p.atk * 0.7, { homing: true, speed: 470, r: 6 })
       if (this.levels.ward && this.absorbed % 10 === 0)
-        this.shield = Math.max(this.shield, Math.min(this.p.hp * 0.3, this.shield + this.p.hp * 0.06))
+        this.shield = Math.max(
+          this.shield,
+          Math.min(this.p.hp * 0.3, this.shield + this.p.hp * 0.06),
+        )
     }
     this.particles.spray(this.x, this.y, 2, '#59feca', 79, 'orb')
     this.gems += b.gem
@@ -721,7 +911,8 @@ export class Game {
         return false
       }
       if (this.ult > 0 || d < (b.supply ? 54 : this.magnet) || b.pull) {
-        if (this.emitNow) this.particles.emit(b.x, b.y, 0, 0, 'orb', 3, 0, '#a2ffe9', '#53ced1', 0.16)
+        if (this.emitNow)
+          this.particles.emit(b.x, b.y, 0, 0, 'orb', 3, 0, '#a2ffe9', '#53ced1', 0.16)
         b.pull = true
         Object.assign(b, origin(b, angle(b, this), Math.min(d, dt * (this.ult > 0 ? 910 : 480))))
       }
@@ -818,6 +1009,13 @@ export class Game {
     }
     for (const key of [
       'inv',
+      'dashCD',
+      'parry',
+      'critTime',
+      'aegisCD',
+      'bloodTime',
+      'amplify',
+      'down',
       'ult',
       'charge',
       'slow',
@@ -836,29 +1034,41 @@ export class Game {
     let alive = 0
     for (const fx of this.fx) if ((fx.left -= dt) > 0) this.fx[alive++] = fx
     this.fx.length = alive
-    const speed = 166 * this.p.speed * dt * (1 + (this.comboBuff > 0 ? this.comboPower : 0))
+    const speed =
+      166 *
+      this.p.speed *
+      (this.bloodTime > 0 ? 1.25 : 1) *
+      dt *
+      (1 + (this.comboBuff > 0 ? this.comboPower : 0))
     if (this.levels.wp_sword) {
       const positions = this.blades()
-      for (let i = 0; i < positions.length; i++) this.swordTrails[i].push(positions[i].x, positions[i].y)
+      for (let i = 0; i < positions.length; i++)
+        this.swordTrails[i].push(positions[i].x, positions[i].y)
     }
-    this.x += this.move.x * speed
-    this.y += this.move.y * speed
-    if (this.duel) {
-      this.x = Math.max(-155, Math.min(155, this.x))
-      this.y = Math.max(-185, Math.min(185, this.y))
-    }
+    const movement = pilot(this)
+    this.x += movement.x * speed
+    this.y += movement.y * speed
+    this.bound()
     this.orbit += dt * (resonance(this.levels, 'wp_sword') ? 6 : 3.2)
     tickEvents(this, dt, Math.hypot(this.move.x, this.move.y) * speed)
     this.waveStep(dt)
-    const haste =
-      (this.ult > 0 ? 1.6 : 1) *
-      (this.frenzy > 0 ? 1.4 : 1) *
-      (this.levels.turret && this.still >= 1 ? 2 : 1)
-    for (const id in this.cd) this.cd[id] -= dt * (id.startsWith('wp_') ? haste : 1)
-    for (const id of Object.keys(this.levels))
-      if (id.startsWith('wp_') && !(this.cd[id] > 0)) this.castWeapon(id, this.levels[id])
-    for (const id of this.s.petTeam) if (id !== 'pet_dragonlet' && !(this.cd[id] > 0)) this.petAction(id)
+    if (this.down <= 0) {
+      if (this.has('meteor_call') && this.elapsed >= this.nextMeteor && this.mobs.length) {
+        this.meteor(pick(this.mobs), 109, this.p.atk * 2.2)
+        this.nextMeteor = this.elapsed + 5
+      }
+      const haste =
+        (this.ult > 0 ? 1.6 : 1) *
+        (this.frenzy > 0 ? 1.4 : 1) *
+        (this.levels.turret && this.still >= 1 ? 2 : 1)
+      for (const id in this.cd) this.cd[id] -= dt * (id.startsWith('wp_') ? haste : 1)
+      for (const id of Object.keys(this.levels))
+        if (id.startsWith('wp_') && !(this.cd[id] > 0)) this.castWeapon(id, this.levels[id])
+      for (const id of this.s.petTeam)
+        if (id !== 'pet_dragonlet' && !(this.cd[id] > 0)) this.petAction(id)
+    }
     this.moveShots(dt)
+    if (this.adventure) enemyShots(this, dt)
     if (this.duel) {
       const boss = this.mobs.find((m) => m.boss)
       if (boss && boss.hp > 0 && !boss.summoned && boss.hp <= boss.max * 0.5) {
@@ -873,6 +1083,7 @@ export class Game {
       enemyShots(this, dt)
     }
     this.enemies(dt)
+    if (this.adventure) return afterRoundStep(this)
     if (this.state === 'over') return
     if (this.hp <= 0 || (this.duel && this.elapsed >= 30)) {
       this.finish()

@@ -1,3 +1,4 @@
+import { baseScale } from './tiers.js'
 import { addAuras } from './pets.js'
 export const slots = [
   '龙角饰',
@@ -58,7 +59,9 @@ export const sets = [
     '鸿蒙玉角 创世之翼 万象星袍 无垠之戒 混沌灵符 时空旅靴 轮回金环 命运星链 起源帝冕 太初神印',
   ],
 ].map(([name, two, four, names]) => ({ name: name + '套', two, four, names: names.split(' ') }))
-export const items = sets.flatMap((set, i) => set.names.map((name, slot) => ({ name, slot, set: i })))
+export const items = sets.flatMap((set, i) =>
+  set.names.map((name, slot) => ({ name, slot, set: i })),
+)
 export const rarities = [
   ['凡品', '#b8b5c8', 1, 0, 0],
   ['灵品', '#5ce6a0', 1.35, 1, 1],
@@ -82,16 +85,32 @@ export function forgeOdds(lv) {
   return odds[a].map((x, i) => x + ((odds[b][i] - x) * (lv - a)) / (b - a))
 }
 export const forgeCost = (lv) => Math.round(120 * Math.pow(1.58, lv - 1))
-export function rollItem(s, rng = Math.random) {
+export const uniqueEffects = {
+  meteor_call: ['星陨天降', '每 5 秒向随机敌人降下星陨，造成 220% 范围伤害'],
+  dodge_crit: ['影舞反噬', '闪避或完美弹反后，3 秒内必定暴击'],
+  dragon_aegis: ['不屈龙盾', '生命低于 35% 时获得 25% 最大生命护盾，反弹 120% 伤害，冷却 18 秒'],
+  blood_frenzy: ['嗜血狂潮', '暴击回复 3% 生命，2 秒内移速 +25%'],
+  chain_nova: ['紫霄余震', '击杀有 25% 概率引发紫雷波'],
+  giant_might: ['巨龙威压', '体型每增长 0.2×，全伤害 +8%'],
+  double_cast: ['双星共鸣', '每攻击 4 次追加一次双倍威力齐射'],
+  execute_edge: ['斩星锋刃', '斩杀生命低于 25% 的普通或精英怪，获得双倍经验'],
+}
+export const fxIds = Object.keys(uniqueEffects)
+export const targetNames = ['魔导', '雷鸣', '龙炎', '嗜血', '龙鳞', '创世'].map((n) => n + '星晶')
+export function rerollBase(tier, q, rng = Math.random) {
+  const base = 18 * baseScale(tier) * rarities[q].mul
+  const val = (k) => Math.round(base * k * (0.9 + rng() * 0.2))
+  return { tier, atk: val(1), hp: val(4), def: val(0.62) }
+}
+export function rollItem(s, rng = Math.random, target = -1) {
   let r = rng() * 100
   let q = forgeOdds(s.forgeLv).findIndex((p) => (r -= p) < 0)
   if (q < 0) q = 6
   const spec = rarities[q],
     n = spec.min + Math.floor(rng() * (1 + spec.max - spec.min))
-  const id = Math.floor(rng() * items.length)
-  const base = 18 * Math.pow(2.15, s.tier - 1) * spec.mul
-  const val = (k) => Math.round(base * k * (0.9 + rng() * 0.2))
-  const item = { id, q, tier: s.tier, atk: val(1), hp: val(4), def: val(0.62), affixes: {} }
+  const id = target < 0 ? Math.floor(rng() * items.length) : 10 * target + Math.floor(rng() * 10)
+  const item = { id, q, ...rerollBase(s.tier, q, rng), affixes: {} }
+  if (q >= 5) item.uniqueFx = fxIds[Math.floor(rng() * fxIds.length)]
   const pool = keys.slice()
   for (let i = 0; i < n; i++) {
     const key = pool.splice(Math.floor(rng() * pool.length), 1)[0]
@@ -102,7 +121,7 @@ export function rollItem(s, rng = Math.random) {
 export const power = (p) =>
   Math.round(p.atk * 4.5 + p.hp * 0.9 + p.def * 3 + keys.reduce((sum, k) => sum + p[k], 0) * 280)
 export function stats(s, replace = null) {
-  const k = 2.15 ** (s.tier - 1),
+  const k = baseScale(s.tier),
     p = {
       atk: 22 * k,
       hp: 240 * k,
@@ -116,10 +135,11 @@ export function stats(s, replace = null) {
       cd: 1,
       range: 1,
       critDmg: 2,
-      dmg: s.tier >= 7 ? 1.2 : 1,
+      dmg: s.tier >= 19 ? 1.2 : 1,
       drop: 1,
       speed: 1,
       scale: 1,
+      effects: new Set(),
       sets: sets.map(() => 0),
     }
   const gear = { ...s.equipped }
@@ -127,7 +147,9 @@ export function stats(s, replace = null) {
   for (const x of Object.values(gear)) {
     if (!x) continue
     p.sets[items[x.id].set]++
-    for (const a of ['atk', 'hp', 'def']) p[a] += x[a]
+    if (x.q >= 5 && x.uniqueFx) p.effects.add(x.uniqueFx)
+    const resonance = 1 + 0.04 * s.slotEnhances[items[x.id].slot]
+    for (const a of ['atk', 'hp', 'def']) p[a] += x[a] * resonance
     for (const [a, v] of Object.entries(x.affixes)) p[a] += v
   }
   const [a, b, c, d, e, f] = p.sets

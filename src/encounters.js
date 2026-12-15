@@ -18,7 +18,7 @@ export function banner(g, name, tip = '', time = 2.5) {
   g.notice = { name, tip, left: time }
 }
 export function triggerEvent(g, n) {
-  if (g.duel) return
+  if (g.fixed) return
   if (n === 0) {
     const m = g.spawn('gold')
     if (!m) return
@@ -112,7 +112,7 @@ export function onKill(g, m) {
 }
 export function tickEvents(g, dt, travel) {
   if (g.notice) g.notice.left -= dt
-  if (g.duel) return
+  if (g.fixed) return
   if (g.elapsed >= g.nextEvent) {
     triggerEvent(g, Math.floor(g.nextEvent / 40 - 1) % 4)
     g.nextEvent += 40
@@ -129,7 +129,8 @@ export function tickEvents(g, dt, travel) {
   if (g.levels.pulse && (g.pulseTimer -= dt) <= 0) {
     g.pulseTimer = 12
     for (const b of g.drops) if (!b.supply) b.pull = true
-    for (let i = 0; i < 8; i++) g.shot('arrow', (i * TAU) / 8, g.p.atk * 1.8, { pierce: 6, speed: 530 })
+    for (let i = 0; i < 8; i++)
+      g.shot('arrow', (i * TAU) / 8, g.p.atk * 1.8, { pierce: 6, speed: 530 })
     g.particles.ring(g.x, g.y, 230, '#79dfff')
   }
 }
@@ -238,7 +239,7 @@ export function enemyShots(g, dt) {
     b.x += b.vx * dt
     b.y += b.vy * dt
     if (Math.hypot(b.x - g.x, b.y - g.y) < 19) {
-      g.hurtBy(g.mobs.find((m) => m.boss))
+      g.hurtBy(g.mobs.find((m) => m.boss || m.guardian))
       b.life = 0
     }
     if ((b.life -= dt) <= 0) g.hostile.splice(i, 1)

@@ -1,3 +1,4 @@
+import { reserveRaid } from './campaign.js'
 import { currentGoal, claimGoal } from './data/story.js'
 import * as inv from './inventory.js'
 import {
@@ -15,14 +16,24 @@ import { initGate, showGate, phoneHelp } from './entry.js'
 import { tiers } from './data/tiers.js'
 import { slots, stats, rarities } from './data/items.js'
 import { weapons, resonance } from './data/weapons.js'
-import { fresh, accrue, persist, encode, decode, claim, dateKey, checkDay, SAVE_KEY } from './save.js'
+import {
+  fresh,
+  accrue,
+  persist,
+  encode,
+  decode,
+  claim,
+  dateKey,
+  checkDay,
+  SAVE_KEY,
+} from './save.js'
 import { APP_VERSION } from './version.js'
 import { play, mute, unlock } from './audio.js'
 import { Game, settle, modes } from './roguelike.js'
 import * as cult from './cultivation.js'
 import * as ui from './panels.js'
 import { renderGame, hud } from './battleView.js'
-import { patrol, loadImages } from './art.js'
+import { patrol, loadImages, artKey } from './art.js'
 const $ = (id) => document.getElementById(id)
 const action = (name) => document.querySelector('[data-do="' + name + '"]')
 const { btn, img, group, fmt } = ui
@@ -103,7 +114,8 @@ function save() {
       if (ok) guestBase = localStorage.getItem(SAVE_KEY)
     }
   } catch (e) {
-    if (session && e.name === 'Error' && e.message.startsWith('此账号')) queueMicrotask(stopStalePage)
+    if (session && e.name === 'Error' && e.message.startsWith('此账号'))
+      queueMicrotask(stopStalePage)
     if ($('lamp').dataset.failed !== 'yes')
       notify(e.name === 'Error' ? e.message : '未能写入存档，请导出存档码。')
   }
@@ -127,15 +139,18 @@ function update() {
     : '✦'
   $('story').disabled = !goal
   $('realm').textContent = tiers[s.tier - 1].name
+  $('realm').title = '第 ' + s.tier + ' 重 · ' + (tiers[s.tier - 1].alias || tiers[s.tier - 1].name)
   $('power').textContent = fmt(p.power)
   for (const id of ['crystals', 'stardust', 'petTickets']) {
     $(id).textContent = s[id] >= 100000 ? (s[id] / 10000).toFixed(1) + '万' : fmt(s[id])
     $(id).parentNode.title = ui.currencies[id] + ' ' + fmt(s[id])
   }
-  $('exp').textContent = next ? fmt(s.exp) + ' / ' + fmt(next.exp) : '已圆满'
+  const amount = (n) => (n >= 1e5 && innerWidth < 430 ? +(n / 10000).toFixed(1) + '万' : fmt(n))
+  $('exp').textContent = next ? amount(s.exp) + ' / ' + amount(next.exp) : '已圆满'
+  $('exp').title = next ? fmt(s.exp) + ' / ' + fmt(next.exp) : '已圆满'
   $('fill').style.width = (next ? Math.min(100, (100 * s.exp) / next.exp) : 100) + '%'
-  $('promote').classList.toggle('ready', !!next && s.exp >= next.exp)
-  $('promote').textContent = next ? '渡劫突破' : '太初之境'
+  $('promote').classList.toggle('ready', cult.canPromote(s))
+  $('promote').textContent = next ? (next.cores ? '渡劫突破' : '境界突破') : '太初之境'
   $('forgeLv').textContent = 'Lv.' + s.forgeLv
   $('tenCount').textContent = '×' + cult.batchSize(s)
   $('batchLabel').textContent = s.tier < 4 ? '五连快速' : '十连极速'
@@ -145,7 +160,7 @@ function update() {
   mute(s.muted)
   for (const [key, val] of Object.entries({
     sign: s.daily.sign !== dateKey(),
-    offline: s.offline.exp,
+    offline: s.offline.exp || s.offline.crystals || s.offline.stardust,
     bounty: ui.tasks(s, true).some((x) => x.can),
     achievements: ui.tasks(s, false).some((x) => x.can),
   }))
@@ -226,10 +241,14 @@ function settings() {
 }
 function panel(id, arg) {
   const views = {
+    campaign: ['星界主线', ui.campaign],
+    tower: ['无尽镇魔塔', ui.tower],
+    raid: ['每日深渊讨伐', ui.raid],
+    domains: ['定向套装星域', ui.domainPanel],
     wallet: ['资源详情', ui.wallet],
     offline: ['巡游收益', ui.offline],
     tiers: ['境界之路', ui.realms],
-    break: ['渡劫突破', ui.duelPanel],
+    break: [tiers[s.tier]?.cores ? '渡劫突破' : '境界突破', ui.duelPanel],
     gear: ['我的装备', ui.gear],
     bag: ['暂存背包 · ' + s.bag.length + '/12', ui.bag],
     piece: ['背包装备', (x) => ui.piece(x, arg)],
@@ -258,6 +277,7 @@ function panel(id, arg) {
     compare: ['装备对比 · ' + s.pending.length + ' 件待处理', ui.comparison],
   }
   if (!views[id]) return false
+  if (!game && !dialog) $('toast').classList.remove('show')
   const [name, render] = views[id]
   open(id, name, render(s))
   if (id === 'settings') {
@@ -290,6 +310,7 @@ function switchView(id) {
   $('abyss').hidden = id !== 'abyss'
   for (const key of ['home', 'abyss']) action(key).classList.toggle('active', key === id)
   if (id === 'abyss') {
+    checkDay(s)
     $('abyss').innerHTML = ui.lobby(s)
     s.auto = false
     commit()
@@ -347,24 +368,33 @@ function resetInput() {
   if (game) game.move = { x: 0, y: 0 }
 }
 function begin(mode) {
-  if (!modes[mode] || (mode === 'duel' && (!tiers[s.tier] || s.exp < tiers[s.tier].exp))) return
+  if (!Object.prototype.hasOwnProperty.call(modes, mode) || (game && game.state !== 'over')) return
+  if (mode === 'duel' && (!tiers[s.tier]?.cores || !cult.canPromote(s))) return
+  if (mode === 'campaign' && s.campaignStage > 100) return
+  if (mode === 'raid' && !reserveRaid(s)) {
+    notify('今日讨伐次数已用完')
+    return
+  }
   s.auto = false
   commit()
   close()
   resetInput()
   game = new Game(s, mode)
+  $('pilot').hidden = !game.adventure
+  $('pilot').textContent = s.autoPilot ? '半自动' : '手动'
   $('app').classList.add('fighting')
   $('battle').hidden = false
   $('home').hidden = $('abyss').hidden = true
   $('hud').innerHTML = hud(game)
   play('skill')
-  notify('拖动或用方向键移动 · 点击觉醒释放大招')
+  notify('拖动走位 · 星盾弹反 · 点击觉醒释放大招')
 }
 function leave() {
   resetInput()
   game = null
   close()
   $('battle').hidden = true
+  $('toast').classList.remove('show')
   $('app').classList.remove('fighting')
   switchView(view)
   if (s.offline.exp) panel('offline')
@@ -381,7 +411,7 @@ function pause() {
       ' · ' +
       Math.floor(game.elapsed) +
       ' 秒</p>' +
-      group(btn('resume', '继续战斗', 'gold'), btn('quit', game.duel ? '放弃挑战' : '结束并结算')),
+      group(btn('resume', '继续战斗', 'gold'), btn('quit', game.fixed ? '放弃挑战' : '结束并结算')),
     true,
   )
 }
@@ -416,20 +446,32 @@ function gameDialog() {
     }, 70)
   }
   if (g.state === 'over') {
-    if (g.duel && g.won) cult.promote(s)
+    if (g.duel && g.won) cult.promote(s, g)
     const gain = settle(s, g)
     commit()
     play(g.won ? 'star' : 'loot')
     open(
       'result',
-      g.duel ? (g.won ? '渡劫成功' : '渡劫未成') : g.won ? '试炼通关' : '试炼结算',
+      g.adventure
+        ? g.raid
+          ? '讨伐结算'
+          : g.won
+            ? '挑战成功'
+            : '挑战未成'
+        : g.duel
+          ? g.won
+            ? '渡劫成功'
+            : '渡劫未成'
+          : g.won
+            ? '试炼通关'
+            : '试炼结算',
       ui.summary(g, gain),
       true,
     )
   }
 }
 async function handle(key) {
-  const [op, a, b] = key.split(':')
+  const [op, a, b, c] = key.split(':')
   if (busy || !active) return
   if (conflict && !['leaveUnsaved', 'export'].includes(op)) return
   checkDay(s)
@@ -449,6 +491,17 @@ async function handle(key) {
     return
   }
   if (game && !conflict) {
+    if (op === 'pilot' && game.adventure && game.state === 'playing') {
+      s.autoPilot = game.autoPilot = !game.autoPilot
+      $('pilot').textContent = s.autoPilot ? '半自动' : '手动'
+      commit()
+    }
+    if (op === 'revisit') {
+      const mode = game.mode
+      leave()
+      panel(mode)
+      return
+    }
     if (op === 'pause') pause()
     if (op === 'resume') {
       game.state = 'playing'
@@ -547,6 +600,61 @@ async function handle(key) {
   }
   if (panel(op, a)) return
   switch (op) {
+    case 'ascend':
+      if (cult.promote(s)) {
+        play('star')
+        open(
+          'promoted',
+          '晋升成功',
+          img(artKey(s.tier), 'feature') +
+            '<h3>' +
+            tiers[s.tier - 1].name +
+            '</h3><p>' +
+            tiers[s.tier - 1].reward +
+            '</p>' +
+            btn('break', '下一境界', 'wide gold'),
+        )
+      }
+      break
+    case 'pilot':
+      s.autoPilot = !s.autoPilot
+      panel(dialog)
+      break
+    case 'towerPlan':
+      if (!s.loadouts[a]) {
+        panel('manage', a)
+        return
+      }
+      notify(inv.applyPlan(s, +a) || '已切换 · ' + inv.plans[a])
+      panel('tower')
+      break
+    case 'enhance':
+      if (inv.enhance(s, +a)) play('star')
+      panel('slot', a)
+      break
+    case 'reforge':
+      if (inv.reforge(s, a === 'piece' ? s.bag[b] : s.equipped[b])) {
+        notify('已重铸至第 ' + s.tier + ' 重')
+        play('star')
+      }
+      panel(a, b)
+      break
+    case 'extract':
+      open('extract', '词条萃取', ui.extract(s, +a, b))
+      return
+    case 'transfer':
+      if (dialog === 'extract' && inv.transfer(s, +a, b, c)) {
+        notify('已将词条写入穿戴装备')
+        play('star')
+        panel('gear')
+      }
+      break
+    case 'targetForge':
+      if (cult.forge(s, 1, +a) !== undefined) {
+        play('loot')
+        panel('compare')
+      }
+      break
     case 'signNow':
       if (s.daily.sign !== dateKey()) {
         s.daily.sign = dateKey()
@@ -617,7 +725,10 @@ async function handle(key) {
     case 'salvageNow':
       if (dialog === 'salvage') {
         const gain = cult.recycleBag(s, +a)
-        if (gain) notify('修为 +' + gain.exp + ' · 星尘 +' + gain.stardust)
+        if (gain)
+          notify(
+            '修为 +' + gain.exp + ' · 星尘 +' + gain.stardust + ' · 精华 +' + gain.forgeEssence,
+          )
         panel('bag')
       }
       break
@@ -647,7 +758,15 @@ async function handle(key) {
         notify('原装备受保护，请先清理背包')
         return
       }
-      if (gain) notify('炼化获得 ' + gain.exp + ' 修为 · ' + gain.stardust + ' 星尘')
+      if (gain)
+        notify(
+          '炼化获得 ' +
+            gain.exp +
+            ' 修为 · ' +
+            gain.stardust +
+            ' 星尘 · 精华 +' +
+            gain.forgeEssence,
+        )
       play('loot')
       if (s.pending.length) panel('compare')
       else close()
@@ -714,7 +833,7 @@ async function handle(key) {
           (list
             .map(
               (state, i) =>
-                `<button class="card snapshot" data-do="restoreState:${i}"><b>${new Date(state.lastSavedAt).toLocaleString('zh-CN', { hour12: false })}</b><small>第 ${state.tier} 阶 · 聚星炉 Lv.${state.forgeLv} · 星晶 ${state.crystals} · 装备 ${Object.values(state.equipped).filter(Boolean).length} 件</small></button>`,
+                `<button class="card snapshot" data-do="restoreState:${i}"><b>${new Date(state.lastSavedAt).toLocaleString('zh-CN', { hour12: false })}</b><small>第 ${state.tier} 重 · 聚星炉 Lv.${state.forgeLv} · 星晶 ${state.crystals} · 装备 ${Object.values(state.equipped).filter(Boolean).length} 件</small></button>`,
             )
             .join('') || '<p>还没有快照，或浏览器不允许使用本机数据库。</p>') +
           btn('settings', '返回设置', 'wide'),
@@ -840,6 +959,7 @@ document.addEventListener('keydown', (e) => {
     else if (!locked) close()
   }
   if (!game || dialog) return
+  if (e.code.startsWith('Shift') && !e.repeat) game.dash()
   if (e.code === 'Space') {
     e.preventDefault()
     unlock()
@@ -874,6 +994,13 @@ for (const key of ['pointerup', 'pointercancel', 'lostpointercapture'])
       input()
     }
   })
+$('dash').addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  if (!dialog) game?.dash()
+})
+$('dash').addEventListener('click', () => {
+  if (!dialog) game?.dash()
+})
 $('ult').addEventListener('pointerdown', (e) => {
   e.preventDefault()
   game?.awaken()
@@ -909,6 +1036,13 @@ function frame(now) {
           lastHud = now
           showLoadout()
           $('hud').innerHTML = hud(game)
+          $('dash').classList.toggle('waiting', game.dashCD > 0 && game.parry <= 0)
+          $('dash').firstElementChild.textContent =
+            game.parry > 0
+              ? '星盾中'
+              : game.dashCD > 0
+                ? game.dashCD.toFixed(1) + ' 秒'
+                : '星盾弹反'
           $('ult').classList.toggle('waiting', game.charge > 0)
           $('ult').firstElementChild.textContent =
             game.ult > 0 ? '觉醒中' : game.charge > 0 ? Math.ceil(game.charge) + ' 秒' : '星界觉醒'
@@ -949,7 +1083,14 @@ document.addEventListener('visibilitychange', () => {
   }
 })
 setInterval(() => {
-  if (active && !away) commit()
+  if (active && !away) {
+    const attempts = s.raidLeft
+    commit()
+    if (s.raidLeft !== attempts && !game) {
+      if (view === 'abyss') $('abyss').innerHTML = ui.lobby(s)
+      if (dialog === 'raid') panel('raid')
+    }
+  }
 }, 5000)
 function logout() {
   const name = session?.name || ''

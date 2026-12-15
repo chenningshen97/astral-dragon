@@ -1,5 +1,5 @@
 import { ParticlePool } from './particles.js'
-import { tiers } from './data/tiers.js'
+import { tiers, baseScale } from './data/tiers.js'
 import { weapons } from './data/weapons.js'
 import { pets } from './data/pets.js'
 import { patrolLoot, bump } from './save.js'
@@ -9,8 +9,13 @@ export const images = {}
 export const TAU = Math.PI * 2
 export const mobArt = ['mob_slime', 'mob_bat', 'mob_eye']
 export function artKey(n) {
-  const possible = [...tiers.slice(n - 1), ...tiers.slice(0, n - 1).reverse()]
-  return possible.find((x) => images[x.art])?.art || 'hero_run'
+  for (let delta = 0; delta < tiers.length; delta++) {
+    const left = tiers[n - 1 - delta]?.art,
+      right = tiers[n - 1 + delta]?.art
+    if (images[left]) return left
+    if (images[right]) return right
+  }
+  return 'hero_run'
 }
 export function loadImages() {
   const keys = [
@@ -19,6 +24,12 @@ export function loadImages() {
     ...pets.map((p) => p.id),
     ...mobArt,
     'mob_boss',
+    'mob_golem',
+    'mob_phantom',
+    'mob_boss_void',
+    'ui_tower',
+    'ui_reforge',
+    'ui_essence',
     'crystal',
     'ui_armor',
     'ui_forge',
@@ -156,26 +167,38 @@ function halo(c, x, y, r, t, scale = 1) {
 }
 export function hero(c, n, x, y, size, t, special = null) {
   const key = artKey(n)
-  if (key !== tiers[n - 1].art || n === 8) {
-    halo(c, x, y, size * (0.34 + 0.02 * n), t * n * 0.4)
-    if (key !== tiers[n - 1].art)
-      for (const dir of [-1, 1]) sprite(c, key, x + dir * size * 0.14, y, size, dir * 0.28, 0.22)
-    for (let j = 0; j < n; j++)
-      glint(
-        c,
-        x + (j - (n - 1) / 2) * size * 0.058,
-        y - size * (0.38 + Math.sin(t + j) * 0.035),
-        size * 0.055,
-        '#ffcc63',
-      )
+  const layers = tiers[n - 1].layers
+  const color = ['#b7c7ff', '#d390ff', '#ffd480'][layers - 1]
+  c.save()
+  c.translate(x, y)
+  glow(c, 0, 0, size * 0.65, color + ['28', '4a', '66'][layers - 1])
+  for (let i = 0; i < layers; i++) {
+    c.save()
+    c.rotate((i - 1) * 0.68 + t * (i % 2 === 0 ? 0.23 : -0.29))
+    const r = size * (0.455 + 0.047 * i)
+    c.beginPath()
+    c.ellipse(0, 0, r, r * 0.65, 0, 0, TAU)
+    c.lineWidth = Math.max(0.8, size / 190)
+    c.strokeStyle = color + '90'
+    c.stroke()
+    const a = t * 1.6 + (TAU * i) / layers
+    glint(c, r * Math.cos(a), r * 0.65 * Math.sin(a), Math.max(3, size * 0.04), color)
+    c.restore()
   }
+  c.restore()
   sprite(c, special || key, x, y, size)
 }
 const sparks = Array.from({ length: 95 }, () => [Math.random(), Math.random(), Math.random()])
 export function starfield(c, w, h, t) {
   for (const [a, b, v] of sparks) {
     const y = (b * h + h - ((t * (6 + v * 6)) % h)) % h
-    glint(c, w * a, y, 1 + v * 4, 'rgba(255,237,202,' + (0.5 + 0.4 * Math.sin(t * 2 + a * 19)) + ')')
+    glint(
+      c,
+      w * a,
+      y,
+      1 + v * 4,
+      'rgba(255,237,202,' + (0.5 + 0.4 * Math.sin(t * 2 + a * 19)) + ')',
+    )
   }
 }
 
@@ -189,6 +212,7 @@ export function deepSpace(c, w, h, g, zoom) {
   c.save()
   c.fillStyle = '#090922c9'
   c.fillRect(0, 0, w, h)
+  if (g.tint) glow(c, w * 0.5, h * 0.42, Math.max(w, h) * 0.62, g.tint + '66')
   c.translate(w * 0.5 - ((g.x * zoom * 0.035) % w), h * 0.46 - ((g.y * zoom * 0.035) % h))
   c.rotate(-0.28)
   const radius = Math.hypot(w, h) * 2
@@ -266,7 +290,8 @@ function patrolShot(c, pool, src, f, mx, my, size) {
     glow(c, x, py, 17, col)
     if (src.key === 'wp_sword' || src.key === 'wp_moon' || src.key === 'wp_scythe')
       sprite(c, src.key, x, py, 32, src.key === 'wp_sword' ? dir + Math.PI / 2 : f * 8)
-    else if (src.key === 'wp_flame' || src.key === 'pet_dragonlet') sprite(c, 'wp_flame', x, py, 58, dir)
+    else if (src.key === 'wp_flame' || src.key === 'pet_dragonlet')
+      sprite(c, 'wp_flame', x, py, 58, dir)
     else glint(c, x, py, 9, '#fff9cf')
     pool.emit(
       x,
@@ -302,7 +327,7 @@ export function patrol(canvas, s, onDrop) {
       x = w / 2,
       y = h * 0.475 + Math.sin(t * 2) * 4
     const narrow = w < 600,
-      size = Math.min(h * 0.84, w * 0.585, 360) * (1 + 0.025 * (s.tier - 1))
+      size = Math.min(h * 0.84, w * 0.585, 360) * (1 + 0.125 * (tiers[s.tier - 1].scale - 1))
     center.x = x
     center.y = y
     starfield(c, w, h, t)
@@ -357,7 +382,7 @@ export function patrol(canvas, s, onDrop) {
       )
       prevHit = damage
       particles.spray(mx, my, 7, motes[src][0], 135)
-      hp = Math.max(0, hp - Math.max(0.25, damage / (180 * 2.15 ** (s.tier - 1))))
+      hp = Math.max(0, hp - Math.max(0.25, damage / (180 * baseScale(s.tier))))
       if (hp <= 0) {
         particles.spray(mx, my, 28, '#ffd877', 148, 'star', center)
         particles.spray(mx, my, 12, '#bc93ff', 105, 'orb', center)
@@ -365,7 +390,7 @@ export function patrol(canvas, s, onDrop) {
         loot = patrolLoot(s.tier)
         s.exp += loot.exp
         s.stardust += loot.stardust
-        if (Math.random() < 0.025 * p.drop) s.crystals++
+        if (Math.random() < 0.001 * p.drop) s.crystals++
         bump(s, 'patrol')
         onDrop()
         hp = 1
@@ -389,7 +414,8 @@ export function patrol(canvas, s, onDrop) {
           if (key === 'pet_owl' && f < dt) particles.ring(mx, my, enemySize, '#9adeff')
           if (key === 'pet_fatfish' && f < dt) particles.ring(x, y, r, '#7affd9')
           if (key === 'pet_phoenix')
-            for (let i = 0; i < 6; i++) glint(c, mx + (i - 2) * 15, my - h * 0.5 + f * h, 12, '#ffbf59')
+            for (let i = 0; i < 6; i++)
+              glint(c, mx + (i - 2) * 15, my - h * 0.5 + f * h, 12, '#ffbf59')
           if (key === 'pet_dragonlet') sprite(c, 'wp_flame', (mx + px) / 2, my, enemySize)
           if (key === 'pet_starfox')
             for (let i = -1; i <= 1; i++)

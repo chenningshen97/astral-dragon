@@ -1,4 +1,4 @@
-import { items } from './data/items.js'
+import { items, keys, rerollBase } from './data/items.js'
 export const bagLimit = 12
 export const plans = ['暴击割草', '吸血渡劫']
 export const referenced = (s, x) => !!x?.uid && s.loadouts.some((plan) => plan?.includes(x.uid))
@@ -58,4 +58,47 @@ export function applyPlan(s, i) {
   s.bag = all
   s.equipped = equipped
   return ''
+}
+
+export const enhanceCost = (level) => ({
+  forgeEssence: 4 + level * 2,
+  stardust: 60 * (level + 1) ** 2,
+})
+export const reforgeCost = (s, x) => ({
+  reforgeStones: 1 + Math.floor(x.q / 3),
+  stardust: 100 * s.tier * (1 + x.q),
+})
+export const affordable = (s, cost) => Object.entries(cost).every(([k, v]) => s[k] >= v)
+function pay(s, cost) {
+  if (!affordable(s, cost)) return false
+  for (const [k, v] of Object.entries(cost)) s[k] -= v
+  return true
+}
+export function enhance(s, i) {
+  const lv = s.slotEnhances[i]
+  if (!Number.isInteger(lv) || lv >= 50 || !pay(s, enhanceCost(lv))) return false
+  s.slotEnhances[i]++
+  return true
+}
+export function reforge(s, x, rng = Math.random) {
+  if (!x || x.tier >= s.tier || !(s.bag.includes(x) || Object.values(s.equipped).includes(x)))
+    return false
+  if (!pay(s, reforgeCost(s, x))) return false
+  Object.assign(x, rerollBase(s.tier, x.q, rng))
+  return true
+}
+// The receiving item keeps its identity and number of affixes. Empty gear can receive one.
+export function transfer(s, index, source, replace) {
+  const x = s.bag[index]
+  if (!x || guarded(s, x) || !keys.includes(source) || !(source in x.affixes)) return false
+  const y = s.equipped[items[x.id].slot]
+  if (!y || y.locked) return false
+  const dst = y.affixes
+  if (source in dst && source !== replace) return false
+  if (Object.keys(dst).length && (!keys.includes(replace) || !(replace in dst))) return false
+  if (!pay(s, { reforgeStones: 1 })) return false
+  if (replace) delete dst[replace]
+  dst[source] = x.affixes[source]
+  s.bag.splice(index, 1)
+  return true
 }
