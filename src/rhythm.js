@@ -14,7 +14,7 @@ export function assist(s, chain) {
   if (chain === 3) s.crystals++
   return exp ? '修为 +' + exp : '星尘 +' + stardust
 }
-export function bindRhythm(button, state, enabled, commit) {
+export function bindRhythm(button, state, enabled, commit, hit, onChange) {
   const message = button.querySelector('b')
   const ring = button.querySelector('i')
   let start = null,
@@ -27,8 +27,10 @@ export function bindRhythm(button, state, enabled, commit) {
     if (text !== lastText) message.textContent = lastText = text
   }
   function cancel() {
+    const live = start !== null
     start = null
     button.classList.remove('playing', 'good', 'miss', 'cue')
+    if (live) onChange?.()
   }
   function frame(now) {
     if (start !== null && !enabled()) cancel()
@@ -91,6 +93,7 @@ export function bindRhythm(button, state, enabled, commit) {
       chain = judged === n - 1 ? chain + 1 : 1
       const reward = assist(state(), chain)
       feedback = chain + ' 连　' + reward + (chain === 3 ? '　星晶 +1' : '')
+      hit?.(chain)
       chime(3 * chain)
       commit()
     } else {

@@ -191,7 +191,7 @@ function drawEnemy(c, m, t, boss) {
   sprite(c, m.kind === 'gold' ? 'gold' : key, m.x, m.y, size, rot)
   if (m.hit > 0) sprite(c, key + '_hit', m.x, m.y, size, rot, Math.min(0.91, m.hit * 10))
   if (m.stun > 0) glint(c, m.x, m.y - m.r, 8, '#ffe96b')
-  if (m.elite || m.boss || m.kind === 'crystal' || m.kind === 'gold') {
+  if (m.seal || m.elite || m.boss || m.kind === 'crystal' || m.kind === 'gold') {
     c.fillStyle = '#200e30'
     c.fillRect(m.x - m.r, m.y - m.r - 10, m.r * 2, 5)
     c.fillStyle = m.kind === 'crystal' ? '#62ffcb' : m.kind === 'gold' ? '#ffdf74' : '#ff6e8d'
@@ -206,6 +206,42 @@ const shotColors = {
   wp_moon: '#dba2ff',
   spike: '#77ffd4',
 }
+function focusRing(c, g) {
+  const q = g.pursuit,
+    m = g.markTarget()
+  if (!m || g.down > 0 || q.next > g.elapsed) return
+  const r = Math.max(23 / g.camera.scale, m.r + 9),
+    cue = g.onBeat
+  const delta = Math.max(0, (1.77 - g.beat) / 1.77)
+  c.save()
+  c.translate(m.x, m.y)
+  c.shadowBlur = 3
+  c.shadowColor = '#281435'
+  circle(c, 0, 0, r, '#351739b0', 4)
+  circle(c, 0, 0, r, cue ? '#fff9bd' : '#ffda81dd', cue ? 3 : 1.5)
+  c.globalAlpha = cue ? 1 : 0.72
+  circle(c, 0, 0, r + delta * 28, '#fff9dc', 1.4)
+  for (let i = 0; i < 4; i++) {
+    c.rotate(Math.PI / 2)
+    glint(c, 0, r, cue ? 9 : 5, cue ? '#fff4b6' : '#ffd561')
+  }
+  c.globalAlpha = 1
+  for (let j = -1; j <= 1; j++) {
+    const active = g.elapsed - q.last < 4.8 && j + 1 < q.chain % 3
+    circle(c, j * 10, r + 10, 3.7, '#33143c')
+    circle(c, j * 10, r + 10, 2.6, active ? '#ffdc72' : '#fff5dc88')
+  }
+  if (cue || m.seal)
+    label(
+      c,
+      m.telegraph || m.aim ? '打断！' : m.seal ? (cue ? '破印！' : '星印') : '追击！',
+      0,
+      -r - 17,
+      '#fff39d',
+      14,
+    )
+  c.restore()
+}
 export function renderGame(canvas, g, joy) {
   const { c, w, h } = fit(canvas),
     t = g.elapsed
@@ -217,11 +253,19 @@ export function renderGame(canvas, g, joy) {
   g.h = h / zoom
   deepSpace(c, w, h, g, zoom)
   c.save()
-  const shake = g.shake * 17
-  c.translate(
-    w / 2 + Math.sin(180 * t) * shake,
-    h * (g.fixed ? 0.55 : 0.5) + Math.cos(204 * t) * shake,
-  )
+  const reduced = document.documentElement.classList.contains('quiet')
+  const shake = reduced ? 0 : g.shake * 17
+  const cx = w / 2 + Math.sin(180 * t) * shake,
+    cy = h * (g.fixed ? 0.55 : 0.5) + Math.cos(204 * t) * shake
+  g.camera = {
+    x: cx - (g.fixed ? 0 : g.x * zoom),
+    y: cy - (g.fixed ? 0 : g.y * zoom),
+    scale: zoom,
+    w,
+    h,
+    top: Math.min(80, h * 0.16),
+  }
+  c.translate(cx, cy)
   c.scale(zoom, zoom)
   if (!g.fixed) c.translate(-g.x, -g.y)
   else {
@@ -317,7 +361,7 @@ export function renderGame(canvas, g, joy) {
     g.tier,
     g.x,
     g.y + Math.sin(t * 5) * 2,
-    64 * g.scale,
+    77 * g.scale,
     t,
     g.tier !== 1
       ? null
@@ -341,6 +385,7 @@ export function renderGame(canvas, g, joy) {
     radiant(c, 'wp_flame', m.x + 52 * f, m.y - 178 * f, m.r * 1.65, 1.86, '#ff6f314d')
     circle(c, m.x, m.y, 10, '#ffce8699', 1)
   }
+  focusRing(c, g)
   g.particles.draw(c)
   for (const f of g.fx) effect(c, f)
   for (const b of g.hostile) {
@@ -350,14 +395,14 @@ export function renderGame(canvas, g, joy) {
     glint(c, b.x, b.y, 8, '#fff5cf')
   }
   c.restore()
-  if (g.flash > 0) {
+  if (!reduced && g.flash > 0) {
     c.save()
     c.globalCompositeOperation = 'lighter'
     c.globalAlpha = Math.min(0.58, g.flash)
     glow(c, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.8, '#ffdeff')
     c.restore()
   }
-  if (joy) {
+  if (joy?.drag) {
     circle(c, joy.x, joy.y, 45, '#efe1ff55')
     circle(c, joy.x, joy.y, 45, '#ffe6b9', 1)
     circle(c, joy.x + joy.dx, joy.y + joy.dy, 19, '#ffffffe0')

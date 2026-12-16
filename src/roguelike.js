@@ -138,8 +138,19 @@ export class Game {
     this.hp = this.p.hp
     this.shield = 0
     this.elapsed = 0
+    this.pursuit = {
+      next: 0,
+      count: 0,
+      perfect: 0,
+      chain: 0,
+      best: 0,
+      last: -Infinity,
+      stop: 0,
+      lock: null,
+    }
     this.lv = 1
     this.xp = 0
+    this.pickAfter = mode === 'rush' ? 3.2 : 0
     this.kills = 0
     this.bossKills = 0
     this.coins = 0
@@ -173,6 +184,7 @@ export class Game {
     this.charge = 0
     this.inv = 0
     this.spawnIn = 0
+    this.nextSeal = mode === 'rush' ? 0 : Infinity
     this.slow = 0
     this.magnet = 95
     this.state = 'playing'
@@ -280,6 +292,117 @@ export class Game {
   }
   has(id) {
     return this.p.effects.has(id)
+  }
+  // One shared clock follows the player even when an automatic attack kills the marked enemy.
+  // A target change never consumes the current timing window.
+  get beat() {
+    return this.elapsed % 2.2
+  }
+  get onBeat() {
+    return Math.abs(this.beat - 1.77) <= 0.245
+  }
+  markTarget() {
+    const view = this.camera
+    const q = this.pursuit
+    let best = Infinity,
+      found = null
+    for (const m of this.mobs) {
+      if (m.hp <= 0 || m.ritual) continue
+      if (view) {
+        const x = view.x + m.x * view.scale,
+          y = view.y + m.y * view.scale
+        if (
+          x < 21 ||
+          x > view.w - 21 ||
+          y < view.top ||
+          y > view.h - 33 ||
+          (x > view.w - 200 && y > view.h - 108) ||
+          (x > view.w - 100 && y > view.h - 195)
+        )
+          continue
+      }
+      const rank =
+        m.kind === 'crystal'
+          ? 0
+          : m.boss || m.guardian || m.seal
+            ? 1
+            : m.elite || m.kind === 'gold'
+              ? 2
+              : 3
+      const score = rank * 10000 + (m === q.lock ? -1 : dist(this, m))
+      if (score < best) {
+        found = m
+        best = score
+      }
+    }
+    return (q.lock = found)
+  }
+  pursue(x, y) {
+    const q = this.pursuit
+    if (this.state !== 'playing' || this.down > 0 || this.elapsed < q.next) return false
+    const mark = this.markTarget()
+    if (!mark) return false
+    const reach = (m) => m.r + 30 / (this.camera?.scale || 1)
+    let target = mark
+    if (x !== undefined && Math.hypot(mark.x - x, mark.y - y) > reach(mark)) {
+      let best = Infinity
+      target = null
+      for (const m of this.mobs) {
+        const d = Math.hypot(m.x - x, m.y - y)
+        if (m.hp > 0 && !m.ritual && d <= reach(m) && d < best) {
+          target = m
+          best = d
+        }
+      }
+      if (!target) return false
+    }
+    const perfect = target === mark && this.onBeat
+    q.next = this.elapsed + 1.14
+    q.count++
+    q.chain = perfect ? (this.elapsed - q.last < 4.8 ? q.chain : 0) + 1 : 0
+    q.best = Math.max(q.best, q.chain)
+    q.last = this.elapsed
+    const burst = perfect && q.chain % 3 === 0
+    const cancel = perfect && !!(target.telegraph || target.aim)
+    if (perfect && target.seal) {
+      target.seal = false
+      this.frenzy = Math.max(this.frenzy, 5)
+      this.particles.flare(target.x, target.y, 110, '#ffd06b')
+      this.aoe(target, 150, this.p.atk * 2.4, '#ffce62', 0.25, false)
+      banner(this, '星印击破', '狂热 5 秒 · 攻速提升，经验翻倍')
+    }
+    if (cancel) {
+      target.telegraph = null
+      target.aim = null
+      target.attack = 2.15
+      target.weak = 1.5
+    }
+    if (perfect) {
+      q.perfect++
+      q.stop = burst ? 0.068 : 0.041
+      this.shake = Math.max(this.shake, burst ? 0.22 : 0.1)
+      this.charge = Math.max(0, this.charge - (burst ? 4 : 1))
+      this.aoe(target, burst ? 146 : 68, this.p.atk * (burst ? 2.1 : 0.62), '#ffdf88', 0.18, false)
+    }
+    this.cast = 0.18
+    this.effect('ray', this, 0, '#ffdf96', 0.19, { tx: target.x, ty: target.y })
+    this.damage(target, this.p.atk * (perfect ? 2.25 : 1.12), false)
+    this.particles.spray(
+      target.x,
+      target.y,
+      burst ? 26 : perfect ? 12 : 6,
+      perfect ? '#ffdc79' : '#bfb1ff',
+      180,
+      'star',
+    )
+    const tag = cancel ? '打断！' : burst ? '星爆！' : perfect ? '完美' : '追击'
+    this.text(
+      tag + (perfect ? ' ×' + q.chain : ''),
+      { x: target.x, y: target.y - target.r - 16 },
+      perfect ? '#ffec92' : '#e1d4ff',
+    )
+    play(perfect ? 'star' : 'hit')
+    return true
   }
   dash() {
     if (this.state !== 'playing' || this.dashCD > 0 || this.down > 0) return false
@@ -746,6 +869,30 @@ export class Game {
   waveStep(dt) {
     if (this.adventure) return waves(this)
     if (this.duel) return
+    // A compact formation gives rush players a concrete opening move. Each seal
+    // can be cracked once. Missing the timing never locks out normal damage.
+    if (this.elapsed >= this.nextSeal && this.nextSeal < 160) {
+      const lead = this.spawn()
+      if (lead) {
+        this.nextSeal += 32
+        const hp = Math.round(this.p.atk * 10)
+        Object.assign(lead, {
+          x: this.x,
+          y: this.y - 166,
+          r: 27,
+          art: 'mob_golem',
+          hp,
+          max: hp,
+          speed: 18,
+          seal: true,
+        })
+        for (const side of [-1, 1]) {
+          const wing = this.spawn()
+          if (wing)
+            Object.assign(wing, { x: this.x + side * 110, y: this.y - 114, speed: 24, i: 1 })
+        }
+      }
+    }
     this.spawnIn -= dt
     if (this.spawnIn <= 0) {
       const n = (1 + Math.floor(this.elapsed / 65)) * (this.mods.includes(0) ? 2 : 1)
@@ -1092,7 +1239,8 @@ export class Game {
     if (this.duel) return
     this.dropsStep(dt)
     if (this.chests.length) this.openChest()
-    else if (this.xp >= xpNeed(this.lv)) {
+    else if (this.xp >= xpNeed(this.lv) && this.elapsed >= this.pickAfter) {
+      if (this.mode === 'rush' && this.lv <= 4) this.pickAfter = this.elapsed + 1.4
       this.xp -= xpNeed(this.lv)
       this.lv++
       this.flash = 0.23

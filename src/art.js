@@ -1,3 +1,4 @@
+import { pose, frameTime } from './motion.js'
 import { ParticlePool } from './particles.js'
 import { tiers, baseScale } from './data/tiers.js'
 import { weapons } from './data/weapons.js'
@@ -82,6 +83,7 @@ export function loadImages() {
   )
 }
 export function fit(canvas) {
+  frameTime(performance.now())
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
     d = Math.min(window.devicePixelRatio || 1, 2)
@@ -101,7 +103,7 @@ export function sprite(c, key, x, y, size, rot = 0, opacity = 1) {
   c.translate(x, y)
   if (rot) c.rotate(rot)
   c.globalAlpha *= opacity
-  c.drawImage(im, -size / 2, -size / 2, size, size)
+  c.drawImage(pose(im, key, size), -size / 2, -size / 2, size, size)
   c.restore()
 }
 export function circle(c, x, y, r, color, line = 0) {
@@ -321,7 +323,9 @@ export function patrol(canvas, s, onDrop) {
     prevHit = 0,
     loot,
     petAt = {}
-  return function draw(t, dt = 1 / 60) {
+  let push = 0,
+    chain = 0
+  function draw(t, dt = 1 / 60) {
     particles.step(dt)
     const { c, w, h } = fit(canvas),
       x = w / 2,
@@ -340,8 +344,19 @@ export function patrol(canvas, s, onDrop) {
     halo(c, x, Math.min(h * 0.88, h * 0.47 + size * 0.5), r * 1.14, -t * 1.5, 0.18)
     glow(c, x, Math.min(h * 0.88, h * 0.47 + size * 0.5), r * 0.61, '#bda0ff80')
     const mx = x + spread * (0.94 + 0.06 * Math.cos(t)),
-      my = (narrow ? Math.max(39, h * 0.48 - size * 0.46) : h * 0.25) + Math.sin(t * 2.5) * 6
+      my =
+        (narrow ? Math.max(h < 200 ? 39 : 58, h * 0.48 - size * 0.46) : h * 0.25) +
+        Math.sin(t * 2.5) * 6
     const enemySize = Math.min(narrow ? 60 : 89, size * 0.34)
+    if (chain) {
+      particles.spray(mx, my, 8 + chain * 4, '#ffe887', 195, 'star')
+      particles.ring(x, y, size * 0.61, '#fff2af', 0.4)
+      particles.ring(mx, my, 42, '#ffdd6c', 0.27)
+      if (chain === 3) particles.ring(x, y, size * 0.82, '#ff89de', 0.56)
+      push = 0.31
+      chain = 0
+    }
+    push = Math.max(0, push - dt)
     const now = t - afterKill
     if (now > 0.85) {
       sprite(c, mobArt[mob], mx, my, enemySize, Math.sin(t * 3) * 0.09)
@@ -403,7 +418,28 @@ export function patrol(canvas, s, onDrop) {
     const since = t - last
     if (since < 0.76 && prevHit && t - afterKill > 0.85)
       label(c, '−' + prevHit, mx, my - enemySize * 0.42 - since * 20, '#fff1a6', 14)
-    hero(c, s.tier, x, y, size, t)
+    const force = push / 0.31
+    if (push > 0) {
+      c.save()
+      c.globalAlpha = force
+      c.globalCompositeOperation = 'lighter'
+      c.strokeStyle = '#fff1a8'
+      c.lineWidth = 6 * force
+      c.beginPath()
+      c.moveTo(x, y)
+      c.quadraticCurveTo(x + spread * 0.7, y + 20, mx, my)
+      c.stroke()
+      c.restore()
+    }
+    hero(
+      c,
+      s.tier,
+      x + force * 9,
+      y - force * 5,
+      size * (1 + 0.065 * Math.sin(force * Math.PI)),
+      t,
+      s.tier === 1 && push > 0.1 ? 'hero_cast' : null,
+    )
     pts.forEach(({ x: px, y: py, key }) => {
       const p = pets.find((z) => z.id === key)
       if (p) {
@@ -435,4 +471,8 @@ export function patrol(canvas, s, onDrop) {
     })
     particles.draw(c)
   }
+  draw.pulse = (n) => {
+    chain = n
+  }
+  return draw
 }

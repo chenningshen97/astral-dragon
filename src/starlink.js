@@ -271,6 +271,14 @@ function refill(r, ids) {
   ready(r)
   return sources
 }
+// Draw from the turn, never the mutable refill RNG, so skill casts and reloading
+// don't move the danger marks before the player can react.
+export function sigil(r, k) {
+  if (!r.hard) return ''
+  const offset = (r.turn * 7 + r.trial * 13 + r.wave * 5) % 25
+  const d = (25 + k - offset) % 25
+  return d === 0 || d === 9 || d === 17 || d === 6 ? 'curse' : d === 13 || d === 21 ? 'comet' : ''
+}
 export function previewLink(r, ids) {
   if (
     r.phase !== 'play' ||
@@ -294,7 +302,25 @@ export function previewLink(r, ids) {
   const ward = Math.min(45 - r.guard, suit === 1 ? 5 * n : 0)
   const heal = suit === 2 && has(2) ? Math.min(100 - r.hp, n * 3) : 0
   const gain = Math.min(capacity(r) - r.power, n * (suit === 2 ? 2 : 1) + (has(4) ? 3 : 0))
-  return { n, suit, damage, ward, heal, gain, interrupt, loss: 0, reflection: 0 }
+  const seals = ids.filter((i) => sigil(r, i) === 'curse').length
+  const purified = seals > 0 && (suit === 1 || interrupt)
+  const backlash = purified ? 0 : seals * 18
+  const comet = sigil(r, ids[n - 1]) === 'comet'
+  if (comet) damage += 18
+  return {
+    n,
+    suit,
+    damage,
+    ward,
+    heal,
+    gain,
+    interrupt,
+    loss: 0,
+    reflection: 0,
+    backlash,
+    purified,
+    comet,
+  }
 }
 function postHit(r, e) {
   r.enemy = Math.max(0, r.enemy - e.damage)
@@ -304,7 +330,7 @@ function postHit(r, e) {
     r.turn++
     r.roundTurn++
     r.guard += e.ward
-    r.hp += e.heal
+    r.hp = Math.max(0, r.hp + e.heal - e.backlash)
     r.power += e.gain
     if (e.interrupt) {
       r.tick = 2

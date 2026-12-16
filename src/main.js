@@ -2,6 +2,7 @@ import { bindRhythm } from './rhythm.js'
 import { makeVoyage } from './voyageView.js'
 import { companions } from './starlink.js'
 import { bindForge } from './temper.js'
+import { forgeFx, toggleMotion, motionTitle, quiet } from './feel.js'
 import { createTutorial } from './tutorial.js'
 import { reserveRaid } from './campaign.js'
 import { currentGoal, claimGoal } from './data/story.js'
@@ -52,26 +53,18 @@ let session = null,
   busy = false,
   toastTimer,
   joy,
-  autoTimer,
-  tutorialTimer
+  autoTimer
 let historyStates = [],
   conflict = false,
   guestBase = null,
   tutorial = null
-const GUIDE_KEY = 'astral-dragon.guide.v1'
 const OFFLINE_POPUP_MIN = 60
-const flag = (key) => {
-  try {
-    return localStorage.getItem(key) === '1'
-  } catch {
-    return false
-  }
-}
 let drawPatrol = patrol($('patrol'), s, () => update())
 const held = new Set()
 const expedition = makeVoyage({
   state: () => s,
   commit,
+  onTrace: () => tutorial.note('link'),
   open,
   close,
   notify,
@@ -96,6 +89,11 @@ const duet = bindRhythm(
     !document.hidden &&
     !forgeInput.held(),
   commit,
+  (chain) => {
+    tutorial.note('duet')
+    drawPatrol.pulse?.(chain)
+  },
+  () => tutorial?.sync(),
 )
 const forgeInput = bindForge(
   action('hit'),
@@ -113,50 +111,23 @@ const forgeInput = bindForge(
   (perfect) => smash(1, perfect),
 )
 tutorial = createTutorial({
-  getState: () => s,
-  getView: () => view,
-  isBlocked: () =>
-    !active ||
-    !!conflict ||
-    !!game ||
-    view !== 'home' ||
-    !!dialog ||
-    document.hidden ||
-    !$('welcome').hidden ||
-    $('phoneDialog').open,
-  isFresh: () => {
-    const v = s.voyage
-    return (
-      s.tier === 1 &&
-      s.exp === 0 &&
-      s.story === 0 &&
-      s.forgeLv === 1 &&
-      s.campaignStage === 1 &&
-      s.towerFloor === 1 &&
-      s.tribulationCores === 0 &&
-      s.totals.forge === 0 &&
-      s.totals.runs === 0 &&
-      s.totals.kills === 0 &&
-      s.totals.draw === 0 &&
-      s.totals.wins === 0 &&
-      !s.pulses &&
-      !s.collection.length &&
-      !(s.bag || []).length &&
-      !Object.values(s.equipped).some(Boolean) &&
-      Object.values(s.weapons).reduce((a, b) => a + b, 0) === 1 &&
-      !Object.values(s.pets).some(Boolean) &&
-      !v.wins &&
-      !v.run
-    )
-  },
-  onChange: () => update(),
-  onFinish: () => {
-    try {
-      localStorage.setItem(GUIDE_KEY, '1')
-    } catch {}
-    notify('教程完成 · 星途顺利')
-  },
-  onSkip: () => notify('可随时在设置里重看新手教程'),
+  state: () => s,
+  commit,
+  open,
+  close,
+  notify,
+  home: () => switchView('home'),
+  canShow: () =>
+    active &&
+    !conflict &&
+    !game &&
+    !busy &&
+    view === 'home' &&
+    !dialog &&
+    !document.hidden &&
+    $('welcome').hidden &&
+    !$('phoneDialog').open &&
+    !forgeInput.held(),
 })
 const soundIcon = () =>
   `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path d="${s.muted ? 'm17 10 5 5m0-5-5 5' : 'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`
@@ -225,6 +196,8 @@ function update() {
   const p = stats(s),
     next = tiers[s.tier]
   $('who').textContent = session?.name || '游客'
+  const face = 'assets/' + artKey(s.tier) + '.webp'
+  if ($('face').getAttribute('src') !== face) $('face').src = face
   const goal = currentGoal(s)
   $('story').classList.toggle('ready', !!goal?.ready)
   $('story').querySelector('span').textContent = goal ? goal.name : '星途圆满 · 全部达成'
@@ -273,14 +246,6 @@ function update() {
     achievements: ui.tasks(s, false).some((x) => x.can),
   }))
     action(key).classList.toggle('dot', !!val)
-  $('guideTip').hidden = !(
-    !tutorial?.active() &&
-    s.totals.forge === 0 &&
-    s.totals.runs === 0 &&
-    !s.voyage.wins &&
-    !s.pulses &&
-    !flag(GUIDE_KEY)
-  )
   tutorial?.sync()
 }
 function commit() {
@@ -309,6 +274,7 @@ function close() {
 }
 function replace(data) {
   duet.cancel()
+  tutorial?.reset()
   s = data
   drawPatrol = patrol($('patrol'), s, update)
   s.auto = false
@@ -350,7 +316,10 @@ function settings() {
       ? '备份含当前进度和账号；换设备或添加到主屏幕后，在登录页导入，使用原密码解锁。'
       : '本机游客进度会保留，注册时可复制到新账号。') +
     '</small></div>' +
-    btn('tutorial', '新手教程 · 重看引导', 'wide') +
+    group(
+      btn('tutorial', '新手手册 · 选择练习'),
+      btn('motion', motionTitle(), '', matchMedia('(prefers-reduced-motion: reduce)').matches),
+    ) +
     group(
       btn('sound', s.muted ? '开启声音' : '关闭声音'),
       btn('music', s.music ? '关闭配乐' : '开启配乐'),
@@ -474,6 +443,7 @@ function smash(n, perfect = false) {
     return
   }
   busy = true
+  tutorial.note('forge')
   if (perfect) {
     notify('完美精锻 · 传说以下升一品')
     play('star')
@@ -482,6 +452,7 @@ function smash(n, perfect = false) {
   play('hit')
   const shard = action('hit')
   shard.style.setProperty('--beam', rarities[q].color)
+  forgeFx(shard, rarities[q].color, perfect)
   shard.classList.add('strike')
   setTimeout(() => {
     shard.classList.remove('strike')
@@ -492,7 +463,7 @@ function smash(n, perfect = false) {
       panel('compare')
     } else notify(n + ' 件装备已自动炼化')
     scheduleAuto()
-  }, 430)
+  }, 240)
 }
 function resetInput() {
   held.clear()
@@ -512,6 +483,7 @@ function begin(mode) {
   close()
   resetInput()
   game = new Game(s, mode)
+  tutorial.sync()
   $('pilot').hidden = !game.adventure
   $('pilot').textContent = s.autoPilot ? '半自动' : '手动'
   $('app').classList.add('fighting')
@@ -519,7 +491,11 @@ function begin(mode) {
   $('home').hidden = $('abyss').hidden = true
   $('hud').innerHTML = hud(game)
   play('skill')
-  notify('拖动走位 · 星盾弹反 · 点击觉醒释放大招')
+  notify(
+    mode === 'rush'
+      ? '双环合拢时点追击 · 破印获 5 秒狂热'
+      : '拖动走位 · 双环合拢时点敌人或按 E 追击',
+  )
 }
 function leave() {
   resetInput()
@@ -701,20 +677,13 @@ async function handle(key) {
     logout()
     return
   }
-  if (op === 'dismissGuide') {
-    try {
-      localStorage.setItem(GUIDE_KEY, '1')
-    } catch {}
-    $('guideTip').hidden = true
-    return
+  if (op === 'motion') {
+    toggleMotion()
+    return panel('settings')
   }
-  if (op === 'tutorial') {
-    close()
-    tutorial?.reset()
-    tutorial?.start()
-    update()
-    return
-  }
+  if (op === 'dismissGuide') return tutorial.skip()
+  if (op === 'tutorial') return tutorial.handbook()
+  if (op === 'coach') return tutorial.train(Number(a))
   if (op === 'phone') {
     phoneHelp()
     return
@@ -1145,12 +1114,13 @@ function input() {
 document.addEventListener('keydown', (e) => {
   if ($('phoneDialog').open || !active || conflict) return
   if (e.code === 'Escape') {
-    if (tutorial?.active() && !dialog && !game && view === 'home') tutorial.skip()
+    if (!$('tutorial').hidden && !dialog && !game && view === 'home') tutorial.skip()
     else if (!dialog && view === 'voyage') expedition.command('linkLeave')
     else if (!dialog) pause()
     else if (!locked) close()
   }
   if (!game || dialog) return
+  if (e.code === 'KeyE' && !e.repeat) strike()
   if (e.code.startsWith('Shift') && !e.repeat) game.dash()
   if (e.code === 'Space') {
     e.preventDefault()
@@ -1165,26 +1135,96 @@ document.addEventListener('keyup', (e) => {
   input()
 })
 const arena = $('arena')
+const pursue = $('pursue'),
+  targetBeat = pursue.querySelector('i'),
+  strikeName = pursue.querySelector('span')
+pursue.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return
+  e.preventDefault()
+  strike()
+})
+pursue.addEventListener('click', (e) => {
+  if (!e.detail) strike()
+})
+function showPursuit(g) {
+  const q = g.pursuit
+  const cd = q.next - g.elapsed
+  const ready = cd <= 0 && q.lock && g.down <= 0
+  const mode = ready ? (g.onBeat ? 'golden' : 'ready') : 'waiting'
+  if (pursue.className !== mode) pursue.className = mode
+  const label =
+    cd > 0
+      ? cd.toFixed(1) + ' 秒'
+      : !ready
+        ? '索敌'
+        : g.onBeat
+          ? q.lock.telegraph || q.lock.aim
+            ? '打断！'
+            : q.lock.seal
+              ? '破印！'
+              : '追击！'
+          : '追击'
+  if (strikeName.textContent !== label) strikeName.textContent = label
+  if (ready)
+    targetBeat.style.transform = 'scale(' + (1 + 0.32 * Math.max(0, 1 - g.beat / 1.77)) + ')'
+}
+
+function strike(e) {
+  if (!game || dialog || conflict || !active) return
+  const v = game.camera
+  if (!v) return
+  const hit = e
+    ? game.pursue((e.offsetX - v.x) / v.scale, (e.offsetY - v.y) / v.scale)
+    : game.pursue()
+  if (!hit) return
+  const first = !(s.coach.mask & 8)
+  tutorial.note('battle')
+  if (first) commit()
+}
 arena.addEventListener('pointerdown', (e) => {
-  if (joy || !game || dialog) return
+  if (!game || dialog || e.button !== 0) return
+  if (joy) {
+    if (joy.drag && e.pointerId !== joy.id) strike(e)
+    return
+  }
   arena.setPointerCapture(e.pointerId)
-  joy = { x: e.offsetX, y: e.offsetY, dx: 0, dy: 0, id: e.pointerId }
+  joy = {
+    x: e.offsetX,
+    y: e.offsetY,
+    dx: 0,
+    dy: 0,
+    id: e.pointerId,
+    start: e.timeStamp,
+    drag: false,
+  }
 })
 arena.addEventListener('pointermove', (e) => {
   if (joy?.id !== e.pointerId) return
   const x = e.offsetX - joy.x,
     y = e.offsetY - joy.y,
-    d = Math.max(1, Math.hypot(x, y) / 38)
-  joy.dx = x / d
-  joy.dy = y / d
+    r = Math.hypot(x, y)
+  if (!joy.drag && r < 8) return
+  joy.drag = true
+  const power = Math.min(38, Math.max(0, r - 3) * 1.22) / Math.max(1, r)
+  joy.dx = x * power
+  joy.dy = y * power
+  if (r > 38) {
+    joy.x = e.offsetX - joy.dx
+    joy.y = e.offsetY - joy.dy
+  }
   input()
 })
 for (const key of ['pointerup', 'pointercancel', 'lostpointercapture'])
   arena.addEventListener(key, (e) => {
-    if (joy?.id === e.pointerId) {
-      joy = null
-      input()
-    }
+    if (joy?.id !== e.pointerId) return
+    const tap =
+      !joy.drag &&
+      key === 'pointerup' &&
+      e.timeStamp - joy.start < 320 &&
+      Math.hypot(e.offsetX - joy.x, e.offsetY - joy.y) < 10
+    joy = null
+    input()
+    if (tap) strike(e)
   })
 $('dash').addEventListener('pointerdown', (e) => {
   e.preventDefault()
@@ -1222,8 +1262,11 @@ function frame(now) {
   if (active && !conflict && !document.hidden) {
     if (game) {
       if (!dialog) {
-        for (let n = dt; n > 0; n -= 1 / 60) game.step(Math.min(n, 1 / 60))
+        const stop = quiet() ? 0 : Math.min(dt, game.pursuit.stop)
+        game.pursuit.stop = Math.max(0, game.pursuit.stop - dt)
+        for (let n = dt - stop; n > 0; n -= 1 / 60) game.step(Math.min(n, 1 / 60))
         renderGame(arena, game, joy)
+        showPursuit(game)
         if (now - lastHud > 85) {
           lastHud = now
           showLoadout()
@@ -1295,7 +1338,6 @@ setInterval(() => {
   }
 }, 5000)
 function logout() {
-  clearTimeout(tutorialTimer)
   tutorial?.reset()
   expedition.reset()
   $('app').classList.remove('sailing')
@@ -1339,8 +1381,6 @@ function enter(next, state) {
   prev = performance.now()
   world = 0
   replace(state)
-  clearTimeout(tutorialTimer)
-  tutorialTimer = setTimeout(() => tutorial?.maybeAutoStart(), 700)
   if (next?.recovered) notify('已从加密副本恢复账号进度')
   if (next && navigator.storage?.persist) navigator.storage.persist().catch(() => {})
 }

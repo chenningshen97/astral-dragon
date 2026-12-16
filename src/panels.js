@@ -81,12 +81,14 @@ const medals = [
   ['breaks', 20, '逆转星轨', { reforgeStones: 3 }],
   ['hardWins', 3, '月蚀之下', { cores: 8, petTickets: 5 }],
   ['bonded', 3, '群星之约', { essence: 18 }],
+  ['training', 4, '启程礼', { petTickets: 2, crystals: 8 }],
 ]
 export function tasks(s, daily) {
   const counts = daily
       ? { ...s.daily, bonus: s.voyage.bonus }
       : {
           ...s.totals,
+          training: s.coach.mask.toString(2).split('1').length - 1,
           precise: s.precise,
           pulses: s.pulses,
           longest: s.voyage.longest,
@@ -107,6 +109,7 @@ export function tasks(s, daily) {
           wins: '试炼胜利',
           draw: '召唤星灵',
           pulses: '合击命中',
+          training: '新手练习',
           precise: '完美精锻',
           longest: '单次连星',
           breaks: '远征打断',
@@ -808,6 +811,7 @@ export function lobby(s) {
   return (
     '<div class="lobby">' +
     journeys(s) +
+    '<p class="pursue-help">✦ 拖动走位，点敌人追击（E）。双环合拢时可打断预警，连续完美三次触发星爆。</p>' +
     title('星渊试炼') +
     `<p>攻击 ×${p.mult.toFixed(2)}　生命 ${fmt(p.hp)}　继承 60% 流派词条</p><div class="modes">` +
     ['rush', 'endless', 'daily']
@@ -861,6 +865,9 @@ export function chest(g) {
   )
 }
 export function summary(g, gain) {
+  const pursuit = g.pursuit.count
+    ? `<p>追击 ${g.pursuit.count} 次　完美 ${g.pursuit.perfect} 次　最高 ${g.pursuit.best} 连</p>`
+    : ''
   const extra =
     g.won && g.target >= 0
       ? '<p class="unique">' + targetNames[g.target] + ' +1 · 可在聚星炉使用</p>'
@@ -869,6 +876,7 @@ export function summary(g, gain) {
     const retry =
       g.mode === 'raid' ? g.s.raidLeft > 0 : g.mode !== 'campaign' || g.s.campaignStage <= 100
     return (
+      pursuit +
       stageHead(
         g.raid ? 'mob_boss' : g.mode === 'tower' ? 'ui_tower' : 'mob_boss_void',
         g.raid
@@ -892,6 +900,7 @@ export function summary(g, gain) {
   }
 
   return (
+    pursuit +
     (g.duel
       ? img(g.won ? artKey(g.s.tier) : 'hero_hurt', 'feature') +
         title(g.won ? tiers[g.s.tier - 1].name : '修为已保留') +

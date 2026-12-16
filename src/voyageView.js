@@ -7,6 +7,7 @@ import { artKey } from './art.js'
 const $ = (id) => document.getElementById(id)
 const gems = ['gem_flare', 'gem_guard', 'gem_sun', 'gem_prism']
 const orb = (i) => img(gems[i], 'rune')
+const dangerHint = '× 扣 18 生命，蓝盾或打断可净化 · ✦ 收尾 +18 伤害'
 const hintText = '划过相邻的同色星石，连满 3 颗松手'
 const drops = (p) =>
   gains(
@@ -23,7 +24,7 @@ const legend = () =>
 function help(r) {
   return (
     legend() +
-    '<div class="instructions"><p>横、竖、斜都能连。沿线回划可撤回，松手出招。也可以逐颗点选，再点末尾确认。连到 6 颗时，末尾会留下一颗紫色万能星。</p><p>仅在红色「本回合出击」时，按弱点图标连出指定数量可打断。若还剩 2 回合，先蓄能或叠盾，保留弱点星石。打断后敌人会改变弱点。每 6 回合敌人攻击提高 8 点。</p><p>每颗蓝盾加 5 护盾，最多 45 点。金星提供双倍能量。能量满后点伙伴头像释放技能，不耗回合。</p>' +
+    '<div class="instructions"><p>横、竖、斜都能连。沿线回划可撤回，松手出招。也可以逐颗点选，再点末尾确认。连到 6 颗时，末尾会留下一颗紫色万能星。</p><p>仅在红色「本回合出击」时，按弱点图标连出指定数量可打断。若还剩 2 回合，先蓄能或叠盾，保留弱点星石。打断后敌人会改变弱点。每 6 回合敌人攻击提高 8 点。</p><p>蚀月挑战中，每途经一枚红 × 会直接失去 18 生命，护盾无法抵挡。连蓝盾或打断可净化整条线。以金 ✦ 结尾可追加 18 伤害，试试把路线反过来划。</p><p>每颗蓝盾加 5 护盾，最多 45 点。金星提供双倍能量。能量满后点伙伴头像释放技能，不耗回合。</p>' +
     (r
       ? '<p>' +
         L.companions[r.pet].spell +
@@ -51,7 +52,7 @@ function dock(s) {
  <p class="link-brief">每日前 3 胜额外获得修为和 5 枚星晶，三星再得重铸石。今日剩 ${3 - v.bonus} 次。</p>
  ${btn('linkStart:0', '启程　·　星辉航线', 'gold wide')}
  ${btn('linkStart:1', v.wins ? '蚀月挑战　·　' + L.trials[L.constellation(dateKey()) % 3] : '通关一次解锁每日蚀月挑战', 'wide eclipse', !v.wins)}
- <small class="link-foot">${v.wins ? '蚀月每天固定开局，敌人更强，奖励更高。' : '选择任意伙伴出发。三战连胜可提升羁绊。'}</small>`
+ <small class="link-foot">${v.wins ? '蚀月每日固定开局。绕开红 ×，用金 ✦ 收尾。' : '选择任意伙伴出发。三战连胜可提升羁绊。'}</small>`
 }
 const bar = (value, max) =>
   `<span class="life-track"><i style="width:${(100 * value) / max}%"></i></span>`
@@ -70,8 +71,8 @@ function scene(s, r) {
  </div>
  <div class="orbit-deck">
  <div class="link-tools"><span>第 ${r.turn + 1} 回合</span>${legend()}<button data-do="linkHint">提示</button></div>
- <div id="board" aria-label="星石盘">${r.board.map((i, k) => `<button data-cell="${k}" aria-label="第${Math.floor(k / 5) + 1}行第${(k % 5) + 1}列，${L.symbols[i]}">${orb(i)}</button>`).join('')}<svg viewBox="0 0 500 500" id="trace" aria-hidden="true"><polyline/></svg></div>
- <div id="previewLine" aria-live="polite">${hintText}</div></div>
+ <div id="board" aria-label="星石盘">${r.board.map((i, k) => `<button data-cell="${k}" class="${L.sigil(r, k)}" aria-label="第${Math.floor(k / 5) + 1}行第${(k % 5) + 1}列，${L.symbols[i]}${L.sigil(r, k) === 'curse' ? '，蚀印' : L.sigil(r, k) ? '，彗星' : ''}">${orb(i)}${L.sigil(r, k) ? `<i class="sigil">${L.sigil(r, k) === 'curse' ? '×' : '✦'}</i>` : ''}</button>`).join('')}<svg viewBox="0 0 500 500" id="trace" aria-hidden="true"><polyline/></svg></div>
+ <div id="previewLine" aria-live="polite">${r.hard ? dangerHint : hintText}</div></div>
  <div class="ally-bar">
  <div class="my-life"><b>生命　${r.hp} / 100</b><span>护盾 +${r.guard}</span>${bar(r.hp, 100)}</div>
  <button id="invoke" data-do="linkCast" class="${r.power === L.capacity(r) ? 'charged' : ''}">${img(m.art)}<span>${m.spell}<small>${r.power === L.capacity(r) ? '点击释放' : '蓄能 ' + r.power + ' / ' + L.capacity(r)}</small></span></button></div>
@@ -87,7 +88,7 @@ function result(r, p, s) {
  ${s.tier < 24 ? `<div class="voy-exp"><span>修为　${fmt(s.exp)} / ${fmt(need)}</span>${bar(Math.min(s.exp, need), need)}</div>` : ''}
  <p>${won ? (p.rankUp ? '羁绊升级，永久属性已生效！' : '与 ' + L.companions[r.pet].name + ' 的羁绊 +1') + (p.bonus ? ' · 今日加成已计入' : '') : bank ? '奖励已保存，今日加成次数保留。' : '在反击前消除弱点，或请汐音为你治疗。'}</p></div>${group(btn('linkLeave', '返回修途'), btn('linkAgain', '换旅伴'), btn('linkReplay:' + Number(r.hard), '再战一次', 'gold'))}`
 }
-export function makeVoyage({ state, commit, open, close, depart, canPlay, notify }) {
+export function makeVoyage({ onTrace, state, commit, open, close, depart, canPlay, notify }) {
   const root = $('voyage')
   let pointer = null,
     ids = [],
@@ -156,7 +157,9 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
     })
     $('previewLine').textContent = initial
       ? '跟着数字划过中间一行，紫星可代替任意颜色'
-      : '按数字划过，试着再往后多连几颗'
+      : run().hard
+        ? '留意红 ×，金 ✦ 留在末尾'
+        : '按数字划过，试着再往后多连几颗'
   }
   function mark() {
     const board = $('board'),
@@ -174,11 +177,20 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
       ids.map((i) => (i % 5) * 100 + 50 + ',' + (Math.floor(i / 5) * 100 + 50)).join(' '),
     )
     const p = L.previewLink(r, ids)
+    const bar = root.querySelector('.foe-stat .life-track i')
+    bar.style.setProperty(
+      '--remaining',
+      (100 * Math.max(0, r.enemy - (p?.damage || 0))) / r.enemy + '%',
+    )
+    $('previewLine').classList.toggle('risk', !!p?.backlash)
+    board.classList.toggle('cleansed', !!p?.purified)
     $('previewLine').textContent = p
-      ? `${p.n} 连　${p.damage} 伤害${p.ward ? '　护盾 +' + p.ward : ''}${p.heal ? '　回复 +' + p.heal : ''}${p.interrupt ? '　✦ 打断' : p.damage >= r.enemy ? '　✦ 击破' : '　蓄能 +' + p.gain}`
+      ? `${p.n} 连　${p.damage} 伤害${p.comet ? ' ✦' : ''}${p.backlash ? '　生命 −' + p.backlash : p.purified ? '　净化' : ''}${p.ward ? '　护盾 +' + p.ward : ''}${p.heal ? '　回复 +' + p.heal : ''}${p.interrupt ? '　✦ 打断' : p.damage >= r.enemy ? '　✦ 击破' : '　蓄能 +' + p.gain}`
       : ids.length
         ? '再连 ' + (3 - ids.length) + ' 颗 · 可斜连或回划'
-        : hintText
+        : r.hard
+          ? dangerHint
+          : hintText
   }
   function append(i, canRestart = false) {
     if (i < 0 || ids.at(-1) === i) return
@@ -281,6 +293,7 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
       if (spell) notify(L.companions[r.pet].desc + ' · 能量未满')
       return
     }
+    if (!spell) onTrace?.()
     animating = true
     const terminal = r.phase === 'won' || r.phase === 'lost'
     const p = terminal ? L.settleLink(state(), dateKey()) : null
@@ -292,20 +305,26 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
       (e.interrupt ? '打断！ ' : spell ? L.companions[r.pet].spell + ' ' : '') +
       '−' +
       (e.damage + (e.reflection || 0))
-    $('previewLine').textContent = e.loss
-      ? '受到 ' + e.loss + ' 伤害' + (e.block ? ' · 抵挡 ' + e.block : '')
-      : e.interrupt
-        ? '✦ 完美打断 ✦'
-        : e.block
-          ? '护盾抵挡 ' + e.block + ' 伤害'
-          : e.spell
-            ? '伙伴援护 · 不消耗回合'
-            : e.n + ' 连！' + (e.n >= 6 ? '　获得万能星' : '')
+    root.querySelector('.foe-stat .life-track i').style.width = (100 * r.enemy) / L.maxHP(r) + '%'
+    root.querySelector('.foe-stat .life-track i').style.removeProperty('--remaining')
+    $('previewLine').textContent = e.backlash
+      ? '蚀印 −' + e.backlash + ' 生命'
+      : e.loss
+        ? '受到 ' + e.loss + ' 伤害' + (e.block ? ' · 抵挡 ' + e.block : '')
+        : e.interrupt
+          ? '✦ 完美打断 ✦'
+          : e.block
+            ? '护盾抵挡 ' + e.block + ' 伤害'
+            : e.spell
+              ? '伙伴援护 · 不消耗回合'
+              : e.n + ' 连！' + (e.n >= 6 ? '　获得万能星' : '')
     for (const i of ids) $('board').children[i].classList.add('burst-cell')
     const feedback = [
       spell ? L.companions[r.pet].spell : e.n + ' 连',
       '伤害 ' + (e.damage + (e.reflection || 0)),
     ]
+    if (e.backlash) feedback.push('蚀印 −' + e.backlash)
+    if (e.comet) feedback.push('彗星命中')
     if (e.loss) feedback.push('受伤 ' + e.loss)
     else if (e.interrupt) feedback.push('完美打断')
     else if (e.block) feedback.push('抵挡 ' + e.block)
@@ -313,7 +332,7 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
     else if (e.ward) feedback.push('护盾 +' + e.ward)
     if (e.n >= 6) feedback.push('万能星 +1')
     const actors = root.querySelector('.actors')
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!document.documentElement.classList.contains('quiet')) {
       const count = spell ? 18 : Math.min(22, 2 * e.n)
       for (let i = 0; i < count; i++) {
         const a = (i * 2 * Math.PI) / count,
@@ -335,11 +354,11 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
               opacity: 0,
             },
           ],
-          { duration: spell ? 570 : 380, easing: 'ease-out', fill: 'both' },
+          { duration: spell ? 445 : 270, easing: 'ease-out', fill: 'both' },
         )
       }
     }
-    if (e.loss) root.querySelector('.my-life').classList.add('wounded')
+    if (e.loss || e.backlash) root.querySelector('.my-life').classList.add('wounded')
     clear()
     const done = () => {
       animating = false
@@ -353,7 +372,7 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
         $('previewLine').textContent = feedback.join(' · ')
         if (e.sources)
           e.sources.forEach((j, k) => {
-            if (j !== k && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+            if (j !== k && !document.documentElement.classList.contains('quiet'))
               $('board').children[k].animate(
                 [
                   { transform: 'translateY(' + (j < 0 ? -85 : (j - k) * 20) + '%)', opacity: 0.25 },
@@ -364,7 +383,7 @@ export function makeVoyage({ state, commit, open, close, depart, canPlay, notify
           })
       }
     }
-    timer = setTimeout(done, terminal ? 720 : spell ? 600 : 390)
+    timer = setTimeout(done, terminal ? 560 : spell ? 465 : 275)
   }
   function command(op, a) {
     const s = state(),

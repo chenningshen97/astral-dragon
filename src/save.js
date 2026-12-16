@@ -21,6 +21,7 @@ function progression() {
   return {
     v3Migrated: true,
     voyage: defaultVoyage(),
+    coach: { mask: 0, hidden: false },
     music: false,
     precise: 0,
     pulses: 0,
@@ -158,6 +159,25 @@ export function validate(s) {
     next.v3Migrated = true
     return Object.assign(s, validate(next))
   }
+  // 4.1 stored a shared browser flag without identity. Infer completed actions from this save only.
+  if (s.coach === undefined) {
+    const mask =
+      (s.totals?.forge ? 1 : 0) |
+      (s.pulses ? 2 : 0) |
+      (s.voyage?.wins || s.voyage?.longest || s.voyage?.run?.turn ? 4 : 0) |
+      (s.totals?.runs ? 8 : 0)
+    s.coach = {
+      mask,
+      hidden: !!(
+        s.tier > 1 ||
+        s.story > 0 ||
+        s.totals?.runs ||
+        s.voyage?.wins ||
+        s.totals?.forge > 2
+      ),
+    }
+  }
+  guard(s.coach && num(s.coach.mask, 15) && typeof s.coach.hidden === 'boolean')
   for (const [k, v] of Object.entries(progression())) if (s[k] === undefined) s[k] = v
   guard(
     validVoyage(s.voyage) &&
