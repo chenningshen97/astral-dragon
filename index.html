@@ -153,6 +153,20 @@
  <span>新版本已就绪</span>
  <button type="button" id="reloadApp">点击刷新</button>
 </div>
+<div id="tutorial" hidden>
+ <div id="tutShade"></div>
+ <div id="tutSpot" hidden></div>
+ <section id="tutCard" class="pos-center" role="dialog" aria-modal="false" aria-labelledby="tutTitle" aria-describedby="tutBody">
+  <div class="tut-top"><span id="tutStep"></span><button type="button" id="tutSkip">跳过教程</button></div>
+  <h3 id="tutTitle"></h3>
+  <div id="tutBody"></div>
+  <div class="tut-dots" id="tutDots" aria-hidden="true"></div>
+  <div class="tut-actions">
+   <button type="button" id="tutBack" class="btn">上一步</button>
+   <button type="button" id="tutNext" class="btn gold">下一步</button>
+  </div>
+ </section>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

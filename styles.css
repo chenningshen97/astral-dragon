@@ -4573,3 +4573,195 @@ aside button:before,
     transform: none !important;
   }
 }
+
+/* ---- 4.1.0 first-run guided tutorial ---- */
+#tutorial {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  color: #f7f0ff;
+}
+#tutorial[hidden] {
+  display: none !important;
+}
+#tutShade {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(ellipse at 50% 35%, #2a1c49d9, #070516f2 72%);
+  backdrop-filter: blur(2px);
+  pointer-events: auto;
+}
+#tutShade[hidden] {
+  display: none !important;
+}
+#tutSpot {
+  position: fixed;
+  z-index: 60;
+  border: 2px solid #ffe3a0;
+  border-radius: 22px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 9999px rgba(7, 5, 22, 0.82),
+    0 0 0 4px #ffd98a33,
+    0 0 28px #ffd98a99;
+  transition:
+    left 0.22s,
+    top 0.22s,
+    width 0.22s,
+    height 0.22s;
+}
+#tutSpot[hidden] {
+  display: none !important;
+}
+#tutCard {
+  position: fixed;
+  z-index: 61;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  pointer-events: auto;
+  padding: 13px 16px 14px;
+  border-radius: 20px;
+  border: 1px solid #f4d199b8;
+  background: radial-gradient(ellipse at top, #45316b, #231a45 52%, #140f30);
+  box-shadow:
+    0 14px 46px #050214d9,
+    inset 0 0 0 3px #170e34,
+    inset 0 0 0 4px #f7dca94a;
+  text-align: left;
+  color: #f5efff;
+}
+#tutCard.pos-top {
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#tutCard.pos-bottom {
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#tutCard.pos-side {
+  transform: none;
+}
+#tutCard.pos-center {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.tut-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#tutStep {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #ffdf9a;
+}
+#tutSkip {
+  flex: none;
+  font-size: 11px;
+  color: #cfc2e8;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #ffffff10;
+  border: 1px solid #ffffff1a;
+}
+#tutSkip[hidden] {
+  display: none !important;
+}
+#tutTitle {
+  text-align: left;
+  font-size: 19px;
+  margin: 7px 0 6px;
+  color: #ffe4a6;
+  letter-spacing: 1px;
+}
+#tutBody {
+  font-size: 13px;
+  line-height: 1.72;
+  color: #e9e0fb;
+}
+#tutBody p {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.72;
+  margin: 5px 0 8px;
+  color: #e9e0fb;
+}
+#tutBody b {
+  color: #ffe2a0;
+  font-weight: 700;
+}
+.tut-list {
+  margin: 5px 0 8px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.tut-list li {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.tut-hint {
+  color: #cdb9fb !important;
+  font-size: 12px !important;
+  margin-bottom: 2px !important;
+}
+.tut-dots {
+  display: flex;
+  gap: 5px;
+  margin: 9px 0 10px;
+}
+.tut-dots i {
+  height: 4px;
+  flex: 1;
+  max-width: 26px;
+  border-radius: 4px;
+  background: #ffffff22;
+}
+.tut-dots i.done {
+  background: #bca4ee88;
+}
+.tut-dots i.now {
+  background: linear-gradient(90deg, #ffe3a0, #e6b162);
+  box-shadow: 0 0 8px #ffd98a77;
+}
+.tut-actions {
+  display: flex;
+  gap: 8px;
+}
+.tut-actions .btn {
+  flex: 1;
+  min-height: 40px;
+}
+#tutBack[hidden] {
+  display: none !important;
+}
+@media (max-height: 520px) {
+  #tutCard {
+    padding: 10px 13px;
+  }
+  #tutTitle {
+    font-size: 16px;
+    margin: 4px 0;
+  }
+  #tutBody,
+  #tutBody p,
+  .tut-list li {
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .tut-dots {
+    margin: 6px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tutSpot {
+    transition: none;
+  }
+}

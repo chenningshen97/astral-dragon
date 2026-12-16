@@ -2,6 +2,7 @@ import { bindRhythm } from './rhythm.js'
 import { makeVoyage } from './voyageView.js'
 import { companions } from './starlink.js'
 import { bindForge } from './temper.js'
+import { createTutorial } from './tutorial.js'
 import { reserveRaid } from './campaign.js'
 import { currentGoal, claimGoal } from './data/story.js'
 import * as inv from './inventory.js'
@@ -51,10 +52,12 @@ let session = null,
   busy = false,
   toastTimer,
   joy,
-  autoTimer
+  autoTimer,
+  tutorialTimer
 let historyStates = [],
   conflict = false,
-  guestBase = null
+  guestBase = null,
+  tutorial = null
 const GUIDE_KEY = 'astral-dragon.guide.v1'
 const OFFLINE_POPUP_MIN = 60
 const flag = (key) => {
@@ -109,6 +112,52 @@ const forgeInput = bindForge(
     !s.pending.length,
   (perfect) => smash(1, perfect),
 )
+tutorial = createTutorial({
+  getState: () => s,
+  getView: () => view,
+  isBlocked: () =>
+    !active ||
+    !!conflict ||
+    !!game ||
+    view !== 'home' ||
+    !!dialog ||
+    document.hidden ||
+    !$('welcome').hidden ||
+    $('phoneDialog').open,
+  isFresh: () => {
+    const v = s.voyage
+    return (
+      s.tier === 1 &&
+      s.exp === 0 &&
+      s.story === 0 &&
+      s.forgeLv === 1 &&
+      s.campaignStage === 1 &&
+      s.towerFloor === 1 &&
+      s.tribulationCores === 0 &&
+      s.totals.forge === 0 &&
+      s.totals.runs === 0 &&
+      s.totals.kills === 0 &&
+      s.totals.draw === 0 &&
+      s.totals.wins === 0 &&
+      !s.pulses &&
+      !s.collection.length &&
+      !(s.bag || []).length &&
+      !Object.values(s.equipped).some(Boolean) &&
+      Object.values(s.weapons).reduce((a, b) => a + b, 0) === 1 &&
+      !Object.values(s.pets).some(Boolean) &&
+      !v.wins &&
+      !v.run
+    )
+  },
+  onChange: () => update(),
+  onFinish: () => {
+    try {
+      localStorage.setItem(GUIDE_KEY, '1')
+    } catch {}
+    notify('教程完成 · 星途顺利')
+  },
+  onSkip: () => notify('可随时在设置里重看新手教程'),
+})
 const soundIcon = () =>
   `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path d="${s.muted ? 'm17 10 5 5m0-5-5 5' : 'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`
 function notify(str) {
@@ -225,12 +274,14 @@ function update() {
   }))
     action(key).classList.toggle('dot', !!val)
   $('guideTip').hidden = !(
+    !tutorial?.active() &&
     s.totals.forge === 0 &&
     s.totals.runs === 0 &&
     !s.voyage.wins &&
     !s.pulses &&
     !flag(GUIDE_KEY)
   )
+  tutorial?.sync()
 }
 function commit() {
   update()
@@ -246,6 +297,7 @@ function open(id, title, body, block = false) {
   $('modal').innerHTML =
     `<div class="head"><h2 id="title">${title}</h2>${block ? '' : '<button data-do="close" aria-label="关闭">×</button>'}</div><div class="body">${body}</div>`
   $('modal').querySelector('.body').scrollTop = prev || 0
+  tutorial?.sync()
 }
 function close() {
   $('veil').hidden = true
@@ -253,6 +305,7 @@ function close() {
   $('modal').replaceChildren()
   dialog = ''
   locked = false
+  tutorial?.sync()
 }
 function replace(data) {
   duet.cancel()
@@ -297,6 +350,7 @@ function settings() {
       ? '备份含当前进度和账号；换设备或添加到主屏幕后，在登录页导入，使用原密码解锁。'
       : '本机游客进度会保留，注册时可复制到新账号。') +
     '</small></div>' +
+    btn('tutorial', '新手教程 · 重看引导', 'wide') +
     group(
       btn('sound', s.muted ? '开启声音' : '关闭声音'),
       btn('music', s.music ? '关闭配乐' : '开启配乐'),
@@ -388,6 +442,7 @@ function switchView(id) {
     s.auto = false
     commit()
   }
+  tutorial?.sync()
 }
 function scheduleAuto() {
   clearTimeout(autoTimer)
@@ -651,6 +706,13 @@ async function handle(key) {
       localStorage.setItem(GUIDE_KEY, '1')
     } catch {}
     $('guideTip').hidden = true
+    return
+  }
+  if (op === 'tutorial') {
+    close()
+    tutorial?.reset()
+    tutorial?.start()
+    update()
     return
   }
   if (op === 'phone') {
@@ -1083,7 +1145,8 @@ function input() {
 document.addEventListener('keydown', (e) => {
   if ($('phoneDialog').open || !active || conflict) return
   if (e.code === 'Escape') {
-    if (!dialog && view === 'voyage') expedition.command('linkLeave')
+    if (tutorial?.active() && !dialog && !game && view === 'home') tutorial.skip()
+    else if (!dialog && view === 'voyage') expedition.command('linkLeave')
     else if (!dialog) pause()
     else if (!locked) close()
   }
@@ -1232,6 +1295,8 @@ setInterval(() => {
   }
 }, 5000)
 function logout() {
+  clearTimeout(tutorialTimer)
+  tutorial?.reset()
   expedition.reset()
   $('app').classList.remove('sailing')
   forgeInput.cancel()
@@ -1274,6 +1339,8 @@ function enter(next, state) {
   prev = performance.now()
   world = 0
   replace(state)
+  clearTimeout(tutorialTimer)
+  tutorialTimer = setTimeout(() => tutorial?.maybeAutoStart(), 700)
   if (next?.recovered) notify('已从加密副本恢复账号进度')
   if (next && navigator.storage?.persist) navigator.storage.persist().catch(() => {})
 }
