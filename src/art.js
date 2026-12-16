@@ -326,19 +326,21 @@ export function patrol(canvas, s, onDrop) {
     const { c, w, h } = fit(canvas),
       x = w / 2,
       y = h * 0.475 + Math.sin(t * 2) * 4
-    const narrow = w < 600,
-      size = Math.min(h * 0.84, w * 0.585, 360) * (1 + 0.125 * (tiers[s.tier - 1].scale - 1))
+    const narrow = w < 750,
+      size =
+        Math.min(h * 0.87, w * (narrow ? 0.69 : 0.39), 492) *
+        (1 + 0.072 * (tiers[s.tier - 1].scale - 1))
     center.x = x
     center.y = y
     starfield(c, w, h, t)
-    const r = Math.min(size * 0.51, h * 0.42),
-      spread = Math.min(w * 0.282, r * 1.56)
+    const r = Math.min(size * 0.52, h * 0.45),
+      spread = Math.min(w * (narrow ? 0.3 : 0.195), r * 1.3)
     glow(c, x, y, r * 1.6, '#e79aff99')
     halo(c, x, y, r * 0.88, t)
     halo(c, x, Math.min(h * 0.88, h * 0.47 + size * 0.5), r * 1.14, -t * 1.5, 0.18)
     glow(c, x, Math.min(h * 0.88, h * 0.47 + size * 0.5), r * 0.61, '#bda0ff80')
     const mx = x + spread * (0.94 + 0.06 * Math.cos(t)),
-      my = (narrow ? Math.max(39, h * 0.48 - size * 0.46) : h * 0.48) + Math.sin(t * 2.5) * 6
+      my = (narrow ? Math.max(39, h * 0.48 - size * 0.46) : h * 0.25) + Math.sin(t * 2.5) * 6
     const enemySize = Math.min(narrow ? 60 : 89, size * 0.34)
     const now = t - afterKill
     if (now > 0.85) {

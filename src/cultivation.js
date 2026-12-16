@@ -30,7 +30,7 @@ export function keep(s, item) {
     (!special || item.affixes.crit || item.affixes.lifesteal)
   )
 }
-export function forge(s, n = 1, target = -1) {
+export function forge(s, n = 1, target = -1, precise = false) {
   if (
     target !== -1 &&
     (!Number.isInteger(target) ||
@@ -45,9 +45,11 @@ export function forge(s, n = 1, target = -1) {
   if (target === -1) s.crystals -= n
   else s.targetedCrystals[target]--
   bump(s, 'forge', n)
+  precise = precise && n === 1 && target === -1
+  if (precise) s.precise++
   let top = 0
   for (let i = 0; i < n; i++) {
-    const x = rollItem(s, Math.random, target)
+    const x = rollItem(s, Math.random, target, precise)
     if (!s.collection.includes(x.id)) s.collection.push(x.id)
     top = Math.max(top, x.q)
     if (n === 1 || keep(s, x)) s.pending.push(x)

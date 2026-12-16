@@ -1,3 +1,4 @@
+import { defaultVoyage, validVoyage, refreshVoyage } from './starlink.js'
 import { weapons } from './data/weapons.js'
 import { pets } from './data/pets.js'
 import { petSlots, weaponSlots, expNeed } from './data/tiers.js'
@@ -19,6 +20,11 @@ const best = () => ({ lv: 0, kills: 0, scale: 0, elapsed: 0 })
 function progression() {
   return {
     v3Migrated: true,
+    voyage: defaultVoyage(),
+    music: false,
+    precise: 0,
+    pulses: 0,
+    pulseReady: 0,
     forgeEssence: 0,
     reforgeStones: 3,
     slotEnhances: Array(10).fill(0),
@@ -72,6 +78,7 @@ export function fresh() {
   }
 }
 export function checkDay(s) {
+  refreshVoyage(s.voyage, dateKey())
   if (s.raidDate && s.raidDate !== dateKey()) {
     s.raidLeft = 2
     s.raidDate = ''
@@ -152,6 +159,14 @@ export function validate(s) {
     return Object.assign(s, validate(next))
   }
   for (const [k, v] of Object.entries(progression())) if (s[k] === undefined) s[k] = v
+  guard(
+    validVoyage(s.voyage) &&
+      typeof s.music === 'boolean' &&
+      num(s.precise) &&
+      num(s.pulses) &&
+      num(s.pulseReady),
+  )
+  s.pulseReady = Math.min(s.pulseReady, Date.now() + 20000)
   if (s.offline.crystals === undefined) s.offline.crystals = 0
   for (const k of ['forgeEssence', 'reforgeStones', 'tribulationCores', 'raidBest'])
     guard(num(s[k]))

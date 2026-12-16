@@ -9,29 +9,29 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="小龙娘">
 <meta name="application-name" content="小龙娘">
-<meta name="description" content="小龙娘 · 星界修途与星渊试炼：移动优先的星界养成与星渊试炼 Web 游戏，可添加到主屏幕离线游玩。">
+<meta name="description" content="小龙娘 · 星链之约：与小龙娘和三位旅伴开启星链远征，掌握节奏合击与精锻，挑战星渊试炼。支持离线游玩。">
 <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./styles.css">
-<title>小龙娘 · 星界修途与星渊试炼</title>
+<title>小龙娘 · 星链之约</title>
 </head>
 <body>
 <section id="welcome" aria-label="进入游戏">
  <div class="welcome-layout">
   <div class="welcome-art">
-   <div class="welcome-hero"><img src="assets/stage3.webp" alt="小龙娘"></div>
-   <h1>小龙娘</h1><div class="tagline">星界修途 <span>✦</span> 星渊试炼</div>
+   <div class="stardust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   <h1><img src="assets/sky_title.webp" alt="小龙娘"></h1><div class="tagline">星 链 之 约</div>
   </div>
-  <div class="gate">
+  <div class="gate"><div class="crest" aria-hidden="true"><i></i></div>
    <div id="resumeBox" hidden>
     <div><small>上次登录</small><b id="resumeName"></b></div>
     <button type="button" id="resumeBtn" class="btn gold">一键继续</button>
    </div>
    <button id="guest" class="btn gold wide" type="button">一键开始（游客）</button>
    <small id="guestHint">先体验，进度可稍后绑定账号</small>
-   <div class="gate-or"><span>或使用本机账号</span></div>
+   <div class="gate-or"><span>或</span></div>
    <div class="gate-tabs">
     <button id="loginTab" aria-pressed="true">账号登录</button>
     <button id="registerTab" aria-pressed="false">注册账号</button>
@@ -103,8 +103,9 @@
   <button id="story" data-do="story"><b>主线</b><span></span><em></em></button>
   <div class="stage">
     <canvas id="patrol"></canvas>
+    <button id="duet" aria-label="星律合击，双环重合时轻点三次"><span><i></i></span><b>✦　轻点合击　✦</b></button>
     <div id="guideTip" hidden role="note">
-     <span><b>新手三步</b> 点晶石 → 选装备 → 去试炼</span>
+     <span><b>初见</b> 点晶石锻造，连星石出战</span>
      <button type="button" data-do="dismissGuide" aria-label="关闭新手提示">×</button>
     </div>
     <aside class="left">
@@ -122,18 +123,20 @@
   </div>
   <div id="forgeZone">
     <button class="side" data-do="furnace"><img src="assets/ui_forge.webp" alt="">聚星炉 <small id="forgeLv"></small></button>
-    <button class="shard" data-do="hit" aria-label="聚星晶石"><span></span><img alt="" src="assets/crystal.webp"></button>
+    <button class="shard" data-do="hit" aria-label="聚星晶石，轻点锻造，长按蓄力"><span></span><img alt="" src="assets/crystal.webp"><strong id="hitLabel">敲碎星晶</strong><small>长按精锻 · 消耗 1 星晶</small></button>
+    <div id="timing" hidden><b>在金色区间松手</b><div><i></i></div><small>滑出按钮取消</small></div>
     <button class="side" data-do="ten"><span class="ten"><img src="assets/ui_gem.webp" alt=""><b id="tenCount">×5</b></span><span id="batchLabel">五连快速</span><small id="tenHint"></small></button>
   </div>
   <footer>
     <button data-do="gear"><img src="assets/ui_armor.webp" alt="">装备</button>
     <button data-do="weapons"><img src="assets/ui_sword.webp" alt="">神器</button>
-    <button class="smash" data-do="hit"><strong id="hitLabel">敲碎星晶</strong><small><img src="assets/ui_gem.webp" alt=""> × 1</small></button>
+    <button class="smash" data-do="linkDock"><img id="guideArt" src="assets/bond_drake.webp" alt=""><span><strong id="linkLabel">星链远征</strong><small id="linkCopy">连星出击</small></span></button>
     <button data-do="pets"><img src="assets/ui_spirit.webp" alt="">星灵</button>
     <button data-do="bounty"><img src="assets/ui_quest.webp" alt="">悬赏</button>
   </footer>
  </section>
  <section id="abyss" hidden></section>
+ <section id="voyage" aria-label="星链远征" hidden></section>
  <section id="battle" hidden>
   <canvas id="arena"></canvas>
   <div id="hud"></div><div id="loadout"></div>

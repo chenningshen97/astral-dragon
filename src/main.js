@@ -1,3 +1,7 @@
+import { bindRhythm } from './rhythm.js'
+import { makeVoyage } from './voyageView.js'
+import { companions } from './starlink.js'
+import { bindForge } from './temper.js'
 import { reserveRaid } from './campaign.js'
 import { currentGoal, claimGoal } from './data/story.js'
 import * as inv from './inventory.js'
@@ -28,7 +32,7 @@ import {
   SAVE_KEY,
 } from './save.js'
 import { APP_VERSION } from './version.js'
-import { play, mute, unlock } from './audio.js'
+import { play, mute, unlock, theme } from './audio.js'
 import { Game, settle, modes } from './roguelike.js'
 import * as cult from './cultivation.js'
 import * as ui from './panels.js'
@@ -62,6 +66,49 @@ const flag = (key) => {
 }
 let drawPatrol = patrol($('patrol'), s, () => update())
 const held = new Set()
+const expedition = makeVoyage({
+  state: () => s,
+  commit,
+  open,
+  close,
+  notify,
+  canPlay: () => active && !conflict && !dialog && view === 'voyage',
+  depart(on) {
+    $('app').classList.toggle('sailing', on)
+    $('voyage').hidden = !on
+    switchView(on ? 'voyage' : 'home')
+    $('toast').classList.remove('show')
+  },
+})
+const duet = bindRhythm(
+  $('duet'),
+  () => s,
+  () =>
+    active &&
+    !dialog &&
+    !game &&
+    !conflict &&
+    !busy &&
+    view === 'home' &&
+    !document.hidden &&
+    !forgeInput.held(),
+  commit,
+)
+const forgeInput = bindForge(
+  action('hit'),
+  $('timing'),
+  () =>
+    active &&
+    !dialog &&
+    !game &&
+    !busy &&
+    !conflict &&
+    !s.auto &&
+    view === 'home' &&
+    s.crystals > 0 &&
+    !s.pending.length,
+  (perfect) => smash(1, perfect),
+)
 const soundIcon = () =>
   `<svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path d="${s.muted ? 'm17 10 5 5m0-5-5 5' : 'M16 8q4 4 0 8m3-11q7 7 0 14'}"/></svg>`
 function notify(str) {
@@ -156,8 +203,20 @@ function update() {
   $('batchLabel').textContent = s.tier < 4 ? '五连快速' : '十连极速'
   $('tenHint').textContent = s.auto ? '停止自动' : '筛选设置'
   $('hitLabel').textContent = s.pending.length ? '查看装备' : '敲碎星晶'
+  const v = s.voyage
+  $('linkLabel').textContent = v.run ? '继续远征' : '星链远征'
+  $('linkCopy').textContent = v.run
+    ? '第 ' + (v.run.wave + 1) + ' 战 · 进度已保存'
+    : !v.wins
+      ? '连星出击 · 三战凯旋'
+      : v.bonus < 3
+        ? '今日加成 ' + (3 - v.bonus) + ' / 3'
+        : '连星出击 · 培养羁绊'
+  const portrait = 'assets/' + companions[v.pet].art + '.webp'
+  if ($('guideArt').getAttribute('src') !== portrait) $('guideArt').src = portrait
   $('sound').innerHTML = soundIcon()
   mute(s.muted)
+  theme(active && s.music)
   for (const [key, val] of Object.entries({
     sign: s.daily.sign !== dateKey(),
     offline: s.offline.exp || s.offline.crystals || s.offline.stardust,
@@ -165,13 +224,20 @@ function update() {
     achievements: ui.tasks(s, false).some((x) => x.can),
   }))
     action(key).classList.toggle('dot', !!val)
-  $('guideTip').hidden = !(s.totals.forge === 0 && s.totals.runs === 0 && !flag(GUIDE_KEY))
+  $('guideTip').hidden = !(
+    s.totals.forge === 0 &&
+    s.totals.runs === 0 &&
+    !s.voyage.wins &&
+    !s.pulses &&
+    !flag(GUIDE_KEY)
+  )
 }
 function commit() {
   update()
   save()
 }
 function open(id, title, body, block = false) {
+  duet.cancel()
   const prev = dialog === id ? $('modal').querySelector('.body')?.scrollTop : 0
   dialog = id
   locked = block
@@ -189,6 +255,7 @@ function close() {
   locked = false
 }
 function replace(data) {
+  duet.cancel()
   s = data
   drawPatrol = patrol($('patrol'), s, update)
   s.auto = false
@@ -230,7 +297,11 @@ function settings() {
       ? '备份含当前进度和账号；换设备或添加到主屏幕后，在登录页导入，使用原密码解锁。'
       : '本机游客进度会保留，注册时可复制到新账号。') +
     '</small></div>' +
-    group(btn('sound', s.muted ? '开启音效' : '关闭音效'), btn('wallet', '资源详情')) +
+    group(
+      btn('sound', s.muted ? '开启声音' : '关闭声音'),
+      btn('music', s.music ? '关闭配乐' : '开启配乐'),
+      btn('wallet', '资源详情'),
+    ) +
     '<p>每 5 秒自动保存。清除浏览器数据会删除进度。存档码只含游戏进度，未加密，请自行保管。</p>' +
     '<textarea id="code" aria-label="存档码" rows="3" placeholder="在这里粘贴 Base64 存档码"></textarea>' +
     group(btn('export', '复制存档码', 'gold'), btn('import', '导入存档码')) +
@@ -305,6 +376,8 @@ function panel(id, arg) {
 }
 function switchView(id) {
   if (game || busy) return
+  forgeInput.cancel()
+  duet.cancel()
   view = id
   $('home').hidden = id !== 'home'
   $('abyss').hidden = id !== 'abyss'
@@ -327,25 +400,29 @@ function scheduleAuto() {
   }
   autoTimer = setTimeout(() => {
     if (!s.auto) return
-    if (document.hidden || dialog || busy || game || conflict) {
+    if (document.hidden || dialog || busy || game || conflict || forgeInput.held()) {
       scheduleAuto()
       return
     }
     smash(cult.batchSize(s))
   }, 1500)
 }
-function smash(n) {
+function smash(n, perfect = false) {
   if (busy) return
   if (s.pending.length) {
     panel('compare')
     return
   }
-  const q = cult.forge(s, n)
+  const q = cult.forge(s, n, -1, perfect)
   if (q === undefined) {
     notify('星晶不足，试炼可获得星晶')
     return
   }
   busy = true
+  if (perfect) {
+    notify('完美精锻 · 传说以下升一品')
+    play('star')
+  }
   commit()
   play('hit')
   const shard = action('hit')
@@ -475,6 +552,21 @@ async function handle(key) {
   if (busy || !active) return
   if (conflict && !['leaveUnsaved', 'export'].includes(op)) return
   checkDay(s)
+  if (op.startsWith('link') && !game && !conflict) {
+    expedition.command(op, a)
+    return
+  }
+  if (op === 'music') {
+    s.music = !s.music
+    if (s.music) {
+      s.muted = false
+      mute(false)
+      unlock()
+    }
+    commit()
+    panel('settings')
+    return
+  }
   if (op === 'sound') {
     s.muted = !s.muted
     commit()
@@ -928,6 +1020,42 @@ document.addEventListener(
   },
   { passive: false },
 )
+// A browser may consume the first tap after a fast swipe as a fling stop.
+// Dispatch deliberate expedition taps at touchend, retaining keyboard and mouse click handling.
+let pendingTap = null
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    const btn = e.target.closest?.('button[data-do^="link"]')
+    const touch = e.touches[0]
+    pendingTap =
+      btn && e.touches.length === 1
+        ? { btn, x: touch.clientX, y: touch.clientY, id: touch.identifier }
+        : null
+  },
+  { passive: true },
+)
+document.addEventListener('touchcancel', () => {
+  pendingTap = null
+})
+document.addEventListener(
+  'touchend',
+  (e) => {
+    const t = pendingTap
+    pendingTap = null
+    if (!t || !e.cancelable || e.touches.length || !t.btn.isConnected || t.btn.disabled) return
+    const end = e.changedTouches[0]
+    if (
+      t.id === end.identifier &&
+      Math.hypot(end.clientX - t.x, end.clientY - t.y) < 12 &&
+      t.btn.contains(document.elementFromPoint(end.clientX, end.clientY))
+    ) {
+      e.preventDefault()
+      t.btn.click()
+    }
+  },
+  { passive: false },
+)
 document.addEventListener('pointerdown', unlock)
 document.addEventListener('click', (event) => {
   if (event.target === $('veil') && !locked) close()
@@ -955,7 +1083,8 @@ function input() {
 document.addEventListener('keydown', (e) => {
   if ($('phoneDialog').open || !active || conflict) return
   if (e.code === 'Escape') {
-    if (!dialog) pause()
+    if (!dialog && view === 'voyage') expedition.command('linkLeave')
+    else if (!dialog) pause()
     else if (!locked) close()
   }
   if (!game || dialog) return
@@ -1052,6 +1181,7 @@ function frame(now) {
     } else if (view === 'home') {
       world += dt
       drawPatrol(world, dt)
+      duet.frame(now)
     }
   }
   requestAnimationFrame(frame)
@@ -1059,6 +1189,8 @@ function frame(now) {
 let away = false
 function hide() {
   if (active && !away) {
+    forgeInput.cancel()
+    duet.cancel()
     pause()
     save()
     away = true
@@ -1070,7 +1202,14 @@ function resume() {
   accrue(s)
   prev = performance.now()
   commit()
-  if (!dialog && !game && s.offline.exp && s.offline.seconds >= OFFLINE_POPUP_MIN) panel('offline')
+  if (
+    view !== 'voyage' &&
+    !dialog &&
+    !game &&
+    s.offline.exp &&
+    s.offline.seconds >= OFFLINE_POPUP_MIN
+  )
+    panel('offline')
 }
 window.addEventListener('pagehide', hide)
 window.addEventListener('pageshow', resume)
@@ -1093,6 +1232,10 @@ setInterval(() => {
   }
 }, 5000)
 function logout() {
+  expedition.reset()
+  $('app').classList.remove('sailing')
+  forgeInput.cancel()
+  view = 'home'
   const name = session?.name || ''
   active = false
   away = false

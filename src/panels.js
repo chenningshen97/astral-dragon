@@ -63,6 +63,8 @@ const goals = [
   ['draw', 1, '召唤星灵', { petTickets: 1 }],
   ['runs', 1, '完成星渊试炼', { essence: 2, petTickets: 2 }],
   ['kills', 80, '试炼击杀', { crystals: 12 }],
+  ['bonus', 1, '星链远征通关', { petTickets: 1, forgeEssence: 6 }],
+  ['bonus', 3, '远征三胜', { reforgeStones: 1, crystals: 6 }],
 ]
 const medals = [
   ['forge', 10, '初识星火', { crystals: 10 }],
@@ -73,9 +75,25 @@ const medals = [
   ['forge', 150, '炼星大师', { stardust: 5000 }],
   ['kills', 5000, '星海征服者', { essence: 30 }],
   ['wins', 10, '龙王克星', { crystals: 100 }],
+  ['pulses', 12, '星律共鸣', { petTickets: 3 }],
+  ['precise', 10, '金色火候', { forgeEssence: 35 }],
+  ['longest', 8, '星河入梦', { crystals: 30 }],
+  ['breaks', 20, '逆转星轨', { reforgeStones: 3 }],
+  ['hardWins', 3, '月蚀之下', { cores: 8, petTickets: 5 }],
+  ['bonded', 3, '群星之约', { essence: 18 }],
 ]
 export function tasks(s, daily) {
-  const counts = daily ? s.daily : s.totals,
+  const counts = daily
+      ? { ...s.daily, bonus: s.voyage.bonus }
+      : {
+          ...s.totals,
+          precise: s.precise,
+          pulses: s.pulses,
+          longest: s.voyage.longest,
+          breaks: s.voyage.breaks,
+          hardWins: s.voyage.hardWins,
+          bonded: s.voyage.bond.filter(Boolean).length,
+        },
     claimed = daily ? s.daily.claimed : s.achievements
   return (daily ? goals : medals).map(([key, n, name, reward], i) => ({
     i,
@@ -88,6 +106,12 @@ export function tasks(s, daily) {
           kills: '试炼击杀',
           wins: '试炼胜利',
           draw: '召唤星灵',
+          pulses: '合击命中',
+          precise: '完美精锻',
+          longest: '单次连星',
+          breaks: '远征打断',
+          hardWins: '蚀月胜利',
+          bonded: '结缘旅伴',
         }[key],
     n,
     count: counts[key],
@@ -315,6 +339,7 @@ export function furnace(s) {
       'wide gold',
       lv === 20 || s.stardust < forgeCost(lv),
     ) +
+    `<p>长按主界面晶石，在金色区间松手，传说以下提升一个品质。轻点按上表锻造。已完美精锻 ${s.precise} 次。</p>` +
     targeted(s)
   )
 }

@@ -1,3 +1,4 @@
+import { bondLevel } from '../starlink.js'
 import { baseScale } from './tiers.js'
 import { addAuras } from './pets.js'
 export const slots = [
@@ -102,10 +103,11 @@ export function rerollBase(tier, q, rng = Math.random) {
   const val = (k) => Math.round(base * k * (0.9 + rng() * 0.2))
   return { tier, atk: val(1), hp: val(4), def: val(0.62) }
 }
-export function rollItem(s, rng = Math.random, target = -1) {
+export function rollItem(s, rng = Math.random, target = -1, precision = false) {
   let r = rng() * 100
   let q = forgeOdds(s.forgeLv).findIndex((p) => (r -= p) < 0)
   if (q < 0) q = 6
+  if (precision && q < 4) q++
   const spec = rarities[q],
     n = spec.min + Math.floor(rng() * (1 + spec.max - spec.min))
   const id = target < 0 ? Math.floor(rng() * items.length) : 10 * target + Math.floor(rng() * 10)
@@ -166,6 +168,10 @@ export function stats(s, replace = null) {
     p.dmg *= 1.3
   }
   addAuras(p, s)
+  const bond = s.voyage.bond.map(bondLevel)
+  p.crit += 0.01 * bond[0]
+  p.atk += Math.max(bond[1], p.atk * 0.02 * bond[1])
+  p.hp *= 1 + 0.03 * bond[2]
   const mul = (1 + s.collection.length * 0.003) * (f >= 2 ? 1.18 : 1)
   for (const a of ['atk', 'hp', 'def']) p[a] = Math.round(p[a] * mul)
   p.power = power(p)
