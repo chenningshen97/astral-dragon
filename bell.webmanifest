@@ -1,0 +1,9 @@
+{
+  "name": "铃谷纪行 · 失声的星钟",
+  "short_name": "铃谷纪行",
+  "start_url": "./play.html",
+  "display": "standalone",
+  "background_color": "#152539",
+  "theme_color": "#152539",
+  "icons": [{ "src": "art/bell.png", "sizes": "256x256", "type": "image/png" }]
+}

@@ -1,160 +1,107 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#100d2b">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="小龙娘">
-<meta name="application-name" content="小龙娘">
-<meta name="description" content="小龙娘 · 星链之约：与小龙娘和三位旅伴开启星链远征，掌握节奏合击与精锻，挑战星渊试炼。支持离线游玩。">
-<link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
-<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css">
-<link rel="stylesheet" href="./motion.css">
-<title>小龙娘 · 星链之约</title>
-</head>
-<body>
-<section id="welcome" aria-label="进入游戏">
- <div class="welcome-layout">
-  <div class="welcome-art">
-   <div class="stardust" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-   <h1><img src="assets/sky_title.webp" alt="小龙娘"></h1><div class="tagline">星 链 之 约</div>
-  </div>
-  <div class="gate"><div class="crest" aria-hidden="true"><i></i></div>
-   <div id="resumeBox" hidden>
-    <div><small>上次登录</small><b id="resumeName"></b></div>
-    <button type="button" id="resumeBtn" class="btn gold">一键继续</button>
-   </div>
-   <button id="guest" class="btn gold wide" type="button">一键开始（游客）</button>
-   <small id="guestHint">先体验，进度可稍后绑定账号</small>
-   <div class="gate-or"><span>或</span></div>
-   <div class="gate-tabs">
-    <button id="loginTab" aria-pressed="true">账号登录</button>
-    <button id="registerTab" aria-pressed="false">注册账号</button>
-   </div>
-   <form id="access" autocomplete="on">
-    <label for="username">账号</label>
-    <div class="field">
-     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg>
-     <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="输入账号" required>
-     <button type="button" id="localList" aria-label="选择本机账号" hidden>⌄</button>
-     <div id="knownAccounts" hidden></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#172338" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="./bell.webmanifest" />
+    <link rel="icon" href="./art/bell.png" />
+    <link rel="apple-touch-icon" href="./art/bell.png" />
+    <link rel="stylesheet" href="./bell.css" />
+    <title>铃谷纪行 · 失声的星钟</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
+    <div id="veil"></div>
+    <main id="hud">
+      <section id="top">
+        <button id="hero" data-action="hero" aria-label="露弥的天赋">
+          <span class="avatar"><img src="art/portrait.webp" alt="" /></span>
+          <span id="status"
+            ><b>露弥</b> <em id="level"></em>
+            <span class="bar"><i id="health"></i><small id="hp"></small></span>
+            <span class="bar exp"><i id="xp"></i></span>
+          </span>
+        </button>
+        <div id="money">
+          <button data-action="bag">
+            <i data-i="0"></i><span id="gold"></span></button
+          ><button data-action="bag">
+            <i data-i="1"></i><span id="ore"></span>
+          </button>
+        </div>
+        <button id="task" data-action="guide">
+          <i data-i="15"></i
+          ><span><b id="chapter"></b><span id="objective"></span></span
+          ><strong>›</strong>
+        </button>
+      </section>
+      <button id="location" data-action="map"><span id="town"></span></button>
+      <aside>
+        <button class="mini" id="audio" data-action="audio" aria-label="声音">
+          ♫
+        </button>
+        <button class="mini" data-action="settings" aria-label="设置">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M9 4 10 2h4l1 2 2 1 3 .1 2 4-2 2v2l2 2-2 4-3-.1-2 1-1 2h-4l-1-2-2-1H4l-2-4 2-2v-2L2 9l2-4h3Z"
+            />
+            <circle cx="12" cy="12" r="3.7" />
+          </svg>
+        </button>
+        <button id="map" data-action="map" aria-label="地图">
+          <canvas id="miniMap" width="230" height="230"></canvas><b>Ｎ</b>
+        </button>
+      </aside>
+      <section id="king" hidden>
+        噬音星龙<span class="bar"><i id="boss"></i></span>
+      </section>
+      <div id="stick">
+        <div></div>
+        <span>W A S D</span>
+      </div>
+      <nav id="menu">
+        <button data-action="hero">
+          <i data-i="6"></i><span>养成</span><b id="point" hidden></b>
+        </button>
+        <button data-action="pet"><i data-i="13"></i><span>伙伴</span></button>
+        <button data-action="bag"><i data-i="4"></i><span>行囊</span></button>
+        <button data-action="log"><i data-i="5"></i><span>手记</span></button>
+        <button data-action="map"><i data-i="7"></i><span>地图</span></button>
+      </nav>
+      <section id="pad">
+        <button id="heal" class="action" data-game="heal" aria-label="喝药">
+          <i data-i="2"></i><em id="count"></em><kbd>R</kbd>
+        </button>
+        <button id="dash" class="action" data-game="dash" aria-label="闪避">
+          <i data-i="9"></i><strong></strong><kbd>空格</kbd>
+        </button>
+        <button id="skill" class="action" data-game="skill" aria-label="星落">
+          <i data-i="10"></i><strong></strong><kbd>K</kbd>
+        </button>
+        <button
+          id="attack"
+          class="action"
+          data-game="attack"
+          aria-label="普通攻击"
+        >
+          <i data-i="8"></i><kbd>J</kbd>
+        </button>
+      </section>
+      <button id="use" hidden data-action="use"></button>
+    </main>
+    <div id="popup" hidden></div>
+    <div id="toast" hidden></div>
+    <div id="load">
+      <img src="art/portrait.webp" alt="" />
+      <h1>铃谷纪行</h1>
+      <div id="loading">正在唤醒铃兰小镇…</div>
     </div>
-    <label for="password">密码</label>
-    <div class="field">
-     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
-     <input id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="输入密码" required>
-     <button type="button" id="reveal" aria-label="显示密码"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-    </div>
-    <div id="newAccount" hidden>
-     <label for="repeat">确认密码</label>
-     <div class="field">
-      <svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z M8 12l3 3 5-6"/></svg>
-      <input id="repeat" type="password" autocomplete="new-password" maxlength="128" placeholder="再次输入密码">
-     </div>
-     <label id="copyOption" hidden><input type="checkbox" id="copyGuest"> 复制本机游客进度，保留原存档</label>
-    </div>
-    <label id="rememberOption" class="remember" title="会在这台设备保存解锁密钥，共用设备请取消勾选">
-     <input type="checkbox" id="rememberDevice" checked> 本机记住登录，下次可一键继续
-    </label>
-    <div id="authError" role="alert" hidden></div>
-    <button class="btn gold wide" id="signIn" disabled type="submit">登录游戏</button>
-   </form>
-   <div class="gate-tools">
-    <button id="restore">导入账号备份</button>
-    <input type="file" id="backupInput" accept=".json,application/json" hidden>
-    <button id="mobileHelp">手机扫码游玩</button>
-   </div>
-   <small id="localTip">账号与进度仅保存在当前浏览器</small>
-  </div>
- </div>
-</section>
-<dialog id="phoneDialog" aria-labelledby="phoneHeading">
- <div class="head"><h2 id="phoneHeading">手机扫码游玩</h2><button aria-label="关闭手机说明" id="closePhone">×</button></div>
- <div class="body">
-  <p id="connectGuide"></p>
-  <div id="qrView"></div><div id="qrURL"></div>
-  <button id="nextIP" hidden>切换局域网地址</button>
-  <small id="phoneTips"></small>
- </div>
-</dialog>
-<div id="app" hidden>
-<header>
- <button class="profile" data-do="tiers"><img id="face" class="avatar" src="assets/hero_run.webp" alt=""><span><small id="who"></small><strong id="realm"></strong><small>战力 <b id="power"></b></small></span></button>
- <div class="resources">
-  <button data-do="wallet" aria-label="星晶"><img alt="" src="assets/ui_gem.webp"><span id="crystals"></span></button>
-  <button data-do="wallet" aria-label="星尘"><img alt="" src="assets/ui_dust.webp"><span id="stardust"></span></button>
-  <button data-do="wallet" aria-label="星灵券"><img alt="" src="assets/ui_ticket.webp"><span id="petTickets"></span></button>
- </div>
- <button data-do="settings" class="save"><i id="lamp"></i><span id="saveText">已保存</span></button>
- <button id="sound" class="utility" data-do="sound" aria-label="切换声音"></button>
- <button class="utility" data-do="settings" aria-label="设置"><svg viewBox="0 0 24 24"><path d="m10 2-.7 2.5-2 .95L4.9 5 2 9l1.9 2v2L2 15l2.9 4 2.4-.45 2 .95L10 22h4l.7-2.5 2-.95 2.4.45 2.9-4-1.9-2v-2L22 9l-2.9-4-2.4.45-2-.95L14 2Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
-</header>
-<main>
- <nav>
-  <button data-do="home" class="active"><svg viewBox="0 0 28 28"><path d="M14 2Q16 12 25 14Q16 16 14 26Q12 16 3 14Q12 12 14 2Z"/><ellipse cx="14" cy="14" rx="14" ry="5" transform="rotate(-38 14 14)"/></svg>星界修途</button>
-  <button data-do="abyss"><svg viewBox="0 0 24 24"><path d="M3 2l4 1 11 12-3 3L3 6ZM13 20l7-7m-3 4 5 5M14 8l4-5 4-1-1 4-5 5M8 14l-3 3m-3 5 5-5M4 13l7 7"/></svg>星界征战</button>
- </nav>
- <section id="home">
-  <button id="story" data-do="story"><b>主线</b><span></span><em></em></button>
-  <div class="stage">
-    <canvas id="patrol"></canvas>
-    <button id="duet" aria-label="星律合击，双环重合时轻点三次"><span><i></i></span><b>✦　轻点合击　✦</b></button>
-    <div id="tutorial" role="note" aria-live="polite" hidden>
-     <button type="button" data-do="tutorial" aria-label="查看新手手册"><img alt="" src="assets/bond_drake.webp"><b id="tutStep"></b><span id="guideTip" hidden></span><span id="tutTitle"></span></button>
-     <button type="button" data-do="dismissGuide" aria-label="关闭新手提示" id="tutSkip">×</button>
-    </div>
-    <aside class="left">
-     <button data-do="sign"><img src="assets/ui_gift.webp" alt="">签到</button>
-     <button data-do="offline"><img src="assets/ui_chest.webp" alt="">巡游收益</button>
-    </aside>
-    <aside class="right">
-     <button data-do="achievements"><img src="assets/ui_cup.webp" alt="">成就</button>
-     <button data-do="codex"><img src="assets/ui_codex.webp" alt="">图鉴</button>
-    </aside>
-  </div>
-  <div class="progress">
-   <button class="exp" data-do="tiers"><span><em>✦</em> 修为 <b id="exp"></b></span><div class="track"><i id="fill"></i></div></button>
-   <button data-do="break" id="promote">渡劫突破</button>
-  </div>
-  <div id="forgeZone">
-    <button class="side" data-do="furnace"><img src="assets/ui_forge.webp" alt="">聚星炉 <small id="forgeLv"></small></button>
-    <button class="shard" data-do="hit" aria-label="聚星晶石，轻点锻造，长按蓄力"><span></span><img alt="" src="assets/crystal.webp"><strong id="hitLabel">敲碎星晶</strong><small>长按精锻 · 消耗 1 星晶</small></button>
-    <div id="timing" hidden><b>在金色区间松手</b><div><i></i></div><small>滑出按钮取消</small></div>
-    <button class="side" data-do="ten"><span class="ten"><img src="assets/ui_gem.webp" alt=""><b id="tenCount">×5</b></span><span id="batchLabel">五连快速</span><small id="tenHint"></small></button>
-  </div>
-  <footer>
-    <button data-do="gear"><img src="assets/ui_armor.webp" alt="">装备</button>
-    <button data-do="weapons"><img src="assets/ui_sword.webp" alt="">神器</button>
-    <button class="smash" data-do="linkDock"><img id="guideArt" src="assets/bond_drake.webp" alt=""><span><strong id="linkLabel">星链远征</strong><small id="linkCopy">连星出击</small></span></button>
-    <button data-do="pets"><img src="assets/ui_spirit.webp" alt="">星灵</button>
-    <button data-do="bounty"><img src="assets/ui_quest.webp" alt="">悬赏</button>
-  </footer>
- </section>
- <section id="abyss" hidden></section>
- <section id="voyage" aria-label="星链远征" hidden></section>
- <section id="battle" hidden>
-  <canvas id="arena"></canvas>
-  <div id="hud"></div><div id="loadout"></div>
-  <button id="pause" data-do="pause" aria-label="暂停">Ⅱ</button>
-  <button id="pilot" data-do="pilot" hidden>手动</button>
-  <button id="pursue" class="waiting" aria-label="星闪追击，双环合拢时按下" aria-keyshortcuts="E"><i></i><span>追击</span></button>
-  <button id="dash" aria-label="星盾弹反"><span>星盾弹反</span></button>
-  <button id="ult" aria-label="星界觉醒"><span>星界觉醒</span></button>
- </section>
-</main>
-</div>
-<div id="veil" hidden><section id="modal" role="dialog" aria-modal="true" aria-labelledby="title"></section></div>
-<div id="toast" role="status"></div>
-<div id="updateReady" hidden role="status" aria-live="polite">
- <span>新版本已就绪</span>
- <button type="button" id="reloadApp">点击刷新</button>
-</div>
-<script type="module" src="./src/main.js"></script>
-</body>
+    <input type="file" accept=".json" hidden id="file" />
+    <script type="module" src="./js/bell.js"></script>
+  </body>
 </html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#172338" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="./bell.webmanifest" />
+    <link rel="icon" href="./art/bell.png" />
+    <link rel="apple-touch-icon" href="./art/bell.png" />
+    <link rel="stylesheet" href="./bell.css" />
+    <title>铃谷纪行 · 失声的星钟</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
+    <div id="veil"></div>
+    <main id="hud">
+      <section id="top">
+        <button id="hero" data-action="hero" aria-label="露弥的天赋">
+          <span class="avatar"><img src="art/portrait.webp" alt="" /></span>
+          <span id="status"
+            ><b>露弥</b> <em id="level"></em>
+            <span class="bar"><i id="health"></i><small id="hp"></small></span>
+            <span class="bar exp"><i id="xp"></i></span>
+          </span>
+        </button>
+        <div id="money">
+          <button data-action="bag">
+            <i data-i="0"></i><span id="gold"></span></button
+          ><button data-action="bag">
+            <i data-i="1"></i><span id="ore"></span>
+          </button>
+        </div>
+        <button id="task" data-action="guide">
+          <i data-i="15"></i
+          ><span><b id="chapter"></b><span id="objective"></span></span
+          ><strong>›</strong>
+        </button>
+      </section>
+      <button id="location" data-action="map"><span id="town"></span></button>
+      <aside>
+        <button class="mini" id="audio" data-action="audio" aria-label="声音">
+          ♫
+        </button>
+        <button class="mini" data-action="settings" aria-label="设置">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M9 4 10 2h4l1 2 2 1 3 .1 2 4-2 2v2l2 2-2 4-3-.1-2 1-1 2h-4l-1-2-2-1H4l-2-4 2-2v-2L2 9l2-4h3Z"
+            />
+            <circle cx="12" cy="12" r="3.7" />
+          </svg>
+        </button>
+        <button id="map" data-action="map" aria-label="地图">
+          <canvas id="miniMap" width="230" height="230"></canvas><b>Ｎ</b>
+        </button>
+      </aside>
+      <section id="king" hidden>
+        噬音星龙<span class="bar"><i id="boss"></i></span>
+      </section>
+      <div id="stick">
+        <div></div>
+        <span>W A S D</span>
+      </div>
+      <nav id="menu">
+        <button data-action="hero">
+          <i data-i="6"></i><span>养成</span><b id="point" hidden></b>
+        </button>
+        <button data-action="pet"><i data-i="13"></i><span>伙伴</span></button>
+        <button data-action="bag"><i data-i="4"></i><span>行囊</span></button>
+        <button data-action="log"><i data-i="5"></i><span>手记</span></button>
+        <button data-action="map"><i data-i="7"></i><span>地图</span></button>
+      </nav>
+      <section id="pad">
+        <button id="heal" class="action" data-game="heal" aria-label="喝药">
+          <i data-i="2"></i><em id="count"></em><kbd>R</kbd>
+        </button>
+        <button id="dash" class="action" data-game="dash" aria-label="闪避">
+          <i data-i="9"></i><strong></strong><kbd>空格</kbd>
+        </button>
+        <button id="skill" class="action" data-game="skill" aria-label="星落">
+          <i data-i="10"></i><strong></strong><kbd>K</kbd>
+        </button>
+        <button
+          id="attack"
+          class="action"
+          data-game="attack"
+          aria-label="普通攻击"
+        >
+          <i data-i="8"></i><kbd>J</kbd>
+        </button>
+      </section>
+      <button id="use" hidden data-action="use"></button>
+    </main>
+    <div id="popup" hidden></div>
+    <div id="toast" hidden></div>
+    <div id="load">
+      <img src="art/portrait.webp" alt="" />
+      <h1>铃谷纪行</h1>
+      <div id="loading">正在唤醒铃兰小镇…</div>
+    </div>
+    <input type="file" accept=".json" hidden id="file" />
+    <script type="module" src="./js/bell.js"></script>
+  </body>
+</html>

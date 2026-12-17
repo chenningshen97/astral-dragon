@@ -1,0 +1,906 @@
+import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
+import { Game } from "./engine.js";
+import {
+  fresh,
+  stats,
+  key,
+  parseSave,
+  zones,
+  names,
+  chapters,
+  chapter,
+  objectives,
+  petNames,
+  scenes,
+  cardNames,
+  bonds,
+} from "./story.js";
+import { dist, clamp } from "./world.js";
+import { View, assets, maps, preload } from "./view.js";
+import { sound, awaken, fxAudio, music, mute } from "./audio.js";
+const $ = (s) => document.querySelector(s),
+  el = (id) => $("#" + id);
+const popup = el("popup"),
+  view = new View(el("scene"));
+let active = "",
+  dialog,
+  next,
+  timer,
+  game,
+  s,
+  ready = false,
+  slot = 1,
+  snapshot = null,
+  outdated = false,
+  unavailable = false;
+let keys = {},
+  joy = { x: 0, y: 0 },
+  holding = false;
+const text = (id, str) => {
+  const e = el(id);
+  if (e.textContent !== String(str)) e.textContent = str;
+};
+const icon = (i) => `<i data-i="${i}"></i>`;
+const folk = (i) =>
+  `<i class="folk" style="background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></i>`;
+const btn = (id, label, main = false, disabled = false) =>
+  `<button class="btn ${main ? "primary" : ""}" data-action="${id}" ${disabled ? "disabled" : ""}>${label}</button>`;
+const row = (i, label, sub = "", action = "") =>
+  `<div class="row">${typeof i === "number" ? icon(i) : i}<div><b>${label}</b><small>${sub}</small></div>${action}</div>`;
+function paintIcons() {
+  for (const e of document.querySelectorAll("[data-i]")) {
+    const i = +e.dataset.i;
+    e.style.backgroundPosition = `${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / 3}%`;
+  }
+}
+function note(msg) {
+  clearTimeout(timer);
+  text("toast", msg);
+  el("toast").hidden = false;
+  timer = setTimeout(() => (el("toast").hidden = true), 2200);
+}
+function read(i) {
+  try {
+    return localStorage.getItem(key(i));
+  } catch {
+    unavailable = true;
+    return null;
+  }
+}
+function save() {
+  if (!s || outdated) return;
+  try {
+    if (unavailable) throw Error();
+    if (read(slot) !== snapshot) {
+      outdated = true;
+      note("此存档已在另一窗口更新，已暂停写入");
+      return;
+    }
+    const val = JSON.stringify(s);
+    localStorage.setItem(key(slot), val);
+    snapshot = val;
+  } catch {
+    note("浏览器无法保存，请在设置里导出进度");
+  }
+}
+function start(i, replace) {
+  const raw = read(i);
+  let state;
+  try {
+    state = replace || (raw ? parseSave(raw) : fresh());
+  } catch {
+    note("存档无法读取，请切换存档位");
+    return false;
+  }
+  slot = i;
+  s = state;
+  snapshot = raw;
+  outdated = false;
+  try {
+    localStorage.setItem("bellvale.current", String(slot));
+  } catch {}
+  game = new Game(s, events);
+  save();
+  if (!s.hp) {
+    game.ko = true;
+    panel("ko");
+  }
+  return true;
+}
+function events(event, ...args) {
+  if (event === "note") note(...args);
+  if (event === "fx") {
+    view.fx(...args);
+    fxAudio(args[0]);
+  }
+  if (event === "zone") {
+    view.reset();
+    el("toast").hidden = true;
+    if (ready && args[0] === 1 && s.stage === 4)
+      note("长按剑连斩 · 轻触羽毛闪避");
+  }
+  if (event === "talk") talk(...args);
+  if (event === "panel") panel(...args);
+  if (event === "save") save();
+}
+function resetInput() {
+  keys = {};
+  holding = false;
+  joy = { x: 0, y: 0 };
+  $("#stick div").style.transform = "";
+  el("attack").classList.remove("pressed");
+}
+function show(page, html) {
+  resetInput();
+  active = page;
+  document.body.classList.add("modal");
+  popup.hidden = false;
+  popup.className = page;
+  popup.innerHTML = html;
+  paintIcons();
+}
+function close() {
+  active = "";
+  popup.hidden = true;
+  document.body.classList.remove("modal");
+  popup.innerHTML = "";
+  resetInput();
+}
+function talk(lines, after) {
+  dialog = lines.slice();
+  next = after;
+  advance();
+}
+function advance() {
+  if (!dialog.length) {
+    close();
+    next?.();
+    save();
+    return;
+  }
+  const [id, line] = dialog.shift();
+  show(
+    "talk",
+    `<button id="say" class="dialog" data-action="next">${id === "h" ? '<img src="art/portrait.webp" alt="">' : id === "n" ? icon(15) : folk({ m: 0, b: 2, f: 1, d: 6 }[id])}<div><h2>${names[id]}</h2><p>${line}</p><small>${dialog.length ? "轻触继续" : "结束对话"}　◆</small></div></button>`,
+  );
+}
+let spot = 0,
+  startTime = 0;
+const fishArt = (i) =>
+  '<svg style="width:42px;height:36px" viewBox="0 0 52 36" fill="' +
+  hues[i] +
+  '"><path d="M12 16Q26 -6 46 17Q30 40 12 21L1 29L4 18L1 8Z" stroke="#ffebbe" stroke-width="2"/><circle cx="36" cy="15" r="2.8" fill="#172941"/><path d="M29 12Q22 18 29 25" stroke="white" stroke-width="2" fill="none"/></svg>';
+function panel(id) {
+  const a = stats(s),
+    n = s.stage;
+  const wallet = `<div class="reward">${[s.coins, s.ore, s.potions, s.flowers].map((v, i) => "<span>" + icon(i) + v + "</span>").join("")}</div>`;
+  const options = (...items) =>
+    '<div class="options">' + items.join("") + "</div>";
+  const pages = s.pages.filter(Boolean).length,
+    choices = ["一千零一个守夜人", "晚安，好梦"];
+  const target = objectives[n];
+  let title, body;
+  switch (id) {
+    case "fish0":
+    case "fish1":
+    case "fish2":
+      spot = Number(id.at(-1));
+      startTime = performance.now();
+      title = "海钓 · " + pier[spot];
+      body =
+        '<p>当浮标进入青色区域时收线，正中金色区能钓到稀有龙鱼。换个钓点试试不同的鱼。</p><div class="sea"><span id="float">◆</span></div>' +
+        options(btn("reel", "收线", true), btn("album", "鱼类图鉴"));
+      break;
+    case "album":
+      title = "海湾图鉴 · " + s.fish.filter(Boolean).length + "/5";
+      body =
+        "<p>在镇西的风铃海湾钓鱼，每次都有经验和金币。鱼可做伙伴餐。" +
+        (fullNet(s)
+          ? "已获得潮汐祝福，生命上限 +30。"
+          : "集齐五种鱼，生命上限 +30。") +
+        "</p>" +
+        fish
+          .map((v, i) =>
+            row(
+              fishArt(i),
+              v + " ×" + s.fish[i],
+              [
+                "浅滩外圈",
+                "浅滩内圈 / 长堤外圈",
+                "长堤内圈 / 深湾外圈",
+                "深湾内圈",
+                "任意钓点正中 · 另得星矿",
+              ][i],
+            ),
+          )
+          .join("") +
+        options(...pier.map((v, i) => btn("pier" + i, "去" + v, true)));
+      break;
+    case "hero":
+      title = "露弥  ·  Lv." + s.level;
+      body =
+        row(
+          '<img src="art/portrait.webp" alt="">',
+          "白铃龙裔　" + (s.ending == null ? "旅人" : choices[s.ending]),
+          `生命 ${s.hp}/${a.max}　攻击 ${a.atk}<br>经验 ${s.xp}/${a.next}　天赋点 ${s.points}`,
+        ) +
+        cardNames
+          .map((v, i) =>
+            row(
+              [8, 6, 9][i],
+              v + "　" + s.talents[i] + "/5",
+              ["每级攻击 +4", "每级生命 +25", "每级星落冷却 −0.6 秒"][i],
+              btn(
+                "t" + i,
+                "加点",
+                s.points > 0,
+                !s.points || s.talents[i] >= 5,
+              ),
+            ),
+          )
+          .join("") +
+        row(
+          8,
+          "星霜剑　+" + (s.sword - 1),
+          "每次锻造提升 6 攻击",
+          btn("bag", "去锻造"),
+        );
+      break;
+    case "bag":
+      title = "旅人行囊";
+      body =
+        wallet +
+        row(
+          8,
+          "星霜剑　+" + (s.sword - 1),
+          s.sword < 10
+            ? `攻击 +6 · ${45 * s.sword} 金币 / ${s.sword} 星矿`
+            : "已锻至最高阶",
+          btn("sword", "锻造", true, s.sword >= 10),
+        ) +
+        row(
+          2,
+          "绯红药水 ×" + s.potions,
+          "回复 55% 生命 · 当前 " + s.hp + "/" + a.max,
+          btn("heal", "喝下"),
+        ) +
+        row(
+          3,
+          "铃光花 ×" + s.flowers,
+          "两株花调制一瓶药水",
+          btn("brew", "调制"),
+        ) +
+        row(
+          6,
+          "守钟人星坠　" + pages + "/3",
+          pages === 3 ? "已唤醒 · 星落伤害 +35%" : "每张地图都有一个手稿宝箱",
+        ) +
+        "<p>星矿来自梦魇与宝箱。野花每 45 秒再生，镇南的花田也可以播种。</p>";
+      break;
+    case "pet":
+      title = "旅途伙伴";
+      body =
+        wallet +
+        petNames
+          .map((v, i) => {
+            const lock = n < (i ? 7 : 3);
+            return row(
+              folk(i + 1),
+              v + "　羁绊 " + s.bonds[i] + "/10",
+              lock
+                ? i
+                  ? "重奏星门旋律后加入"
+                  : "主线救助小满后加入"
+                : i
+                  ? `战斗中每 ${s.bonds[1] >= 10 ? 1.7 : 3} 秒回复 ${7 + 2 * s.bonds[1]} 生命`
+                  : `每 ${s.bonds[0] >= 10 ? 0.85 : 1.5} 秒发射${s.bonds[0] >= 5 ? "双重" : ""}狐火，伤害 ${9 + s.level + 4 * s.bonds[0]}`,
+              lock
+                ? ""
+                : btn(
+                    "pet" + i,
+                    i === s.pet ? "同行中" : "出战",
+                    false,
+                    i === s.pet,
+                  ),
+            );
+          })
+          .join("") +
+        row(
+          3,
+          "喂食同行伙伴",
+          "羁绊 +1 · 花 ×1 和 15 金币",
+          btn("feed", "喂食", true, n < 3 || s.bonds[s.pet] >= 10),
+        ) +
+        row(
+          fishArt(3),
+          "鲜鱼餐 ×" + s.meals,
+          "海湾钓鱼获得 · 羁绊 +2",
+          btn("meal", "喂食", true, n < 3 || s.bonds[s.pet] >= 10 || !s.meals),
+        ) +
+        "<p>羁绊五级时，小满发射双重狐火，青羽治疗时重置闪避。十级时缩短伙伴技能间隔。</p>" +
+        options(btn("album", "鱼类图鉴"));
+      break;
+    case "map":
+      title = "铃谷地图";
+      body =
+        '<div class="places">' +
+        zones
+          .map((v, i) =>
+            btn(
+              "warp" + i,
+              `<img src="art/${maps[i]}.webp" alt="">${v}`,
+              i === s.zone,
+              n < [0, 4, 8, 0][i],
+            ),
+          )
+          .join("") +
+        "</div><p>镇西海湾随时开放。月林与王庭到访后可快速传送。回到旅店可以免费恢复生命。传送会重置当前战斗。</p>" +
+        row(15, target, chapters[chapter(n)], btn("guide", "寻路", true)) +
+        (s.zone === 3
+          ? row(
+              fishArt(1),
+              "海湾垂钓",
+              "三处钓点 · 收集五种鱼",
+              btn("album", "图鉴"),
+            )
+          : row(
+              7,
+              "当地宝箱",
+              s.pages[s.zone] ? "已打开" : "藏着一页守钟人手稿",
+              s.pages[s.zone] ? "" : btn("chest", "寻路"),
+            ));
+      if (!s.zone)
+        body += row(
+          14,
+          "镇南花田",
+          s.garden ? "已播种" : "等待播种",
+          btn("garden", "寻路"),
+        );
+      break;
+    case "log":
+      title = "冒险手记";
+      body =
+        row(15, chapters[chapter(n)], target, btn("guide", "寻路", true)) +
+        "<p>" +
+        [
+          "清晨，镇子失去了所有声音。米菈正在广场西北边等我。",
+          "小满闻到了噩梦的味道。我们沿月光寻找那只偷走钟声的龙。",
+          "守了一百年夜的龙，连自己的名字也忘了。",
+          "小镇的声音回来了。星龙愿意陪我继续修行。",
+        ][chapter(n)] +
+        "</p>" +
+        row(5, "失落的乐谱　" + pages + "/3", "收齐三份手稿可唤醒星坠") +
+        s.pages
+          .map(
+            (p, i) =>
+              "<p>" +
+              zones[i] +
+              " · " +
+              (p ? scenes.pages[i][1] : "尚未找到") +
+              "</p>",
+          )
+          .join("") +
+        options(btn("help", "操作指南"));
+      break;
+    case "settings":
+      title = "铃谷纪行　·　设置";
+      body =
+        row(
+          15,
+          "失声的星钟　1.0.0",
+          "自动保存在当前浏览器 · 存档 " + slot,
+          btn("help", "操作"),
+        ) +
+        [1, 2, 3]
+          .map((i) => {
+            let info = "新冒险";
+            try {
+              const val = read(i);
+              if (val) {
+                const v = parseSave(val);
+                info = `Lv.${v.level}　${zones[v.zone]}　${Math.floor(v.clock / 60)} 分钟`;
+              }
+            } catch {
+              info = "无法读取";
+            }
+            return row(
+              5,
+              "存档 " + i,
+              info,
+              btn(
+                "slot" + i,
+                slot === i ? "当前" : "进入",
+                false,
+                i === slot && !outdated,
+              ),
+            );
+          })
+          .join("") +
+        options(
+          btn("export", "导出进度"),
+          btn("import", "导入到空位"),
+          btn("fullscreen", "全屏"),
+        ) +
+        "<p>存档不会自动跨设备同步。换手机或清理浏览器前，请先导出备份。</p>";
+      break;
+    case "help":
+      title = "冒险指南";
+      body = [
+        "点击地面移动，点击角色或宝箱自动走近互动。左侧主线可以带路。",
+        "拖动左下摇杆或用 WASD 移动，F 互动。长按剑或 J 自动三连斩，第三击横扫。",
+        "羽毛 / 空格闪避。命中瞬间闪避可使下一击翻倍，并减少 3 秒星落冷却。星落 / K 范围爆发，药水 / R 治疗。",
+        "在红色攻击区消失前闪开，星龙冲锋后会陷入虚弱。打开菜单可暂停战斗。",
+        "每次升级获得天赋点。养成强化天赋，行囊锻造武器和制药，伙伴页可喂食与换人。",
+      ]
+        .map((x) => "<p>" + x + "</p>")
+        .join("");
+      break;
+    case "tune":
+      title = "月之门　·　回声";
+      body =
+        '<p>青羽唱出四个音。按顺序敲响下方的星铃。</p><h2 style="text-align:center">' +
+        ["低", "高", "中", "高"]
+          .map((v, i) => (i < game.seq ? "✦" : v))
+          .join("　") +
+        "</h2>" +
+        options(
+          ...["低", "中", "高"].map((v, i) =>
+            btn("note" + i, icon(15) + " " + v, true),
+          ),
+        ) +
+        options(btn("listen", "再听一遍"));
+      break;
+    case "wish":
+      title = "最后一声钟鸣";
+      body =
+        row(6, "唤醒小镇", "永久攻击 +6", btn("wish0", "送给镇民", true)) +
+        row(
+          15,
+          "为星龙唱摇篮曲",
+          "永久生命 +40",
+          btn("wish1", "送给晚安", true),
+        );
+      break;
+    case "ko":
+      title = "梦醒时分";
+      body =
+        "<p>小满用尾巴轻轻碰了碰你。我们先回镇上休息一下吧。背包与成长都会保留。</p>" +
+        options(btn("revive", "回到小镇", true));
+      break;
+    case "end":
+      title = "终章　·　" + choices[s.ending];
+      body =
+        `<p>冒险用时 ${Math.floor(s.clock / 60)} 分 ${Math.floor(s.clock % 60)} 秒　驱散梦魇 ${s.kills} 只</p>` +
+        row(
+          6,
+          "星龙试炼已开启",
+          "每次获胜，下一次的星龙会更强。",
+          btn("warp2", "前往", true),
+        );
+      break;
+    default:
+      return;
+  }
+  show(
+    id,
+    `<section class="dialog" role="dialog" aria-label="${title}"><header><h2>${title}</h2>${id === "ko" ? "" : '<button aria-label="关闭" data-action="close">×</button>'}</header>${body}</section>`,
+  );
+}
+function act(id) {
+  awaken();
+  if (!id) return;
+  if (id.startsWith("pier")) {
+    close();
+    if (s.zone !== 3) game.change(3);
+    game.go(game.objects.find((o) => o.id === "fish" + id.at(-1)));
+    return;
+  }
+  if (id === "audio") {
+    text("audio", mute() ? "♫" : "×");
+    return;
+  }
+  sound(738, 0.12, 0.022);
+  if (id === "close") return close();
+  if (id === "next") return advance();
+  if (["guide", "use", "garden", "chest"].includes(id)) {
+    close();
+    if (id === "use") return game.interact();
+    const o =
+      id === "guide" ? game.goal() : game.objects.find((o) => o.id === id);
+    if (o) game.go(o);
+    else note("稍等一下，新的目标就会出现");
+    return;
+  }
+  if (id.startsWith("warp")) {
+    close();
+    return game.change(+id.at(-1));
+  }
+  if (id.startsWith("slot")) {
+    save();
+    close();
+    if (!start(+id.at(-1))) panel("settings");
+    return;
+  }
+  if (id === "revive") {
+    close();
+    return game.revive();
+  }
+  if (id === "export") {
+    const a = document.createElement("a"),
+      url = URL.createObjectURL(
+        new Blob([JSON.stringify(s)], { type: "application/json" }),
+      );
+    a.href = url;
+    a.download = "铃谷纪行-" + slot + "-" + Date.now() + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return;
+  }
+  if (id === "import") return el("file").click();
+  if (id === "fullscreen") {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen)
+      document.documentElement
+        .requestFullscreen()
+        .catch(() => note("可从浏览器添加至主屏幕"));
+    else note("请使用浏览器的添加至主屏幕功能");
+    return;
+  }
+  if (id === "reel") {
+    const result = catchFish(
+      s,
+      spot,
+      motion(spot, (performance.now() - startTime) / 1000),
+    );
+    if (result) {
+      if (result.first && fullNet(s)) s.hp += 30;
+      game.reward(result.xp, result.gold);
+      fxAudio("loot");
+    }
+    show(
+      "caught",
+      '<section class="dialog"><h2>' +
+        (result ? "钓到了 · " + fish[result.i] : "它逃走啦") +
+        "</h2><p>" +
+        (result
+          ? fishArt(result.i) +
+            "　金币 +" +
+            result.gold +
+            "　经验 +" +
+            result.xp +
+            "　鲜鱼餐 +1" +
+            (result.i === 4 ? "　星矿 +1" : "")
+          : "等浮标进入青色区域再收线。") +
+        "</p>" +
+        btn("fish" + spot, "再钓一次", true) +
+        " " +
+        btn("album", "图鉴") +
+        " " +
+        btn("close", "离开") +
+        "</section>",
+    );
+    return;
+  }
+  if (
+    ["sword", "meal", "brew", "feed", "heal", "t0", "t1", "t2"].includes(id)
+  ) {
+    const result = game.use(id);
+    if (result === 5 || result === 10) {
+      const line = bonds[s.pet][result === 5 ? 1 : 2];
+      return talk(
+        [
+          [s.pet ? "b" : "f", line],
+          [
+            "n",
+            result === 10
+              ? "羁绊圆满 · 伙伴技能冷却缩短"
+              : s.pet
+                ? "领悟风之歌 · 治疗会重置闪避"
+                : "领悟双重狐火 · 追加一次攻击",
+          ],
+        ],
+        () => panel("pet"),
+      );
+    }
+    if (result)
+      note(
+        {
+          sword: "星霜剑强化成功 · 攻击 +6",
+          brew: "绯红药水 +1",
+          meal: "伙伴羁绊提升",
+          feed: "伙伴羁绊 +1",
+          heal: "生命恢复",
+        }[id] || "天赋已提升",
+      );
+    return panel(active);
+  }
+  if (id === "pet1" || id === "pet0") {
+    s.pet = Number(id.at(-1));
+    save();
+    return panel("pet");
+  }
+  if (id.startsWith("wish")) {
+    game.wish(+id.at(-1));
+    close();
+    return;
+  }
+  if (id === "listen") {
+    [0, 2, 1, 2].forEach((v, i) =>
+      sound([440, 554, 659][v], 0.6, 0.07, 1, i * 0.48),
+    );
+    return;
+  }
+  if (id.startsWith("note")) {
+    const i = +id.at(-1);
+    sound([440, 554, 659][i], 0.5, 0.08);
+    if (!game.tune(i)) note("音符错啦，从头试试");
+    if (s.stage === 7) close();
+    else panel("tune");
+    return;
+  }
+  panel(id);
+}
+el("file").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  e.target.value = "";
+  const i = [1, 2, 3].find((i) => !read(i));
+  if (!i) return note("没有空存档位，不会覆盖已有进度");
+  try {
+    if (f.size > 100000) throw Error();
+    const val = parseSave(await f.text());
+    if (read(i)) throw Error();
+    close();
+    start(i, val);
+    note("已导入存档 " + i);
+  } catch {
+    note("请选择有效的铃谷纪行备份");
+  }
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-action]");
+  if (b) act(b.dataset.action);
+  else if (e.target === popup && active !== "ko") {
+    if (active === "talk") advance();
+    else close();
+  }
+});
+const stick = el("stick");
+let finger;
+function steer(e) {
+  if (finger !== e.pointerId) return;
+  const b = stick.getBoundingClientRect(),
+    x = e.clientX - b.left - b.width / 2,
+    y = e.clientY - b.top - b.height / 2,
+    r = Math.max(b.width * 0.34, Math.hypot(x, y));
+  joy = { x: x / r, y: y / r };
+  $("#stick div").style.transform = `translate(${joy.x * 68}%,${joy.y * 68}%)`;
+}
+stick.onpointerdown = (e) => {
+  finger = e.pointerId;
+  stick.setPointerCapture(finger);
+  steer(e);
+};
+stick.onpointermove = steer;
+stick.onlostpointercapture = () => {
+  joy = { x: 0, y: 0 };
+  finger = null;
+  $("#stick div").style.transform = "";
+};
+document.onpointerdown = awaken;
+document.oncontextmenu = (e) => e.preventDefault();
+el("scene").onpointerdown = (e) => {
+  if (active || !ready) return;
+  const q = view.screen(e.clientX, e.clientY);
+  const o = [...game.objects, ...game.mobs].find(
+    (o) =>
+      Math.abs(q.x - o.x) < o.size * 0.54 &&
+      q.y >= o.y - o.size - 26 &&
+      q.y <= o.y + 13,
+  );
+  game.go(o || q, !!o);
+};
+for (const b of document.querySelectorAll("[data-game]")) {
+  b.onpointerdown = (e) => {
+    if (!ready || active) return;
+    b.setPointerCapture(e.pointerId);
+    b.classList.add("pressed");
+    if (b.id === "attack") holding = true;
+    game.command(b.id);
+  };
+  b.onlostpointercapture = () => {
+    b.classList.remove("pressed");
+    if (b.id === "attack") holding = false;
+  };
+}
+window.onkeydown = (e) => {
+  if (!ready) return;
+  const k = e.code;
+  if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
+  if (e.repeat) return;
+  awaken();
+  if (active) {
+    if (active.startsWith("fish") && k === "Space") act("reel");
+    else if (active === "talk" && ["Space", "Enter", "KeyF"].includes(k)) {
+      e.preventDefault();
+      advance();
+    } else if (k === "Escape" && active !== "ko" && active !== "talk") close();
+    return;
+  }
+  keys[k] = true;
+  const action = { KeyJ: "attack", KeyK: "skill", Space: "dash", KeyR: "heal" }[
+    k
+  ];
+  if (action) game.command(action);
+  else
+    act(
+      {
+        KeyF: "use",
+        KeyM: "map",
+        KeyB: "bag",
+        KeyC: "hero",
+        Escape: "settings",
+        KeyQ: "guide",
+      }[k],
+    );
+};
+window.onkeyup = (e) => (keys[e.code] = false);
+window.onblur = resetInput;
+window.onresize = () => view.resize();
+window.onpagehide = save;
+document.onvisibilitychange = () => {
+  resetInput();
+  save();
+  prev = performance.now();
+};
+const mini = el("miniMap").getContext("2d");
+function hud() {
+  const p = game.p,
+    a = stats(s),
+    goal = game.goal(),
+    o = game.nearby(),
+    n = s.stage;
+  text("town", zones[s.zone]);
+  text("hp", s.hp + " / " + a.max);
+  text("level", "Lv. " + s.level);
+  text("gold", s.coins);
+  text("ore", s.ore);
+  text("count", s.potions);
+  el("point").hidden = !s.points;
+  el("health").style.width = (s.hp / a.max) * 100 + "%";
+  el("xp").style.width = (s.xp / a.next) * 100 + "%";
+  text(
+    "chapter",
+    ["序章", "第一章", "第二章", "终章"][chapter(n)] +
+      " · " +
+      chapters[chapter(n)],
+  );
+  text(
+    "objective",
+    game.trial
+      ? "星龙试炼 · 第 " + (s.trial + 1) + " 重"
+      : objectives[n] +
+          (n === 1
+            ? " " + s.flowers + "/2"
+            : n === 4
+              ? " " + s.kills + "/4"
+              : ""),
+  );
+  el("use").hidden = !o;
+  if (o)
+    text(
+      "use",
+      ({
+        mira: "与米菈交谈",
+        fox: "看看小满",
+        chest: "打开宝箱",
+        bed: "休息",
+        garden: o.label,
+        dragon: o.label,
+        gate: n < 7 ? "调查星门" : "进入王庭",
+      }[o.id] ||
+        (o.id.startsWith("fish")
+          ? "钓鱼 · " + o.label
+          : o.sprite === 8
+            ? "采集铃光花"
+            : "前往" + o.label)) + "　›",
+    );
+  for (const [id, value] of [
+    ["dash", p.cool],
+    ["skill", p.skill],
+  ])
+    $("#" + id + " strong").textContent = value > 0 ? value.toFixed(1) : "";
+  const boss = game.mobs.find((m) => m.type === 3);
+  el("king").hidden = !boss;
+  el("location").hidden = !!boss;
+  if (boss) el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
+  mini.fillStyle = "#172638";
+  mini.fillRect(0, 0, 230, 230);
+  mini.drawImage(assets[maps[s.zone]], 0, 15, 230, 200);
+  mini.fillStyle = "#071b3438";
+  mini.fillRect(0, 0, 230, 230);
+  function dot(o, c, r) {
+    mini.beginPath();
+    mini.arc((o.x / 1536) * 230, 15 + (o.y / 1024) * 200, r, 0, Math.PI * 2);
+    mini.fillStyle = c;
+    mini.fill();
+    mini.strokeStyle = "#322843";
+    mini.lineWidth = 3;
+    mini.stroke();
+  }
+  for (const m of game.mobs) dot(m, "#fe6770", 6);
+  if (goal) dot(goal, "#ffe774", 11);
+  dot(p, "#71fffa", 9);
+}
+let prev = performance.now(),
+  lastUI = 0,
+  lastSave = 0;
+function frame(now) {
+  const dt = clamp((now - prev) / 1000, 0, 0.075);
+  prev = now;
+  if (!active && !document.hidden) {
+    if (view.freeze > 0) view.freeze -= dt;
+    else {
+      const down = (a, b) => Number(!!(keys[a] || keys[b]));
+      const input = {
+        x: joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
+        y: joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
+        attack: holding || keys.KeyJ,
+      };
+      const steps = Math.max(1, Math.ceil(dt * 90));
+      for (let i = 0; i < steps && !active; i++) game.tick(dt / steps, input);
+    }
+    if (now - lastSave > 5000) {
+      lastSave = now;
+      save();
+    }
+  }
+  if (active.startsWith("fish"))
+    el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
+  view.draw(game, dt);
+  if (now - lastUI > 70) {
+    lastUI = now;
+    hud();
+  }
+  requestAnimationFrame(frame);
+}
+async function run() {
+  paintIcons();
+  await preload();
+  let i = 1;
+  try {
+    i = +localStorage.getItem("bellvale.current") || 1;
+  } catch {}
+  i = [1, 2, 3].includes(i) ? i : 1;
+  if (!start(i)) {
+    s = fresh();
+    game = new Game(s, events);
+    outdated = true;
+    panel("settings");
+  }
+  ready = true;
+  music(() => s.zone);
+  hud();
+  frame(performance.now());
+  el("load").hidden = true;
+}
+run().catch((e) => {
+  console.error(e);
+  text("loading", "场景加载失败，请联网刷新");
+});
+if ("serviceWorker" in navigator) {
+  const sw = navigator.serviceWorker;
+  let seen = !!sw.controller;
+  sw.addEventListener("controllerchange", () => {
+    if (seen) {
+      save();
+      location.reload();
+    }
+    seen = true;
+  });
+  sw.register("./sw.js", { updateViaCache: "none" })
+    .then((reg) => {
+      reg.update().catch(() => {});
+    })
+    .catch(() => {});
+}
