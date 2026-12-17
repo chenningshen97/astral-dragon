@@ -1414,7 +1414,7 @@ function hud(force = false) {
   text("comboNum", player.comboHits);
   el("skill").classList.toggle("charged", full);
   el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");
-  el("mana").hidden = !player.energy;
+  el("mana").hidden = !a1 && !player.energy;
   text("mana", full ? "断夜" : player.energy + "%");
   el("attack").classList.toggle(
     "recover",
@@ -1486,6 +1486,7 @@ function hud(force = false) {
 
   if (force || sig !== lastHudKey) {
     lastHudKey = sig;
+    el("skill").setAttribute("aria-label", full ? "星龙·断夜" : "星落");
     el("spar").hidden = !!a1 || sCur.zone !== 0;
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
@@ -1530,7 +1531,7 @@ function hud(force = false) {
       text("blade", r.badge + " " + style.name + "  ›");
       el("blade").style.color = r.color;
       text("chapter", "星庭试剑 · " + a1.wave + " / 3");
-      text("objective", full ? "点紫星释放断夜" : "按住剑五连斩 · 滑动闪避");
+      text("objective", full ? "点紫星释放断夜" : "按住剑蓄龙息 · 满后放断夜");
       text("town", "星庭试剑");
     }
     el("use").hidden = !o || !!(game.mobs.length && player.chain);

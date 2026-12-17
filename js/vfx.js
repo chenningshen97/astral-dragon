@@ -367,7 +367,6 @@ export class StageFX {
       !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.particleScale = 1.0;
     this.shakeScale = 1.0;
-    this.allowCutin = true;
     this.nightfall = new Nightfall();
     this.reset();
   }
@@ -633,7 +632,7 @@ export class StageFX {
         break;
       }
       case "oath":
-        if (this.allowCutin && !this.lite) this.nightfall.start(o);
+        if (!this.lite) this.nightfall.start(o);
         this.dark = 0.66;
         this.zoom = 0.075;
         this.add("seal", x, o.y, 0.97, { size: 700 });

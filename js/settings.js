@@ -11,7 +11,6 @@ export const QUALITY_PRESETS = {
     shadows: false,
     glow: false,
     weather: false,
-    cutin: false,
     ambientCount: 16,
   },
   medium: {
@@ -22,7 +21,6 @@ export const QUALITY_PRESETS = {
     shadows: true,
     glow: true,
     weather: true,
-    cutin: true,
     ambientCount: 36,
   },
   high: {
@@ -33,7 +31,6 @@ export const QUALITY_PRESETS = {
     shadows: true,
     glow: true,
     weather: true,
-    cutin: true,
     ambientCount: 56,
   },
   ultra: {
@@ -44,7 +41,6 @@ export const QUALITY_PRESETS = {
     shadows: true,
     glow: true,
     weather: true,
-    cutin: true,
     ambientCount: 72,
   },
 };

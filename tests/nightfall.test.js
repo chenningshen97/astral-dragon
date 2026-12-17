@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { drawNightfall, shotAt } from "../js/nightfall.js";
 import { StageFX } from "../js/vfx.js";
+import { View } from "../js/view.js";
+import { qualityPreset } from "../js/settings.js";
 import { FramePacer, FIXED_DT } from "../js/perf.js";
 import { Game } from "../js/engine.js";
 import { fresh } from "../js/story.js";
@@ -9,7 +11,7 @@ import { styles, weaponTier } from "../js/gear.js";
 
 function spar() {
   const fx = new StageFX(),
-    view = { freeze: 0 },
+    view = { freeze: 0, vfx: fx, preset: qualityPreset("high"), resize() {} },
     events = [];
   fx.lite = false;
   const game = new Game(fresh(), (kind, ...args) => {
@@ -20,7 +22,7 @@ function spar() {
     if (kind === "zone") fx.reset();
   });
   game.spar();
-  return { game, fx, events };
+  return { game, fx, events, view };
 }
 
 test("Both cast keys play the same 10 shots with exactly one damage pulse on the original tick", () => {
@@ -66,17 +68,66 @@ test("Both cast keys play the same 10 shots with exactly one damage pulse on the
   }
 });
 
-test("Low quality, reduced effects, invalid casts and regular starfall skip the cinematic", () => {
-  for (const mode of ["low", "lite", "regular", "invalid"]) {
-    const { game, fx, events } = spar();
-    fx.allowCutin = mode !== "low";
-    fx.lite = mode === "lite";
+test("Automatic quality drops cannot cut off a shot or suppress the next charged cast", () => {
+  const { game, fx, view, events } = spar();
+  const timer = new FramePacer("auto", "high");
+  timer.resetClock(0);
+  for (let i = 1; i <= 200; i++) timer.advance((i * 1000) / 30);
+  assert.equal(timer.stats.quality, "low");
+
+  for (let cast = 1; cast <= 3; cast++) {
+    for (let i = 0; i < 1200 && game.p.energy < 100; i++)
+      game.tick(FIXED_DT, { attack: true });
+    assert.equal(game.p.energy, 100);
+    game.command(cast === 2 ? "ultimate" : "skill");
+    assert.ok(fx.nightfall.running);
+    assert.equal(fx.nightfall.t, 0);
+    const shots = new Set();
+    for (let i = 0; i < 75; i++) {
+      if (cast === 1 && i === 20) {
+        View.prototype.applyQuality.call(view, timer.stats.quality);
+        assert.ok(fx.detail < 0.5);
+      }
+      game.tick(FIXED_DT);
+      fx.nightfall.sync(game.p);
+      if (fx.nightfall.running) shots.add(shotAt(fx.nightfall.t));
+    }
+    assert.equal(shots.size, 10);
+    assert.equal(fx.nightfall.running, false);
+    assert.equal(events.filter((e) => e === "nova").length, cast);
+  }
+});
+
+test("A wave change waits for an already paid Nightfall to detonate once", () => {
+  const { game, fx, events } = spar();
+  for (const m of game.mobs) game.damage(m, m.hp);
+  for (let i = 0; i < 110; i++) game.tick(FIXED_DT);
+  assert.ok(game.arena.interval > 0 && game.arena.interval < 0.2);
+  game.command("skill");
+  assert.equal(game.p.energy, 0);
+  for (let i = 0; i < 70; i++) {
+    game.tick(FIXED_DT);
+    fx.nightfall.sync(game.p);
+    assert.ok(fx.nightfall.running);
+  }
+  game.tick(FIXED_DT);
+  assert.equal(fx.nightfall.running, false);
+  assert.equal(events.filter((e) => e === "nova").length, 1);
+  game.tick(FIXED_DT);
+  assert.equal(game.arena.wave, 2);
+  assert.ok(game.mobs.every((m) => m.hp === m.max));
+});
+
+test("Reduced effects, invalid casts and regular starfall skip the cinematic", () => {
+  for (const mode of ["lite", "regular", "invalid"]) {
+    const { game, fx, events, view } = spar();
+    View.prototype.applyQuality.call(view, "low", mode === "lite");
     if (mode === "regular" || mode === "invalid") game.p.energy = 90;
     game.command(mode === "regular" ? "skill" : "ultimate");
     assert.equal(fx.nightfall.running, false);
     assert.equal(fx.timeScale, 1);
     for (let i = 0; i < 75; i++) game.tick(FIXED_DT);
-    assert.equal(events.includes("nova"), mode === "low" || mode === "lite");
+    assert.equal(events.includes("nova"), mode === "lite");
     assert.equal(events.includes("spell"), mode === "regular");
   }
 });

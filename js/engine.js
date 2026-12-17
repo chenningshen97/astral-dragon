@@ -1137,8 +1137,9 @@ export class Game {
           a.interval = 1.08;
           this.shots = [];
         }
-        a.interval -= dt;
-        if (a.interval <= 0) {
+        // nextWave resets the cast. Let an active Nightfall resolve before that reset.
+        if (a.interval > dt) a.interval -= dt;
+        else if (!(p.enhanced && p.pulse > 0)) {
           if (a.wave === waves.length) return this.finishArena(true);
           this.nextWave();
         }

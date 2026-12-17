@@ -99,8 +99,8 @@ export class View {
     this.vfx.shakeScale = reducedFx
       ? 0
       : shakeScale * Math.min(1, next.particleScale);
-    this.vfx.allowCutin = next.cutin && !reducedFx;
-    if (!this.vfx.allowCutin) this.vfx.nightfall.stop();
+    // Adaptive quality can change mid-cast. Only reduced motion skips the scene.
+    if (this.vfx.lite) this.vfx.nightfall.stop();
     if (dprChanged) this.resize();
   }
 

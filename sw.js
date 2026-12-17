@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':551da79be9bfc1';
+const name = 'bellvale:' + self.registration.scope + ':8715f83ad5f619';
 const files = [
   "./battle.html",
   "./index.html",
