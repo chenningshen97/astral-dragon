@@ -1,0 +1,526 @@
+// 8-slot × 6-rarity equipment system, sets, loadouts (by entity ID), lock/salvage protection, and overflow mailbox.
+
+export const GEAR_SLOTS = [
+  { id: "weapon", label: "武器", icon: 8, baseStat: "atk" },
+  { id: "head", label: "头饰", icon: 6, baseStat: "hp" },
+  { id: "body", label: "衣服", icon: 14, baseStat: "hp" },
+  { id: "boots", label: "鞋子", icon: 9, baseStat: "speed" },
+  { id: "neck", label: "项链", icon: 15, baseStat: "power" },
+  { id: "ring", label: "戒指", icon: 0, baseStat: "crit" },
+  { id: "wings", label: "龙翼", icon: 10, baseStat: "cdr" },
+  { id: "soul", label: "龙魂", icon: 1, baseStat: "atk" },
+];
+
+export const SLOT_IDS = GEAR_SLOTS.map((s) => s.id);
+export const SLOT_MAP = Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, s]));
+
+// 6 rarities distinguished by color + geometric shape + Chinese text badge.
+export const RARITIES = [
+  { id: 0, name: "普通", badge: "○", color: "#d6dce6", mult: 1.0, affixes: 1, dust: 2 },
+  { id: 1, name: "精良", badge: "◇", color: "#6be59d", mult: 1.28, affixes: 1, dust: 5 },
+  { id: 2, name: "稀有", badge: "◆", color: "#6ecbff", mult: 1.62, affixes: 2, dust: 11 },
+  { id: 3, name: "史诗", badge: "★", color: "#cf8dff", mult: 2.05, affixes: 3, dust: 22 },
+  { id: 4, name: "传说", badge: "✦", color: "#ffd86b", mult: 2.6, affixes: 4, dust: 45 },
+  { id: 5, name: "神话", badge: "♛", color: "#ff7e8f", mult: 3.3, affixes: 4, dust: 90 },
+];
+
+export const SETS = {
+  starfrost: {
+    id: "starfrost",
+    name: "星霜守夜",
+    desc2: "2件：攻击 +12%",
+    desc4: "4件：普攻附加冰蓝星屑追伤，剑气增宽",
+  },
+  moonwing: {
+    id: "moonwing",
+    name: "月翼逐风",
+    desc2: "2件：移速 +8%，闪避冷却 -12%",
+    desc4: "4件：完美闪避额外 +15 龙息，紫翼疾影",
+  },
+  bellheart: {
+    id: "bellheart",
+    name: "星钟龙魂",
+    desc2: "2件：生命上限 +18%",
+    desc4: "4件：星落/断夜伤害 +25%，命中回复 3% 生命",
+  },
+};
+
+export const SET_IDS = Object.keys(SETS);
+export const BAG_LIMIT = 80;
+export const LOADOUT_COUNT = 3;
+
+const SLOT_NAMES = {
+  weapon: ["星霜短剑", "铃谷细剑", "月华龙刃", "守夜星剑"],
+  head: ["铃兰发带", "星辉龙冠", "月雾额饰", "晨钟花环"],
+  body: ["白铃旅裙", "星穹礼袍", "月林轻甲", "守夜长衣"],
+  boots: ["风铃轻靴", "踏月长靴", "流云短靴", "星尘羽靴"],
+  neck: ["星钟吊坠", "霜露项圈", "晚安铭牌", "潮汐贝链"],
+  ring: ["白铃指环", "星屑戒", "月影戒", "龙瞳戒"],
+  wings: ["微光龙翼", "紫晶星翼", "流岚龙羽", "断夜苍翼"],
+  soul: ["初醒龙魂", "铃音星核", "月魄龙晶", "守夜圣魂"],
+};
+
+const AFFIX_POOL = [
+  { key: "atk", label: "攻击", base: 2, unit: "" },
+  { key: "hp", label: "生命", base: 14, unit: "" },
+  { key: "crit", label: "暴击", base: 2.5, unit: "%" },
+  { key: "speed", label: "移速", base: 2.0, unit: "%" },
+  { key: "cdr", label: "冷却", base: 2.2, unit: "%" },
+  { key: "power", label: "技伤", base: 3.5, unit: "%" },
+];
+
+export function createGearState() {
+  const equipped = {};
+  for (const id of SLOT_IDS) equipped[id] = null;
+  return {
+    bag: [],
+    equipped,
+    loadouts: [
+      { name: "配装一", slots: { ...equipped } },
+      { name: "配装二", slots: { ...equipped } },
+      { name: "配装三", slots: { ...equipped } },
+    ],
+    mailbox: [],
+    dust: 0,
+    nextId: 1,
+  };
+}
+
+export function sanitizeGearState(raw) {
+  const base = createGearState();
+  if (!raw || typeof raw !== "object") return base;
+  const validItem = (it) =>
+    it &&
+    typeof it === "object" &&
+    typeof it.id === "string" &&
+    SLOT_IDS.includes(it.slot) &&
+    Number.isInteger(it.rarity) &&
+    it.rarity >= 0 &&
+    it.rarity <= 5 &&
+    typeof it.name === "string" &&
+    it.base &&
+    typeof it.base === "object" &&
+    Array.isArray(it.affixes);
+
+  const seen = new Set();
+  const cleanItem = (it) => ({
+    id: it.id,
+    slot: it.slot,
+    rarity: it.rarity,
+    name: it.name.slice(0, 32),
+    set: SET_IDS.includes(it.set) ? it.set : null,
+    enhance: Number.isInteger(it.enhance) ? Math.min(15, Math.max(0, it.enhance)) : 0,
+    refine: Number.isInteger(it.refine) ? Math.min(5, Math.max(0, it.refine)) : 0,
+    locked: !!it.locked,
+    base: {
+      atk: Number.isFinite(it.base.atk) ? it.base.atk : 0,
+      hp: Number.isFinite(it.base.hp) ? it.base.hp : 0,
+      crit: Number.isFinite(it.base.crit) ? it.base.crit : 0,
+      speed: Number.isFinite(it.base.speed) ? it.base.speed : 0,
+      cdr: Number.isFinite(it.base.cdr) ? it.base.cdr : 0,
+      power: Number.isFinite(it.base.power) ? it.base.power : 0,
+    },
+    affixes: it.affixes
+      .filter((a) => a && typeof a.key === "string" && Number.isFinite(a.val))
+      .slice(0, 4)
+      .map((a) => ({ key: a.key, val: a.val })),
+  });
+
+  if (Array.isArray(raw.bag)) {
+    for (const it of raw.bag) {
+      if (!validItem(it) || seen.has(it.id)) continue;
+      seen.add(it.id);
+      if (base.bag.length < BAG_LIMIT) base.bag.push(cleanItem(it));
+      else base.mailbox.push(cleanItem(it));
+    }
+  }
+  if (Array.isArray(raw.mailbox)) {
+    for (const it of raw.mailbox) {
+      if (!validItem(it) || seen.has(it.id)) continue;
+      seen.add(it.id);
+      base.mailbox.push(cleanItem(it));
+    }
+  }
+  const bagIds = new Set(base.bag.map((i) => i.id));
+  if (raw.equipped && typeof raw.equipped === "object") {
+    for (const slot of SLOT_IDS) {
+      const id = raw.equipped[slot];
+      if (typeof id === "string" && bagIds.has(id)) {
+        const item = base.bag.find((i) => i.id === id);
+        if (item && item.slot === slot) base.equipped[slot] = id;
+      }
+    }
+  }
+  if (Array.isArray(raw.loadouts)) {
+    for (let i = 0; i < LOADOUT_COUNT; i++) {
+      const src = raw.loadouts[i];
+      if (!src || typeof src !== "object") continue;
+      if (typeof src.name === "string" && src.name.trim()) {
+        base.loadouts[i].name = src.name.trim().slice(0, 16);
+      }
+      if (src.slots && typeof src.slots === "object") {
+        for (const slot of SLOT_IDS) {
+          const id = src.slots[slot];
+          if (typeof id === "string" && bagIds.has(id)) {
+            const item = base.bag.find((it) => it.id === id);
+            if (item && item.slot === slot) base.loadouts[i].slots[slot] = id;
+          }
+        }
+      }
+    }
+  }
+  base.dust = Number.isSafeInteger(raw.dust) && raw.dust >= 0 ? raw.dust : 0;
+  base.nextId =
+    Number.isSafeInteger(raw.nextId) && raw.nextId > 0
+      ? raw.nextId
+      : base.bag.length + base.mailbox.length + 1;
+  return base;
+}
+
+export function ensureGear(s) {
+  if (!s.gear || typeof s.gear !== "object") s.gear = createGearState();
+  return s.gear;
+}
+
+export function itemEffectiveStats(item) {
+  const enhMult = 1 + (item.enhance || 0) * 0.12;
+  const refMult = 1 + (item.refine || 0) * 0.15;
+  const out = { atk: 0, hp: 0, crit: 0, speed: 0, cdr: 0, power: 0 };
+  for (const k of Object.keys(out)) {
+    if (item.base[k]) {
+      out[k] += Math.round(item.base[k] * enhMult * 10) / 10;
+    }
+  }
+  for (const af of item.affixes || []) {
+    if (af.key in out) {
+      out[af.key] += Math.round(af.val * refMult * 10) / 10;
+    }
+  }
+  return out;
+}
+
+export function itemScore(item) {
+  const st = itemEffectiveStats(item);
+  return Math.round(
+    st.atk * 4 +
+      st.hp * 0.45 +
+      st.crit * 3.5 +
+      st.speed * 2.5 +
+      st.cdr * 3 +
+      st.power * 2.8 +
+      item.rarity * 12,
+  );
+}
+
+export function rollGear(s, opts = {}) {
+  const g = ensureGear(s);
+  const rand = opts.rng || Math.random;
+  const slot =
+    opts.slot && SLOT_IDS.includes(opts.slot)
+      ? opts.slot
+      : SLOT_IDS[Math.floor(rand() * SLOT_IDS.length)];
+
+  let rarity = opts.rarity;
+  if (!Number.isInteger(rarity)) {
+    const roll = rand();
+    const minR = opts.minRarity || 0;
+    const bonus = opts.tierBonus || 0;
+    const p = Math.min(0.999, roll + bonus);
+    rarity =
+      p > 0.985
+        ? 5
+        : p > 0.92
+          ? 4
+          : p > 0.78
+            ? 3
+            : p > 0.54
+              ? 2
+              : p > 0.25
+                ? 1
+                : 0;
+    rarity = Math.max(minR, Math.min(5, rarity));
+  }
+
+  const rDef = RARITIES[rarity];
+  const levelScale = 1 + Math.min(20, (s.level || 1) - 1) * 0.08;
+  const names = SLOT_NAMES[slot];
+  const name =
+    opts.name ||
+    names[Math.min(names.length - 1, Math.floor(rarity / 1.5))] +
+      (rarity >= 4 ? "·极" : "");
+
+  const base = { atk: 0, hp: 0, crit: 0, speed: 0, cdr: 0, power: 0 };
+  const mainKey = SLOT_MAP[slot].baseStat;
+  const baseAmt = {
+    atk: 4,
+    hp: 26,
+    crit: 3.5,
+    speed: 3.5,
+    cdr: 3.2,
+    power: 5.5,
+  }[mainKey];
+  base[mainKey] =
+    Math.round(baseAmt * rDef.mult * levelScale * (0.9 + rand() * 0.22) * 10) /
+    10;
+
+  const affixes = [];
+  const pool = AFFIX_POOL.slice();
+  for (let i = 0; i < rDef.affixes && pool.length; i++) {
+    const idx = Math.floor(rand() * pool.length);
+    const pick = pool.splice(idx, 1)[0];
+    const val =
+      Math.round(pick.base * rDef.mult * (0.85 + rand() * 0.35) * 10) / 10;
+    affixes.push({ key: pick.key, val });
+  }
+
+  let set = opts.set || null;
+  if (!set && rarity >= 2 && (opts.forceSet || rand() < 0.55 + rarity * 0.08)) {
+    set = SET_IDS[Math.floor(rand() * SET_IDS.length)];
+  }
+
+  const id = "g_" + g.nextId++;
+  return {
+    id,
+    slot,
+    rarity,
+    name,
+    set,
+    enhance: 0,
+    refine: 0,
+    locked: rarity >= 4,
+    base,
+    affixes,
+  };
+}
+
+export function addGearToBag(s, item) {
+  const g = ensureGear(s);
+  if (g.bag.some((i) => i.id === item.id) || g.mailbox.some((i) => i.id === item.id)) {
+    return { status: "duplicate", item };
+  }
+  if (g.bag.length < BAG_LIMIT) {
+    g.bag.push(item);
+    return { status: "bag", item };
+  }
+  g.mailbox.push(item);
+  return { status: "mailbox", item };
+}
+
+export function claimMailboxItem(s, id) {
+  const g = ensureGear(s);
+  if (g.bag.length >= BAG_LIMIT) return { ok: false, reason: "行囊已满（80/80）" };
+  const idx = g.mailbox.findIndex((i) => i.id === id);
+  if (idx < 0) return { ok: false, reason: "待领取记录不存在" };
+  const [item] = g.mailbox.splice(idx, 1);
+  if (!g.bag.some((i) => i.id === item.id)) g.bag.push(item);
+  return { ok: true, item };
+}
+
+export function findGear(s, id) {
+  const g = ensureGear(s);
+  return g.bag.find((i) => i.id === id) || null;
+}
+
+export function isEquipped(s, id) {
+  const g = ensureGear(s);
+  return Object.values(g.equipped).includes(id);
+}
+
+export function referencedByLoadouts(s, id) {
+  const g = ensureGear(s);
+  const hit = [];
+  g.loadouts.forEach((l, i) => {
+    if (Object.values(l.slots).includes(id)) hit.push(i);
+  });
+  return hit;
+}
+
+export function equipItem(s, id) {
+  const g = ensureGear(s);
+  const item = findGear(s, id);
+  if (!item) return false;
+  g.equipped[item.slot] = item.id;
+  return true;
+}
+
+export function unequipSlot(s, slot) {
+  const g = ensureGear(s);
+  if (!SLOT_IDS.includes(slot)) return false;
+  g.equipped[slot] = null;
+  return true;
+}
+
+export function toggleLock(s, id) {
+  const item = findGear(s, id);
+  if (!item) return false;
+  item.locked = !item.locked;
+  return item.locked;
+}
+
+export function enhanceCost(item) {
+  const lv = item.enhance || 0;
+  return {
+    coins: Math.round((30 + lv * 26) * (1 + item.rarity * 0.2)),
+    ore: lv >= 3 ? Math.floor(lv / 2) : 0,
+  };
+}
+
+export function enhanceItem(s, id) {
+  const item = findGear(s, id);
+  if (!item || item.enhance >= 15) return { ok: false, reason: "已强化至满级" };
+  const cost = enhanceCost(item);
+  if (s.coins < cost.coins || s.ore < cost.ore)
+    return { ok: false, reason: "金币或星矿不足" };
+  s.coins -= cost.coins;
+  s.ore -= cost.ore;
+  item.enhance++;
+  return { ok: true, item };
+}
+
+export function refineCost(item) {
+  const lv = item.refine || 0;
+  return {
+    dust: 8 + lv * 10 + item.rarity * 4,
+    coins: 40 + lv * 35,
+  };
+}
+
+export function refineItem(s, id) {
+  const g = ensureGear(s);
+  const item = findGear(s, id);
+  if (!item || item.refine >= 5) return { ok: false, reason: "已精炼至满阶" };
+  const cost = refineCost(item);
+  if (g.dust < cost.dust || s.coins < cost.coins)
+    return { ok: false, reason: "星尘或金币不足" };
+  g.dust -= cost.dust;
+  s.coins -= cost.coins;
+  item.refine++;
+  return { ok: true, item };
+}
+
+export function canSalvage(s, id) {
+  const item = findGear(s, id);
+  if (!item) return { ok: false, reason: "装备不存在" };
+  if (isEquipped(s, id)) return { ok: false, reason: "已穿戴的装备不可分解" };
+  if (item.locked) return { ok: false, reason: "已锁定的装备不可分解" };
+  const refs = referencedByLoadouts(s, id);
+  if (refs.length)
+    return {
+      ok: false,
+      reason: `已被配装方案（${refs.map((i) => i + 1).join("/")}）引用，不可分解`,
+    };
+  return { ok: true };
+}
+
+export function salvageItem(s, id) {
+  const check = canSalvage(s, id);
+  if (!check.ok) return check;
+  const g = ensureGear(s);
+  const idx = g.bag.findIndex((i) => i.id === id);
+  const [item] = g.bag.splice(idx, 1);
+  const dustGain = RARITIES[item.rarity].dust + (item.enhance || 0) * 2;
+  const coinGain = 15 + item.rarity * 18 + (item.enhance || 0) * 10;
+  g.dust += dustGain;
+  s.coins += coinGain;
+  return { ok: true, dust: dustGain, coins: coinGain, item };
+}
+
+export function saveLoadout(s, index) {
+  const g = ensureGear(s);
+  if (index < 0 || index >= LOADOUT_COUNT) return false;
+  // Reference the exact same entity IDs — never clone or duplicate equipment objects.
+  g.loadouts[index].slots = { ...g.equipped };
+  return true;
+}
+
+export function applyLoadout(s, index) {
+  const g = ensureGear(s);
+  if (index < 0 || index >= LOADOUT_COUNT) return false;
+  const slots = g.loadouts[index].slots;
+  const bagIds = new Set(g.bag.map((i) => i.id));
+  for (const slot of SLOT_IDS) {
+    const id = slots[slot];
+    g.equipped[slot] = id && bagIds.has(id) ? id : null;
+  }
+  return true;
+}
+
+export function compareItem(s, item) {
+  const g = ensureGear(s);
+  const curId = g.equipped[item.slot];
+  const cur = curId ? findGear(s, curId) : null;
+  const nextSt = itemEffectiveStats(item);
+  const curSt = cur
+    ? itemEffectiveStats(cur)
+    : { atk: 0, hp: 0, crit: 0, speed: 0, cdr: 0, power: 0 };
+  const diff = {};
+  for (const k of Object.keys(nextSt)) {
+    diff[k] = Math.round((nextSt[k] - curSt[k]) * 10) / 10;
+  }
+  diff.score = itemScore(item) - (cur ? itemScore(cur) : 0);
+  return { current: cur, diff };
+}
+
+export function gearBonuses(s) {
+  const out = {
+    atkFlat: 0,
+    atkPct: 0,
+    hpFlat: 0,
+    hpPct: 0,
+    critRate: 0,
+    speedPct: 0,
+    cdrPct: 0,
+    skillPowerPct: 0,
+    setCounts: {},
+    activeSets: [],
+    starfrost4: false,
+    moonwing4: false,
+    bellheart4: false,
+  };
+  if (!s?.gear?.equipped) return out;
+  const g = s.gear;
+  for (const slot of SLOT_IDS) {
+    const id = g.equipped[slot];
+    if (!id) continue;
+    const item = g.bag.find((i) => i.id === id);
+    if (!item) continue;
+    const st = itemEffectiveStats(item);
+    out.atkFlat += st.atk;
+    out.hpFlat += st.hp;
+    out.critRate += st.crit / 100;
+    out.speedPct += st.speed / 100;
+    out.cdrPct += st.cdr / 100;
+    out.skillPowerPct += st.power / 100;
+    if (item.set) out.setCounts[item.set] = (out.setCounts[item.set] || 0) + 1;
+  }
+  if ((out.setCounts.starfrost || 0) >= 2) {
+    out.atkPct += 0.12;
+    out.activeSets.push("starfrost:2");
+  }
+  if ((out.setCounts.starfrost || 0) >= 4) {
+    out.starfrost4 = true;
+    out.activeSets.push("starfrost:4");
+  }
+  if ((out.setCounts.moonwing || 0) >= 2) {
+    out.speedPct += 0.08;
+    out.cdrPct += 0.12;
+    out.activeSets.push("moonwing:2");
+  }
+  if ((out.setCounts.moonwing || 0) >= 4) {
+    out.moonwing4 = true;
+    out.activeSets.push("moonwing:4");
+  }
+  if ((out.setCounts.bellheart || 0) >= 2) {
+    out.hpPct += 0.18;
+    out.activeSets.push("bellheart:2");
+  }
+  if ((out.setCounts.bellheart || 0) >= 4) {
+    out.skillPowerPct += 0.25;
+    out.bellheart4 = true;
+    out.activeSets.push("bellheart:4");
+  }
+  out.cdrPct = Math.min(0.45, out.cdrPct);
+  out.speedPct = Math.min(0.35, out.speedPct);
+  out.critRate = Math.min(0.65, out.critRate);
+  return out;
+}

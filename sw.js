@@ -1,21 +1,64 @@
-const files=["battle.html", "index.html", "play.html", "bell.css", "bell.webmanifest", "art/bay.webp", "art/bell.png", "art/combat.webp", "art/flare.webp", "art/folk.webp", "art/grove.webp", "art/items.webp", "art/lumi.webp", "art/oath.webp", "art/palace.webp", "art/portrait.webp", "art/village.webp", "js/audio.js", "js/bell.js", "js/combat.js", "js/engine.js", "js/fishing.js", "js/story.js", "js/vfx.js", "js/view.js", "js/world.js"]
-const tag="bf5f7f7f597973"
+const name = 'bellvale:' + self.registration.scope + ':8b0f255731222c';
+const files = [
+  "./battle.html",
+  "./index.html",
+  "./play.html",
+  "./bell.css",
+  "./bell.webmanifest",
+  "./art/bay.webp",
+  "./art/bell.png",
+  "./art/combat.webp",
+  "./art/flare.webp",
+  "./art/folk.webp",
+  "./art/grove.webp",
+  "./art/items.webp",
+  "./art/lumi.webp",
+  "./art/oath.webp",
+  "./art/palace.webp",
+  "./art/portrait.webp",
+  "./art/village.webp",
+  "./js/audio.js",
+  "./js/bell.js",
+  "./js/combat.js",
+  "./js/engine.js",
+  "./js/fishing.js",
+  "./js/gear.js",
+  "./js/input.js",
+  "./js/perf.js",
+  "./js/settings.js",
+  "./js/story.js",
+  "./js/vfx.js",
+  "./js/view.js",
+  "./js/world.js"
+];
 
-const scope=self.registration.scope,prefix='bellvale:'+scope+':',name=prefix+tag
-self.addEventListener('install',e=>e.waitUntil((async()=>{
- const cache=await caches.open(name)
- await cache.addAll(files.map(p=>new Request('./'+p,{cache:'reload'})))
- await self.skipWaiting()
-})()))
-self.addEventListener('activate',e=>e.waitUntil((async()=>{
- for(const k of await caches.keys())if(k!==name&&(k.startsWith(prefix)||k.startsWith('astral-dragon-'+scope+'-')))await caches.delete(k)
- await self.clients.claim()
-})()))
-self.addEventListener('fetch',e=>{
- if(e.request.method!=='GET'||!e.request.url.startsWith(scope))return
- const p=e.request.url.slice(scope.length).split('?')[0]||'index.html'
- if(files.includes(p))e.respondWith((async()=>{
- const cache=await caches.open(name)
- return await cache.match('./'+p)||fetch(e.request)
- })())
-})
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(name).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  const own = 'bellvale:' + self.registration.scope + ':';
+  const old = 'astral-dragon-' + self.registration.scope + '-';
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys
+          .filter(key => key !== name && (key.startsWith(own) || key.startsWith(old)))
+          .map(key => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== location.origin) return;
+  event.respondWith(
+    caches.open(name).then(cache =>
+      cache.match(event.request, {ignoreSearch: true}).then(hit => hit || fetch(event.request))
+    )
+  );
+});

@@ -1,8 +1,12 @@
 import { attackFrame } from "./combat.js";
 import { StageFX, bake } from "./vfx.js";
-import { W, H, clamp, pos, dist } from "./world.js";
+import { W, H, clamp, pos, dist, occluders } from "./world.js";
+import { qualityPreset } from "./settings.js";
+import { stats } from "./story.js";
+
 export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
+
 export async function preload() {
   await Promise.all(
     [
@@ -22,16 +26,47 @@ export async function preload() {
     }),
   );
 }
+
 const tau = Math.PI * 2;
+const glowCache = new Map();
+
+function getPrebakedGlow(hex) {
+  let cv = glowCache.get(hex);
+  if (cv) return cv;
+  cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, hex);
+  grad.addColorStop(1, hex.slice(0, 7) + "00");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  glowCache.set(hex, cv);
+  return cv;
+}
+
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
     this.c = canvas.getContext("2d", { alpha: false });
     this.t = 0;
     this.vfx = new StageFX();
+    this.preset = qualityPreset("high");
     this.reset();
     this.resize();
   }
+
+  applyQuality(presetId, reducedFx = false, shakeScale = 1.0) {
+    const next = qualityPreset(presetId);
+    const dprChanged = next.dprCap !== this.preset.dprCap;
+    this.preset = next;
+    this.vfx.lite = !!reducedFx;
+    this.vfx.particleScale = next.particleScale;
+    this.vfx.shakeScale = reducedFx ? 0 : shakeScale;
+    this.vfx.allowCutin = next.cutin && !reducedFx;
+    if (dprChanged) this.resize();
+  }
+
   reset() {
     this.center = null;
     this.vfx.reset();
@@ -39,13 +74,14 @@ export class View {
     this.freeze = 0;
     this.ghost = 0;
   }
+
   resize() {
-    let w = innerWidth,
+    const w = innerWidth,
       h = innerHeight,
-      dpr = Math.min(devicePixelRatio, 2);
+      dpr = Math.min(devicePixelRatio || 1, this.preset.dprCap || 2);
     this.dpr = dpr;
-    this.canvas.width = w * dpr;
-    this.canvas.height = h * dpr;
+    this.canvas.width = Math.max(1, Math.round(w * dpr));
+    this.canvas.height = Math.max(1, Math.round(h * dpr));
     this.scale = this.baseScale = Math.max(
       w / W,
       h / H,
@@ -57,10 +93,21 @@ export class View {
     this.w = w / this.scale;
     this.h = h / this.scale;
   }
+
+  inView(x, y, pad = 160) {
+    return (
+      x >= this.x - pad &&
+      x <= this.x + this.w + pad &&
+      y >= this.y - pad &&
+      y <= this.y + this.h + pad
+    );
+  }
+
   screen(x, y) {
     return pos(x / this.scale + this.x, y / this.scale + this.y);
   }
-  sprite(img, id, x, y, size, flip = 1, angle = 0) {
+
+  sprite(img, id, x, y, size, flip = 1, angle = 0, scaleY = 1) {
     const c = this.c,
       n = img === "folk" ? 3 : 4,
       a = assets[img],
@@ -68,7 +115,7 @@ export class View {
     c.save();
     c.translate(x, y);
     c.rotate(angle);
-    c.scale(flip, 1);
+    c.scale(flip, scaleY);
     c.drawImage(
       a,
       u * (id % n) + 2,
@@ -82,6 +129,7 @@ export class View {
     );
     c.restore();
   }
+
   circle(x, y, r, color, stroke = "", line = 2, ry = r) {
     const c = this.c;
     c.beginPath();
@@ -96,12 +144,14 @@ export class View {
       c.stroke();
     }
   }
+
+  // Fast prebaked radial glow sprite (no per-frame gradient allocation).
   glow(x, y, r, hex) {
-    const g = this.c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, hex);
-    g.addColorStop(1, hex.slice(0, 7) + "00");
-    this.circle(x, y, r, g);
+    if (!this.preset.glow || !this.inView(x, y, r + 40)) return;
+    const cv = getPrebakedGlow(hex);
+    this.c.drawImage(cv, x - r, y - r, r * 2, r * 2);
   }
+
   text(str, x, y, size = 16, col = "#fff8dc") {
     const c = this.c;
     c.textAlign = "center";
@@ -113,9 +163,53 @@ export class View {
     c.fillStyle = col;
     c.fillText(str, x, y);
   }
+
   fx(...args) {
     this.vfx.event(this, ...args);
   }
+
+  // Procedural layered purple dragon wings & wagging tail anchored cleanly behind Lumi.
+  drawLumiAppendages(x, y, p, t, lowHp) {
+    const c = this.c;
+    const flapSpeed = p.cast ? 16 : p.attack ? 13 : p.run ? 9 : lowHp ? 2.2 : 4.2;
+    const flapAmp = p.cast || (p.attack && p.combo === 4) ? 0.42 : p.run ? 0.28 : 0.16;
+    const flap = Math.sin(t * flapSpeed) * flapAmp;
+    const spread = p.cast || (p.attack && p.combo === 4) ? 1.32 : 1.0;
+
+    c.save();
+    c.translate(x, y - 54);
+    // Wagging dragon tail
+    const tailWag = Math.sin(t * (p.run ? 10 : 3.5)) * 10;
+    c.strokeStyle = "#7d54b8";
+    c.lineWidth = 5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(-p.face * 6, 18);
+    c.quadraticCurveTo(-p.face * 24, 22 + tailWag * 0.5, -p.face * 34, 10 + tailWag);
+    c.stroke();
+
+    // Independent left & right purple dragon wings
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side * spread, spread);
+      c.rotate(-0.22 + flap * side);
+      c.fillStyle = "rgba(142, 92, 214, 0.72)";
+      c.strokeStyle = "#e8c8ff";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(4, -2);
+      c.quadraticCurveTo(26, -26, 40, -8);
+      c.quadraticCurveTo(28, 6, 18, 12);
+      c.quadraticCurveTo(10, 6, 4, 5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    c.restore();
+  }
+
+  // Always render enemy warnings at all quality presets (readability invariant).
   warning(o) {
     if (!(o.wind > 0)) return;
     const c = this.c,
@@ -130,10 +224,10 @@ export class View {
       c.fillRect(0, -73, 390 * k, 146);
       for (let i = 0; i < 5; i++) {
         c.beginPath();
-        let pos = (i * 80 + k * 160) % 357;
-        c.moveTo(pos, -20);
-        c.lineTo(pos + 20, 0);
-        c.lineTo(pos, 20);
+        const posX = (i * 80 + k * 160) % 357;
+        c.moveTo(posX, -20);
+        c.lineTo(posX + 20, 0);
+        c.lineTo(posX, 20);
         c.lineWidth = 5;
         c.strokeStyle = "#fff8ce";
         c.stroke();
@@ -169,6 +263,89 @@ export class View {
     }
     c.restore();
   }
+
+  drawEnvironment(z, t, clock) {
+    const c = this.c;
+    // Animated water / bay waves / waterfall shimmer
+    if (z === 3) {
+      for (let j = 0; j < 32; j++) {
+        const wx = 1240 + 210 * Math.sin(j * 134 + t * 0.35);
+        const wy = 520 + 370 * Math.cos(j * 55);
+        if (!this.inView(wx, wy, 40)) continue;
+        this.circle(
+          wx,
+          wy,
+          6 + 4 * Math.sin(t * 2.2 + j),
+          "#fff9cd9c",
+          "",
+          0,
+          1.4,
+        );
+      }
+    } else if (z === 1) {
+      // Moon Grove glowing spring & waterfall mist
+      this.glow(790, 170, 120 + Math.sin(t * 2) * 19, "#67efff80");
+      this.glow(960, 440, 68 + Math.sin(t * 2.5) * 8, "#8cf6ff55");
+    }
+
+    // Subtle day/night & weather cycle driven by game clock (smooth, non-intrusive)
+    if (!this.preset.weather) return;
+    const phase = (clock % 240) / 240; // 4-minute full day/dusk/night/dawn cycle
+    let tint = "";
+    if (phase > 0.35 && phase < 0.55) {
+      tint = "rgba(255,172,96,0.06)"; // golden dusk
+    } else if (phase >= 0.55 && phase < 0.85) {
+      tint = "rgba(18,28,74,0.12)"; // starry night
+    }
+    if (tint) {
+      c.fillStyle = tint;
+      c.fillRect(this.x, this.y, this.w, this.h);
+    }
+
+    // Weather cycles: clear / gentle rain (grove/bay) / soft mist
+    const weatherSlot = Math.floor(clock / 90) % 3;
+    if (weatherSlot === 1 && (z === 1 || z === 3)) {
+      c.save();
+      c.strokeStyle = "rgba(190,230,255,0.28)";
+      c.lineWidth = 1.2;
+      c.beginPath();
+      for (let i = 0; i < 32; i++) {
+        const rx = this.x + ((i * 193 + t * 140) % this.w);
+        const ry = this.y + ((i * 277 + t * 520) % this.h);
+        c.moveTo(rx, ry);
+        c.lineTo(rx - 7, ry + 18);
+      }
+      c.stroke();
+      c.restore();
+    } else if (weatherSlot === 2 && z !== 2) {
+      c.fillStyle = "rgba(210,230,255,0.05)";
+      c.fillRect(this.x, this.y, this.w, this.h);
+    }
+  }
+
+  drawOccluders(z, p, t) {
+    const list = occluders[z] || [];
+    if (!list.length) return;
+    const c = this.c;
+    for (const oc of list) {
+      if (!this.inView(oc.x, oc.y, oc.r + 40)) continue;
+      const behind = dist(p, oc) < oc.r + 36 && p.y < oc.y + 24;
+      const sway = Math.sin(t * 1.8 + oc.x * 0.01) * 4;
+      c.save();
+      c.globalAlpha = behind ? 0.34 : 0.72;
+      this.circle(
+        oc.x + sway,
+        oc.y - 36,
+        oc.r * 0.62,
+        oc.hue,
+        "#e8f5e033",
+        1.5,
+        oc.r * 0.44,
+      );
+      c.restore();
+    }
+  }
+
   draw(game, dt) {
     if (!assets.lumi) return;
     this.t += dt;
@@ -191,29 +368,20 @@ export class View {
     this.y = clamp(this.center.y - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
     this.shake = fx.lite ? 0 : fx.kick;
-    c.setTransform(
-      f,
-      0,
-      0,
-      f,
-      f * (-this.x + Math.cos(this.t * 119) * this.shake * 0.7),
-      f * (-this.y + Math.sin(this.t * 107) * this.shake * 0.65),
-    );
+    const sx =
+      (Math.cos(this.t * 119) * 0.55 + (fx.kickDir?.x || 0) * 0.45) *
+      this.shake *
+      0.7;
+    const sy =
+      (Math.sin(this.t * 107) * 0.55 + (fx.kickDir?.y || 0) * 0.45) *
+      this.shake *
+      0.65;
+    c.setTransform(f, 0, 0, f, f * (-this.x + sx), f * (-this.y + sy));
     c.drawImage(assets[maps[z]], 0, 0, W, H);
-    if (z === 3) {
-      for (let j = 0; j < 30; j++)
-        this.circle(
-          1240 + 200 * Math.sin(j * 134),
-          520 + 370 * Math.cos(j * 55),
-          6 + 4 * Math.sin(t * 2 + j),
-          "#fff9cdad",
-          "",
-          0,
-          1.3,
-        );
-    }
-    if (z === 1) this.glow(790, 170, 120 + Math.sin(t * 2) * 19, "#67efff80");
+
+    this.drawEnvironment(z, t, s.clock || 0);
     fx.ground(this, assets.flare, game);
+
     const goal = game.goal(),
       path = game.path,
       sz = Math.max(16, 13 / this.scale);
@@ -231,7 +399,7 @@ export class View {
       c.save();
       c.beginPath();
       c.moveTo(p.x, p.y);
-      for (let i of path) c.lineTo(i.x, i.y);
+      for (const i of path) c.lineTo(i.x, i.y);
       c.setLineDash([3, 13]);
       c.lineDashOffset = -t * 45;
       c.strokeStyle = "#fffeec";
@@ -239,13 +407,19 @@ export class View {
       c.stroke();
       c.restore();
     }
+
     for (const o of game.mobs) this.warning(o);
+
     const people = [...game.objects, ...game.mobs, p];
     if (s.stage >= 3) people.push(pet);
+    const maxHp = stats(s).max;
+    const lowHp = s.hp > 0 && s.hp / maxHp < 0.25;
+
     for (const o of people.sort((a, b) => a.y - b.y)) {
-      const { x, y } = o,
-        bob = Math.sin(t * 3 + x * 0.02) * 3;
-      if (o.sprite >= 0 || o === p || o === pet)
+      const { x, y } = o;
+      if (o !== p && !this.inView(x, y, 160)) continue;
+      const bob = Math.sin(t * 3 + x * 0.02) * 3;
+      if (this.preset.shadows && (o.sprite >= 0 || o === p || o === pet))
         this.circle(
           x,
           y,
@@ -259,34 +433,47 @@ export class View {
         let frame = 4,
           flip = 1,
           jump = 0,
-          angle = 0;
+          angle = 0,
+          scaleY = 1 + Math.sin(t * (lowHp ? 4.8 : 2.6)) * 0.018;
         const combat = !!(p.dash || p.cast || p.attack);
         if (combat) {
           frame = attackFrame(p);
           flip = p.face;
-          if (p.dash) jump = 10;
-          else if (p.cast)
+          if (p.dash) {
+            jump = 11;
+            angle = flip * 0.12;
+          } else if (p.cast)
             jump =
               Math.sin((p.cast / (p.enhanced ? 0.84 : 0.415)) * Math.PI) * 34;
           else {
             const u = 1 - p.attack / p.total;
-            jump = Math.sin(u * Math.PI) * [4, 14, 27][p.combo];
-            angle = flip * Math.sin(u * Math.PI * 2) * 0.052;
+            const k = Math.min(4, Math.max(0, p.combo || 0));
+            jump = Math.sin(u * Math.PI) * [4, 15, 8, 22, 32][k];
+            angle = flip * Math.sin(u * Math.PI * 2) * [0.05, 0.07, 0.09, 0.12, 0.14][k];
           }
           if ((p.dash || (p.attack && p.hit)) && t > this.ghost) {
-            fx.add("ghost", x, y - jump, 0.125, { face: flip, id: frame });
-            this.ghost = t + 0.031;
+            fx.add("ghost", x, y - jump, 0.125, {
+              face: flip,
+              id: frame,
+              violet: p.buff > 0 || p.perfect > 0,
+            });
+            this.ghost = t + 0.032;
           }
         } else if (p.run) {
-          let base = Math.abs(p.dir.x) > 0.55 ? 0 : p.dir.y > 0 ? 4 : 8;
+          const base = Math.abs(p.dir.x) > 0.55 ? 0 : p.dir.y > 0 ? 4 : 8;
           flip = base === 0 ? p.face : 1;
           frame = base + (Math.floor(p.travel / 19) % 4);
           jump = 3 * Math.abs(Math.sin((p.travel * Math.PI) / 38));
+          angle = p.dir.x * 0.055;
           if (t > this.ghost) {
             fx.scatter(x, y, 2, "#fff0ad", -0.9, 80);
-            this.ghost = t + 0.093;
+            this.ghost = t + 0.095;
           }
-        } else jump = Math.sin(t * 2.9) * 1.8;
+        } else {
+          jump = Math.sin(t * 2.9) * 1.8;
+          if (p.brake > 0) angle = -p.face * 0.08;
+          if (p.victory > 0) jump = Math.abs(Math.sin(t * 9)) * 12;
+        }
         if (s.sword >= 3) {
           this.circle(
             x,
@@ -306,6 +493,7 @@ export class View {
             );
         }
         if (p.buff) this.glow(x, y - 57, 100, "#fff075bf");
+        this.drawLumiAppendages(x, y - jump, p, t, lowHp);
         if (p.flash > 0.04) c.globalAlpha = 0.55;
         this.sprite(
           combat ? "combat" : "lumi",
@@ -315,8 +503,15 @@ export class View {
           combat ? 136 : 122,
           flip,
           angle,
+          scaleY,
         );
         c.globalAlpha = 1;
+        if (lowHp && Math.sin(t * 4) > 0.4) {
+          this.text("…", x + p.face * 26, y - 108, 16, "#ffd2d8");
+        }
+        if (p.victory > 0) {
+          this.text("✦", x, y - 122 - Math.sin(t * 8) * 6, 20, "#ffe880");
+        }
       } else if (o === pet) {
         const bond = s.bonds[s.pet];
         if (bond >= 5)
@@ -335,30 +530,42 @@ export class View {
         const flying = o.type === 1 || o.type === 2;
         if (o === p.focus && p.chain)
           this.circle(x, y, o.size * 0.38, null, "#ffd574bc", 2, 12);
-        if (o.flash) c.filter = "brightness(2.1)";
         const recoil = (o.recoil || 0) * 0.96;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
+        const liftY = o.lift || 0;
+        // Avoid expensive per-frame CSS canvas filter on low/medium quality; use subtle alpha flash.
+        if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
         this.sprite(
           "folk",
           o.sprite,
           x,
-          y + (flying ? bob * 2 - 10 : bob),
+          y - liftY + (flying ? bob * 2 - 10 : bob),
           o.size * (1 + 0.064 * wind),
           o.face,
           o.rush
             ? 0.19 * o.face
             : (recoil - 0.091 * wind) * o.face + bob * 0.009,
         );
-        c.filter = "none";
+        if (o.flash && this.preset.id === "ultra") c.filter = "none";
+        else if (o.flash) this.glow(x, y - o.size * 0.5, o.size * 0.48, "#ffffffb0");
         if (o.type !== 3) {
           c.fillStyle = "#301d32";
-          c.fillRect(x - 28, y - o.size - 13, 56, 8);
+          c.fillRect(x - 28, y - o.size - 13 - liftY, 56, 8);
           c.fillStyle = "#fa5971";
-          c.fillRect(x - 26, y - o.size - 11, (52 * o.hp) / o.max, 4);
+          c.fillRect(x - 26, y - o.size - 11 - liftY, (52 * o.hp) / o.max, 4);
         } else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");
       } else {
         if (o.sprite < 0) {
-          this.glow(x, y - 35, 55, "#fffab8bb");
+          this.glow(
+            x,
+            y - 35,
+            55,
+            o.sprite === -6
+              ? "#c79bffcc"
+              : o.sprite === -5
+                ? "#93eaffbb"
+                : "#fffab8bb",
+          );
           if (o.sprite === -3) {
             this.circle(x, y - 29, 17, "#3685a5", "#ffe299", 2);
             c.fillStyle = "#fff8db";
@@ -369,6 +576,22 @@ export class View {
             c.fill();
             this.circle(x + 3, y - 29, 10, "#fff8db", "", 0, 6);
             this.circle(x + 7, y - 30, 1.8, "#2f5464");
+          } else if (o.sprite === -4 || o.sprite === -5 || o.sprite === -6) {
+            // Shrine / Landmark / Random World Event markers
+            const col =
+              o.sprite === -6
+                ? "#d89eff"
+                : o.sprite === -5
+                  ? "#7ce8ff"
+                  : "#ffe184";
+            this.circle(x, y - 28 + bob, 16, "#1a2844cc", col, 2.2);
+            this.text(
+              o.sprite === -6 ? "★" : o.sprite === -5 ? "❖" : "✦",
+              x,
+              y - 22 + bob,
+              18,
+              col,
+            );
           } else
             this.sprite(
               "items",
@@ -384,9 +607,20 @@ export class View {
               48,
             );
         } else {
-          if (o.id === "chest" || o.sprite === 8) {
-            this.glow(x, y - 30, 46 + bob, "#ffdb4890");
-            this.text("✦", x + 17, y - o.size - bob * 2, 21, "#fff9a0");
+          if (o.id === "chest" || o.id?.startsWith("secret") || o.sprite === 8) {
+            this.glow(
+              x,
+              y - 30,
+              46 + bob,
+              o.id?.startsWith("secret") ? "#cf8dffaa" : "#ffdb4890",
+            );
+            this.text(
+              "✦",
+              x + 17,
+              y - o.size - bob * 2,
+              21,
+              o.id?.startsWith("secret") ? "#e8c2ff" : "#fff9a0",
+            );
           }
           this.sprite(
             "folk",
@@ -410,15 +644,17 @@ export class View {
         c.fillStyle = "#f8a71a";
         c.strokeStyle = "#fff8c7";
         c.lineWidth = 3;
-        c.shadowBlur = 7;
-        c.shadowColor = "#7e3b0a";
         c.fillRect(-14, -14, 28, 28);
         c.strokeRect(-14, -14, 28, 28);
         c.restore();
         this.text("!", x, cy + 8, 24, "white");
       }
     }
+
+    this.drawOccluders(z, p, t);
+
     for (const b of game.shots) {
+      if (!this.inView(b.x, b.y, 80)) continue;
       const color = b.target ? "#ffb03d" : "#fa245a";
       const angle = b.target
         ? Math.atan2(b.target.y - b.y, b.target.x - b.x)
@@ -426,27 +662,36 @@ export class View {
       c.save();
       c.translate(b.x, b.y - 24);
       c.rotate(angle);
-      const tail = c.createLinearGradient(-64, 0, 0, 0);
-      tail.addColorStop(0, color + "00");
-      tail.addColorStop(1, color + "e0");
-      c.fillStyle = tail;
+      c.fillStyle = color + "c8";
       c.beginPath();
-      c.moveTo(-64, 0);
-      c.lineTo(0, -10);
-      c.lineTo(0, 10);
+      c.moveTo(-54, 0);
+      c.lineTo(0, -8);
+      c.lineTo(0, 8);
       c.fill();
       c.restore();
-      this.glow(b.x, b.y - 24, 28, color + "fa");
+      this.glow(b.x, b.y - 24, 26, color + "dd");
       this.circle(b.x, b.y - 24, 10, color, "white");
       this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
+
     fx.paint(this, assets.flare, dt, game);
-    for (let i = 0; i < 72; i++) {
-      const x = (37 + i * 211 + t * 12) % W,
-        y = H - ((i * 376.28 + t * 16) % H);
-      c.globalAlpha = 0.6 + Math.sin(i + t * 2) * 0.35;
-      if (i % 4 === 0) this.glow(x, y, 11, "#ffea8ea8");
-      this.circle(x, y, i % 4 === 0 ? 2.8 : 1.7, "#fffccd");
+
+    // Ambient fireflies & drifting petals (time-driven, scaled by quality preset, culled to viewport)
+    const amb = this.preset.ambientCount || 40;
+    for (let i = 0; i < amb; i++) {
+      const x = (37 + i * 211 + t * 14) % W,
+        y =
+          z === 0
+            ? (i * 197 + t * 18) % H
+            : H - ((i * 376.28 + t * 16) % H);
+      if (!this.inView(x, y, 24)) continue;
+      c.globalAlpha = 0.55 + Math.sin(i + t * 2.2) * 0.35;
+      if (z === 0 && i % 3 === 0) {
+        this.circle(x, y, 3.2, "#ffd9ec", "", 0, 1.8);
+      } else {
+        if (i % 4 === 0) this.glow(x, y, 11, "#ffea8ea8");
+        this.circle(x, y, i % 4 === 0 ? 2.8 : 1.7, "#fffccd");
+      }
     }
     c.globalAlpha = 1;
     fx.overlay(this, assets.oath, game);

@@ -92,6 +92,173 @@ const paths = [
     [112, 492],
   ],
 ];
+
+// Foreground canopies/arches that automatically fade when Lumi passes behind them.
+export const occluders = [
+  [
+    { x: 430, y: 390, r: 90, kind: "tree", hue: "#2c5a4d" },
+    { x: 1090, y: 420, r: 95, kind: "tree", hue: "#336355" },
+  ],
+  [
+    { x: 410, y: 460, r: 105, kind: "canopy", hue: "#1d3852" },
+    { x: 960, y: 520, r: 110, kind: "canopy", hue: "#233c59" },
+  ],
+  [
+    { x: 380, y: 440, r: 85, kind: "pillar", hue: "#323862" },
+    { x: 1140, y: 440, r: 85, kind: "pillar", hue: "#323862" },
+  ],
+  [{ x: 520, y: 340, r: 85, kind: "tree", hue: "#2d605b" }],
+];
+
+// Grass/foliage patches that rustle when Lumi walks through them.
+export const grassPatches = [
+  [
+    { x: 640, y: 650, r: 65 },
+    { x: 890, y: 610, r: 70 },
+    { x: 510, y: 540, r: 58 },
+  ],
+  [
+    { x: 520, y: 560, r: 80 },
+    { x: 840, y: 690, r: 85 },
+    { x: 1080, y: 480, r: 75 },
+  ],
+  [],
+  [
+    { x: 450, y: 470, r: 62 },
+    { x: 690, y: 270, r: 65 },
+  ],
+];
+
+// Interruptible gentle patrol waypoints for Mira in Bellvale Town.
+export const miraPatrol = [
+  pos(579, 415),
+  pos(640, 445),
+  pos(618, 392),
+  pos(552, 430),
+];
+
+export const explorationDefs = {
+  secret0: {
+    zone: 0,
+    x: 1080,
+    y: 520,
+    label: "风铃暗箱",
+    kind: "secret",
+    toast: "发现隐藏宝箱 · 风铃暗箱！",
+    coins: 65,
+    xp: 22,
+    ore: 2,
+    rarity: 2,
+  },
+  secret1: {
+    zone: 1,
+    x: 420,
+    y: 740,
+    label: "月影暗箱",
+    kind: "secret",
+    toast: "发现隐藏宝箱 · 月影暗箱！",
+    coins: 90,
+    xp: 35,
+    ore: 3,
+    rarity: 3,
+  },
+  secret2: {
+    zone: 2,
+    x: 1210,
+    y: 560,
+    label: "星廊秘箱",
+    kind: "secret",
+    toast: "发现隐藏宝箱 · 星廊秘箱！",
+    coins: 120,
+    xp: 48,
+    ore: 4,
+    rarity: 4,
+  },
+  secret3: {
+    zone: 3,
+    x: 740,
+    y: 260,
+    label: "潮汐暗礁箱",
+    kind: "secret",
+    toast: "发现隐藏宝箱 · 潮汐暗礁箱！",
+    coins: 75,
+    xp: 26,
+    ore: 2,
+    rarity: 2,
+  },
+  landmark0: {
+    zone: 0,
+    x: 690,
+    y: 355,
+    label: "星钟铭碑",
+    kind: "landmark",
+    toast: "发现地标 · 星钟铭碑",
+    lore: "石碑刻着百年前的誓言：『星钟响起时，守夜人永不独行。』",
+    coins: 35,
+    xp: 18,
+  },
+  landmark1: {
+    zone: 1,
+    x: 960,
+    y: 440,
+    label: "月林古泉",
+    kind: "landmark",
+    toast: "发现地标 · 月林古泉（生命恢复）",
+    lore: "清冽的泉水映出紫色的星光，轻啜一口便觉疲惫散去。",
+    coins: 40,
+    xp: 24,
+    heal: true,
+  },
+  landmark2: {
+    zone: 2,
+    x: 510,
+    y: 550,
+    label: "古观星台",
+    kind: "landmark",
+    toast: "发现地标 · 古观星台",
+    lore: "星盘仍微微转动，指向沉睡于钟楼之上的龙影。",
+    coins: 55,
+    xp: 32,
+  },
+  landmark3: {
+    zone: 3,
+    x: 465,
+    y: 695,
+    label: "海湾旧灯塔",
+    kind: "landmark",
+    toast: "发现地标 · 海湾旧灯塔",
+    lore: "风铃声随潮汐回荡，曾为迷航的渔船点亮归途。",
+    coins: 40,
+    xp: 20,
+  },
+  shrine0: {
+    zone: 0,
+    x: 748,
+    y: 895,
+    label: "南丘密径石",
+    kind: "shrine",
+    toast: "发现秘密石径 · 南丘密径石！",
+    lore: "花田南端的古石藏着星霜余韵，赐予你一件旅途装备。",
+    coins: 50,
+    xp: 25,
+    rarity: 2,
+  },
+  event1: {
+    zone: 1,
+    x: 720,
+    y: 620,
+    label: "迷路星灵",
+    kind: "event",
+    toast: "触发奇遇 · 护送迷路星灵！",
+    lore: "星灵朝你绕行三圈，留下一缕星尘与闪耀的谢礼后融入月光。",
+    coins: 60,
+    xp: 30,
+    ore: 1,
+    rarity: 3,
+    cooldownMs: 120000,
+  },
+};
+
 export function walk(z, x, y) {
   const a = paths[z];
   let ok = false;
@@ -212,6 +379,23 @@ export function places(s, now = Date.now()) {
     ][z];
     add("chest", x, y, "", 7, 67);
   }
+
+  // 1.2.0 exploration points: hidden chests, landmarks, secret paths, and random world events.
+  const explored = s.explored || {};
+  const events = s.events || {};
+  for (const [id, def] of Object.entries(explorationDefs)) {
+    if (def.zone !== z) continue;
+    if (def.kind === "secret") {
+      if (!explored[id]) add(id, def.x, def.y, "", 7, 62);
+    } else if (def.kind === "shrine") {
+      if (!explored[id]) add(id, def.x, def.y, def.label, -4, 68);
+    } else if (def.kind === "landmark") {
+      add(id, def.x, def.y, def.label, -5, 68);
+    } else if (def.kind === "event") {
+      if (!(events[id] > now)) add(id, def.x, def.y, def.label, -6, 66);
+    }
+  }
+
   const nodes = [
     [
       [971, 335],

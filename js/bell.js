@@ -5,6 +5,8 @@ import {
   gain,
   stats,
   key,
+  backupKey,
+  needsMigration,
   parseSave,
   zones,
   names,
@@ -16,13 +18,49 @@ import {
   cardNames,
   bonds,
 } from "./story.js";
-import { dist, clamp } from "./world.js";
+import {
+  GEAR_SLOTS,
+  RARITIES,
+  SETS,
+  BAG_LIMIT,
+  ensureGear,
+  findGear,
+  isEquipped,
+  equipItem,
+  unequipSlot,
+  toggleLock,
+  enhanceItem,
+  enhanceCost,
+  refineItem,
+  refineCost,
+  salvageItem,
+  saveLoadout,
+  applyLoadout,
+  claimMailboxItem,
+  compareItem,
+  itemEffectiveStats,
+  gearBonuses,
+} from "./gear.js";
+import {
+  loadSettings,
+  saveSettings,
+  defaultSettings,
+  FPS_MODES,
+  FPS_LABELS,
+  QUALITY_ORDER,
+  QUALITY_PRESETS,
+} from "./settings.js";
+import { FramePacer, FIXED_DT } from "./perf.js";
+import { installLongPressGuard, MultiTouchController } from "./input.js";
+import { explorationDefs } from "./world.js";
 import { View, assets, maps, preload } from "./view.js";
-import { sound, awaken, fxAudio, music, mute } from "./audio.js";
+import { sound, awaken, suspendAudio, fxAudio, music, mute } from "./audio.js";
+
 const $ = (s) => document.querySelector(s),
   el = (id) => $("#" + id);
 const popup = el("popup"),
   view = new View(el("scene"));
+
 let active = "",
   dialog,
   next,
@@ -33,38 +71,58 @@ let active = "",
   slot = 1,
   snapshot = null,
   outdated = false,
-  unavailable = false;
-try {
-  const lite = localStorage.getItem("bellvale.reduced");
-  if (lite !== null) view.vfx.lite = lite === "1";
-} catch {}
+  unavailable = false,
+  selectedGearId = null;
+
+let settings = loadSettings();
+const pacer = new FramePacer(settings.fpsMode, settings.quality);
 let storyGame = null;
-let keys = {},
-  joy = { x: 0, y: 0 },
-  holding = false;
+let keys = {};
+
+installLongPressGuard(document);
+
+function applySettingsToRuntime(persist = true) {
+  if (persist) settings = saveSettings(settings);
+  pacer.configure(settings.fpsMode, settings.quality);
+  view.applyQuality(settings.quality, settings.reducedFx, settings.shake);
+  document.documentElement.style.setProperty(
+    "--btn-scale",
+    String(settings.btnSize),
+  );
+  el("fps-badge").hidden = !settings.showFps;
+  el("perf-panel").hidden = !settings.showPerf;
+  inputCtrl.refreshLayoutCache();
+}
+
 const text = (id, str) => {
   const e = el(id);
-  if (e.textContent !== String(str)) e.textContent = str;
+  if (e && e.textContent !== String(str)) e.textContent = str;
 };
 const icon = (i) => `<i data-i="${i}"></i>`;
 const folk = (i) =>
   `<i class="folk" style="background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></i>`;
-const btn = (id, label, main = false, disabled = false) =>
-  `<button class="btn ${main ? "primary" : ""}" data-action="${id}" ${disabled ? "disabled" : ""}>${label}</button>`;
+const btn = (id, label, main = false, disabled = false, extra = "") =>
+  `<button class="btn ${main ? "primary" : ""} ${extra}" data-action="${id}" ${disabled ? "disabled" : ""}>${label}</button>`;
 const row = (i, label, sub = "", action = "") =>
   `<div class="row">${typeof i === "number" ? icon(i) : i}<div><b>${label}</b><small>${sub}</small></div>${action}</div>`;
+
 function paintIcons() {
   for (const e of document.querySelectorAll("[data-i]")) {
     const i = +e.dataset.i;
     e.style.backgroundPosition = `${((i % 4) * 100) / 3}% ${(Math.floor(i / 4) * 100) / 3}%`;
   }
+  for (const img of document.querySelectorAll("img")) {
+    img.setAttribute("draggable", "false");
+  }
 }
+
 function note(msg) {
   clearTimeout(timer);
   text("toast", msg);
   el("toast").hidden = false;
-  timer = setTimeout(() => (el("toast").hidden = true), 2200);
+  timer = setTimeout(() => (el("toast").hidden = true), 2300);
 }
+
 function read(i) {
   try {
     return localStorage.getItem(key(i));
@@ -73,6 +131,7 @@ function read(i) {
     return null;
   }
 }
+
 function save() {
   if (!s || outdated) return;
   try {
@@ -89,19 +148,33 @@ function save() {
     note("浏览器无法保存，请在设置里导出进度");
   }
 }
+
 function start(i, replace) {
   const raw = read(i);
   let state;
   try {
-    state = replace || (raw ? parseSave(raw) : fresh());
+    if (replace) {
+      state = replace;
+    } else if (raw) {
+      // Save recoverable pre-migration backup before upgrading an older save.
+      if (needsMigration(raw)) {
+        try {
+          localStorage.setItem(backupKey(i), raw);
+        } catch {}
+      }
+      state = parseSave(raw);
+    } else {
+      state = fresh();
+    }
   } catch {
-    note("存档无法读取，请切换存档位");
+    note("存档无法读取，已保留原始数据，请切换存档位");
     return false;
   }
   slot = i;
   s = state;
   snapshot = raw;
   outdated = false;
+  selectedGearId = null;
   try {
     localStorage.setItem("bellvale.current", String(slot));
   } catch {}
@@ -113,6 +186,7 @@ function start(i, replace) {
   }
   return true;
 }
+
 function events(event, ...args) {
   if (event === "note") note(...args);
   if (event === "fx") {
@@ -124,7 +198,7 @@ function events(event, ...args) {
       );
     if (args[0] === "oath" || (args[0] === "pop" && args[1].type === 3))
       el("toast").hidden = true;
-    if (args[0] === "perfect") note("完美闪避 · 双倍反击");
+    if (args[0] === "perfect") note("完美闪避 · 瞬身双倍反击");
     if (args[0] === "hit" && args[1].source !== "pet")
       el("chain").animate?.([{ scale: "1.12" }, { scale: "1" }], {
         duration: 142,
@@ -134,7 +208,7 @@ function events(event, ...args) {
     view.reset();
     el("toast").hidden = true;
     if (ready && args[0] === 1 && s.stage === 4)
-      note("长按剑连斩 · 轻触羽毛闪避");
+      note("长按剑五连斩 · 轻触羽毛闪避");
   }
   if (event === "talk") talk(...args);
   if (event === "panel") {
@@ -148,14 +222,13 @@ function events(event, ...args) {
   }
   if (event === "save") save();
 }
+
 function resetInput() {
   if (game) game.buf = 0;
   keys = {};
-  holding = false;
-  joy = { x: 0, y: 0 };
-  $("#stick div").style.transform = "";
-  el("attack").classList.remove("pressed");
+  inputCtrl.resetAll();
 }
+
 function show(page, html) {
   resetInput();
   active = page;
@@ -165,13 +238,14 @@ function show(page, html) {
   popup.innerHTML = html;
   paintIcons();
 }
+
 function close() {
   if (active === "score" && storyGame) {
     game = storyGame;
     storyGame = null;
     view.reset();
     document.body.classList.remove("sparring");
-    hud();
+    hud(true);
   }
   active = "";
   popup.hidden = true;
@@ -179,11 +253,13 @@ function close() {
   popup.innerHTML = "";
   resetInput();
 }
+
 function talk(lines, after) {
   dialog = lines.slice();
   next = after;
   advance();
 }
+
 function advance() {
   if (!dialog.length) {
     close();
@@ -194,26 +270,245 @@ function advance() {
   const [id, line] = dialog.shift();
   show(
     "talk",
-    `<button id="say" class="dialog" data-action="next">${id === "h" ? '<img src="art/portrait.webp" alt="">' : id === "n" ? icon(15) : folk({ m: 0, b: 2, f: 1, d: 6 }[id])}<div><h2>${names[id]}</h2><p>${line}</p><small>${dialog.length ? "轻触继续" : "结束对话"}　◆</small></div></button>`,
+    `<button id="say" class="dialog" data-action="next">${id === "h" ? '<img src="art/portrait.webp" alt="" draggable="false">' : id === "n" ? icon(15) : folk({ m: 0, b: 2, f: 1, d: 6 }[id])}<div><h2>${names[id]}</h2><p>${line}</p><small>${dialog.length ? "轻触继续" : "结束对话"}　◆</small></div></button>`,
   );
 }
+
 let spot = 0,
   startTime = 0;
 const fishArt = (i) =>
   '<svg style="width:42px;height:36px" viewBox="0 0 52 36" fill="' +
   hues[i] +
   '"><path d="M12 16Q26 -6 46 17Q30 40 12 21L1 29L4 18L1 8Z" stroke="#ffebbe" stroke-width="2"/><circle cx="36" cy="15" r="2.8" fill="#172941"/><path d="M29 12Q22 18 29 25" stroke="white" stroke-width="2" fill="none"/></svg>';
+
+function fmtStats(st) {
+  const parts = [];
+  if (st.atk) parts.push(`攻击 +${st.atk}`);
+  if (st.hp) parts.push(`生命 +${st.hp}`);
+  if (st.crit) parts.push(`暴击 +${st.crit}%`);
+  if (st.speed) parts.push(`移速 +${st.speed}%`);
+  if (st.cdr) parts.push(`冷却 -${st.cdr}%`);
+  if (st.power) parts.push(`技伤 +${st.power}%`);
+  return parts.join(" · ") || "基础属性";
+}
+
+function renderGearPanel() {
+  const g = ensureGear(s);
+  const gb = gearBonuses(s);
+  const slotHtml = GEAR_SLOTS.map((sl) => {
+    const id = g.equipped[sl.id];
+    const it = id ? findGear(s, id) : null;
+    const rar = it ? RARITIES[it.rarity] : null;
+    return `<button class="slot-card" style="${rar ? `border-color:${rar.color}` : ""}" data-action="${it ? "gpick:" + it.id : ""}">
+      <small>${sl.label}</small>
+      <b style="color:${rar ? rar.color : "#8ea2bd"}">${it ? `${rar.badge} ${it.name}${it.enhance ? " +" + it.enhance : ""}` : "空槽位"}</b>
+      <small>${it ? (it.set ? SETS[it.set].name : rar.name) : "点击下方穿戴"}</small>
+    </button>`;
+  }).join("");
+
+  const loadoutHtml =
+    `<div class="chip-row">` +
+    g.loadouts
+      .map(
+        (l, i) =>
+          btn("gload:" + i, l.name, false, false, "sm") +
+          btn("gsave:" + i, "存" + (i + 1), false, false, "sm"),
+      )
+      .join("") +
+    `</div>`;
+
+  const setHtml = Object.entries(SETS)
+    .map(([id, def]) => {
+      const cnt = gb.setCounts[id] || 0;
+      return `<small style="display:block;color:${cnt >= 2 ? "#ffe59c" : "#a8b8cf"}">${def.name}（${cnt}/4）：${def.desc2}｜${def.desc4}</small>`;
+    })
+    .join("");
+
+  let detailHtml = "";
+  const sel = selectedGearId ? findGear(s, selectedGearId) : null;
+  if (sel) {
+    const r = RARITIES[sel.rarity];
+    const st = itemEffectiveStats(sel);
+    const cmp = compareItem(s, sel);
+    const eq = isEquipped(s, sel.id);
+    const ec = enhanceCost(sel);
+    const rc = refineCost(sel);
+    const diffStr =
+      !eq && cmp.diff.score !== 0
+        ? cmp.diff.score > 0
+          ? `<span class="diff-up">战力 +${cmp.diff.score}</span>`
+          : `<span class="diff-dn">战力 ${cmp.diff.score}</span>`
+        : eq
+          ? "已穿戴"
+          : "战力持平";
+    detailHtml = `<div class="row" style="border:1px solid ${r.color};border-radius:12px;padding:10px;margin:8px 0;background:#132138e0">
+      <div>
+        <span class="rbadge" style="color:${r.color}">${r.badge} ${r.name}</span>
+        <b>${sel.name}${sel.enhance ? " +" + sel.enhance : ""}${sel.refine ? ` [精${sel.refine}]` : ""}</b> ${diffStr}
+        <small>${fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
+        <div class="chip-row">
+          ${eq ? btn("gunequip:" + sel.slot, "卸下", false, false, "sm") : btn("gequip:" + sel.id, "穿戴", true, false, "sm")}
+          ${btn("genh:" + sel.id, `强化(${ec.coins}金${ec.ore ? "/" + ec.ore + "矿" : ""})`, false, sel.enhance >= 15, "sm")}
+          ${btn("gref:" + sel.id, `精炼(${rc.dust}尘)`, false, sel.refine >= 5, "sm")}
+          ${btn("glock:" + sel.id, sel.locked ? "解锁" : "锁定", false, false, "sm")}
+          ${btn("gsalv:" + sel.id, "分解", false, false, "sm")}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  const mailHtml = g.mailbox.length
+    ? `<div class="section-h">满包待领取（${g.mailbox.length}）</div>` +
+      g.mailbox
+        .map((it) => {
+          const r = RARITIES[it.rarity];
+          return row(
+            `<span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>`,
+            it.name,
+            fmtStats(itemEffectiveStats(it)),
+            btn("gclaim:" + it.id, "领取", true, g.bag.length >= BAG_LIMIT, "sm"),
+          );
+        })
+        .join("")
+    : "";
+
+  const bagHtml = g.bag.length
+    ? g.bag
+        .slice()
+        .sort((a, b) => b.rarity - a.rarity || b.enhance - a.enhance)
+        .map((it) => {
+          const r = RARITIES[it.rarity];
+          const eq = isEquipped(s, it.id);
+          return row(
+            `<span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>`,
+            `${it.name}${it.enhance ? " +" + it.enhance : ""}${it.locked ? " 🔒" : ""}${eq ? " [已穿]" : ""}`,
+            fmtStats(itemEffectiveStats(it)),
+            btn("gpick:" + it.id, selectedGearId === it.id ? "已选" : "查看", selectedGearId === it.id, false, "sm"),
+          );
+        })
+        .join("")
+    : "<p>行囊暂无装备。击败月林梦魇、开启隐藏宝箱、触发奇遇或挑战星龙即可掉落。</p>";
+
+  return (
+    `<small>星霜剑锻造（+${s.sword - 1}，攻击 +${6 * (s.sword - 1)}）与装备栏独立叠加 · 星尘 ${g.dust} · 背包 ${g.bag.length}/${BAG_LIMIT}</small>` +
+    `<div class="gear-grid">${slotHtml}</div>` +
+    `<div class="section-h">快捷配装（引用同实体，不复制）</div>` +
+    loadoutHtml +
+    `<div class="section-h">套装激活</div>${setHtml}` +
+    detailHtml +
+    mailHtml +
+    `<div class="section-h">装备行囊（${g.bag.length}/${BAG_LIMIT}）</div>` +
+    bagHtml
+  );
+}
+
+function renderSettingsPanel() {
+  const st = pacer.stats;
+  const fpsChips = FPS_MODES.map((m) =>
+    btn("fps:" + m, FPS_LABELS[m], settings.fpsMode === m, false, "sm"),
+  ).join("");
+  const qualChips = QUALITY_ORDER.map((q) =>
+    btn(
+      "qual:" + q,
+      QUALITY_PRESETS[q].label,
+      settings.quality === q,
+      false,
+      "sm",
+    ),
+  ).join("");
+  const statusHint = st.cappedHint
+    ? `<small style="color:#ffd280">${st.cappedHint}</small>`
+    : st.degradedReason
+      ? `<small style="color:#ffd280">${st.degradedReason}</small>`
+      : `<small>当前绘制 ${st.drawFps || "—"} FPS｜画质：${QUALITY_PRESETS[st.quality]?.label || "高"}</small>`;
+
+  return (
+    row(
+      15,
+      "失声的星钟　1.2.0",
+      "自动保存在当前浏览器 · 存档 " + slot,
+      btn("help", "操作"),
+    ) +
+    `<div class="section-h">帧率与画质</div>` +
+    `<div class="row"><div><b>目标帧率</b>${statusHint}<div class="chip-row">${fpsChips}</div></div></div>` +
+    `<div class="row"><div><b>画质预设</b><small>低/中/高/极致独立控制分辨率、粒子与光影；敌人预警始终保留</small><div class="chip-row">${qualChips}</div></div></div>` +
+    row(
+      9,
+      "实时帧率与性能面板",
+      "可在画面顶部查看实际绘制 FPS、P95/P99 与分辨率",
+      `<div class="chip-row">${btn("toggleFps", settings.showFps ? "帧率:开" : "帧率:关", settings.showFps, false, "sm")}${btn("togglePerf", settings.showPerf ? "面板:开" : "面板:关", settings.showPerf, false, "sm")}</div>`,
+    ) +
+    row(
+      9,
+      "镜头与特效",
+      "精简模式关闭震屏、推镜与大招特写，保留伤害时点",
+      btn("motion", settings.reducedFx ? "精简" : "完整"),
+    ) +
+    `<div class="section-h">摇杆与操作手感（独立保存）</div>` +
+    row(
+      7,
+      "摇杆模式",
+      "手机默认浮动，轻触点地寻路、拖动立即控向",
+      `<div class="chip-row">${btn("stickMode:floating", "浮动", settings.stickMode === "floating", false, "sm")}${btn("stickMode:fixed", "固定", settings.stickMode === "fixed", false, "sm")}</div>`,
+    ) +
+    `<div class="row"><div><b>摇杆大小 (${Math.round(settings.stickSize * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.85" max="1.25" step="0.05" value="${settings.stickSize}" data-setting="stickSize"></div>` +
+    `<div class="row"><div><b>摇杆透明度 (${Math.round(settings.stickOpacity * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.35" max="1" step="0.05" value="${settings.stickOpacity}" data-setting="stickOpacity"></div>` +
+    `<div class="row"><div><b>摇杆死区 (${Math.round(settings.deadzone * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.03" max="0.06" step="0.005" value="${settings.deadzone}" data-setting="deadzone"></div>` +
+    `<div class="row"><div><b>转向灵敏度 (${Math.round(settings.sensitivity * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.7" max="1.4" step="0.05" value="${settings.sensitivity}" data-setting="sensitivity"></div>` +
+    `<div class="row"><div><b>技能按键大小 (${Math.round(settings.btnSize * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.85" max="1.25" step="0.05" value="${settings.btnSize}" data-setting="btnSize"></div>` +
+    `<div class="row"><div><b>震屏强度 (${Math.round(settings.shake * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.1" value="${settings.shake}" data-setting="shake"></div>` +
+    options(btn("resetSettings", "恢复默认操作设置")) +
+    `<div class="section-h">本地存档位</div>` +
+    [1, 2, 3]
+      .map((i) => {
+        let info = "新冒险";
+        try {
+          const val = read(i);
+          if (val) {
+            const v = parseSave(val);
+            info = `Lv.${v.level}　${zones[v.zone]}　${Math.floor(v.clock / 60)} 分钟`;
+          }
+        } catch {
+          info = "无法读取";
+        }
+        return row(
+          5,
+          "存档 " + i,
+          info,
+          btn(
+            "slot" + i,
+            slot === i ? "当前" : "进入",
+            false,
+            i === slot && !outdated,
+          ),
+        );
+      })
+      .join("") +
+    options(
+      btn("export", "导出进度"),
+      btn("import", "导入到空位"),
+      btn("fullscreen", "全屏"),
+    ) +
+    "<p>存档不会自动跨设备同步。换手机或清理浏览器前，请先导出备份。旧档升级前已自动保留恢复副本。</p>"
+  );
+}
+
+const options = (...items) =>
+  '<div class="options">' + items.join("") + "</div>";
+
 function panel(id) {
   const a = stats(s),
     n = s.stage;
   const wallet = `<div class="reward">${[s.coins, s.ore, s.potions, s.flowers].map((v, i) => "<span>" + icon(i) + v + "</span>").join("")}</div>`;
-  const options = (...items) =>
-    '<div class="options">' + items.join("") + "</div>";
   const pages = s.pages.filter(Boolean).length,
     choices = ["一千零一个守夜人", "晚安，好梦"];
   const target = objectives[n];
   let title, body;
   switch (id) {
+    case "gear":
+      title = "龙裔装备";
+      body = renderGearPanel();
+      break;
     case "fish0":
     case "fish1":
     case "fish2":
@@ -253,9 +548,9 @@ function panel(id) {
       title = "露弥  ·  Lv." + s.level;
       body =
         row(
-          '<img src="art/portrait.webp" alt="">',
+          '<img src="art/portrait.webp" alt="" draggable="false">',
           "白铃龙裔　" + (s.ending == null ? "旅人" : choices[s.ending]),
-          `生命 ${s.hp}/${a.max}　攻击 ${a.atk}<br>经验 ${s.xp}/${a.next}　天赋点 ${s.points}`,
+          `生命 ${s.hp}/${a.max}　攻击 ${a.atk}　暴击 ${Math.round(a.critRate * 100)}%<br>经验 ${s.xp}/${a.next}　天赋点 ${s.points}`,
         ) +
         cardNames
           .map((v, i) =>
@@ -275,9 +570,10 @@ function panel(id) {
         row(
           8,
           "星霜剑　+" + (s.sword - 1),
-          "每次锻造提升 6 攻击",
+          "每次锻造提升 6 攻击（与装备栏叠加）",
           btn("bag", "去锻造"),
-        );
+        ) +
+        options(btn("gear", "打开装备栏", true));
       break;
     case "bag":
       title = "旅人行囊";
@@ -353,7 +649,11 @@ function panel(id) {
         "<p>羁绊五级时，小满发射双重狐火，青羽治疗时重置闪避。十级时缩短伙伴技能间隔。</p>" +
         options(btn("album", "鱼类图鉴"));
       break;
-    case "map":
+    case "map": {
+      const exploredCnt = Object.keys(s.explored || {}).length;
+      const totalExp = Object.values(explorationDefs).filter(
+        (d) => d.kind !== "event",
+      ).length;
       title = "铃谷地图";
       body =
         '<div class="places">' +
@@ -361,13 +661,13 @@ function panel(id) {
           .map((v, i) =>
             btn(
               "warp" + i,
-              `<img src="art/${maps[i]}.webp" alt="">${v}`,
+              `<img src="art/${maps[i]}.webp" alt="" draggable="false">${v}`,
               i === s.zone,
               n < [0, 4, 8, 0][i],
             ),
           )
           .join("") +
-        "</div><p>镇西海湾随时开放。月林与王庭到访后可快速传送。回到旅店可以免费恢复生命。传送会重置当前战斗。</p>" +
+        `</div><p>探索进度 ${exploredCnt}/${totalExp}。镇西海湾随时开放，隐藏宝箱与地标藏于各地角落。</p>` +
         row(15, target, chapters[chapter(n)], btn("guide", "寻路", true)) +
         (s.zone === 3
           ? row(
@@ -390,6 +690,7 @@ function panel(id) {
           btn("garden", "寻路"),
         );
       break;
+    }
     case "log":
       title = "冒险手记";
       body =
@@ -417,59 +718,17 @@ function panel(id) {
       break;
     case "settings":
       title = "铃谷纪行　·　设置";
-      body =
-        row(
-          15,
-          "失声的星钟　1.1.0",
-          "自动保存在当前浏览器 · 存档 " + slot,
-          btn("help", "操作"),
-        ) +
-        row(
-          9,
-          "镜头与特效",
-          "精简模式关闭震屏、推镜与大招特写",
-          btn("motion", view.vfx.lite ? "精简" : "完整"),
-        ) +
-        [1, 2, 3]
-          .map((i) => {
-            let info = "新冒险";
-            try {
-              const val = read(i);
-              if (val) {
-                const v = parseSave(val);
-                info = `Lv.${v.level}　${zones[v.zone]}　${Math.floor(v.clock / 60)} 分钟`;
-              }
-            } catch {
-              info = "无法读取";
-            }
-            return row(
-              5,
-              "存档 " + i,
-              info,
-              btn(
-                "slot" + i,
-                slot === i ? "当前" : "进入",
-                false,
-                i === slot && !outdated,
-              ),
-            );
-          })
-          .join("") +
-        options(
-          btn("export", "导出进度"),
-          btn("import", "导入到空位"),
-          btn("fullscreen", "全屏"),
-        ) +
-        "<p>存档不会自动跨设备同步。换手机或清理浏览器前，请先导出备份。</p>";
+      body = renderSettingsPanel();
       break;
     case "help":
       title = "冒险指南";
       body = [
-        "点击地面移动，点击角色或宝箱自动走近互动。左侧主线可以带路。",
-        "拖动左下摇杆或用 WASD 移动，F 互动。长按剑或 J 自动三连斩，第三击横扫。剑钮金边亮起时再按一下，下段伤害提高 35%。",
-        "羽毛 / 空格闪避。命中瞬间闪避可使下一击翻倍，并减少 3 秒星落冷却。普攻和完美闪避积蓄龙息。能量满时点紫星释放「星龙·断夜」。划动战场可朝任意方向闪避。星落 / K 范围爆发，药水 / R 治疗。",
-        "在红色攻击区消失前闪开，星龙冲锋后会陷入虚弱。打开菜单可暂停战斗。",
-        "每次升级获得天赋点。养成强化天赋，行囊锻造武器和制药，伙伴页可喂食与换人。",
+        "点击地面移动，点击角色、地标或宝箱自动走近互动。左侧主线可自动带路。",
+        "左下支持浮动/固定双模式摇杆（设置可调死区、灵敏度与大小），支持三指同时移动、连斩与放技能。",
+        "长按剑或 J 自动五段连斩：横斩 → 紫月上挑 → 贯穿突刺 → 双环回旋 → 龙翼重斩。剑钮金边亮起时单点可触发 35% 精准衔接。",
+        "羽毛 / 空格闪避。命中瞬间闪避触发慢动作与紫影瞬身反击（双倍伤害并减少 3 秒星落冷却）。满龙息点紫星释放「星龙·断夜」。",
+        "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
+        "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
       ]
         .map((x) => "<p>" + x + "</p>")
         .join("");
@@ -522,10 +781,11 @@ function panel(id) {
     case "practice":
       title = "星庭试剑";
       body =
-        "<p>击败三波梦魇。按住剑连续攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避，点左侧目标自动接近敌人。普攻与完美闪避可积蓄龙息。</p><p>满能量时点紫星，发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
+        "<p>击败三波梦魇。按住剑连续五段攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
         options(
           btn("close", "继续战斗", true),
-          btn("motion", view.vfx.lite ? "精简特效" : "完整特效"),
+          btn("motion", settings.reducedFx ? "精简特效" : "完整特效"),
+          btn("toggleFps", settings.showFps ? "帧率:开" : "帧率:关"),
           btn("spar", "重试"),
           btn("leave", "返回冒险"),
         );
@@ -543,7 +803,7 @@ function panel(id) {
         row(
           6,
           "星龙试炼已开启",
-          "每次获胜，下一次的星龙会更强。",
+          "每次获胜，下一次的星龙会更强，并掉落高阶装备。",
           btn("warp2", "前往", true),
         );
       break;
@@ -555,17 +815,57 @@ function panel(id) {
     `<section class="dialog" role="dialog" aria-label="${title}"><header><h2>${title}</h2>${id === "ko" ? "" : '<button aria-label="关闭" data-action="close">×</button>'}</header>${body}</section>`,
   );
 }
+
 function act(id) {
   awaken();
   if (!id) return;
+
+  // Settings & FPS actions
   if (id === "motion") {
-    view.vfx.lite = !view.vfx.lite;
-    try {
-      localStorage.setItem("bellvale.reduced", view.vfx.lite ? "1" : "0");
-    } catch {}
+    settings.reducedFx = !settings.reducedFx;
+    applySettingsToRuntime(true);
     panel(active);
     return;
   }
+  if (id === "toggleFps") {
+    settings.showFps = !settings.showFps;
+    applySettingsToRuntime(true);
+    if (active) panel(active);
+    return;
+  }
+  if (id === "togglePerf") {
+    settings.showPerf = !settings.showPerf;
+    applySettingsToRuntime(true);
+    if (active) panel(active);
+    return;
+  }
+  if (id.startsWith("fps:")) {
+    settings.fpsMode = id.slice(4);
+    applySettingsToRuntime(true);
+    panel("settings");
+    return;
+  }
+  if (id.startsWith("qual:")) {
+    settings.quality = id.slice(5);
+    applySettingsToRuntime(true);
+    panel("settings");
+    return;
+  }
+  if (id.startsWith("stickMode:")) {
+    settings.stickMode = id.slice(10);
+    applySettingsToRuntime(true);
+    panel("settings");
+    return;
+  }
+  if (id === "resetSettings") {
+    settings = defaultSettings();
+    applySettingsToRuntime(true);
+    note("已恢复默认操作与画质设置");
+    panel("settings");
+    return;
+  }
+
+  // Arena actions
   if (id === "spar") {
     active = "";
     if (!storyGame) {
@@ -578,7 +878,7 @@ function act(id) {
     game.s.potions = 3;
     game.spar();
     document.body.classList.add("sparring");
-    hud();
+    hud(true);
     return;
   }
   if (id === "leave" && storyGame) {
@@ -589,12 +889,79 @@ function act(id) {
     view.reset();
     document.body.classList.remove("sparring");
     el("toast").hidden = true;
-    hud();
+    hud(true);
     return;
   }
   if (storyGame && id === "close" && active === "score") return act("leave");
   if (storyGame && id === "settings") return panel("practice");
   if (storyGame && !["audio", "guide", "close", "resume"].includes(id)) return;
+
+  // Gear panel actions
+  if (id.startsWith("gpick:")) {
+    selectedGearId = id.slice(6);
+    return panel("gear");
+  }
+  if (id.startsWith("gequip:")) {
+    if (equipItem(s, id.slice(7))) {
+      s.hp = Math.min(s.hp, stats(s).max);
+      save();
+      note("已穿戴装备");
+    }
+    return panel("gear");
+  }
+  if (id.startsWith("gunequip:")) {
+    unequipSlot(s, id.slice(9));
+    s.hp = Math.min(s.hp, stats(s).max);
+    save();
+    return panel("gear");
+  }
+  if (id.startsWith("glock:")) {
+    const locked = toggleLock(s, id.slice(6));
+    save();
+    note(locked ? "已锁定装备" : "已解除锁定");
+    return panel("gear");
+  }
+  if (id.startsWith("genh:")) {
+    const r = enhanceItem(s, id.slice(5));
+    note(r.ok ? `强化成功 +${r.item.enhance}` : r.reason);
+    if (r.ok) save();
+    return panel("gear");
+  }
+  if (id.startsWith("gref:")) {
+    const r = refineItem(s, id.slice(5));
+    note(r.ok ? `精炼成功 [精${r.item.refine}]` : r.reason);
+    if (r.ok) save();
+    return panel("gear");
+  }
+  if (id.startsWith("gsalv:")) {
+    const r = salvageItem(s, id.slice(6));
+    if (r.ok) {
+      if (selectedGearId === id.slice(6)) selectedGearId = null;
+      save();
+      note(`已分解 · 获得 ${r.coins} 金币 / ${r.dust} 星尘`);
+    } else note(r.reason);
+    return panel("gear");
+  }
+  if (id.startsWith("gsave:")) {
+    saveLoadout(s, Number(id.slice(6)));
+    save();
+    note("已保存当前配装方案");
+    return panel("gear");
+  }
+  if (id.startsWith("gload:")) {
+    applyLoadout(s, Number(id.slice(6)));
+    s.hp = Math.min(s.hp, stats(s).max);
+    save();
+    note("已切换配装方案");
+    return panel("gear");
+  }
+  if (id.startsWith("gclaim:")) {
+    const r = claimMailboxItem(s, id.slice(7));
+    note(r.ok ? `已领取「${r.item.name}」` : r.reason);
+    if (r.ok) save();
+    return panel("gear");
+  }
+
   if (id.startsWith("pier")) {
     close();
     if (s.zone !== 3) game.change(3);
@@ -746,6 +1113,7 @@ function act(id) {
   }
   panel(id);
 }
+
 el("file").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
@@ -753,7 +1121,7 @@ el("file").onchange = async (e) => {
   const i = [1, 2, 3].find((i) => !read(i));
   if (!i) return note("没有空存档位，不会覆盖已有进度");
   try {
-    if (f.size > 100000) throw Error();
+    if (f.size > 250000) throw Error();
     const val = parseSave(await f.text());
     if (read(i)) throw Error();
     close();
@@ -763,6 +1131,7 @@ el("file").onchange = async (e) => {
     note("请选择有效的铃谷纪行备份");
   }
 };
+
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-action]");
   if (b) act(b.dataset.action);
@@ -771,70 +1140,33 @@ document.addEventListener("click", (e) => {
     else close();
   }
 });
-const stick = el("stick");
-let finger;
-function steer(e) {
-  if (finger !== e.pointerId) return;
-  const b = stick.getBoundingClientRect(),
-    x = e.clientX - b.left - b.width / 2,
-    y = e.clientY - b.top - b.height / 2,
-    r = Math.max(b.width * 0.34, Math.hypot(x, y));
-  joy =
-    Math.hypot(x, y) < b.width * 0.055
-      ? { x: 0, y: 0 }
-      : { x: x / r, y: y / r };
-  $("#stick div").style.transform = `translate(${joy.x * 68}%,${joy.y * 68}%)`;
-}
-stick.onpointerdown = (e) => {
-  finger = e.pointerId;
-  stick.setPointerCapture(finger);
-  steer(e);
-};
-stick.onpointermove = steer;
-stick.onlostpointercapture = () => {
-  joy = { x: 0, y: 0 };
-  finger = null;
-  $("#stick div").style.transform = "";
-};
-document.onpointerdown = awaken;
-document.oncontextmenu = (e) => e.preventDefault();
+
+// Live settings sliders inside Settings modal
+document.addEventListener("input", (e) => {
+  const keyName = e.target?.dataset?.setting;
+  if (!keyName) return;
+  settings[keyName] = Number(e.target.value);
+  applySettingsToRuntime(true);
+  const label = e.target.previousElementSibling?.querySelector("b");
+  if (label) {
+    const pct = Math.round(settings[keyName] * 100);
+    label.textContent = label.textContent.replace(/\(\d+%\)/, `(${pct}%)`);
+  }
+});
+
 function direction() {
   return {
     x:
-      joy.x +
+      inputCtrl.joy.x +
       Number(!!(keys.KeyD || keys.ArrowRight)) -
       Number(!!(keys.KeyA || keys.ArrowLeft)),
     y:
-      joy.y +
+      inputCtrl.joy.y +
       Number(!!(keys.KeyS || keys.ArrowDown)) -
       Number(!!(keys.KeyW || keys.ArrowUp)),
   };
 }
-let touch;
-el("scene").onpointerdown = (e) => {
-  if (active || !ready) return;
-  if (e.pointerType === "mouse") return pick(e);
-  touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  el("scene").setPointerCapture(e.pointerId);
-};
-el("scene").onpointermove = (e) => {
-  if (!touch || touch.id !== e.pointerId || active) return;
-  const x = e.clientX - touch.x,
-    y = e.clientY - touch.y;
-  if (Math.hypot(x, y) > 37) {
-    touch = null;
-    game.command("dash", { x, y });
-  }
-};
-el("scene").onpointerup = (e) => {
-  if (touch?.id === e.pointerId) {
-    touch = null;
-    pick(e);
-  }
-};
-el("scene").onpointercancel = () => {
-  touch = null;
-};
+
 function pick(e) {
   if (active || !ready) return;
   const q = view.screen(e.clientX, e.clientY);
@@ -846,19 +1178,21 @@ function pick(e) {
   );
   game.go(o || q, !!o);
 }
-for (const b of document.querySelectorAll("[data-game]")) {
-  b.onpointerdown = (e) => {
-    if (!ready || active) return;
-    b.setPointerCapture(e.pointerId);
-    b.classList.add("pressed");
-    if (b.id === "attack") holding = true;
-    game.command(b.id, direction());
-  };
-  b.onlostpointercapture = () => {
-    b.classList.remove("pressed");
-    if (b.id === "attack") holding = false;
-  };
-}
+
+const inputCtrl = new MultiTouchController({
+  stickEl: el("stick"),
+  knobEl: $("#stick div"),
+  zoneEl: el("stick-zone"),
+  sceneEl: el("scene"),
+  buttons: [...document.querySelectorAll("[data-game]")],
+  getSettings: () => settings,
+  isBlocked: () => !ready || !!active,
+  onCommand: (cmd, dir) => game?.command(cmd, dir || direction()),
+  onPick: pick,
+  onAwaken: awaken,
+});
+inputCtrl.bind();
+
 window.onkeydown = (e) => {
   if (!ready) return;
   const k = e.code;
@@ -886,6 +1220,7 @@ window.onkeydown = (e) => {
         KeyM: "map",
         KeyB: "bag",
         KeyC: "hero",
+        KeyE: "gear",
         Escape: "settings",
         KeyQ: "guide",
       }[k],
@@ -893,138 +1228,246 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => (keys[e.code] = false);
 window.onblur = resetInput;
-window.onresize = () => view.resize();
-window.onpagehide = save;
+window.onresize = () => {
+  view.resize();
+  inputCtrl.refreshLayoutCache();
+};
+window.addEventListener("orientationchange", () => {
+  resetInput();
+  setTimeout(() => {
+    view.resize();
+    inputCtrl.refreshLayoutCache();
+  }, 60);
+});
+window.onpagehide = () => {
+  resetInput();
+  save();
+};
 document.onvisibilitychange = () => {
   resetInput();
   save();
-  prev = performance.now();
+  if (document.hidden) {
+    suspendAudio();
+    pacer.resetClock(null);
+  } else {
+    awaken();
+    pacer.resetClock(performance.now());
+  }
 };
+
 const mini = el("miniMap").getContext("2d");
-function hud() {
-  const s = game.s;
+let lastHudKey = "";
+let lastMini = 0;
+
+function hud(force = false) {
+  const sCur = game.s;
   const player = game.p,
     a1 = game.arena;
-  el("spar").hidden = !!a1 || s.zone !== 0;
+  const full = player.energy >= 100;
+
+  // Immediate combat-critical indicators
   el("chain").hidden = !(player.comboHits > 1 && player.streak);
   text("comboNum", player.comboHits);
-  const full = player.energy >= 100;
   el("skill").classList.toggle("charged", full);
   el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");
   el("mana").hidden = !player.energy;
   text("mana", full ? "断夜" : player.energy + "%");
-  document.body.classList.toggle("cutin", !!(view.vfx.title && !view.vfx.lite));
-  el("leave").hidden = !a1;
-  if (a1) text("leave", "退出试剑");
-
-  const p = game.p,
-    a = stats(s),
-    goal = game.goal(),
-    o = game.nearby(),
-    n = s.stage;
-  text("town", zones[s.zone]);
-  text("hp", s.hp + " / " + a.max);
-  text("level", "Lv. " + s.level);
-  text("gold", s.coins);
-  text("ore", s.ore);
-  text("count", s.potions);
-  el("point").hidden = !s.points;
-  el("health").style.width = (s.hp / a.max) * 100 + "%";
-  el("xp").style.width = (s.xp / a.next) * 100 + "%";
-  text(
-    "chapter",
-    ["序章", "第一章", "第二章", "终章"][chapter(n)] +
-      " · " +
-      chapters[chapter(n)],
-  );
-  text(
-    "objective",
-    game.trial
-      ? "星龙试炼 · 第 " + (s.trial + 1) + " 重"
-      : objectives[n] +
-          (n === 1
-            ? " " + s.flowers + "/2"
-            : n === 4
-              ? " " + s.kills + "/4"
-              : ""),
-  );
-  if (a1) {
-    text("chapter", "星庭试剑 · " + a1.wave + " / 3");
-    text("objective", full ? "点紫星释放断夜" : "按住剑连斩 · 滑动闪避");
-    text("town", "星庭试剑");
-  }
-  el("use").hidden = !o || !!(game.mobs.length && p.chain);
   el("attack").classList.toggle(
     "recover",
-    !!(p.attack && p.attack < 0.128 && !p.hit),
+    !!(player.attack && player.attack < 0.145 && !player.hit),
+  );
+  for (const [id, value] of [
+    ["dash", player.cool],
+    ["skill", full ? 0 : player.skill],
+  ]) {
+    const str = value > 0 ? value.toFixed(1) : "";
+    const node = $("#" + id + " strong");
+    if (node.textContent !== str) node.textContent = str;
+  }
+
+  // Collapse non-essential bottom menu while actively fighting
+  const inCombat = !!(
+    a1 ||
+    (game.mobs.length && (player.chain > 0 || player.streak > 0 || player.attack > 0))
+  );
+  document.body.classList.toggle("in-combat", inCombat);
+  document.body.classList.toggle(
+    "cutin",
+    !!(view.vfx.title && !view.vfx.lite && view.vfx.allowCutin),
   );
 
-  if (o)
+  // Dirty-checked non-critical HUD fields
+  const a = stats(sCur),
+    o = game.nearby(),
+    n = sCur.stage,
+    boss = game.mobs.find((m) => m.type === 3),
+    mailCnt = sCur.gear?.mailbox?.length || 0;
+
+  const sig = [
+    sCur.zone,
+    sCur.hp,
+    a.max,
+    sCur.level,
+    sCur.xp,
+    sCur.coins,
+    sCur.ore,
+    sCur.potions,
+    sCur.points,
+    sCur.stage,
+    sCur.flowers,
+    sCur.kills,
+    mailCnt,
+    o?.id || "",
+    boss ? Math.round((boss.hp / boss.max) * 100) : -1,
+    a1?.wave || 0,
+  ].join("|");
+
+  if (force || sig !== lastHudKey) {
+    lastHudKey = sig;
+    el("spar").hidden = !!a1 || sCur.zone !== 0;
+    el("leave").hidden = !a1;
+    if (a1) text("leave", "退出试剑");
+    text("town", zones[sCur.zone]);
+    text("hp", sCur.hp + " / " + a.max);
+    text("level", "Lv. " + sCur.level);
+    text("gold", sCur.coins);
+    text("ore", sCur.ore);
+    text("count", sCur.potions);
+    el("point").hidden = !sCur.points;
+    el("mail-dot").hidden = !mailCnt;
+    el("health").style.width = (sCur.hp / a.max) * 100 + "%";
+    el("xp").style.width = (sCur.xp / a.next) * 100 + "%";
     text(
-      "use",
-      ({
-        mira: "与米菈交谈",
-        fox: "看看小满",
-        chest: "打开宝箱",
-        bed: "休息",
-        garden: o.label,
-        dragon: o.label,
-        gate: n < 7 ? "调查星门" : "进入王庭",
-      }[o.id] ||
-        (o.id.startsWith("fish")
-          ? "钓鱼 · " + o.label
-          : o.sprite === 8
-            ? "采集铃光花"
-            : "前往" + o.label)) + "　›",
+      "chapter",
+      ["序章", "第一章", "第二章", "终章"][chapter(n)] +
+        " · " +
+        chapters[chapter(n)],
     );
-  for (const [id, value] of [
-    ["dash", p.cool],
-    ["skill", full ? 0 : p.skill],
-  ])
-    $("#" + id + " strong").textContent = value > 0 ? value.toFixed(1) : "";
-  const boss = game.mobs.find((m) => m.type === 3);
-  document.body.classList.toggle("duelling", !!boss);
-  el("king").hidden = !boss;
-  el("location").hidden = !!boss;
-  if (boss) el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
-  mini.fillStyle = "#172638";
-  mini.fillRect(0, 0, 230, 230);
-  mini.drawImage(assets[maps[s.zone]], 0, 15, 230, 200);
-  mini.fillStyle = "#071b3438";
-  mini.fillRect(0, 0, 230, 230);
-  function dot(o, c, r) {
-    mini.beginPath();
-    mini.arc((o.x / 1536) * 230, 15 + (o.y / 1024) * 200, r, 0, Math.PI * 2);
-    mini.fillStyle = c;
-    mini.fill();
-    mini.strokeStyle = "#322843";
-    mini.lineWidth = 3;
-    mini.stroke();
+    text(
+      "objective",
+      game.trial
+        ? "星龙试炼 · 第 " + (sCur.trial + 1) + " 重"
+        : objectives[n] +
+            (n === 1
+              ? " " + sCur.flowers + "/2"
+              : n === 4
+                ? " " + sCur.kills + "/4"
+                : ""),
+    );
+    if (a1) {
+      text("chapter", "星庭试剑 · " + a1.wave + " / 3");
+      text("objective", full ? "点紫星释放断夜" : "按住剑五连斩 · 滑动闪避");
+      text("town", "星庭试剑");
+    }
+    el("use").hidden = !o || !!(game.mobs.length && player.chain);
+    if (o)
+      text(
+        "use",
+        ({
+          mira: "与米菈交谈",
+          fox: "看看小满",
+          chest: "打开宝箱",
+          bed: "休息",
+          garden: o.label,
+          dragon: o.label,
+          gate: n < 7 ? "调查星门" : "进入王庭",
+        }[o.id] ||
+          (explorationDefs[o.id]
+            ? "探索 · " + explorationDefs[o.id].label
+            : o.id.startsWith("fish")
+              ? "钓鱼 · " + o.label
+              : o.sprite === 8
+                ? "采集铃光花"
+                : "前往" + o.label)) + "　›",
+      );
+    document.body.classList.toggle("duelling", !!boss);
+    el("king").hidden = !boss;
+    el("location").hidden = !!boss;
+    if (boss) el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
   }
-  for (const m of game.mobs) dot(m, "#fe6770", 6);
-  if (goal) dot(goal, "#ffe774", 11);
-  dot(p, "#71fffa", 9);
+
+  // Throttled minimap repaint (~10 Hz)
+  const now = performance.now();
+  if (!a1 && (force || now - lastMini > 100)) {
+    lastMini = now;
+    const goal = game.goal();
+    mini.fillStyle = "#172638";
+    mini.fillRect(0, 0, 230, 230);
+    mini.drawImage(assets[maps[sCur.zone]], 0, 15, 230, 200);
+    mini.fillStyle = "#071b3438";
+    mini.fillRect(0, 0, 230, 230);
+    const dot = (obj, col, rad) => {
+      mini.beginPath();
+      mini.arc(
+        (obj.x / 1536) * 230,
+        15 + (obj.y / 1024) * 200,
+        rad,
+        0,
+        Math.PI * 2,
+      );
+      mini.fillStyle = col;
+      mini.fill();
+      mini.strokeStyle = "#322843";
+      mini.lineWidth = 3;
+      mini.stroke();
+    };
+    for (const m of game.mobs) dot(m, "#fe6770", 6);
+    if (goal) dot(goal, "#ffe774", 11);
+    dot(player, "#71fffa", 9);
+  }
 }
-let prev = performance.now(),
-  lastUI = 0,
-  lastSave = 0;
+
+let lastUI = 0,
+  lastPerfUI = 0,
+  lastSave = 0,
+  lastAppliedQuality = settings.quality;
+
+function updatePerfDisplay(now) {
+  if (now - lastPerfUI < 250) return;
+  lastPerfUI = now;
+  const st = pacer.stats;
+  if (st.quality !== lastAppliedQuality) {
+    lastAppliedQuality = st.quality;
+    view.applyQuality(st.quality, settings.reducedFx, settings.shake);
+  }
+  if (settings.showFps) {
+    text("fps-badge", pacer.statusLabel());
+  }
+  if (settings.showPerf) {
+    const qLabel = QUALITY_PRESETS[st.quality]?.label || st.quality;
+    el("perf-panel").innerHTML =
+      `<b>绘制</b> ${st.drawFps} FPS（目标 ${st.targetFps}）<br>` +
+      `<b>平均</b> ${st.avgMs} ms｜<b>P95</b> ${st.p95Ms} ms<br>` +
+      `<b>P99</b> ${st.p99Ms} ms｜<b>长帧</b> ${st.longFrames}<br>` +
+      `<b>画质</b> ${qLabel}｜<b>分辨</b> ${view.canvas.width}×${view.canvas.height}` +
+      (st.cappedHint ? `<br><span style="color:#ffd280">受屏幕/浏览器限制</span>` : "");
+  }
+}
+
+let loopRunning = false;
 function frame(now) {
-  const dt = clamp((now - prev) / 1000, 0, 0.075);
-  prev = now;
+  requestAnimationFrame(frame);
+  const stepInfo = pacer.advance(now, !document.hidden);
+  if (!stepInfo.shouldDraw) return;
+
+  const dt = stepInfo.dtSec;
   if (!active && !document.hidden) {
     const paused = Math.min(view.freeze, dt);
     view.freeze -= paused;
-    const simulation = (dt - paused) * (view.vfx.slow > 0 ? 0.36 : 1);
-    if (simulation > 0) {
+    const slowScale = view.vfx.slow > 0 ? 0.36 : 1;
+    const activeSec = (dt - paused) * slowScale;
+    if (activeSec > 0 && stepInfo.steps > 0) {
       const down = (a, b) => Number(!!(keys[a] || keys[b]));
       const input = {
-        x: joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
-        y: joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
-        attack: holding || keys.KeyJ,
+        x: inputCtrl.joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
+        y: inputCtrl.joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
+        attack: inputCtrl.holdingAttack || !!keys.KeyJ,
       };
-      const steps = Math.max(1, Math.ceil(dt * 90));
-      for (let i = 0; i < steps && !active; i++)
-        game.tick(simulation / steps, input);
+      // Fixed 1/120s logical steps scaled cleanly by slow-mo / hit-freeze
+      const subDt = activeSec / stepInfo.steps;
+      for (let i = 0; i < stepInfo.steps && !active; i++) {
+        game.tick(subDt, input);
+      }
     }
     if (now - lastSave > 5000) {
       lastSave = now;
@@ -1034,14 +1477,16 @@ function frame(now) {
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
   view.draw(game, active ? 0 : dt);
-  if (now - lastUI > 70) {
+  if (now - lastUI > 65) {
     lastUI = now;
     hud();
   }
-  requestAnimationFrame(frame);
+  updatePerfDisplay(now);
 }
+
 async function run() {
   paintIcons();
+  applySettingsToRuntime(false);
   await preload();
   let i = 1;
   try {
@@ -1057,14 +1502,20 @@ async function run() {
   ready = true;
   if (location.pathname.endsWith("/battle.html") && !active) act("spar");
   music(() => s.zone);
-  hud();
-  frame(performance.now());
+  hud(true);
+  if (!loopRunning) {
+    loopRunning = true;
+    pacer.resetClock(performance.now());
+    requestAnimationFrame(frame);
+  }
   el("load").hidden = true;
 }
+
 run().catch((e) => {
   console.error(e);
   text("loading", "场景加载失败，请联网刷新");
 });
+
 if ("serviceWorker" in navigator) {
   const sw = navigator.serviceWorker;
   let seen = !!sw.controller;

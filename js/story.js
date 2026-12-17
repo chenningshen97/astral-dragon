@@ -1,4 +1,6 @@
 import { fullNet } from "./fishing.js";
+import { createGearState, sanitizeGearState, gearBonuses } from "./gear.js";
+
 export const zones = ["铃兰小镇", "萤火月林", "沉星王庭", "风铃海湾"];
 export const chapters = [
   "没有声音的早晨",
@@ -126,6 +128,7 @@ export const bonds = [
   ],
 ];
 export const petNames = ["小满", "青羽"];
+
 export function fresh() {
   return {
     version: 1,
@@ -152,25 +155,45 @@ export function fresh() {
     harvest: {},
     trial: 0,
     clock: 0,
+    gear: createGearState(),
+    explored: {},
+    events: {},
   };
 }
-export const stats = (s) => ({
-  max:
+
+export const stats = (s) => {
+  const gb = gearBonuses(s);
+  const baseMax =
     120 +
     (fullNet(s) ? 30 : 0) +
     14 * (s.level - 1) +
     25 * s.talents[1] +
-    (s.ending === 1 ? 40 : 0),
-  atk:
+    (s.ending === 1 ? 40 : 0) +
+    gb.hpFlat;
+  // Starfrost Sword forging (+6/lvl) integrates cleanly with equipped weapon & sets without double-counting.
+  const baseAtk =
     16 +
     3 * (s.level - 1) +
     6 * (s.sword - 1) +
     4 * s.talents[0] +
-    (s.ending === 0 ? 6 : 0),
-  cool: 6 - 0.6 * s.talents[2],
-  next: 50 + 22 * (s.level - 1),
-  power: s.pages.every(Boolean) ? 1.35 : 1,
-});
+    (s.ending === 0 ? 6 : 0) +
+    gb.atkFlat;
+  const rawCool = (6 - 0.6 * s.talents[2]) * (1 - gb.cdrPct);
+  return {
+    max: Math.round(baseMax * (1 + gb.hpPct)),
+    atk: Math.round(baseAtk * (1 + gb.atkPct)),
+    cool: Math.max(1.8, Math.round(rawCool * 100) / 100),
+    next: 50 + 22 * (s.level - 1),
+    power: (s.pages.every(Boolean) ? 1.35 : 1) * (1 + gb.skillPowerPct),
+    critRate: gb.critRate,
+    speedMult: 1 + gb.speedPct,
+    dashCoolMult: 1 - gb.cdrPct * 0.6,
+    starfrost4: gb.starfrost4,
+    moonwing4: gb.moonwing4,
+    bellheart4: gb.bellheart4,
+  };
+};
+
 export function gain(s, xp, coins) {
   s.coins += coins;
   s.xp += xp;
@@ -183,6 +206,7 @@ export function gain(s, xp, coins) {
   }
   return s.level - level;
 }
+
 export function improve(s, id) {
   const pay = (gold, flowers = 0, ore = 0) => {
     if (s.coins < gold || s.flowers < flowers || s.ore < ore) return false;
@@ -214,8 +238,20 @@ export function improve(s, id) {
   } else return false;
   return true;
 }
+
 // This game owns only these save keys. Never read, import or erase data belonging to other games on this origin.
 export const key = (i) => "bellvale.story.1." + i;
+export const backupKey = (i) => "bellvale.backup.1." + i;
+
+export function needsMigration(raw) {
+  try {
+    const x = JSON.parse(raw);
+    return !!(x && x.version === 1 && (!x.gear || !x.explored || !x.events));
+  } catch {
+    return false;
+  }
+}
+
 export function parseSave(raw) {
   const x = JSON.parse(raw);
   if (!x || x.version !== 1) throw Error("存档版本不符");
@@ -270,5 +306,15 @@ export function parseSave(raw) {
     )
       throw Error("无效天赋");
   }
+  // Safe additive migration for 1.1.0 -> 1.2.0 saves: fill missing new fields before returning.
+  x.gear = sanitizeGearState(x.gear);
+  x.explored =
+    x.explored && typeof x.explored === "object" && !Array.isArray(x.explored)
+      ? x.explored
+      : {};
+  x.events =
+    x.events && typeof x.events === "object" && !Array.isArray(x.events)
+      ? x.events
+      : {};
   return x;
 }

@@ -1,16 +1,57 @@
+// Layered WebAudio SFX with polyphony cap, DynamicsCompressor anti-clipping, and background suspend.
 let ctx,
+  master,
+  compressor,
   on = true,
-  n = 0;
-export function awaken() {
-  if (!on || !window.AudioContext) return;
-  ctx ??= new AudioContext();
-  if (ctx.state === "suspended") ctx.resume();
+  n = 0,
+  activeVoices = 0;
+
+const MAX_VOICES = 18;
+const lastPlayed = {};
+
+function ensureGraph() {
+  if (!on || typeof window === "undefined" || !window.AudioContext) return null;
+  if (!ctx) {
+    ctx = new AudioContext();
+    compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -14;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 6;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.14;
+    master = ctx.createGain();
+    master.gain.value = 0.88;
+    master.connect(compressor);
+    compressor.connect(ctx.destination);
+  }
+  return ctx;
 }
+
+export function awaken() {
+  const c = ensureGraph();
+  if (!c) return;
+  if (c.state === "suspended" && !document.hidden) c.resume().catch(() => {});
+}
+
+export function suspendAudio() {
+  if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
+}
+
 export function mute() {
   on = !on;
   if (on) awaken();
+  else suspendAudio();
   return on;
 }
+
+function canPlay(tag, minGap = 0.025) {
+  if (!on || !ctx || document.hidden || activeVoices >= MAX_VOICES) return false;
+  const now = ctx.currentTime;
+  if (tag && now - (lastPlayed[tag] || -1) < minGap) return false;
+  if (tag) lastPlayed[tag] = now;
+  return true;
+}
+
 export function sound(
   hz,
   len = 0.2,
@@ -19,26 +60,30 @@ export function sound(
   offset = 0,
   shape = "sine",
 ) {
-  if (!on || !ctx || document.hidden) return;
+  if (!on || !ctx || document.hidden || activeVoices >= MAX_VOICES) return;
+  activeVoices++;
   const osc = ctx.createOscillator(),
     g = ctx.createGain(),
     t = ctx.currentTime + offset;
   osc.type = shape;
-  osc.frequency.setValueAtTime(hz, t);
-  osc.frequency.exponentialRampToValueAtTime(hz * slide, t + len);
+  osc.frequency.setValueAtTime(Math.max(24, hz), t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(24, hz * slide), t + len);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(volume, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   osc.connect(g);
-  g.connect(ctx.destination);
+  g.connect(master || ctx.destination);
+  osc.onended = () => {
+    activeVoices = Math.max(0, activeVoices - 1);
+  };
   osc.start(t);
-  osc.stop(t + len);
+  osc.stop(t + len + 0.01);
 }
-// A filtered noise sweep supplies the air and impact, pitched partials supply the blade.
-let noise,
-  lastHit = -1;
+
+let noise;
 function sweep(from, to, len, gain, delay = 0, width = 0.78) {
-  if (!on || !ctx || document.hidden) return;
+  if (!on || !ctx || document.hidden || activeVoices >= MAX_VOICES) return;
+  activeVoices++;
   const rate = ctx.sampleRate;
   if (!noise) {
     noise = ctx.createBuffer(1, rate, rate);
@@ -52,80 +97,107 @@ function sweep(from, to, len, gain, delay = 0, width = 0.78) {
   filter.type = "bandpass";
   filter.Q.value = width;
   const t = ctx.currentTime + delay;
-  filter.frequency.setValueAtTime(from, t);
-  filter.frequency.exponentialRampToValueAtTime(to, t + len);
+  filter.frequency.setValueAtTime(Math.max(40, from), t);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(40, to), t + len);
   amp.gain.setValueAtTime(0.0001, t);
-  amp.gain.linearRampToValueAtTime(gain, t + Math.min(0.028, len * 0.18));
+  amp.gain.linearRampToValueAtTime(gain, t + Math.min(0.025, len * 0.18));
   amp.gain.exponentialRampToValueAtTime(0.0001, t + len);
   source.connect(filter);
   filter.connect(amp);
-  amp.connect(ctx.destination);
+  amp.connect(master || ctx.destination);
+  source.onended = () => {
+    activeVoices = Math.max(0, activeVoices - 1);
+  };
   source.start(t, Math.random() * 0.17);
-  source.stop(t + len);
+  source.stop(t + len + 0.01);
 }
+
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
   if (type === "pop" && o.type === 3) {
-    sweep(5500, 65, 0.76, 0.23);
-    sound(178, 0.79, 0.14, 0.2);
+    sweep(5500, 65, 0.76, 0.22);
+    sound(178, 0.79, 0.13, 0.2);
     for (const [i, f] of [392, 494, 587, 784, 988, 1174].entries())
-      sound(f, 0.86, 0.043, 1, 0.24 + i * 0.074);
+      sound(f, 0.86, 0.04, 1, 0.24 + i * 0.074);
   } else if (type === "windup") {
+    const k = Math.min(4, Math.max(0, d || 0));
+    if (!canPlay("windup", 0.04)) return;
     sweep(
-      [1250, 600, 350][d],
-      d === 2 ? 4800 : 3400,
-      d === 2 ? 0.24 : 0.12,
-      0.105,
+      [1350, 720, 1900, 540, 320][k],
+      [3400, 3800, 5200, 4200, 5000][k],
+      [0.1, 0.12, 0.13, 0.16, 0.24][k],
+      k === 4 ? 0.13 : 0.095,
     );
   } else if (type === "cut") {
-    const k = o.combo;
-    sweep(4600, k === 2 ? 125 : 450, [0.16, 0.19, 0.32][k], 0.16);
-    sound([1510, 1890, 880][k], 0.245, 0.032, 0.95);
-    if (k === 2) sound(175, 0.25, 0.105, 0.28, 0, "triangle");
+    const k = Math.min(4, Math.max(0, o?.combo || 0));
+    if (!canPlay("cut", 0.035)) return;
+    // Distinct layered SFX per 5-hit combo step.
+    const from = [4600, 3900, 5800, 4200, 4800][k];
+    const to = [520, 420, 920, 260, 110][k];
+    const len = [0.14, 0.17, 0.19, 0.24, 0.34][k];
+    sweep(from, to, len, k >= 3 ? 0.18 : 0.15);
+    sound([1540, 1860, 2240, 1240, 820][k], 0.23, 0.032, k === 2 ? 1.15 : 0.92);
+    if (k === 3) sound(620, 0.22, 0.055, 1.32, 0.03, "triangle");
+    if (k === 4) {
+      sound(162, 0.32, 0.12, 0.25, 0, "triangle");
+      sound(980, 0.36, 0.038, 0.85, 0.02);
+    }
   } else if (type === "dash") {
-    sweep(2450, 155, 0.26, 0.18);
-    sound(700, 0.28, 0.048, 0.27);
+    if (!canPlay("dash", 0.05)) return;
+    sweep(2450, 155, 0.24, 0.16);
+    sound(700, 0.26, 0.045, 0.27);
+  } else if (type === "warp") {
+    if (!canPlay("warp", 0.06)) return;
+    sweep(480, 5400, 0.18, 0.14);
+    sound(1320, 0.24, 0.05, 1.4);
   } else if (type === "hit" || type === "hurt") {
-    if (ctx.currentTime - lastHit < 0.038) return;
-    lastHit = ctx.currentTime;
+    if (!canPlay("hit", 0.045)) return;
     const heavy = crit || type === "hurt";
-    sound(heavy ? 158 : 213, heavy ? 0.24 : 0.12, 0.14, 0.26, 0, "triangle");
-    sweep(heavy ? 1700 : 4300, 145, 0.11, 0.31);
+    sound(heavy ? 152 : 213, heavy ? 0.24 : 0.12, 0.12, 0.26, 0, "triangle");
+    sweep(heavy ? 1700 : 4300, 145, 0.11, 0.26);
     if (type === "hit") {
       const root = crit ? 1060 : 1490;
       for (const m of [1, 1.49, 2.54])
-        sound(m * root, crit ? 0.45 : 0.21, 0.029 / m, 0.99, 0.01);
+        sound(m * root, crit ? 0.42 : 0.2, 0.026 / m, 0.99, 0.01);
     }
   } else if (type === "oath" || type === "gather") {
     const t = type === "oath" ? 0.58 : 0.15;
-    sweep(210, 6500, t, 0.17);
-    sound(163, t, 0.075, 3);
+    sweep(210, 6500, t, 0.16);
+    sound(163, t, 0.072, 3);
     for (let i = 0; i < 4; i++)
-      sound(440 * 2 ** (i / 3), 0.45, 0.046, 1.005, t * i * 0.22);
+      sound(440 * 2 ** (i / 3), 0.45, 0.042, 1.005, t * i * 0.22);
   } else if (type === "nova" || type === "spell" || type === "rush") {
-    sweep(5900, 85, 0.69, 0.36);
-    sound(145, 0.62, 0.175, 0.23);
-    sound(95, 0.37, 0.12, 0.33, 0.12, "triangle");
+    if (!canPlay("burst", 0.08)) return;
+    sweep(5900, 85, 0.69, 0.3);
+    sound(145, 0.62, 0.15, 0.23);
+    sound(95, 0.37, 0.1, 0.33, 0.12, "triangle");
     if (type !== "rush")
       for (let i = 0; i < 8; i++)
-        sound(1318 * 2 ** (i / 8), 0.34, 0.022, 0.96, i * 0.049);
+        sound(1318 * 2 ** (i / 8), 0.34, 0.02, 0.96, i * 0.049);
   } else if (type === "perfect") {
     sweep(390, 4700, 0.32, 0.15);
     sound(1760, 0.6, 0.046, 1.05);
     sound(880, 0.44, 0.046, 1, 0.055);
+  } else if (type === "drop") {
+    const rar = d || 0;
+    const notes = rar >= 4 ? [784, 988, 1175, 1568] : [659, 880, 1175];
+    for (const [i, f] of notes.entries())
+      sound(f, 0.52, 0.036, 1, i * 0.07);
   } else if (
     type === "loot" ||
     type === "pop" ||
     type === "level" ||
     type === "wave"
   ) {
+    if (!canPlay("chime", 0.06)) return;
     for (const [i, f] of [659, 988, 1318].entries())
-      sound(f, 0.48, 0.03, 1, i * 0.068);
+      sound(f, 0.48, 0.028, 1, i * 0.068);
   }
 }
+
 export function music(zone) {
   setInterval(() => {
-    if (!on || !ctx || document.hidden) return;
+    if (!on || !ctx || document.hidden || ctx.state !== "running") return;
     const z = zone(),
       root = [196, 164.81, 146.83, 220][z];
     const chords = [
@@ -136,17 +208,17 @@ export function music(zone) {
     ];
     const chord = chords[(n >> 3) % 4];
     const note = chord[[0, 1, 2, 3, 2, 1, 3, 1][n % 8]];
-    sound(root * 2 ** (note / 12), 1.3, 0.023);
+    sound(root * 2 ** (note / 12), 1.3, 0.021);
     if (n % 4 === 0)
-      sound(root * 0.5 * 2 ** (chord[0] / 12), 2.4, 0.03, 1, 0, "triangle");
+      sound(root * 0.5 * 2 ** (chord[0] / 12), 2.4, 0.027, 1, 0, "triangle");
     if (n % 4 === 2)
-      sound(root * 2 ** (1 + chord[(n >> 2) % 4] / 12), 1.5, 0.014);
+      sound(root * 2 ** (1 + chord[(n >> 2) % 4] / 12), 1.5, 0.013);
     if (z === 1 || z === 2) {
-      if (n % 4 === 0) sound(116, 0.26, 0.082, 0.36);
-      if (n % 4 === 2) sweep(1800, 240, 0.23, 0.048);
+      if (n % 4 === 0) sound(116, 0.26, 0.075, 0.36);
+      if (n % 4 === 2) sweep(1800, 240, 0.23, 0.044);
       if (z === 2) {
-        sweep(5100, 2400, 0.065, 0.025, 0.174);
-        sound(root * 0.5 * 2 ** (chord[0] / 12), 0.24, 0.054, 1, 0, "triangle");
+        sweep(5100, 2400, 0.065, 0.022, 0.174);
+        sound(root * 0.5 * 2 ** (chord[0] / 12), 0.24, 0.048, 1, 0, "triangle");
       }
     }
     n++;

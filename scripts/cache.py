@@ -1,28 +1,65 @@
+#!/usr/bin/env python3
 from pathlib import Path
-import hashlib,json
-root=Path(__file__).resolve().parent.parent
-(root/'play.html').write_bytes((root/'index.html').read_bytes())
-(root/'battle.html').write_bytes((root/'index.html').read_bytes())
-paths=['battle.html','index.html','play.html','bell.css','bell.webmanifest']+sorted(str(p.relative_to(root)) for d in ('art','js') for p in (root/d).glob('*') if p.is_file())
-digest=hashlib.sha256(b''.join((root/p).read_bytes() for p in paths)).hexdigest()[:14]
-(root/'sw.js').write_text('const files='+json.dumps(paths)+'\nconst tag="'+digest+'"\n'+"""
-const scope=self.registration.scope,prefix='bellvale:'+scope+':',name=prefix+tag
-self.addEventListener('install',e=>e.waitUntil((async()=>{
- const cache=await caches.open(name)
- await cache.addAll(files.map(p=>new Request('./'+p,{cache:'reload'})))
- await self.skipWaiting()
-})()))
-self.addEventListener('activate',e=>e.waitUntil((async()=>{
- for(const k of await caches.keys())if(k!==name&&(k.startsWith(prefix)||k.startsWith('astral-dragon-'+scope+'-')))await caches.delete(k)
- await self.clients.claim()
-})()))
-self.addEventListener('fetch',e=>{
- if(e.request.method!=='GET'||!e.request.url.startsWith(scope))return
- const p=e.request.url.slice(scope.length).split('?')[0]||'index.html'
- if(files.includes(p))e.respondWith((async()=>{
- const cache=await caches.open(name)
- return await cache.match('./'+p)||fetch(e.request)
- })())
-})
-""")
-print('Bellvale',digest,len(paths),'files')
+import hashlib
+import json
+import shutil
+
+root = Path(__file__).resolve().parent.parent
+for entry in ('play.html', 'battle.html'):
+  shutil.copyfile(root / 'index.html', root / entry)
+
+files = ['battle.html', 'index.html', 'play.html', 'bell.css', 'bell.webmanifest']
+for folder in ('art', 'js'):
+  base = root / folder
+  if base.exists():
+    files += sorted(
+      p.relative_to(root).as_posix()
+      for p in base.rglob('*')
+      if p.is_file() and not p.name.startswith('.')
+    )
+
+digest = hashlib.sha256()
+for name in files:
+  digest.update(name.encode())
+  digest.update((root / name).read_bytes())
+tag = digest.hexdigest()[:14]
+
+listing = ',\n  '.join(json.dumps('./' + name) for name in files)
+sw = f'''const name = 'bellvale:' + self.registration.scope + ':{tag}';
+const files = [
+  {listing}
+];
+
+self.addEventListener('install', event => {{
+  event.waitUntil(
+    caches.open(name).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
+  );
+}});
+
+self.addEventListener('activate', event => {{
+  const own = 'bellvale:' + self.registration.scope + ':';
+  const old = 'astral-dragon-' + self.registration.scope + '-';
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(
+        keys
+          .filter(key => key !== name && (key.startsWith(own) || key.startsWith(old)))
+          .map(key => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
+}});
+
+self.addEventListener('fetch', event => {{
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== location.origin) return;
+  event.respondWith(
+    caches.open(name).then(cache =>
+      cache.match(event.request, {{ignoreSearch: true}}).then(hit => hit || fetch(event.request))
+    )
+  );
+}});
+'''
+(root / 'sw.js').write_text(sw, encoding='utf-8')
+print('cache', tag, len(files), 'files')
