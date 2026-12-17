@@ -1,13 +1,24 @@
+import { attackFrame } from "./combat.js";
+import { StageFX, bake } from "./vfx.js";
 import { W, H, clamp, pos, dist } from "./world.js";
 export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
 export async function preload() {
   await Promise.all(
-    [...maps, "items", "portrait", "lumi", "folk"].map(async (key) => {
+    [
+      ...maps,
+      "items",
+      "portrait",
+      "lumi",
+      "folk",
+      "oath",
+      "combat",
+      "flare",
+    ].map(async (key) => {
       const img = new Image();
       img.src = "./art/" + key + ".webp";
       await img.decode();
-      assets[key] = img;
+      assets[key] = key === "flare" ? bake(img) : img;
     }),
   );
 }
@@ -17,12 +28,13 @@ export class View {
     this.canvas = canvas;
     this.c = canvas.getContext("2d", { alpha: false });
     this.t = 0;
+    this.vfx = new StageFX();
     this.reset();
     this.resize();
   }
   reset() {
     this.center = null;
-    this.effects = [];
+    this.vfx.reset();
     this.shake = 0;
     this.freeze = 0;
     this.ghost = 0;
@@ -34,12 +46,12 @@ export class View {
     this.dpr = dpr;
     this.canvas.width = w * dpr;
     this.canvas.height = h * dpr;
-    this.scale = Math.max(
+    this.scale = this.baseScale = Math.max(
       w / W,
       h / H,
       Math.min(
         1.65,
-        w < h ? Math.max(w / 530, h / 1018) : Math.max(w / 1120, h / 790),
+        w < h ? Math.max(w / 530, h / 1018) : Math.max(w / 1030, h / 790),
       ),
     );
     this.w = w / this.scale;
@@ -101,141 +113,8 @@ export class View {
     c.fillStyle = col;
     c.fillText(str, x, y);
   }
-  push(type, x, y, life, data = {}) {
-    if (this.effects.length > 260) this.effects.shift();
-    this.effects.push({ type, x, y, life, max: life, ...data });
-  }
-  burst(x, y, color, n = 14, v = 155) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * tau,
-        s = v * (0.4 + Math.random());
-      this.push("star", x, y, 0.24 + Math.random() * 0.38, {
-        vx: s * Math.cos(a),
-        vy: s * Math.sin(a),
-        color,
-      });
-    }
-  }
-  fx(type, o, d, crit) {
-    const x = o.x,
-      y = o.y - 38;
-    switch (type) {
-      case "cut":
-        this.push("arc", x, y, 0.235, {
-          angle: Math.atan2(o.aim.y, o.aim.x),
-          combo: o.combo,
-        });
-        break;
-      case "hurt":
-      case "hit":
-        this.shake = type === "hurt" ? 7 : crit ? 6 : 2;
-        this.freeze = crit ? 0.065 : 0.033;
-        this.push("text", x + Math.random() * 42 - 21, y - 39, 0.69, {
-          str: (type === "hurt" ? "−" : "") + d + (crit ? "!" : ""),
-          color: type === "hurt" ? "#ff8c9a" : crit ? "#ffe160" : "#fff",
-          big: crit,
-        });
-        this.burst(
-          x,
-          y,
-          type === "hurt" ? "#ff587b" : "#ffedab",
-          crit ? 20 : 8,
-        );
-        break;
-      case "pop":
-        this.burst(x, y, "#adfbff", 25);
-        this.push("text", x, y - 12, 0.92, {
-          str: o.type === 3 ? "+130 EXP" : "+1 星矿",
-          color: "#91f6ff",
-        });
-        break;
-      case "dash":
-        this.burst(x, y, "#c8ffff", 11, 75);
-        break;
-      case "spell":
-      case "level":
-      case "perfect":
-        this.shake = 4;
-        this.push("aura", x, y, 0.58, {
-          r: type === "spell" ? 268 : 146,
-          color: type === "spell" ? "#ad84ff" : "#ffd26d",
-        });
-        this.burst(x, y, "#fdfaff", 46, 450);
-        break;
-      case "strike":
-      case "rush":
-        this.push("aura", x, o.y, 0.3, { r: 92, color: "#fc486b" });
-        break;
-      default:
-        this.burst(x, y, "#fbe37b");
-    }
-  }
-  effectsLayer(dt) {
-    const c = this.c;
-    for (const e of this.effects) {
-      e.life -= dt;
-      if (e.life <= 0) continue;
-      const t = 1 - e.life / e.max;
-      c.save();
-      c.translate(e.x, e.y);
-      c.globalAlpha = Math.min(1, 2 - 2 * t);
-      if (e.type === "text")
-        this.text(
-          e.str,
-          0,
-          10 - Math.sqrt(t) * 65,
-          (e.big ? 34 : 21) * (1 + 0.35 * Math.sin(t * 6) * Math.exp(-4 * t)),
-          e.color,
-        );
-      else if (e.type === "ghost") {
-        c.globalAlpha *= 0.48;
-        this.sprite("lumi", 2, 0, 0, 119, e.face);
-      } else if (e.type === "star") {
-        c.globalCompositeOperation = "lighter";
-        e.x += e.vx * dt;
-        e.y += e.vy * dt;
-        e.vy += dt * 190;
-        c.rotate(t * 6);
-        c.fillStyle = e.color;
-        c.fillRect(-1.5, -6, 3, 12);
-        c.fillRect(-5, -1.5, 10, 3);
-      } else if (e.type === "aura") {
-        const r = e.r * (1 - (1 - t) ** 3);
-        this.glow(0, 0, r, e.color + "ae");
-        this.circle(0, 0, r, null, e.color, 7 * (1 - t));
-        this.circle(0, 0, r * 0.85, null, "#fff6c5", 2);
-        c.rotate(t * 2);
-        c.setLineDash([13, 14]);
-        this.circle(0, 0, r * 0.95, null, "white", 3);
-      } else {
-        const r = e.combo === 2 ? 154 : 125;
-        c.rotate(e.angle);
-        if (e.combo === 1) c.scale(1, -1);
-        const a = (e.combo === 2 ? 6.28 : 3.1) * (t - 0.48),
-          len = e.combo === 2 ? 4.2 : 2.8;
-        c.shadowColor = "#8a4cff";
-        c.shadowBlur = 12;
-        for (let i = 0; i < 24; i++) {
-          c.globalAlpha = ((1 - t * t) * (i + 1)) / 24;
-          c.beginPath();
-          c.arc(
-            0,
-            0,
-            r,
-            a - len * (1 - i / 24) + 1,
-            a - len * (1 - (i + 1) / 24) + 1.03,
-          );
-          c.lineWidth = 2 + i * 0.64;
-          c.strokeStyle = e.combo === 2 ? "#ffe393" : "#a6faff";
-          c.stroke();
-          c.lineWidth = 1 + i * 0.33;
-          c.strokeStyle = "white";
-          c.stroke();
-        }
-      }
-      c.restore();
-    }
-    this.effects = this.effects.filter((e) => e.life > 0);
+  fx(...args) {
+    this.vfx.event(this, ...args);
   }
   warning(o) {
     if (!(o.wind > 0)) return;
@@ -249,6 +128,16 @@ export class View {
       c.fillRect(0, -73, 390, 146);
       c.fillStyle = "#f31243a4";
       c.fillRect(0, -73, 390 * k, 146);
+      for (let i = 0; i < 5; i++) {
+        c.beginPath();
+        let pos = (i * 80 + k * 160) % 357;
+        c.moveTo(pos, -20);
+        c.lineTo(pos + 20, 0);
+        c.lineTo(pos, 20);
+        c.lineWidth = 5;
+        c.strokeStyle = "#fff8ce";
+        c.stroke();
+      }
       c.strokeStyle = "#ffdcce";
       c.lineWidth = 3;
       c.strokeRect(0, -73, 390, 146);
@@ -257,6 +146,26 @@ export class View {
         r = o.mode === "nova" ? 164 : o.radius;
       this.circle(x, y, r, "#eb063d44", "#ff4454", 4);
       this.circle(x, y, r * k, "#ed104958", "#fff1e1", 2);
+      c.translate(x, y);
+      c.rotate(k * 1.54);
+      c.setLineDash([12, 9]);
+      this.circle(0, 0, r - 7, null, "#fff3ce", 2);
+      c.setLineDash([]);
+      c.rotate(-k * 1.54);
+      if (o.mode === "nova") {
+        const n = o.hp < o.max * 0.5 ? 18 : 12;
+        for (let j = 0; j < n; j++)
+          if (j % 6 !== 0) {
+            const a = (j * tau) / n + o.cycle;
+            this.circle(
+              Math.cos(a) * 143,
+              Math.sin(a) * 143,
+              7,
+              "#ff114b",
+              "white",
+            );
+          }
+      }
     }
     c.restore();
   }
@@ -267,23 +176,28 @@ export class View {
       t = this.t,
       { p, s, pet } = game,
       z = s.zone;
+    const fx = this.vfx;
+    fx.update(dt);
+    this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom));
+    this.w = innerWidth / this.scale;
+    this.h = innerHeight / this.scale;
     const bossCam = game.mobs.find((m) => m.type === 3);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
     if (!this.center) this.center = { x: p.x, y: p.y - 46 + lead };
-    const a = 1 - Math.exp(-11 * dt);
+    const a = 1 - Math.exp(-14 * dt);
     this.center.x += (p.x - this.center.x) * a;
     this.center.y += (p.y - 46 + lead - this.center.y) * a;
     this.x = clamp(this.center.x - this.w / 2, 0, W - this.w);
     this.y = clamp(this.center.y - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
-    this.shake *= Math.exp(-dt * 16);
+    this.shake = fx.lite ? 0 : fx.kick;
     c.setTransform(
       f,
       0,
       0,
       f,
-      f * (-this.x + (Math.random() - 0.5) * this.shake),
-      f * (-this.y + (Math.random() - 0.5) * this.shake),
+      f * (-this.x + Math.cos(this.t * 119) * this.shake * 0.7),
+      f * (-this.y + Math.sin(this.t * 107) * this.shake * 0.65),
     );
     c.drawImage(assets[maps[z]], 0, 0, W, H);
     if (z === 3) {
@@ -299,6 +213,7 @@ export class View {
         );
     }
     if (z === 1) this.glow(790, 170, 120 + Math.sin(t * 2) * 19, "#67efff80");
+    fx.ground(this, assets.flare, game);
     const goal = game.goal(),
       path = game.path,
       sz = Math.max(16, 13 / this.scale);
@@ -345,40 +260,30 @@ export class View {
           flip = 1,
           jump = 0,
           angle = 0;
-        if (p.dash) {
-          frame = 2;
+        const combat = !!(p.dash || p.cast || p.attack);
+        if (combat) {
+          frame = attackFrame(p);
           flip = p.face;
-          jump = 12;
-          angle = 0.08 * flip;
-          if (t > this.ghost) {
-            this.push("ghost", x, y - jump, 0.18, { face: flip });
-            this.ghost = t + 0.026;
+          if (p.dash) jump = 10;
+          else if (p.cast)
+            jump =
+              Math.sin((p.cast / (p.enhanced ? 0.84 : 0.415)) * Math.PI) * 34;
+          else {
+            const u = 1 - p.attack / p.total;
+            jump = Math.sin(u * Math.PI) * [4, 14, 27][p.combo];
+            angle = flip * Math.sin(u * Math.PI * 2) * 0.052;
           }
-        } else if (p.cast > 0) {
-          frame = 15;
-          flip = p.face;
-          jump = Math.sin((p.cast / 0.43) * Math.PI) * 35;
-        } else if (p.attack) {
-          const u = 1 - p.attack / p.total;
-          frame = [12, 13, 14, 15][
-            [0, 1, 2, 2, 1, 0, 1, 0, 1, 2, 2, 1, 0, 3, 3, 2, 2, 1][
-              p.combo * 6 + Math.min(5, Math.floor(u * 6))
-            ]
-          ];
-          flip = p.face;
-          jump = Math.sin(u * Math.PI) * (p.combo === 2 ? 30 : 7);
-          angle = Math.sin((u - 0.32) * Math.PI) * 0.12 * flip;
+          if ((p.dash || (p.attack && p.hit)) && t > this.ghost) {
+            fx.add("ghost", x, y - jump, 0.125, { face: flip, id: frame });
+            this.ghost = t + 0.031;
+          }
         } else if (p.run) {
           let base = Math.abs(p.dir.x) > 0.55 ? 0 : p.dir.y > 0 ? 4 : 8;
           flip = base === 0 ? p.face : 1;
           frame = base + (Math.floor(p.travel / 19) % 4);
           jump = 3 * Math.abs(Math.sin((p.travel * Math.PI) / 38));
           if (t > this.ghost) {
-            this.push("star", x, y, 0.21, {
-              vx: (Math.random() - 0.5) * 80,
-              vy: -83,
-              color: "#fff3c7",
-            });
+            fx.scatter(x, y, 2, "#fff0ad", -0.9, 80);
             this.ghost = t + 0.093;
           }
         } else jump = Math.sin(t * 2.9) * 1.8;
@@ -403,11 +308,11 @@ export class View {
         if (p.buff) this.glow(x, y - 57, 100, "#fff075bf");
         if (p.flash > 0.04) c.globalAlpha = 0.55;
         this.sprite(
-          "lumi",
+          combat ? "combat" : "lumi",
           frame,
           x,
           y - jump,
-          frame >= 12 ? 126 : 119,
+          combat ? 136 : 122,
           flip,
           angle,
         );
@@ -428,15 +333,21 @@ export class View {
         if (bond >= 10) this.text("✦", x, y - 89 + bob, 18, "#ffec74");
       } else if (o.type !== undefined) {
         const flying = o.type === 1 || o.type === 2;
-        if (o.flash) c.filter = "brightness(2.5)";
+        if (o === p.focus && p.chain)
+          this.circle(x, y, o.size * 0.38, null, "#ffd574bc", 2, 12);
+        if (o.flash) c.filter = "brightness(2.1)";
+        const recoil = (o.recoil || 0) * 0.96;
+        const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         this.sprite(
           "folk",
           o.sprite,
           x,
           y + (flying ? bob * 2 - 10 : bob),
-          o.size,
+          o.size * (1 + 0.064 * wind),
           o.face,
-          o.rush ? 0.16 * o.face : bob * 0.009,
+          o.rush
+            ? 0.19 * o.face
+            : (recoil - 0.091 * wind) * o.face + bob * 0.009,
         );
         c.filter = "none";
         if (o.type !== 3) {
@@ -509,10 +420,27 @@ export class View {
     }
     for (const b of game.shots) {
       const color = b.target ? "#ffb03d" : "#fa245a";
+      const angle = b.target
+        ? Math.atan2(b.target.y - b.y, b.target.x - b.x)
+        : Math.atan2(b.vy, b.vx);
+      c.save();
+      c.translate(b.x, b.y - 24);
+      c.rotate(angle);
+      const tail = c.createLinearGradient(-64, 0, 0, 0);
+      tail.addColorStop(0, color + "00");
+      tail.addColorStop(1, color + "e0");
+      c.fillStyle = tail;
+      c.beginPath();
+      c.moveTo(-64, 0);
+      c.lineTo(0, -10);
+      c.lineTo(0, 10);
+      c.fill();
+      c.restore();
       this.glow(b.x, b.y - 24, 28, color + "fa");
       this.circle(b.x, b.y - 24, 10, color, "white");
+      this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
-    this.effectsLayer(dt);
+    fx.paint(this, assets.flare, dt, game);
     for (let i = 0; i < 72; i++) {
       const x = (37 + i * 211 + t * 12) % W,
         y = H - ((i * 376.28 + t * 16) % H);
@@ -521,5 +449,6 @@ export class View {
       this.circle(x, y, i % 4 === 0 ? 2.8 : 1.7, "#fffccd");
     }
     c.globalAlpha = 1;
+    fx.overlay(this, assets.oath, game);
   }
 }

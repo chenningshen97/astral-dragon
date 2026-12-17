@@ -1,3 +1,10 @@
+import {
+  strikes,
+  waves,
+  initFighter,
+  selectTarget,
+  markHit,
+} from "./combat.js";
 import { stats, gain, improve, scenes } from "./story.js";
 import {
   walk,
@@ -52,6 +59,8 @@ export class Game {
       flash: 0,
       buff: 0,
     };
+    initFighter(this.p);
+    this.arena = null;
     this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0 };
     this.mobs = [];
     this.shots = [];
@@ -100,7 +109,59 @@ export class Game {
       rush: 0,
     });
   }
+  spar() {
+    const s = this.s;
+    this.load(2);
+    this.arena = {
+      wave: 0,
+      count: 0,
+      elapsed: 0,
+      interval: 0,
+      finished: false,
+    };
+    this.objects = [];
+    this.mobs = [];
+    s.hp = stats(s).max;
+    this.p.energy = 100;
+    this.nextWave();
+  }
+  nextWave() {
+    const a = this.arena,
+      p = this.p;
+    p.x = 760;
+    p.y = 560;
+    p.vx = 0;
+    p.vy = 0;
+    p.inv = 1;
+    p.dir = pos(1, 0);
+    p.attack = p.dash = p.cast = p.pulse = 0;
+    this.stop();
+    this.shots = [];
+    this.buf = 0;
+    for (const [type, x, y] of waves[a.wave]) {
+      this.spawn(type, p.x + x, p.y + y);
+      const m = this.mobs.at(-1);
+      m.cool = 1.2;
+      m.hp = m.max = Math.ceil(
+        (type === 3 ? 40 : type === 2 ? 10 : 6) * stats(this.s).atk,
+      );
+    }
+    a.wave++;
+    a.interval = 0;
+    this.emit("fx", "wave", p, a.wave);
+  }
+  finishArena(won) {
+    const a = this.arena;
+    if (!a || a.finished) return;
+    a.finished = true;
+    a.won = won;
+    this.emit("panel", "score");
+  }
   refresh() {
+    if (this.arena) {
+      this.scan = 0;
+      return;
+    }
     this.objects = places(this.s).filter(
       (o) => !this.trial || o.id !== "dragon",
     );
@@ -163,7 +224,7 @@ export class Game {
               : where === 0
                 ? "town"
                 : "gate";
-    if (this.trial) id = "mob";
+    if (this.trial || this.arena) id = "mob";
     return nearest(
       this.p,
       id === "mob"
@@ -336,54 +397,100 @@ export class Game {
       id === "heal" ? "生命已满或没有药水" : "材料或点数不足，或已满级",
     );
   }
-  command(name) {
+  command(name, dir) {
     const p = this.p;
-    if (this.ko) return;
+    if (this.ko || this.arena?.finished) return;
     if (name === "attack") {
-      this.buf = 0.19;
+      if (p.attack && p.attack <= strikes[p.combo].buffer && !p.hit)
+        p.timed = true;
+      this.buf = p.attack ? Math.max(0.205, p.attack + 0.05) : 0.205;
       return;
     }
     if (name === "heal") return this.use(name);
+    if (name === "dash" && p.cool > 0 && p.cool < 0.13) {
+      p.bufferDash = 0.14;
+      return;
+    }
+    if (name === "skill" && p.energy < 100 && p.skill > 0 && p.skill < 0.16) {
+      p.bufferSkill = 0.18;
+      return;
+    }
     if (name === "dash" && p.cool <= 0) {
+      if (dir && (dir.x || dir.y)) p.dir = unit(dir.x, dir.y);
+      p.bufferDash = 0;
+      p.perfect = 0;
+      p.vx = 0;
+      p.vy = 0;
+      if (Math.abs(p.dir.x) > 0.1) p.face = Math.sign(p.dir.x);
       this.stop();
-      p.cool = 1.2;
-      p.dash = 0.18;
+      p.cool = 0.86;
+      p.dash = 0.165;
       p.inv = 0.31;
       p.attack = 0;
       this.buf = 0;
+      p.timed = false;
       p.hit = false;
       p.leap = { ...p.dir };
       this.emit("fx", "dash", p);
     }
-    if (name === "skill" && p.skill <= 0) {
+    if (name === "skill" && (p.skill <= 0 || p.energy >= 100) && !p.cast) {
       this.stop();
+      p.bufferSkill = 0;
+      p.enhanced = p.energy >= 100;
+      if (p.enhanced) p.energy = 0;
       p.skill = stats(this.s).cool;
-      p.inv = 0.45;
-      p.cast = 0.43;
+      p.inv = Math.max(p.inv, p.enhanced ? 0.85 : 0.48);
+      p.cast = p.enhanced ? 0.84 : 0.415;
+      p.pulse = p.enhanced ? 0.59 : 0.155;
       p.attack = 0;
       this.buf = 0;
       p.hit = false;
-      this.emit("fx", "spell", p);
-      for (const o of this.mobs)
-        if (dist(p, o) < 268)
-          this.damage(
-            o,
-            Math.round(stats(this.s).atk * 4.8 * stats(this.s).power),
-            true,
-          );
+      p.timed = false;
+      this.emit("fx", p.enhanced ? "oath" : "gather", p);
     }
   }
-  damage(o, d, crit = false) {
+  detonate() {
+    const p = this.p,
+      full = p.enhanced;
+    this.emit("fx", full ? "nova" : "spell", p);
+    for (const o of this.mobs)
+      if (dist(p, o) < (full ? 370 : 268))
+        this.damage(
+          o,
+          Math.round(
+            stats(this.s).atk * (full ? 8.4 : 4.8) * stats(this.s).power,
+          ),
+          true,
+          full ? "nova" : "spell",
+        );
+  }
+  damage(o, d, crit = false, source = "sword") {
     if (o.hp <= 0) return;
     if (o.stun > 0 && o.type === 3) d = Math.round(d * 1.6);
     o.hp -= d;
-    o.flash = 0.11;
+    o.flash = 0.078;
+    if (source !== "pet")
+      markHit(this.p, source === "sword" ? (crit ? 18 : 12) : 0);
+    o.source = source;
+    o.angle = Math.atan2(o.y - this.p.y, o.x - this.p.x);
+    o.recoil = crit ? 0.16 : 0.095;
     this.emit("fx", "hit", o, d, crit);
     const u = toward(this.p, o);
-    if (o.type < 3) move(this.s.zone, o, u.x * 10, u.y * 10);
+    if (o.type < 3) {
+      o.knock = crit ? 325 : 106;
+      o.force = u;
+      if (crit && o.wind > 0) {
+        o.wind = 0;
+        o.stun = 0.34;
+      }
+    }
     if (o.hp > 0) return;
     this.emit("fx", "pop", o);
     const s = this.s;
+    if (this.arena) {
+      this.arena.count++;
+      return;
+    }
     if (o.type === 3) {
       if (this.trial) {
         s.trial++;
@@ -411,21 +518,25 @@ export class Game {
   hurt(d) {
     const p = this.p,
       s = this.s;
-    if (this.ko) return;
+    if (this.ko || this.arena?.finished) return;
     if (p.inv > 0) {
       if (p.dash > 0 && p.buff <= 0) {
         p.buff = 2.5;
+        p.energy = Math.min(100, p.energy + 32);
+        p.perfect = 0.65;
         p.skill = Math.max(0, p.skill - 3);
-        this.note("完美闪避 · 反击伤害翻倍");
+
         this.emit("fx", "perfect", p);
       }
       return;
     }
+    p.streak = 0;
     s.hp = Math.max(0, s.hp - d);
     p.inv = 0.67;
     p.flash = 0.22;
     this.emit("fx", "hurt", p, d);
     if (s.hp === 0) {
+      if (this.arena) return this.finishArena(false);
       this.ko = true;
       this.emit("panel", "ko");
     }
@@ -438,19 +549,23 @@ export class Game {
   }
   swing() {
     const p = this.p,
-      m = nearest(
-        p,
-        this.mobs.filter((m) => m.hp > 0),
-      );
-    this.stop();
+      m = selectTarget(p, this.mobs, p.dir);
     this.buf = 0;
+    this.stop();
     p.combo = p.chain > 0 ? (p.combo + 1) % 3 : 0;
-    p.chain = 0.88;
-    p.total = [0.32, 0.34, 0.48][p.combo];
-    p.attack = p.total;
-    p.aim = m && dist(p, m) < 215 ? toward(p, m) : p.dir;
+    const r = strikes[p.combo];
+    p.chain = r.span + 0.45;
+    p.precise = !!p.timed && p.chain > 0;
+    p.timed = false;
+    p.attack = p.total = r.span;
+    p.focus = m;
+    p.aim = m && dist(p, m) > 0.01 ? toward(p, m) : { ...p.dir };
+    p.step = m
+      ? Math.min(r.step, Math.max(0, dist(p, m) - 72 - m.size * 0.12))
+      : r.step * 0.22;
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
+    this.emit("fx", "windup", p, p.combo);
   }
   enemy(o, dt) {
     const p = this.p,
@@ -459,6 +574,11 @@ export class Game {
       d = dist(p, o),
       u = toward(o, p);
     for (const k of ["cool", "flash", "stun"]) o[k] = Math.max(0, o[k] - dt);
+    if (o.knock > 3) {
+      move(z, o, o.force.x * o.knock * dt, o.force.y * o.knock * dt);
+      o.knock *= Math.exp(-10 * dt);
+    }
+    o.recoil = Math.max(0, (o.recoil || 0) - dt);
     if (o.stun) return;
     if (o.rush > 0) {
       o.rush -= dt;
@@ -496,8 +616,14 @@ export class Game {
       }
       return;
     }
-    if (!boss && d > 305) return;
-    if (!boss && this.s.stage === 6 && dist(p, pos(795, 279)) < 120) return;
+    if (!boss && !this.arena && d > 305) return;
+    if (
+      !boss &&
+      !this.arena &&
+      this.s.stage === 6 &&
+      dist(p, pos(795, 279)) < 120
+    )
+      return;
     o.face = u.x > 0 ? -1 : 1;
     if (o.cool <= 0 && (d < 85 || (boss && d < 430))) {
       o.mode = boss ? ["rush", "nova", "smash"][o.cycle++ % 3] : "smash";
@@ -511,7 +637,23 @@ export class Game {
   tick(dt, input = {}) {
     const s = this.s,
       p = this.p;
-    if (this.ko) return;
+    if (this.ko || this.arena?.finished) return;
+    if (this.arena) {
+      const a = this.arena;
+      a.elapsed += dt;
+      if (!this.mobs.length) {
+        if (!a.interval) {
+          a.interval = 1.08;
+          this.shots = [];
+        }
+        a.interval -= dt;
+        if (a.interval <= 0) {
+          if (a.wave === waves.length) return this.finishArena(true);
+          this.nextWave();
+        }
+      }
+    }
+
     s.clock += dt;
     this.time += dt;
     if ((this.scan += dt) > 0.65) this.refresh();
@@ -525,10 +667,24 @@ export class Game {
       "cast",
       "flash",
       "chain",
+      "streak",
+      "perfect",
+      "bufferDash",
+      "bufferSkill",
     ])
       p[k] = Math.max(0, (p[k] || 0) - dt);
     let x = input.x || 0,
       y = input.y || 0;
+    if (p.pulse > 0) {
+      p.pulse -= dt;
+      if (p.pulse <= 0) {
+        p.pulse = 0;
+        this.detonate();
+      }
+    }
+    if (p.bufferDash && !p.cool) this.command("dash", { x, y });
+    if (p.bufferSkill && !p.skill) this.command("skill");
+    if ((x || y) && !p.dash) p.dir = unit(x, y);
     if (x || y) this.stop();
     else if (this.path.length) {
       const a = this.path[0],
@@ -548,7 +704,7 @@ export class Game {
     if ((input.attack || this.buf > 0) && !p.dash && !p.attack && !p.cast)
       this.swing();
     this.buf -= dt;
-    let speed = p.attack ? 83 : 225;
+    let speed = p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258;
     if (x || y) {
       const u = unit(x, y);
       if (!p.attack && !p.dash) {
@@ -560,36 +716,55 @@ export class Game {
         y = u.y;
       }
     }
-    const k = 1 - Math.exp(-dt * (x || y ? 20 : 30));
+    const k = 1 - Math.exp(-dt * (x || y ? 36 : 50));
     p.vx += (x * speed - p.vx) * k;
     p.vy += (y * speed - p.vy) * k;
     if (p.dash) {
-      p.vx = p.leap.x * 745;
-      p.vy = p.leap.y * 745;
+      const f = p.dash / 0.165;
+      const speed = 320 + 860 * f;
+      move(s.zone, p, p.leap.x * speed * dt, p.leap.y * speed * dt);
+      p.vx = p.vy = 0;
     }
-    if (p.attack && p.hit && p.total - p.attack > 0.083) {
+    const strike = strikes[p.combo];
+    if (p.attack && p.hit) {
+      const u = Math.max(0, Math.min(1, (p.total - p.attack) / strike.hit));
+      const v = Math.max(
+        0,
+        Math.min(1, (p.total - p.attack + dt) / strike.hit),
+      );
+      const step = p.step * ((1 - u) ** 2 - (1 - v) ** 2);
+      move(s.zone, p, p.aim.x * step, p.aim.y * step);
+    }
+    if (p.attack && p.hit && p.total - p.attack + dt >= strike.hit) {
+      let connected = false;
       p.hit = false;
       const last = p.combo === 2;
       this.emit("fx", "cut", p);
       for (const o of this.mobs) {
         const u = toward(p, o);
         if (
-          dist(p, o) < (last ? 163 : 127) + o.size * 0.25 &&
+          o.hp > 0 &&
+          dist(p, o) < strike.reach + o.size * 0.25 &&
           (last || u.x * p.aim.x + u.y * p.aim.y > -0.32)
         ) {
-          const critical = last || p.buff > 0;
+          connected = true;
+          const critical = last || p.buff > 0 || p.precise;
           this.damage(
             o,
-            Math.round(stats(s).atk * (last ? 1.85 : 1) * (p.buff > 0 ? 2 : 1)),
+            Math.round(
+              stats(s).atk *
+                strike.power *
+                (p.precise ? 1.35 : 1) *
+                (p.buff > 0 ? 2 : 1),
+            ),
             critical,
           );
         }
       }
-      if (p.buff) p.buff = 0;
+      if (connected) p.buff = 0;
     }
-    const lunge = p.attack && p.total - p.attack < 0.1 ? 205 : 0;
-    const dx = (p.vx + (p.aim?.x || 0) * lunge) * dt,
-      dy = (p.vy + (p.aim?.y || 0) * lunge) * dt;
+    const dx = p.vx * dt,
+      dy = p.vy * dt;
     p.run = move(s.zone, p, dx, dy) && Math.hypot(dx, dy) > dt * 30;
     if (p.run) p.travel += Math.hypot(dx, dy);
     const pet = this.pet;
@@ -634,7 +809,7 @@ export class Game {
         b.y += u.y * 490 * dt;
         if (dist(b, b.target) < 18) {
           b.life = 0;
-          this.damage(b.target, b.d);
+          this.damage(b.target, b.d, false, "pet");
         }
       } else {
         b.x += b.vx * dt;

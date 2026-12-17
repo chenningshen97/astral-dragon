@@ -39,7 +39,12 @@
           ><span><b id="chapter"></b><span id="objective"></span></span
           ><strong>›</strong>
         </button>
+        <button id="spar" data-action="spar">
+          <i data-i="8"></i>星庭试剑 <span>›</span>
+        </button>
+        <button id="leave" data-action="leave" hidden></button>
       </section>
+      <div id="chain" hidden><b id="comboNum"></b> 连击</div>
       <button id="location" data-action="map"><span id="town"></span></button>
       <aside>
         <button class="mini" id="audio" data-action="audio" aria-label="声音">
@@ -81,7 +86,8 @@
           <i data-i="9"></i><strong></strong><kbd>空格</kbd>
         </button>
         <button id="skill" class="action" data-game="skill" aria-label="星落">
-          <i data-i="10"></i><strong></strong><kbd>K</kbd>
+          <i data-i="10"></i><em id="mana" hidden></em><strong></strong
+          ><kbd>K</kbd>
         </button>
         <button
           id="attack"

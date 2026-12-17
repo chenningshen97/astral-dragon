@@ -1,5 +1,5 @@
-const files=["index.html", "play.html", "bell.css", "bell.webmanifest", "art/bay.webp", "art/bell.png", "art/folk.webp", "art/grove.webp", "art/items.webp", "art/lumi.webp", "art/palace.webp", "art/portrait.webp", "art/village.webp", "js/audio.js", "js/bell.js", "js/engine.js", "js/fishing.js", "js/story.js", "js/view.js", "js/world.js"]
-const tag="81f57641f9f052"
+const files=["battle.html", "index.html", "play.html", "bell.css", "bell.webmanifest", "art/bay.webp", "art/bell.png", "art/combat.webp", "art/flare.webp", "art/folk.webp", "art/grove.webp", "art/items.webp", "art/lumi.webp", "art/oath.webp", "art/palace.webp", "art/portrait.webp", "art/village.webp", "js/audio.js", "js/bell.js", "js/combat.js", "js/engine.js", "js/fishing.js", "js/story.js", "js/vfx.js", "js/view.js", "js/world.js"]
+const tag="bf5f7f7f597973"
 
 const scope=self.registration.scope,prefix='bellvale:'+scope+':',name=prefix+tag
 self.addEventListener('install',e=>e.waitUntil((async()=>{

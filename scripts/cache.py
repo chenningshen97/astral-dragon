@@ -2,7 +2,8 @@ from pathlib import Path
 import hashlib,json
 root=Path(__file__).resolve().parent.parent
 (root/'play.html').write_bytes((root/'index.html').read_bytes())
-paths=['index.html','play.html','bell.css','bell.webmanifest']+sorted(str(p.relative_to(root)) for d in ('art','js') for p in (root/d).glob('*') if p.is_file())
+(root/'battle.html').write_bytes((root/'index.html').read_bytes())
+paths=['battle.html','index.html','play.html','bell.css','bell.webmanifest']+sorted(str(p.relative_to(root)) for d in ('art','js') for p in (root/d).glob('*') if p.is_file())
 digest=hashlib.sha256(b''.join((root/p).read_bytes() for p in paths)).hexdigest()[:14]
 (root/'sw.js').write_text('const files='+json.dumps(paths)+'\nconst tag="'+digest+'"\n'+"""
 const scope=self.registration.scope,prefix='bellvale:'+scope+':',name=prefix+tag

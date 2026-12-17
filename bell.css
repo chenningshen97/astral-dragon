@@ -962,3 +962,150 @@ kbd {
     width: min(31%, 460px);
   }
 }
+#spar,
+#leave {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: linear-gradient(110deg, #242442f7, #473276f2);
+  padding: 4px 16px 4px 7px;
+  border: 1px solid #f8d281;
+  box-shadow:
+    inset 0 0 0 3px #110d3557,
+    0 3px 9px #120e3266;
+  border-radius: 8px 18px 8px 18px;
+  color: #fff1cb;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+#spar i {
+  font-size: 35px;
+}
+#spar span {
+  color: #ffdc92;
+  font-size: 21px;
+}
+#leave {
+  min-height: 42px;
+  padding: 6px 14px;
+}
+#chain {
+  position: absolute;
+  right: var(--right);
+  top: 31%;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff2bd;
+  font-style: italic;
+  text-shadow:
+    0 2px 4px #39142b,
+    1px 2px #731f41;
+  letter-spacing: 2px;
+}
+#comboNum {
+  font: italic 900 clamp(36px, 5vw, 62px) Georgia;
+  color: #ffe693;
+}
+#mana {
+  position: absolute;
+  top: -14px;
+  color: #fff1b9;
+  font: bold 13px system-ui;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: #35254e;
+  white-space: nowrap;
+}
+#skill:before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(#ffe696 var(--energy, 0deg), #18132670 0);
+  mask: radial-gradient(circle, transparent 61%, black 63%);
+  -webkit-mask: radial-gradient(circle, transparent 61%, black 63%);
+}
+#skill.charged {
+  box-shadow:
+    0 0 21px #ffeb68,
+    0 0 36px #df68ff,
+    inset 0 0 10px #ffd36c;
+}
+#skill.charged i {
+  animation: hot 0.73s ease-in-out infinite alternate;
+}
+@keyframes hot {
+  to {
+    scale: 1.16;
+    filter: brightness(1.25);
+  }
+}
+.sparring #menu,
+.sparring #money,
+.sparring #map,
+.sparring #location {
+  display: none;
+}
+.sparring #hero {
+  pointer-events: none;
+}
+.sparring #task {
+  margin-top: 12px;
+}
+.cutin #hud {
+  opacity: 0.32;
+}
+@media (orientation: portrait) {
+  #chain {
+    top: 26%;
+  }
+  #spar {
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}
+#attack.recover {
+  box-shadow:
+    0 0 2px 3px #fff6be,
+    0 0 20px #ffce58,
+    inset 0 0 12px #ffe899;
+}
+.cutin #toast {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .sparring #top {
+    zoom: 0.66;
+  }
+  #chain {
+    top: 19%;
+  }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  #pad {
+    zoom: 0.65;
+  }
+}
+@media (orientation: landscape) {
+  .duelling #toast,
+  .sparring #toast {
+    top: auto;
+    bottom: 7%;
+    font-size: 13px;
+    padding: 6px 15px;
+  }
+}
+@media (orientation: portrait) {
+  .duelling #toast,
+  .sparring #toast {
+    top: auto;
+    bottom: 34%;
+    font-size: 13px;
+    padding: 6px 13px;
+  }
+}

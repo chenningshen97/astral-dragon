@@ -2,6 +2,7 @@ import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { Game } from "./engine.js";
 import {
   fresh,
+  gain,
   stats,
   key,
   parseSave,
@@ -33,6 +34,11 @@ let active = "",
   snapshot = null,
   outdated = false,
   unavailable = false;
+try {
+  const lite = localStorage.getItem("bellvale.reduced");
+  if (lite !== null) view.vfx.lite = lite === "1";
+} catch {}
+let storyGame = null;
 let keys = {},
   joy = { x: 0, y: 0 },
   holding = false;
@@ -111,7 +117,18 @@ function events(event, ...args) {
   if (event === "note") note(...args);
   if (event === "fx") {
     view.fx(...args);
-    fxAudio(args[0]);
+    fxAudio(...args);
+    if (args[0] === "wave" && args[2] > 1)
+      note(
+        "第 " + args[2] + " 波 · " + (args[2] === 3 ? "噬音星龙" : "幽夜骑士"),
+      );
+    if (args[0] === "oath" || (args[0] === "pop" && args[1].type === 3))
+      el("toast").hidden = true;
+    if (args[0] === "perfect") note("完美闪避 · 双倍反击");
+    if (args[0] === "hit" && args[1].source !== "pet")
+      el("chain").animate?.([{ scale: "1.12" }, { scale: "1" }], {
+        duration: 142,
+      });
   }
   if (event === "zone") {
     view.reset();
@@ -120,10 +137,19 @@ function events(event, ...args) {
       note("长按剑连斩 · 轻触羽毛闪避");
   }
   if (event === "talk") talk(...args);
-  if (event === "panel") panel(...args);
+  if (event === "panel") {
+    if (args[0] === "score" && game.arena.won && !game.arena.claimed) {
+      game.arena.claimed = true;
+      gain(s, 24, 32);
+      s.ore += 1;
+      save();
+    }
+    panel(...args);
+  }
   if (event === "save") save();
 }
 function resetInput() {
+  if (game) game.buf = 0;
   keys = {};
   holding = false;
   joy = { x: 0, y: 0 };
@@ -140,6 +166,13 @@ function show(page, html) {
   paintIcons();
 }
 function close() {
+  if (active === "score" && storyGame) {
+    game = storyGame;
+    storyGame = null;
+    view.reset();
+    document.body.classList.remove("sparring");
+    hud();
+  }
   active = "";
   popup.hidden = true;
   document.body.classList.remove("modal");
@@ -387,9 +420,15 @@ function panel(id) {
       body =
         row(
           15,
-          "失声的星钟　1.0.0",
+          "失声的星钟　1.1.0",
           "自动保存在当前浏览器 · 存档 " + slot,
           btn("help", "操作"),
+        ) +
+        row(
+          9,
+          "镜头与特效",
+          "精简模式关闭震屏、推镜与大招特写",
+          btn("motion", view.vfx.lite ? "精简" : "完整"),
         ) +
         [1, 2, 3]
           .map((i) => {
@@ -427,8 +466,8 @@ function panel(id) {
       title = "冒险指南";
       body = [
         "点击地面移动，点击角色或宝箱自动走近互动。左侧主线可以带路。",
-        "拖动左下摇杆或用 WASD 移动，F 互动。长按剑或 J 自动三连斩，第三击横扫。",
-        "羽毛 / 空格闪避。命中瞬间闪避可使下一击翻倍，并减少 3 秒星落冷却。星落 / K 范围爆发，药水 / R 治疗。",
+        "拖动左下摇杆或用 WASD 移动，F 互动。长按剑或 J 自动三连斩，第三击横扫。剑钮金边亮起时再按一下，下段伤害提高 35%。",
+        "羽毛 / 空格闪避。命中瞬间闪避可使下一击翻倍，并减少 3 秒星落冷却。普攻和完美闪避积蓄龙息。能量满时点紫星释放「星龙·断夜」。划动战场可朝任意方向闪避。星落 / K 范围爆发，药水 / R 治疗。",
         "在红色攻击区消失前闪开，星龙冲锋后会陷入虚弱。打开菜单可暂停战斗。",
         "每次升级获得天赋点。养成强化天赋，行囊锻造武器和制药，伙伴页可喂食与换人。",
       ]
@@ -461,6 +500,36 @@ function panel(id) {
           btn("wish1", "送给晚安", true),
         );
       break;
+    case "score": {
+      const a = game.arena;
+      title = a.won ? "试剑完成" : "试剑结束";
+      body =
+        row(
+          8,
+          "最高连击  " + game.p.maxCombo + "  次",
+          "击败 " +
+            a.count +
+            " 只梦魇　·　用时 " +
+            a.elapsed.toFixed(1) +
+            " 秒",
+        ) +
+        (a.won
+          ? "<p>获得 24 经验、32 金币和 1 星矿，已放入冒险存档。</p>"
+          : "<p>避开红色预警，再趁星龙冲锋后的虚弱期进攻。试剑不消耗冒险中的药水和生命。</p>") +
+        options(btn("spar", "再战", true), btn("leave", "返回冒险"));
+      break;
+    }
+    case "practice":
+      title = "星庭试剑";
+      body =
+        "<p>击败三波梦魇。按住剑连续攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避，点左侧目标自动接近敌人。普攻与完美闪避可积蓄龙息。</p><p>满能量时点紫星，发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
+        options(
+          btn("close", "继续战斗", true),
+          btn("motion", view.vfx.lite ? "精简特效" : "完整特效"),
+          btn("spar", "重试"),
+          btn("leave", "返回冒险"),
+        );
+      break;
     case "ko":
       title = "梦醒时分";
       body =
@@ -489,6 +558,43 @@ function panel(id) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id === "motion") {
+    view.vfx.lite = !view.vfx.lite;
+    try {
+      localStorage.setItem("bellvale.reduced", view.vfx.lite ? "1" : "0");
+    } catch {}
+    panel(active);
+    return;
+  }
+  if (id === "spar") {
+    active = "";
+    if (!storyGame) {
+      save();
+      storyGame = game;
+      storyGame.stop();
+    }
+    close();
+    game = new Game(JSON.parse(JSON.stringify(s)), events);
+    game.s.potions = 3;
+    game.spar();
+    document.body.classList.add("sparring");
+    hud();
+    return;
+  }
+  if (id === "leave" && storyGame) {
+    active = "";
+    close();
+    game = storyGame;
+    storyGame = null;
+    view.reset();
+    document.body.classList.remove("sparring");
+    el("toast").hidden = true;
+    hud();
+    return;
+  }
+  if (storyGame && id === "close" && active === "score") return act("leave");
+  if (storyGame && id === "settings") return panel("practice");
+  if (storyGame && !["audio", "guide", "close", "resume"].includes(id)) return;
   if (id.startsWith("pier")) {
     close();
     if (s.zone !== 3) game.change(3);
@@ -673,7 +779,10 @@ function steer(e) {
     x = e.clientX - b.left - b.width / 2,
     y = e.clientY - b.top - b.height / 2,
     r = Math.max(b.width * 0.34, Math.hypot(x, y));
-  joy = { x: x / r, y: y / r };
+  joy =
+    Math.hypot(x, y) < b.width * 0.055
+      ? { x: 0, y: 0 }
+      : { x: x / r, y: y / r };
   $("#stick div").style.transform = `translate(${joy.x * 68}%,${joy.y * 68}%)`;
 }
 stick.onpointerdown = (e) => {
@@ -689,7 +798,44 @@ stick.onlostpointercapture = () => {
 };
 document.onpointerdown = awaken;
 document.oncontextmenu = (e) => e.preventDefault();
+function direction() {
+  return {
+    x:
+      joy.x +
+      Number(!!(keys.KeyD || keys.ArrowRight)) -
+      Number(!!(keys.KeyA || keys.ArrowLeft)),
+    y:
+      joy.y +
+      Number(!!(keys.KeyS || keys.ArrowDown)) -
+      Number(!!(keys.KeyW || keys.ArrowUp)),
+  };
+}
+let touch;
 el("scene").onpointerdown = (e) => {
+  if (active || !ready) return;
+  if (e.pointerType === "mouse") return pick(e);
+  touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  el("scene").setPointerCapture(e.pointerId);
+};
+el("scene").onpointermove = (e) => {
+  if (!touch || touch.id !== e.pointerId || active) return;
+  const x = e.clientX - touch.x,
+    y = e.clientY - touch.y;
+  if (Math.hypot(x, y) > 37) {
+    touch = null;
+    game.command("dash", { x, y });
+  }
+};
+el("scene").onpointerup = (e) => {
+  if (touch?.id === e.pointerId) {
+    touch = null;
+    pick(e);
+  }
+};
+el("scene").onpointercancel = () => {
+  touch = null;
+};
+function pick(e) {
   if (active || !ready) return;
   const q = view.screen(e.clientX, e.clientY);
   const o = [...game.objects, ...game.mobs].find(
@@ -699,14 +845,14 @@ el("scene").onpointerdown = (e) => {
       q.y <= o.y + 13,
   );
   game.go(o || q, !!o);
-};
+}
 for (const b of document.querySelectorAll("[data-game]")) {
   b.onpointerdown = (e) => {
     if (!ready || active) return;
     b.setPointerCapture(e.pointerId);
     b.classList.add("pressed");
     if (b.id === "attack") holding = true;
-    game.command(b.id);
+    game.command(b.id, direction());
   };
   b.onlostpointercapture = () => {
     b.classList.remove("pressed");
@@ -731,7 +877,8 @@ window.onkeydown = (e) => {
   const action = { KeyJ: "attack", KeyK: "skill", Space: "dash", KeyR: "heal" }[
     k
   ];
-  if (action) game.command(action);
+  if (k === "KeyT" && s.zone === 0 && !storyGame) return act("spar");
+  if (action) game.command(action, direction());
   else
     act(
       {
@@ -755,6 +902,21 @@ document.onvisibilitychange = () => {
 };
 const mini = el("miniMap").getContext("2d");
 function hud() {
+  const s = game.s;
+  const player = game.p,
+    a1 = game.arena;
+  el("spar").hidden = !!a1 || s.zone !== 0;
+  el("chain").hidden = !(player.comboHits > 1 && player.streak);
+  text("comboNum", player.comboHits);
+  const full = player.energy >= 100;
+  el("skill").classList.toggle("charged", full);
+  el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");
+  el("mana").hidden = !player.energy;
+  text("mana", full ? "断夜" : player.energy + "%");
+  document.body.classList.toggle("cutin", !!(view.vfx.title && !view.vfx.lite));
+  el("leave").hidden = !a1;
+  if (a1) text("leave", "退出试剑");
+
   const p = game.p,
     a = stats(s),
     goal = game.goal(),
@@ -786,7 +948,17 @@ function hud() {
               ? " " + s.kills + "/4"
               : ""),
   );
-  el("use").hidden = !o;
+  if (a1) {
+    text("chapter", "星庭试剑 · " + a1.wave + " / 3");
+    text("objective", full ? "点紫星释放断夜" : "按住剑连斩 · 滑动闪避");
+    text("town", "星庭试剑");
+  }
+  el("use").hidden = !o || !!(game.mobs.length && p.chain);
+  el("attack").classList.toggle(
+    "recover",
+    !!(p.attack && p.attack < 0.128 && !p.hit),
+  );
+
   if (o)
     text(
       "use",
@@ -807,10 +979,11 @@ function hud() {
     );
   for (const [id, value] of [
     ["dash", p.cool],
-    ["skill", p.skill],
+    ["skill", full ? 0 : p.skill],
   ])
     $("#" + id + " strong").textContent = value > 0 ? value.toFixed(1) : "";
   const boss = game.mobs.find((m) => m.type === 3);
+  document.body.classList.toggle("duelling", !!boss);
   el("king").hidden = !boss;
   el("location").hidden = !!boss;
   if (boss) el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
@@ -839,8 +1012,10 @@ function frame(now) {
   const dt = clamp((now - prev) / 1000, 0, 0.075);
   prev = now;
   if (!active && !document.hidden) {
-    if (view.freeze > 0) view.freeze -= dt;
-    else {
+    const paused = Math.min(view.freeze, dt);
+    view.freeze -= paused;
+    const simulation = (dt - paused) * (view.vfx.slow > 0 ? 0.36 : 1);
+    if (simulation > 0) {
       const down = (a, b) => Number(!!(keys[a] || keys[b]));
       const input = {
         x: joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
@@ -848,7 +1023,8 @@ function frame(now) {
         attack: holding || keys.KeyJ,
       };
       const steps = Math.max(1, Math.ceil(dt * 90));
-      for (let i = 0; i < steps && !active; i++) game.tick(dt / steps, input);
+      for (let i = 0; i < steps && !active; i++)
+        game.tick(simulation / steps, input);
     }
     if (now - lastSave > 5000) {
       lastSave = now;
@@ -857,7 +1033,7 @@ function frame(now) {
   }
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
-  view.draw(game, dt);
+  view.draw(game, active ? 0 : dt);
   if (now - lastUI > 70) {
     lastUI = now;
     hud();
@@ -879,6 +1055,7 @@ async function run() {
     panel("settings");
   }
   ready = true;
+  if (location.pathname.endsWith("/battle.html") && !active) act("spar");
   music(() => s.zone);
   hud();
   frame(performance.now());
