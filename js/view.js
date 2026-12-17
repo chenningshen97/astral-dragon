@@ -1,5 +1,6 @@
 import { attackFrame } from "./combat.js";
-import { StageFX, bake } from "./vfx.js";
+import { styles } from "./gear.js";
+import { StageFX, bake, bakeEffects } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
@@ -8,6 +9,29 @@ export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
 
 export async function preload() {
+  bakeEffects();
+  for (const w of styles) getPrebakedGlow(w.hue);
+  for (const hex of [
+    "#67efff80",
+    "#8cf6ff55",
+    "#c79bffcc",
+    "#93eaffbb",
+    "#fffab8bb",
+    "#cf8dffaa",
+    "#ffdb4890",
+    "#fff882c9",
+    "#ffea8ea8",
+    "#fff075bf",
+    "#68f5ffc5",
+    "#ffc754ce",
+    "#ffffffb0",
+    "#ffb03ddd",
+    "#fa245add",
+    "#862dffd3",
+    "#6b24fe91",
+    "#c27dffaa",
+  ])
+    getPrebakedGlow(hex);
   await Promise.all(
     [
       ...maps,
@@ -62,7 +86,9 @@ export class View {
     this.preset = next;
     this.vfx.lite = !!reducedFx;
     this.vfx.particleScale = next.particleScale;
-    this.vfx.shakeScale = reducedFx ? 0 : shakeScale;
+    this.vfx.shakeScale = reducedFx
+      ? 0
+      : shakeScale * Math.min(1, next.particleScale);
     this.vfx.allowCutin = next.cutin && !reducedFx;
     if (dprChanged) this.resize();
   }
@@ -73,6 +99,7 @@ export class View {
     this.shake = 0;
     this.freeze = 0;
     this.ghost = 0;
+    this.people = [];
   }
 
   resize() {
@@ -148,7 +175,12 @@ export class View {
   // Fast prebaked radial glow sprite (no per-frame gradient allocation).
   glow(x, y, r, hex) {
     if (!this.preset.glow || !this.inView(x, y, r + 40)) return;
-    const cv = getPrebakedGlow(hex);
+    this.localGlow(x, y, r, hex);
+  }
+
+  localGlow(x, y, r, hex) {
+    const cv = glowCache.get(hex);
+    if (!cv || !this.preset.glow || this.vfx.lite) return;
     this.c.drawImage(cv, x - r, y - r, r * 2, r * 2);
   }
 
@@ -346,7 +378,11 @@ export class View {
 
     for (const o of game.mobs) this.warning(o);
 
-    const people = [...game.objects, ...game.mobs, p];
+    const people = this.people;
+    people.length = 0;
+    for (const o of game.objects) people.push(o);
+    for (const o of game.mobs) people.push(o);
+    people.push(p);
     if (s.stage >= 3) people.push(pet);
     const maxHp = stats(s).max;
     const lowHp = s.hp > 0 && s.hp / maxHp < 0.25;
@@ -359,7 +395,7 @@ export class View {
         this.circle(
           x,
           y,
-          (o.size || (o === pet ? 60 : 99)) * 0.32,
+          (o.size || (o === pet ? 60 : 99)) * 0.32 * (o.gait?.shadow ?? 1),
           "#28183745",
           "",
           0,
@@ -371,13 +407,16 @@ export class View {
           jump = 0,
           angle = 0,
           scaleY = 1 + Math.sin(t * (lowHp ? 4.8 : 2.6)) * 0.018;
-        const combat = !!(p.dash || p.cast || p.attack);
+        const combat = !!(p.dash || p.cast || p.attack || p.art);
         if (combat) {
           frame = attackFrame(p);
           flip = p.face;
           if (p.dash) {
             jump = 11;
             angle = flip * 0.12;
+          } else if (p.art) {
+            if (p.art === "pierce") angle = flip * 0.14;
+            if (p.art === "frost") jump = Math.sin(p.artTime * 8.48) * 17;
           } else if (p.cast)
             jump =
               Math.sin((p.cast / (p.enhanced ? 0.84 : 0.415)) * Math.PI) * 34;
@@ -385,29 +424,42 @@ export class View {
             const u = 1 - p.attack / p.total;
             const k = Math.min(4, Math.max(0, p.combo || 0));
             jump = Math.sin(u * Math.PI) * [4, 15, 8, 22, 32][k];
-            angle = flip * Math.sin(u * Math.PI * 2) * [0.05, 0.07, 0.09, 0.12, 0.14][k];
+            angle =
+              flip *
+              Math.sin(u * Math.PI * 2) *
+              [0.05, 0.07, 0.09, 0.12, 0.14][k];
           }
-          if ((p.dash || (p.attack && p.hit)) && t > this.ghost) {
-            fx.add("ghost", x, y - jump, 0.125, {
-              face: flip,
-              id: frame,
-              violet: p.buff > 0 || p.perfect > 0,
-            });
-            this.ghost = t + 0.032;
-          }
-        } else if (p.run) {
-          const base = Math.abs(p.dir.x) > 0.55 ? 0 : p.dir.y > 0 ? 4 : 8;
-          flip = base === 0 ? p.face : 1;
-          frame = base + (Math.floor(p.travel / 19) % 4);
-          jump = 3 * Math.abs(Math.sin((p.travel * Math.PI) / 38));
-          angle = p.dir.x * 0.055;
-          if (t > this.ghost) {
-            fx.scatter(x, y, 2, "#fff0ad", -0.9, 80);
-            this.ghost = t + 0.095;
+          const rushing = p.dash || p.art === "pierce";
+          const ghosts = rushing ? 3 : p.attack ? p.tier.ghosts : 0;
+          if (
+            ghosts &&
+            !fx.lite &&
+            fx.detail >= 0.5 &&
+            t >= this.ghost &&
+            dt > 0
+          ) {
+            const echo = fx.add("ghost", x, y - jump, 0.096 + ghosts * 0.016);
+            echo.face = flip;
+            echo.id = frame;
+            echo.hue = p.style?.hue;
+            echo.violet = p.buff > 0 || p.perfect > 0;
+            this.ghost =
+              t + (rushing ? 0.038 : p.total / ghosts) / Math.min(1, fx.detail);
           }
         } else {
-          jump = Math.sin(t * 2.9) * 1.8;
-          if (p.brake > 0) angle = -p.face * 0.08;
+          const g = p.gait;
+          const base = Math.abs(p.dir.x) > 0.55 ? 0 : p.dir.y > 0 ? 4 : 8;
+          flip = base === 0 ? p.face : 1;
+          frame = base + (p.run ? Math.floor(g.phase * 2) % 4 : 0);
+          const idle = 1 - Math.min(g.amplitude, 1);
+          jump = g.bob + idle * Math.sin(t * 2.9) * 1.2;
+          angle =
+            g.lean +
+            g.face * g.rebound * 0.115 +
+            g.turn * 0.05 +
+            Math.sin(g.phase * Math.PI) * 0.027 * g.amplitude +
+            idle * Math.sin(t * 1.7) * 0.012;
+          scaleY = g.stretch + (scaleY - 1) * idle;
           if (p.victory > 0) jump = Math.abs(Math.sin(t * 9)) * 12;
         }
         if (s.sword >= 3) {
@@ -482,7 +534,12 @@ export class View {
             : (recoil - 0.091 * wind) * o.face + bob * 0.009,
         );
         if (o.flash && this.preset.id === "ultra") c.filter = "none";
-        else if (o.flash) this.glow(x, y - o.size * 0.5, o.size * 0.48, "#ffffffb0");
+        else if (o.flash)
+          this.glow(x, y - o.size * 0.5, o.size * 0.48, "#ffffffb0");
+        if (o.slow > 0) {
+          this.circle(x, y, o.size * 0.42, "#82eaffe0", "#dbfeff", 1, 4);
+          this.text("❄", x, y - o.size - 26, 16, "#a7ffff");
+        }
         if (o.type !== 3) {
           c.fillStyle = "#301d32";
           c.fillRect(x - 28, y - o.size - 13 - liftY, 56, 8);
@@ -542,7 +599,11 @@ export class View {
               48,
             );
         } else {
-          if (o.id === "chest" || o.id?.startsWith("secret") || o.sprite === 8) {
+          if (
+            o.id === "chest" ||
+            o.id?.startsWith("secret") ||
+            o.sprite === 8
+          ) {
             this.glow(
               x,
               y - 30,
@@ -557,15 +618,28 @@ export class View {
               o.id?.startsWith("secret") ? "#e8c2ff" : "#fff9a0",
             );
           }
-          this.sprite(
-            "folk",
-            o.sprite,
-            x,
-            y + (o.sprite === 8 ? 6 : 0),
-            o.size + bob * 0.59,
-            1,
-            o.sprite === 0 ? bob * 0.007 : 0,
-          );
+          if (o.gait) {
+            const g = o.gait;
+            this.sprite(
+              "folk",
+              o.sprite,
+              x,
+              y - g.bob - (o.id === "blue" ? 12 + bob : 0),
+              o.size,
+              g.face,
+              g.lean + g.turn * 0.04 + g.rebound * g.face * 0.1 + bob * 0.004,
+              g.stretch + bob * 0.005,
+            );
+          } else
+            this.sprite(
+              "folk",
+              o.sprite,
+              x,
+              y + (o.sprite === 8 ? 6 : 0),
+              o.size + bob * 0.59,
+              1,
+              o.sprite === 0 ? bob * 0.007 : 0,
+            );
         }
         if (o.label && y - o.size - this.y > 28)
           this.text(o.label, x, y - o.size - 7, sz);
@@ -585,7 +659,6 @@ export class View {
         this.text("!", x, cy + 8, 24, "white");
       }
     }
-
 
     for (const b of game.shots) {
       if (!this.inView(b.x, b.y, 80)) continue;
@@ -611,13 +684,10 @@ export class View {
     fx.paint(this, assets.flare, dt, game);
 
     // Ambient fireflies & drifting petals (time-driven, scaled by quality preset, culled to viewport)
-    const amb = this.preset.ambientCount || 40;
+    const amb = fx.lite ? 10 : this.preset.ambientCount;
     for (let i = 0; i < amb; i++) {
       const x = (37 + i * 211 + t * 14) % W,
-        y =
-          z === 0
-            ? (i * 197 + t * 18) % H
-            : H - ((i * 376.28 + t * 16) % H);
+        y = z === 0 ? (i * 197 + t * 18) % H : H - ((i * 376.28 + t * 16) % H);
       if (!this.inView(x, y, 24)) continue;
       c.globalAlpha = 0.55 + Math.sin(i + t * 2.2) * 0.35;
       if (z === 0 && i % 3 === 0) {

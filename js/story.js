@@ -132,6 +132,7 @@ export const petNames = ["小满", "青羽"];
 export function fresh() {
   return {
     version: 1,
+    side: sideState(),
     fish: [0, 0, 0, 0, 0],
     meals: 0,
     zone: 0,
@@ -246,7 +247,11 @@ export const backupKey = (i) => "bellvale.backup.1." + i;
 export function needsMigration(raw) {
   try {
     const x = JSON.parse(raw);
-    return !!(x && x.version === 1 && (!x.gear || !x.explored || !x.events));
+    return !!(
+      x &&
+      x.version === 1 &&
+      (!x.side || !x.gear || !x.explored || !x.events)
+    );
   } catch {
     return false;
   }
@@ -307,6 +312,7 @@ export function parseSave(raw) {
       throw Error("无效天赋");
   }
   // Safe additive migration for 1.1.0 -> 1.2.0 saves: fill missing new fields before returning.
+  x.side = sideState(x.side);
   x.gear = sanitizeGearState(x.gear);
   x.explored =
     x.explored && typeof x.explored === "object" && !Array.isArray(x.explored)
@@ -317,4 +323,194 @@ export function parseSave(raw) {
       ? x.events
       : {};
   return x;
+}
+
+// Index is the next interaction. A completed story has step === steps.length.
+// Choice-dependent dialogue is derived from the save, never from the UI.
+export const tales = {
+  tide: {
+    title: "潮声回信",
+    unlock: 3,
+    hint: "小满加入后开放",
+    steps: [
+      [
+        3,
+        "landmark3",
+        "听旧灯塔的潮声",
+        [
+          [
+            "f",
+            "这座灯塔的灯早就熄了。可你听，每隔七个浪头，里面就有人敲三下。",
+          ],
+          [
+            "n",
+            "灯芯下压着一张皱巴巴的航海图。最远的地方，画了一扇亮着灯的窗。",
+          ],
+          ["h", "长堤上也有个一模一样的记号。走，小满，去看看谁在等回音。"],
+        ],
+      ],
+      [
+        3,
+        "shell",
+        "在长堤拾起回音螺",
+        [
+          ["f", "一枚用蓝线缠住的海螺！上面刻着……给米菈。"],
+          [
+            "n",
+            "「小铃铛，别等爸爸的船。看见北边第三颗星，就当我给你点了灯。」",
+          ],
+          ["h", "蓝线还没褪色。把它带给米菈吧。"],
+        ],
+      ],
+      [
+        0,
+        "mira",
+        "把回音螺交给米菈",
+        [
+          [
+            "m",
+            "米菈在木板上写道：「父亲总把海螺当信封。我寄了好多封，他一封也没收到。」",
+          ],
+          ["h", "海螺里还有一小段空白。要我帮你捎句话吗？"],
+        ],
+        ["告诉他，家里的灯还亮着", "录下米菈的三声轻敲"],
+      ],
+      [
+        3,
+        "landmark3",
+        "把回信送回灯塔",
+        (s) => [
+          [
+            "h",
+            s.side.tide.choice
+              ? "我把海螺贴上塔壁，轻轻敲了三下。像她刚刚教我的那样。"
+              : "「家里的灯还亮着。」我让每一阵风都带上这句话。",
+          ],
+          [
+            "n",
+            s.side.tide.choice
+              ? "第七个浪头过后，海面回了四声。多的那一声，像一句「晚安」。"
+              : "远处一盏灯亮了起来。接着又是一盏。一条小小的光路，通往镇子的方向。",
+          ],
+          ["f", "露弥，船不在的时候，灯塔也能给岸上的人指路呀。"],
+        ],
+      ],
+    ],
+    reward: {
+      xp: 85,
+      coins: 160,
+      ore: 4,
+      name: "铃谷细剑·潮笺",
+      rarity: 3,
+      set: "moonwing",
+    },
+    feedback: [
+      "回信后，每晚都有渔船替我点亮那条光路。",
+      "昨晚又多了一声轻敲。这回，是我先跟他说了晚安。",
+    ],
+  },
+  vigil: {
+    title: "星钟残章",
+    unlock: 11,
+    hint: "任一结局后开放",
+    steps: [
+      [
+        2,
+        "landmark2",
+        "查阅古观星台的值夜簿",
+        (s) => [
+          [
+            "b",
+            s.ending
+              ? "大家的摇篮曲唱完了。可星盘上还有一颗星，不肯睡。"
+              : "轮值的第一夜，星盘转回了一百年前。",
+          ],
+          [
+            "n",
+            "值夜簿翻到最后一页。「守夜人：晚安。接班人：　　　　。」墨渍边有一片干枯的月林叶。",
+          ],
+          ["h", "有人把名字擦掉了。青羽，古泉还能照出从前的事吗？"],
+        ],
+      ],
+      [
+        1,
+        "landmark1",
+        "用古泉显出旧墨",
+        [
+          ["n", "纸页碰到泉水。密密麻麻的名字交叠在一起，竟有一整座镇子的人。"],
+          ["b", "他们都来过。是晚安趁每个人睡着的时候，偷偷把名字抹掉了。"],
+          ["h", "泉边那盏旧灯还亮着。我们该在新的值夜簿上写什么？"],
+        ],
+        ["写下自己的名字", "把笔交给大家"],
+      ],
+      [
+        1,
+        "lantern",
+        "取回林间守夜灯",
+        (s) => [
+          [
+            "b",
+            s.side.vigil.choice
+              ? "看，小满已经在第一格按上爪印了。第二格，是我的羽毛。"
+              : "露弥，你的名字刚落笔，就有一颗星落在了灯芯上。",
+          ],
+          [
+            "f",
+            "灯底刻着一句话。「守夜的人也可以叫醒朋友。」这回得让晚安看清楚。",
+          ],
+        ],
+      ],
+      [
+        2,
+        "watch",
+        "在王庭点亮交班灯",
+        (s) => [
+          ["d", "我记得这盏灯。那时我好怕，一叫醒他们，他们的美梦就断了。"],
+          [
+            "h",
+            s.side.vigil.choice
+              ? "那就让大家轮流来。你看，今晚排到一只会打呼噜的小狐狸。"
+              : "今晚我来守。要是我困了，我就叫醒朋友。你也可以。",
+          ],
+          ["d", "原来，晚安之后，还有一句……明天见。"],
+          [
+            "n",
+            "星盘上最后一颗星合上眼睛。值夜簿的空白处，浮出一枚小小的龙爪印。",
+          ],
+        ],
+      ],
+    ],
+    reward: {
+      xp: 180,
+      coins: 320,
+      ore: 8,
+      name: "守夜星剑·明见",
+      rarity: 5,
+      set: "bellheart",
+    },
+    feedback: [
+      "守夜灯一直亮着。今晚你若困了，就来敲我的窗。",
+      "小满排了新班表。你猜怎么着？它给晚安排了一百天假。",
+    ],
+  },
+};
+export const taleKeys = Object.keys(tales);
+export function sideState(raw) {
+  const side = { track: "main" };
+  for (const key of taleKeys) {
+    const old = raw?.[key],
+      count = tales[key].steps.length;
+    const step =
+      Number.isInteger(old?.step) && old.step >= 0 && old.step <= count
+        ? old.step
+        : 0;
+    side[key] = { step, choice: old?.choice === 1 ? 1 : 0 };
+    if (raw?.track === key && step < count) side.track = key;
+  }
+  return side;
+}
+
+export function activeTale(s) {
+  const key = s.side.track;
+  return key !== "main" && s.stage >= tales[key].unlock ? key : null;
 }

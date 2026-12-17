@@ -1,7 +1,11 @@
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
+import { arts, artIds } from "./combat.js";
 import { Game } from "./engine.js";
 import {
   fresh,
+  tales,
+  taleKeys,
+  activeTale,
   gain,
   stats,
   key,
@@ -20,6 +24,8 @@ import {
 } from "./story.js";
 import {
   GEAR_SLOTS,
+  styles,
+  weaponStyle,
   RARITIES,
   SETS,
   BAG_LIMIT,
@@ -51,7 +57,11 @@ import {
   QUALITY_PRESETS,
 } from "./settings.js";
 import { FramePacer, FIXED_DT } from "./perf.js";
-import { installLongPressGuard, MultiTouchController } from "./input.js";
+import {
+  combatKeys,
+  installLongPressGuard,
+  MultiTouchController,
+} from "./input.js";
 import { explorationDefs } from "./world.js";
 import { View, assets, maps, preload } from "./view.js";
 import { sound, awaken, suspendAudio, fxAudio, music, mute } from "./audio.js";
@@ -89,6 +99,7 @@ function applySettingsToRuntime(persist = true) {
     "--btn-scale",
     String(settings.btnSize),
   );
+  document.body.classList.toggle("reduced", settings.reducedFx);
   el("fps-badge").hidden = !settings.showFps;
   el("perf-panel").hidden = !settings.showPerf;
   inputCtrl.refreshLayoutCache();
@@ -98,11 +109,18 @@ const text = (id, str) => {
   const e = el(id);
   if (e && e.textContent !== String(str)) e.textContent = str;
 };
+// Save imports may contain arbitrary equipment or loadout names.
+const escapeHtml = (value) =>
+  String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 const icon = (i) => `<i data-i="${i}"></i>`;
 const folk = (i) =>
   `<i class="folk" style="background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></i>`;
 const btn = (id, label, main = false, disabled = false, extra = "") =>
-  `<button class="btn ${main ? "primary" : ""} ${extra}" data-action="${id}" ${disabled ? "disabled" : ""}>${label}</button>`;
+  `<button class="btn ${main ? "primary" : ""} ${extra}" data-action="${escapeHtml(id)}" ${disabled ? "disabled" : ""}>${label}</button>`;
 const row = (i, label, sub = "", action = "") =>
   `<div class="row">${typeof i === "number" ? icon(i) : i}<div><b>${label}</b><small>${sub}</small></div>${action}</div>`;
 
@@ -159,8 +177,15 @@ function start(i, replace) {
       // Save recoverable pre-migration backup before upgrading an older save.
       if (needsMigration(raw)) {
         try {
-          localStorage.setItem(backupKey(i), raw);
-        } catch {}
+          const backup = backupKey(i);
+          if (localStorage.getItem(backup) === null)
+            localStorage.setItem(backup, raw);
+          else if (localStorage.getItem(backup) !== raw)
+            localStorage.setItem(backup + ".pre130", raw);
+        } catch {
+          note("空间不足，未能备份，已保留原档");
+          return false;
+        }
       }
       state = parseSave(raw);
     } else {
@@ -198,8 +223,9 @@ function events(event, ...args) {
       );
     if (args[0] === "oath" || (args[0] === "pop" && args[1].type === 3))
       el("toast").hidden = true;
+    if (args[0] === "parry") note("星反 · 龙息 +24");
     if (args[0] === "perfect") note("完美闪避 · 瞬身双倍反击");
-    if (args[0] === "hit" && args[1].source !== "pet")
+    if (!settings.reducedFx && args[0] === "hit" && args[1].source !== "pet")
       el("chain").animate?.([{ scale: "1.12" }, { scale: "1" }], {
         duration: 142,
       });
@@ -224,7 +250,10 @@ function events(event, ...args) {
 }
 
 function resetInput() {
-  if (game) game.buf = 0;
+  if (game) {
+    game.buf = 0;
+    game.p.queuedArt = null;
+  }
   keys = {};
   inputCtrl.resetAll();
 }
@@ -299,9 +328,9 @@ function renderGearPanel() {
     const id = g.equipped[sl.id];
     const it = id ? findGear(s, id) : null;
     const rar = it ? RARITIES[it.rarity] : null;
-    return `<button class="slot-card" style="${rar ? `border-color:${rar.color}` : ""}" data-action="${it ? "gpick:" + it.id : ""}">
+    return `<button class="slot-card" style="${rar ? `border-color:${rar.color}` : ""}" data-action="${it ? "gpick:" + escapeHtml(it.id) : ""}">
       <small>${sl.label}</small>
-      <b style="color:${rar ? rar.color : "#8ea2bd"}">${it ? `${rar.badge} ${it.name}${it.enhance ? " +" + it.enhance : ""}` : "空槽位"}</b>
+      <b style="color:${rar ? rar.color : "#8ea2bd"}">${it ? `${rar.badge} ${escapeHtml(it.name)}${it.enhance ? " +" + it.enhance : ""}` : "空槽位"}</b>
       <small>${it ? (it.set ? SETS[it.set].name : rar.name) : "点击下方穿戴"}</small>
     </button>`;
   }).join("");
@@ -311,7 +340,7 @@ function renderGearPanel() {
     g.loadouts
       .map(
         (l, i) =>
-          btn("gload:" + i, l.name, false, false, "sm") +
+          btn("gload:" + i, escapeHtml(l.name), false, false, "sm") +
           btn("gsave:" + i, "存" + (i + 1), false, false, "sm"),
       )
       .join("") +
@@ -344,8 +373,8 @@ function renderGearPanel() {
     detailHtml = `<div class="row" style="border:1px solid ${r.color};border-radius:12px;padding:10px;margin:8px 0;background:#132138e0">
       <div>
         <span class="rbadge" style="color:${r.color}">${r.badge} ${r.name}</span>
-        <b>${sel.name}${sel.enhance ? " +" + sel.enhance : ""}${sel.refine ? ` [精${sel.refine}]` : ""}</b> ${diffStr}
-        <small>${fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
+        <b>${escapeHtml(sel.name)}${sel.enhance ? " +" + sel.enhance : ""}${sel.refine ? ` [精${sel.refine}]` : ""}</b> ${diffStr}
+        <small>${sel.slot === "weapon" ? "剑光 · " + weaponStyle(sel).label + " ｜ " : ""}${fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
         <div class="chip-row">
           ${eq ? btn("gunequip:" + sel.slot, "卸下", false, false, "sm") : btn("gequip:" + sel.id, "穿戴", true, false, "sm")}
           ${btn("genh:" + sel.id, `强化(${ec.coins}金${ec.ore ? "/" + ec.ore + "矿" : ""})`, false, sel.enhance >= 15, "sm")}
@@ -364,9 +393,15 @@ function renderGearPanel() {
           const r = RARITIES[it.rarity];
           return row(
             `<span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>`,
-            it.name,
+            escapeHtml(it.name),
             fmtStats(itemEffectiveStats(it)),
-            btn("gclaim:" + it.id, "领取", true, g.bag.length >= BAG_LIMIT, "sm"),
+            btn(
+              "gclaim:" + it.id,
+              "领取",
+              true,
+              g.bag.length >= BAG_LIMIT,
+              "sm",
+            ),
           );
         })
         .join("")
@@ -381,9 +416,15 @@ function renderGearPanel() {
           const eq = isEquipped(s, it.id);
           return row(
             `<span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>`,
-            `${it.name}${it.enhance ? " +" + it.enhance : ""}${it.locked ? " 🔒" : ""}${eq ? " [已穿]" : ""}`,
+            `${escapeHtml(it.name)}${it.enhance ? " +" + it.enhance : ""}${it.locked ? " 🔒" : ""}${eq ? " [已穿]" : ""}`,
             fmtStats(itemEffectiveStats(it)),
-            btn("gpick:" + it.id, selectedGearId === it.id ? "已选" : "查看", selectedGearId === it.id, false, "sm"),
+            btn(
+              "gpick:" + it.id,
+              selectedGearId === it.id ? "已选" : "查看",
+              selectedGearId === it.id,
+              false,
+              "sm",
+            ),
           );
         })
         .join("")
@@ -425,7 +466,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.2.0",
+      "失声的星钟　1.3.0",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -496,13 +537,46 @@ function renderSettingsPanel() {
 const options = (...items) =>
   '<div class="options">' + items.join("") + "</div>";
 
-function panel(id) {
+function journal() {
+  return taleKeys
+    .map((key) => {
+      const q = tales[key],
+        state = s.side[key],
+        step = q.steps[state.step];
+      const locked = s.stage < q.unlock;
+      const tag = locked
+        ? "未开放"
+        : !step
+          ? "已完成"
+          : state.step
+            ? "进行中"
+            : "可接取";
+      const status = locked
+        ? q.hint
+        : step
+          ? zones[step[0]] + " · " + step[2]
+          : "米菈说：「" + q.feedback[state.choice] + "」";
+      return row(
+        key === "tide" ? 15 : 10,
+        q.title + " · " + tag,
+        status + "<br>" + (step ? "奖励" : "已获") + " · " + q.reward.name,
+        !locked && step
+          ? btn("track:" + key, s.side.track === key ? "寻路" : "追踪", true)
+          : "",
+      );
+    })
+    .join("");
+}
+
+function panel(id, key) {
   const a = stats(s),
     n = s.stage;
   const wallet = `<div class="reward">${[s.coins, s.ore, s.potions, s.flowers].map((v, i) => "<span>" + icon(i) + v + "</span>").join("")}</div>`;
   const pages = s.pages.filter(Boolean).length,
     choices = ["一千零一个守夜人", "晚安，好梦"];
-  const target = objectives[n];
+  const target =
+    objectives[n] +
+    (n === 4 ? " " + s.kills + "/4" : n === 1 ? " " + s.flowers + "/2" : "");
   let title, body;
   switch (id) {
     case "gear":
@@ -668,7 +742,8 @@ function panel(id) {
           )
           .join("") +
         `</div><p>探索进度 ${exploredCnt}/${totalExp}。镇西海湾随时开放，隐藏宝箱与地标藏于各地角落。</p>` +
-        row(15, target, chapters[chapter(n)], btn("guide", "寻路", true)) +
+        row(15, target, chapters[chapter(n)], btn("track:main", "主线", true)) +
+        journal() +
         (s.zone === 3
           ? row(
               fishArt(1),
@@ -694,7 +769,13 @@ function panel(id) {
     case "log":
       title = "冒险手记";
       body =
-        row(15, chapters[chapter(n)], target, btn("guide", "寻路", true)) +
+        row(
+          15,
+          (n === 11 ? "已通关" : "主线") + " · " + chapters[chapter(n)],
+          target,
+          btn("track:main", "寻路", true),
+        ) +
+        journal() +
         "<p>" +
         [
           "清晨，镇子失去了所有声音。米菈正在广场西北边等我。",
@@ -723,10 +804,13 @@ function panel(id) {
     case "help":
       title = "冒险指南";
       body = [
-        "点击地面移动，点击角色、地标或宝箱自动走近互动。左侧主线可自动带路。",
+        "点击地面移动，点击角色、地标或宝箱自动走近互动。点左上方任务自动带路。手记里能追踪其他任务。",
         "左下支持浮动/固定双模式摇杆（设置可调死区、灵敏度与大小），支持三指同时移动、连斩与放技能。",
         "长按剑或 J 自动五段连斩：横斩 → 紫月上挑 → 贯穿突刺 → 双环回旋 → 龙翼重斩。剑钮金边亮起时单点可触发 35% 精准衔接。",
         "羽毛 / 空格闪避。命中瞬间闪避触发慢动作与紫影瞬身反击（双倍伤害并减少 3 秒星落冷却）。满龙息点紫星释放「星龙·断夜」。",
+        "U 星辉护盾 · 免费，冷却 6 秒。1.4 秒减伤 75%，前 0.2 秒星反，震开 160 范围的敌人并回 24 龙息。",
+        "I 寒霜新星 · 25 龙息，冷却 7 秒。冰波扩至 225，打断蓄力并减速。O 龙影突袭 · 15 龙息，冷却 4.5 秒。推摇杆定向贯穿 210，松开时自动追敌。",
+        "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
       ]
@@ -748,6 +832,19 @@ function panel(id) {
         ) +
         options(btn("listen", "再听一遍"));
       break;
+    case "choice": {
+      const q = tales[key],
+        i = s.side[key].step;
+      title = q.title;
+      body =
+        "<p>露弥会怎么做？</p>" +
+        options(
+          ...q.steps[i][4].map((v, j) =>
+            btn("answer:" + key + ":" + i + ":" + j, v, true),
+          ),
+        );
+      break;
+    }
     case "wish":
       title = "最后一声钟鸣";
       body =
@@ -781,6 +878,30 @@ function panel(id) {
     case "practice":
       title = "星庭试剑";
       body =
+        '<div class="section-h">试剑外观 · 不影响存档和属性</div>' +
+        options(
+          ...styles.map((w) =>
+            btn(
+              "style:" + w.id,
+              w.name + " · " + w.label,
+              weaponStyle(game.arena.preview).id === w.id,
+              false,
+              "sm",
+            ),
+          ),
+        ) +
+        options(
+          ...RARITIES.map((r) =>
+            btn(
+              "rank:" + r.id,
+              r.name,
+              game.arena.preview.rarity === r.id,
+              false,
+              "sm",
+            ),
+          ),
+        ) +
+        "<p>U 护盾反震 · I 霜环打断 · O 定向突袭。点左上武器随时换剑。</p>" +
         "<p>击败三波梦魇。按住剑连续五段攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
         options(
           btn("close", "继续战斗", true),
@@ -877,6 +998,11 @@ function act(id) {
     game = new Game(JSON.parse(JSON.stringify(s)), events);
     game.s.potions = 3;
     game.spar();
+    const item = findGear(s, s.gear.equipped.weapon);
+    game.arena.preview = {
+      vfxStyle: weaponStyle(item).id,
+      rarity: item?.rarity ?? 3,
+    };
     document.body.classList.add("sparring");
     hud(true);
     return;
@@ -893,8 +1019,27 @@ function act(id) {
     return;
   }
   if (storyGame && id === "close" && active === "score") return act("leave");
+  if (storyGame && (id.startsWith("style:") || id.startsWith("rank:"))) {
+    const w = game.arena.preview;
+    if (id.startsWith("style:")) w.vfxStyle = id.slice(6);
+    else w.rarity = Number(id.slice(5));
+    hud(true);
+    return panel("practice");
+  }
+  if (storyGame && id === "practice") return panel("practice");
   if (storyGame && id === "settings") return panel("practice");
   if (storyGame && !["audio", "guide", "close", "resume"].includes(id)) return;
+
+  if (id.startsWith("answer:") && active === "choice") {
+    const [, key, step, answer] = id.split(":");
+    close();
+    game.advanceTale(key, +step, +answer);
+    return;
+  }
+  if (id.startsWith("track:") || id === "guide") {
+    close();
+    return game.guide(id.split(":")[1]);
+  }
 
   // Gear panel actions
   if (id.startsWith("gpick:")) {
@@ -975,11 +1120,10 @@ function act(id) {
   sound(738, 0.12, 0.022);
   if (id === "close") return close();
   if (id === "next") return advance();
-  if (["guide", "use", "garden", "chest"].includes(id)) {
+  if (["use", "garden", "chest"].includes(id)) {
     close();
     if (id === "use") return game.interact();
-    const o =
-      id === "guide" ? game.goal() : game.objects.find((o) => o.id === id);
+    const o = game.objects.find((o) => o.id === id);
     if (o) game.go(o);
     else note("稍等一下，新的目标就会出现");
     return;
@@ -1089,6 +1233,7 @@ function act(id) {
   }
   if (id === "pet1" || id === "pet0") {
     s.pet = Number(id.at(-1));
+    game.refresh();
     save();
     return panel("pet");
   }
@@ -1208,9 +1353,7 @@ window.onkeydown = (e) => {
     return;
   }
   keys[k] = true;
-  const action = { KeyJ: "attack", KeyK: "skill", Space: "dash", KeyR: "heal" }[
-    k
-  ];
+  const action = combatKeys[k];
   if (k === "KeyT" && s.zone === 0 && !storyGame) return act("spar");
   if (action) game.command(action, direction());
   else
@@ -1285,10 +1428,26 @@ function hud(force = false) {
     if (node.textContent !== str) node.textContent = str;
   }
 
+  text("spellKey", full ? "R" : "K");
+  for (const id of artIds) {
+    const button = el(id),
+      left = player.cooldowns[id],
+      a = arts[id];
+    const remaining = left > 0 ? (Math.ceil(left * 10) / 10).toFixed(1) : "";
+    const label = button.querySelector("strong");
+    if (label.textContent !== remaining) {
+      label.textContent = remaining;
+      label.style.setProperty("--cd", ((360 * left) / a.cd).toFixed(1) + "deg");
+    }
+    button.classList.toggle("hungry", !left && player.energy < a.cost);
+    button.classList.toggle("lit", id === "guard" && player.shield > 0);
+  }
+
   // Collapse non-essential bottom menu while actively fighting
   const inCombat = !!(
     a1 ||
-    (game.mobs.length && (player.chain > 0 || player.streak > 0 || player.attack > 0))
+    (game.mobs.length &&
+      (player.chain > 0 || player.streak > 0 || player.attack > 0))
   );
   document.body.classList.toggle("in-combat", inCombat);
   document.body.classList.toggle(
@@ -1314,6 +1473,12 @@ function hud(force = false) {
     sCur.potions,
     sCur.points,
     sCur.stage,
+    sCur.side.track,
+    sCur.side.tide.step,
+    sCur.side.vigil.step,
+    !!game.trial,
+    !!player.chain,
+    full,
     sCur.flowers,
     sCur.kills,
     mailCnt,
@@ -1354,7 +1519,19 @@ function hud(force = false) {
                 ? " " + sCur.kills + "/4"
                 : ""),
     );
+    const side = activeTale(sCur);
+    if (side && !game.trial) {
+      const q = tales[side],
+        i = sCur.side[side].step;
+      text("chapter", "支线 · " + q.title + " " + i + "/" + q.steps.length);
+      text("objective", q.steps[i][2]);
+    }
+    el("blade").hidden = !a1;
     if (a1) {
+      const style = weaponStyle(a1.preview),
+        r = RARITIES[a1.preview.rarity];
+      text("blade", r.badge + " " + style.name + "  ›");
+      el("blade").style.color = r.color;
       text("chapter", "星庭试剑 · " + a1.wave + " / 3");
       text("objective", full ? "点紫星释放断夜" : "按住剑五连斩 · 滑动闪避");
       text("town", "星庭试剑");
@@ -1366,6 +1543,10 @@ function hud(force = false) {
         ({
           mira: "与米菈交谈",
           fox: "看看小满",
+          blue: "与青羽交谈",
+          shell: "拾取回音螺",
+          lantern: "提起守夜灯",
+          watch: "查看灯火",
           chest: "打开宝箱",
           bed: "休息",
           garden: o.label,
@@ -1440,33 +1621,49 @@ function updatePerfDisplay(now) {
       `<b>平均</b> ${st.avgMs} ms｜<b>P95</b> ${st.p95Ms} ms<br>` +
       `<b>P99</b> ${st.p99Ms} ms｜<b>长帧</b> ${st.longFrames}<br>` +
       `<b>画质</b> ${qLabel}｜<b>分辨</b> ${view.canvas.width}×${view.canvas.height}` +
-      (st.cappedHint ? `<br><span style="color:#ffd280">受屏幕/浏览器限制</span>` : "");
+      (st.cappedHint
+        ? `<br><span style="color:#ffd280">受屏幕/浏览器限制</span>`
+        : "");
   }
 }
 
 let loopRunning = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  const stepInfo = pacer.advance(now, !document.hidden);
+  const stepInfo = pacer.advance(
+    now,
+    !document.hidden,
+    !!active,
+    view.freeze,
+    view.vfx.slow > 0 ? 0.36 : 1,
+  );
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
   if (!active && !document.hidden) {
-    const paused = Math.min(view.freeze, dt);
-    view.freeze -= paused;
-    const slowScale = view.vfx.slow > 0 ? 0.36 : 1;
-    const activeSec = (dt - paused) * slowScale;
-    if (activeSec > 0 && stepInfo.steps > 0) {
+    view.freeze = Math.max(0, view.freeze - dt);
+    if (stepInfo.steps > 0) {
       const down = (a, b) => Number(!!(keys[a] || keys[b]));
       const input = {
-        x: inputCtrl.joy.x + down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"),
-        y: inputCtrl.joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
+        x:
+          inputCtrl.joy.x +
+          down("KeyD", "ArrowRight") -
+          down("KeyA", "ArrowLeft"),
+        y:
+          inputCtrl.joy.y + down("KeyS", "ArrowDown") - down("KeyW", "ArrowUp"),
         attack: inputCtrl.holdingAttack || !!keys.KeyJ,
       };
       // Fixed 1/120s logical steps scaled cleanly by slow-mo / hit-freeze
-      const subDt = activeSec / stepInfo.steps;
+
       for (let i = 0; i < stepInfo.steps && !active; i++) {
-        game.tick(subDt, input);
+        game.tick(FIXED_DT, input);
+        if (view.freeze > 0) {
+          // Count the unspent part of this draw toward hit-stop even on 30 Hz screens.
+          const remainder = (stepInfo.steps - i - 1) * FIXED_DT;
+          pacer.simAcc += Math.max(0, remainder - view.freeze);
+          view.freeze = Math.max(0, view.freeze - remainder);
+          break;
+        }
       }
     }
     if (now - lastSave > 5000) {

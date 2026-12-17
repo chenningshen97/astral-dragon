@@ -1,5 +1,6 @@
 import { clamp } from "./world.js";
-import { RARITIES } from "./gear.js";
+import { arts } from "./combat.js";
+import { RARITIES, styles, weaponTier } from "./gear.js";
 
 const tau = 2 * Math.PI;
 const fade = (t) => 1 - (1 - t) ** 3;
@@ -37,30 +38,253 @@ function stamp(c, img, id, x, y, w, h, angle, alpha = 1) {
   c.restore();
 }
 
+const beams = new Map(),
+  pillars = [],
+  ribbons = new Map();
+let shade;
+function surface(w, h) {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  return cv.getContext("2d");
+}
+
+// All gradients (including the old loot, burst and cut-in effects) are baked at preload.
+export function bakeEffects() {
+  if (shade) return;
+  const colors = [
+    "#9983ff",
+    "#fe9bff",
+    "#ffbe36",
+    "#fda7ff",
+    "#ffc54c",
+    "#ffc35b",
+    "#92faff",
+    "#ff88bf",
+  ];
+  for (const w of styles) {
+    colors.push(w.hue, w.edge);
+    const variants = [];
+    for (let rank = 0; rank <= 5; rank++) {
+      const g = surface(272, 460),
+        tier = weaponTier(rank);
+      g.translate(35, 230);
+      const grad = g.createLinearGradient(0, -213, 0, 206);
+      grad.addColorStop(0, w.hue + (rank ? "00" : "77"));
+      grad.addColorStop(0.45, w.hue + "dc");
+      grad.addColorStop(0.84, rank === 5 ? w.edge : w.hue);
+      grad.addColorStop(1, "#fffde8");
+      const width = tier.width * (w.id === "bell" ? 1.15 : 2.55);
+      g.beginPath();
+      for (let i = 0; i <= 64; i++) {
+        const angle = (i / 64 - 0.5) * 2.47;
+        g.lineTo(Math.cos(angle) * 219, Math.sin(angle) * 219);
+      }
+      g.strokeStyle = rank ? "#f3ffff" : w.hue;
+      g.lineWidth = rank ? 2.5 : 1;
+      if (tier.shock) {
+        g.shadowColor = w.hue;
+        g.shadowBlur = 12;
+      }
+      g.stroke();
+      for (let i = 64; i >= 0; i--) {
+        const t = i / 64,
+          angle = (t - 0.5) * 2.47;
+        const r = 219 - Math.sin(Math.PI * t) * (0.35 + t) * width;
+        g.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+      }
+      g.fillStyle = grad;
+      g.fill();
+      variants.push(g.canvas);
+    }
+    ribbons.set(w.id, variants);
+  }
+  for (const rgb of colors) {
+    const g = surface(256, 48);
+    const grad = g.createLinearGradient(0, 0, 0, 48);
+    grad.addColorStop(0, rgb + "00");
+    grad.addColorStop(0.42, rgb + "d0");
+    grad.addColorStop(0.5, "#fffaff");
+    grad.addColorStop(0.58, rgb + "d0");
+    grad.addColorStop(1, rgb + "00");
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(0, 24);
+    g.lineTo(128, 0);
+    g.lineTo(256, 24);
+    g.lineTo(128, 48);
+    g.fill();
+    beams.set(rgb, g.canvas);
+  }
+  for (const r of RARITIES) {
+    const g = surface(8, 256),
+      grad = g.createLinearGradient(0, 256, 0, 0);
+    grad.addColorStop(0, r.color + "cc");
+    grad.addColorStop(1, r.color + "00");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 8, 256);
+    pillars.push(g.canvas);
+  }
+  const g = surface(256, 8),
+    grad = g.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0, "#0b102ad9");
+  grad.addColorStop(1, "#0b102a00");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 8);
+  shade = g.canvas;
+}
+
 function beam(c, x, y, len, width, angle, rgb) {
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  const grad = c.createLinearGradient(0, -width, 0, width);
-  grad.addColorStop(0, rgb + "00");
-  grad.addColorStop(0.42, rgb + "d0");
-  grad.addColorStop(0.5, "#fffaff");
-  grad.addColorStop(0.58, rgb + "d0");
-  grad.addColorStop(1, rgb + "00");
-  c.fillStyle = grad;
-  c.beginPath();
-  c.moveTo(-len / 2, 0);
-  c.lineTo(0, -width);
-  c.lineTo(len / 2, 0);
-  c.lineTo(0, width);
-  c.fill();
+  c.drawImage(beams.get(rgb), -len / 2, -width, len, width * 2);
   c.restore();
+}
+
+function crystal(c, x, y, size, hue) {
+  c.fillStyle = hue;
+  c.beginPath();
+  c.moveTo(x, y - size);
+  c.lineTo(x + size * 0.46, y);
+  c.lineTo(x, y + size);
+  c.lineTo(x - size * 0.46, y);
+  c.fill();
+  c.fillStyle = "#ffffffdc";
+  c.beginPath();
+  c.moveTo(x, y - size);
+  c.lineTo(x + size * 0.46, y);
+  c.lineTo(x, y + size * 0.45);
+  c.fill();
+}
+
+const reach = [132, 140, 168, 174, 192];
+function drawBlade(v, e, t, q, detail) {
+  const c = v.c,
+    w = e.style,
+    tier = e.tier,
+    k = e.k;
+  const radius = reach[k] * tier.scale * (0.8 + 0.25 * q);
+  const rank = tier.rank;
+  const layers =
+    detail < 0.5 ? 1 : detail < 0.8 ? Math.min(2, tier.layers) : tier.layers;
+  const turn = k === 1 ? -1 : 1;
+  c.rotate(e.a);
+  if (k === 2) {
+    const len = radius * (0.86 + q * 0.55);
+    beam(c, len * 0.44, 0, len, tier.width * 1.6, 0, w.hue);
+    for (let i = 1; i < layers; i++)
+      beam(c, len * 0.3, i % 2 ? 14 : -14, len * 0.78, 4, 0, w.edge);
+    if (w.id === "bell") beam(c, len * 0.34, -7, len * 0.9, 3, 0, w.hue);
+  } else {
+    c.scale(1, turn * (k === 1 ? 1 : 0.79));
+    c.rotate((q - 0.57) * (k >= 3 ? 3.1 : 1.35));
+    const blade = ribbons.get(w.id)[rank];
+    for (let i = 0; i < layers; i++) {
+      const r = radius * (1 - i * 0.114);
+      c.save();
+      c.rotate(-i * 0.38);
+      c.globalAlpha *= 1 - i * 0.21;
+      c.drawImage(
+        blade,
+        (-r * 35) / 219,
+        (-r * 230) / 219,
+        (r * 272) / 219,
+        (r * 460) / 219,
+      );
+      if (k >= 3) {
+        c.rotate(Math.PI);
+        c.drawImage(
+          blade,
+          (-r * 35) / 219,
+          (-r * 230) / 219,
+          (r * 272) / 219,
+          (r * 460) / 219,
+        );
+      }
+      c.restore();
+    }
+    if (tier.aurora && detail > 0.7) {
+      c.globalAlpha *= 0.82;
+      c.strokeStyle = w.edge;
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(0, 0, radius * 1.055, -1.4, 0.94);
+      c.stroke();
+      beam(c, radius * 0.7, radius * 0.69, radius, 9, -0.76, w.edge);
+    }
+  }
+  const r = radius * (k === 2 ? 1.18 : 1);
+  const count = 2 + Math.floor((rank + 3) * detail);
+  if (w.id === "frost") {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count - 0.5) * 1.94;
+      const rr = r * (0.87 + (i % 3) * 0.085 + t * 0.14);
+      crystal(
+        c,
+        Math.cos(a) * rr,
+        Math.sin(a) * rr,
+        (9 + rank * 2) * (1 - t * 0.75),
+        w.hue,
+      );
+    }
+  } else if (w.id === "bell") {
+    c.strokeStyle = "#eaffff";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.arc(0, 0, r * 1.04, -0.56, 1.02);
+    c.stroke();
+    v.circle(r, 0, 4 + q * 11, null, w.hue, 2, 8 + q * 32);
+    beam(c, r * 0.76, 0, r * 0.96, 5, 0, w.hue);
+  } else if (w.id === "flame") {
+    c.fillStyle = "#b940ecb0";
+    c.beginPath();
+    c.moveTo(r * 0.29, -r);
+    c.quadraticCurveTo(r * 1.6, 0, r * 0.4, r);
+    c.quadraticCurveTo(r * 1.39, 0, r * 0.29, -r);
+    c.fill();
+    for (let i = 0; i < count; i++) {
+      const a = (i / count - 0.5) * 2.25;
+      const rr = r * (0.92 + Math.sin(i * 5 + q * 7) * 0.08);
+      beam(
+        c,
+        Math.cos(a) * rr,
+        Math.sin(a) * rr,
+        r * 0.47,
+        6,
+        a + 1.24,
+        i % 2 ? w.edge : w.hue,
+      );
+    }
+  } else {
+    c.strokeStyle = "#243d99";
+    c.lineWidth = 5;
+    c.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const a = i * 0.38 - 1.14;
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.stroke();
+    c.lineWidth = 1.5;
+    c.strokeStyle = w.edge;
+    c.stroke();
+    c.beginPath();
+    for (let i = 0; i <= count * 2; i++) {
+      const a = i / count - 1,
+        rr = r * (0.82 + 0.09 * Math.sin(i * 4 + q * 9));
+      c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    c.stroke();
+    crystal(c, r, 0, 14, w.edge);
+  }
 }
 
 export class StageFX {
   constructor() {
     this.pool = Array.from({ length: 320 }, () => ({ left: 0 }));
     this.orbs = Array.from({ length: 40 }, () => ({ left: 0 }));
+    this.free = Array.from({ length: 110 }, () => ({}));
+    this.items = [];
     this.cursor = 0;
     this.orbCursor = 0;
     this.lite =
@@ -73,7 +297,7 @@ export class StageFX {
   }
 
   reset() {
-    this.items = [];
+    while (this.items.length) this.free.push(this.items.pop());
     this.kick = 0;
     this.kickDir = { x: 1, y: 0 };
     this.zoom = 0;
@@ -87,12 +311,24 @@ export class StageFX {
     for (const o of this.orbs) o.left = 0;
   }
 
-  add(kind, x, y, life, data = {}) {
-    if (this.items.length >= 110) this.items.shift();
-    this.items.push({ kind, x, y, life, left: life, ...data });
+  get detail() {
+    return this.lite ? 0.26 : this.particleScale;
   }
 
-  scatter(x, y, n, hue, angle = null, force = 430) {
+  add(kind, x, y, life, data) {
+    const e = this.free.pop() || this.items.shift();
+    e.kind = kind;
+    e.x = x;
+    e.y = y;
+    e.life = e.left = life;
+    e.hue = e.style = e.tier = null;
+    e.pet = e.crit = e.hurt = e.violet = false;
+    if (data) Object.assign(e, data);
+    this.items.push(e);
+    return e;
+  }
+
+  scatter(x, y, n, hue, angle = null, force = 430, shape = "", linger = 0) {
     let count = Math.round(n * this.particleScale * (this.lite ? 0.5 : 1));
     if (count < 1 && n > 0) count = 1;
     for (let i = 0; i < count; i++) {
@@ -106,14 +342,15 @@ export class StageFX {
       p.y = y;
       p.vx = Math.cos(a) * v;
       p.vy = Math.sin(a) * v;
-      p.left = p.life = 0.13 + Math.random() * 0.32;
+      p.left = p.life = 0.13 + Math.random() * 0.32 + linger;
+      p.shape = shape;
       p.hue = hue;
       p.width = 1 + Math.random() * 2.6;
     }
   }
 
   spawnOrbs(from, target, count = 5) {
-    const n = Math.max(2, Math.round(count * this.particleScale));
+    const n = Math.max(2, Math.round(count * this.detail));
     for (let i = 0; i < n; i++) {
       const o = this.orbs[this.orbCursor++ % this.orbs.length];
       const a = Math.random() * tau;
@@ -132,45 +369,92 @@ export class StageFX {
     const x = o.x,
       y = o.y - (o.size || 116) * 0.45;
     switch (type) {
+      case "step": {
+        const foot = this.add(
+          "foot",
+          x + (Math.floor(o.gait.phase) % 2 ? 8 : -8),
+          o.y - 2,
+          0.38,
+        );
+        foot.zone = d;
+        foot.size = o.gait.amplitude;
+        if (this.detail >= 0.5 && d !== 3)
+          this.scatter(
+            foot.x,
+            foot.y,
+            3,
+            d === 0 ? "#ffcedf" : d === 1 ? "#93ffc4" : "#efe2be",
+            -1.55,
+            86,
+            d === 0 ? "bell" : "dust",
+          );
+        break;
+      }
+      case "guard":
+      case "block":
+      case "parry": {
+        const counter = type === "parry";
+        this.add("ring", x, o.y, 0.32, {
+          r: counter ? arts.guard.range : 68,
+          hue: "#76ffd9",
+        });
+        this.scatter(x, y, counter ? 24 : 7, "#8cffe4", null, 300, "night");
+        if (counter) {
+          view.freeze = Math.max(view.freeze, 0.048);
+          this.kick = Math.max(this.kick, 4 * this.shakeScale);
+          this.add("sigil", x, o.y, 0.35, { r: 160, hue: "#83ffea" });
+        }
+        break;
+      }
+      case "chill":
+        this.scatter(x, y, 8, "#e3ffff", -1.57, 180, "frost");
+        break;
+      case "frost":
+        this.scatter(x, y, 30, "#7fdfff", null, 480, "frost");
+        break;
+      case "pierce":
+        this.add("drive", x, y, 0.25, { a: Math.atan2(o.thrustY, o.thrustX) });
+        this.scatter(
+          x,
+          y,
+          14,
+          "#ffb683",
+          Math.atan2(-o.thrustY, -o.thrustX),
+          265,
+          "flame",
+        );
+        break;
       case "cut": {
         const a = Math.atan2(o.aim.y, o.aim.x),
-          k = Math.min(4, Math.max(0, o.combo || 0));
+          k = o.combo;
+        const w = o.style || styles[0],
+          tier = o.tier || weaponTier(0);
         const dur = [0.19, 0.22, 0.22, 0.28, 0.36][k];
-        this.add("slash", x, y, dur, { a, k });
-        if (k === 4) {
-          // 5th hit: ground crack + heavy shockwave + dragon flame burst
-          this.add("crack", x + Math.cos(a) * 62, o.y, 1.05, { a });
-          this.add("ring", x + Math.cos(a) * 52, o.y, 0.34, {
-            r: 185,
-            hue: "#ffb65c",
-          });
-          this.kick = Math.max(this.kick, 10 * this.shakeScale);
-          this.scatter(
-            x + Math.cos(a) * 70,
-            y + Math.sin(a) * 40,
-            28,
-            "#ffad54",
-            a,
-            520,
-          );
-        } else if (k === 3) {
-          this.add("ring", x, o.y, 0.26, { r: 165, hue: "#cf9bff" });
+        this.add("slash", x, y, dur, { a, k, style: w, tier });
+        const cx = x + o.aim.x * 90,
+          cy = y + o.aim.y * 90;
+        if (tier.sigil && this.detail > 0.45) {
+          this.add("crack", cx, cy + 36, 0.6, { a, hue: w.hue });
+          this.add("sigil", cx, cy + 36, 0.52, { r: 112, hue: w.edge });
+          this.scatter(cx, cy, 9, w.edge, -1.57, 150, w.id, 0.42);
+        }
+        if (tier.aurora && this.detail > 0.6) {
+          this.add("plume", cx, cy, 0.55, { a, hue: w.hue, style: w });
+          this.light = Math.max(this.light, 0.046);
         }
         if (o.precise)
-          this.add("impact", x + 100 * o.aim.x, y + 100 * o.aim.y, 0.28, {
-            angle: a,
-            crit: true,
-          });
-        const hue = ["#8deeff", "#e2a2ff", "#bff8ff", "#d4b0ff", "#ffba63"][k];
+          this.add("impact", cx, cy, 0.18, { angle: a, crit: true });
         this.scatter(
-          x + Math.cos(a) * 90,
-          y + Math.sin(a) * 90,
-          k === 4 ? 22 : 12,
-          hue,
+          cx,
+          cy,
+          tier.sparks + k,
+          w.hue,
           a,
-          k === 2 ? 520 : 340,
+          k === 2 ? 490 : 300,
+          tier.rank >= 2 ? w.id : "",
         );
-        this.dark = Math.max(this.dark, k === 4 ? 0.26 : k === 3 ? 0.16 : 0.1);
+        if (k === 4) this.kick = Math.max(this.kick, 5 * this.shakeScale);
+        this.dark = Math.max(this.dark, (0.04 + k * 0.023) * this.detail);
         break;
       }
       case "hurt":
@@ -184,21 +468,35 @@ export class StageFX {
             (hurt ? 9 : crit ? 7 : 3) * this.shakeScale,
           );
           if (o.angle != null) {
-            this.kickDir = { x: Math.cos(o.angle), y: Math.sin(o.angle) };
+            this.kickDir.x = Math.cos(o.angle);
+            this.kickDir.y = Math.sin(o.angle);
           }
           this.zoom = Math.max(this.zoom, crit ? 0.041 : 0.014);
           if (!magic || hurt)
             view.freeze = Math.max(view.freeze, crit ? 0.045 : 0.016);
         }
         if (hurt) this.frost = 0.3;
-        this.add("impact", x, y, 0.18, { crit, pet, angle: Math.random() * 3 });
-        const lane = this.items.filter(
-          (e) =>
+        const w = hurt ? null : o.blade;
+        if (w) {
+          if (o.tier.shock) this.add("ring", x, y, 0.29, { r: 78, hue: w.hue });
+          if (o.tier.aurora && this.detail > 0.5)
+            this.add("sigil", x, y, 0.38, { r: 88, hue: w.edge });
+        }
+        this.add("impact", x, y, 0.18, {
+          crit,
+          pet,
+          angle: Math.random() * 3,
+          style: w,
+        });
+        let lane = 0;
+        for (const e of this.items)
+          if (
             e.kind === "number" &&
             Math.abs(e.x - x) < 45 &&
             Math.abs(e.y - y) < 105 &&
-            e.left > 0.23,
-        ).length;
+            e.left > 0.23
+          )
+            lane++;
         this.add(
           "number",
           x + (lane % 2 ? 34 : -16),
@@ -209,10 +507,11 @@ export class StageFX {
         this.scatter(
           x,
           y,
-          pet ? 5 : crit ? 22 : 11,
-          hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
+          w ? o.tier.sparks : pet ? 5 : crit ? 22 : 11,
+          w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
           o.angle,
           crit ? 650 : 460,
+          w && o.tier.rank >= 2 ? w.id : "",
         );
         break;
       }
@@ -319,7 +618,8 @@ export class StageFX {
       c.fillStyle =
         "rgba(8,8,46," +
         ((game.arena ? 0.29 : 0) +
-          Math.max(this.title ? 0.35 : 0, this.dark) * 0.78) +
+          Math.max(this.title ? 0.35 : 0, this.dark) *
+            (this.lite ? 0.13 : 0.78)) +
         ")";
       c.fillRect(v.x - 40, v.y - 40, v.w + 80, v.h + 80);
     }
@@ -327,13 +627,52 @@ export class StageFX {
       stamp(c, img, 2, 760, 502, 850, 684, v.t * 0.04, 0.25);
     }
     for (const e of this.items) {
+      if (e.kind === "foot") {
+        const u = e.left / e.life,
+          r = (4 + (1 - u) * 17) * (0.6 + 0.4 * e.size);
+        c.save();
+        c.globalAlpha = u * Math.min(1, this.detail);
+        if (e.zone === 3) {
+          v.circle(e.x, e.y, r, null, "#d5fcff", 1.8, r * 0.42);
+          v.circle(e.x, e.y, r * 0.6, null, "#84eaff", 1, r * 0.25);
+        } else {
+          v.circle(
+            e.x,
+            e.y,
+            r,
+            e.zone === 2 ? "#d7d6ff63" : "#ffe7af5e",
+            "",
+            0,
+            r * 0.36,
+          );
+        }
+        c.restore();
+        continue;
+      }
+      if (e.kind === "sigil") {
+        const u = e.left / e.life,
+          r = e.r * (1 - u * u);
+        c.save();
+        c.translate(e.x, e.y);
+        c.scale(1, 0.63);
+        c.rotate(u * 0.7);
+        c.globalAlpha = u * Math.min(1, this.detail);
+        v.circle(0, 0, r, null, e.hue, 2);
+        v.circle(0, 0, r * 0.84, null, e.hue, 1);
+        for (let j = 0; j < 8; j++) {
+          c.rotate(tau / 8);
+          crystal(c, 0, r * 0.93, 9, e.hue);
+        }
+        c.restore();
+        continue;
+      }
       if (e.kind === "crack") {
         const t = 1 - e.left / e.life;
         c.save();
         c.translate(e.x, e.y);
         c.rotate(e.a);
         c.globalAlpha = clamp((1 - t) * 1.4, 0, 0.85);
-        c.strokeStyle = "#ffbe73";
+        c.strokeStyle = e.hue || "#ffbe73";
         c.lineWidth = 3;
         for (let i = -2; i <= 2; i++) {
           const ang = i * 0.45;
@@ -351,7 +690,15 @@ export class StageFX {
           q = fade(t);
         c.save();
         c.globalAlpha = clamp((1 - t) * 1.2, 0, 0.9);
-        v.circle(e.x, e.y, e.r * q, null, e.hue, 4 * (1 - t) + 1, e.r * q * 0.46);
+        v.circle(
+          e.x,
+          e.y,
+          e.r * q,
+          null,
+          e.hue,
+          4 * (1 - t) + 1,
+          e.r * q * 0.46,
+        );
         c.restore();
         continue;
       }
@@ -362,7 +709,7 @@ export class StageFX {
           q = fade(t),
           r = e.size * (0.25 + 0.75 * q);
         c.globalAlpha = Math.min(0.91, (1 - t) * 1.45);
-        v.glow(0, 0, r * 0.68, "#862dffd3");
+        v.localGlow(0, 0, r * 0.68, "#862dffd3");
         for (let i = -2; i <= 2; i++)
           beam(
             c,
@@ -384,7 +731,7 @@ export class StageFX {
       c.save();
       c.translate(e.x, e.y);
       c.scale(1, 0.78);
-      v.glow(0, 0, r * 0.67, "#6b24fe91");
+      v.localGlow(0, 0, r * 0.67, "#6b24fe91");
       stamp(c, img, 2, 0, 0, r, r, t * 1.65, Math.min(1, 3 - 3 * t));
       stamp(c, img, 2, 0, 0, r * 0.66, r * 0.66, -t * 2.1, (1 - t) * 0.75);
       c.restore();
@@ -398,6 +745,8 @@ export class StageFX {
       if (
         e.left <= 0 ||
         e.kind === "seal" ||
+        e.kind === "foot" ||
+        e.kind === "sigil" ||
         e.kind === "number" ||
         e.kind === "crack" ||
         e.kind === "ring"
@@ -407,74 +756,54 @@ export class StageFX {
         q = fade(t);
       c.save();
       c.translate(e.x, e.y);
-      c.globalAlpha = Math.min(1, 1.6 * (1 - t));
+      c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.66 : 1);
       if (e.kind === "slash") {
-        const k = e.k;
-        if (k === 2) {
-          // 3rd hit: narrow piercing light lance + speed lines
-          c.rotate(e.a);
-          const len = 210 * (0.65 + 0.55 * q);
-          beam(c, len * 0.45, 0, len, 14 * (1 - t) + 3, 0, "#8cf6ff");
-          beam(c, len * 0.4, -14, len * 0.7, 3 * (1 - t), 0, "#fff8d2");
-          beam(c, len * 0.4, 14, len * 0.7, 3 * (1 - t), 0, "#d7a8ff");
-        } else if (k === 3) {
-          // 4th hit: dual-ring 360° whirlwind
-          c.rotate(e.a + q * 4.2);
-          const r = 175 * (0.76 + 0.28 * q);
-          c.scale(1, 0.74);
-          stamp(c, img, 0, 0, 0, r * 1.9, r * 1.9, 0, 0.9);
-          stamp(c, img, 1, 0, 0, r * 1.65, r * 1.65, Math.PI, 0.85);
-          c.globalCompositeOperation = "lighter";
-          c.strokeStyle = "#b5f3ffbb";
-          c.lineWidth = 3;
-          c.beginPath();
-          c.arc(0, 0, r * 0.92, 0, tau);
-          c.stroke();
-          c.strokeStyle = "#e2a4ffaa";
-          c.lineWidth = 2;
-          c.beginPath();
-          c.arc(0, 0, r * 0.72, 0, tau);
-          c.stroke();
-        } else {
-          // Hit 0 (ice horizontal), Hit 1 (purple crescent), Hit 4 (dragon heavy slam)
-          const d = k === 1 ? -1 : 1;
-          c.rotate(e.a + d * (q - 0.62) * (k === 4 ? 3.2 : 1.3));
-          const r = [136, 146, 160, 174, 198][k] * (0.8 + 0.24 * q);
-          c.scale(1, k === 1 ? 1.04 : 0.78);
-          stamp(c, img, k === 1 ? 1 : 0, 18, 0, r * 1.88, r * 2, Math.PI);
-          if (k === 4) {
-            stamp(c, img, 1, -18, 0, r * 1.9, r * 2.05, 0);
-            beam(c, 55, 0, r * 1.5, 16 * (1 - t), 0, "#ffb45a");
-          }
-          c.globalCompositeOperation = "lighter";
-          const cols =
-            k === 4
-              ? ["#ffb862aa", "#fff5d2ee", "#d87cff99"]
-              : k === 1
-                ? ["#c78bff99", "#fff4ffee", "#94d4ff88"]
-                : ["#73c1ff99", "#fffde3ce", "#92f6ff88"];
-          for (let i = 0; i < 3; i++) {
-            c.beginPath();
-            c.arc(0, 0, r * (0.86 + 0.065 * i), -0.96 + i * 0.17, 1.15 - i * 0.2);
-            c.strokeStyle = cols[i];
-            c.lineWidth = i === 1 ? 2.2 : 1.2;
-            c.stroke();
-          }
+        drawBlade(v, e, t, q, this.detail);
+      } else if (e.kind === "drive") {
+        c.rotate(e.a);
+        beam(c, 100, 0, 250, 19 * (1 - t), 0, "#ff88bf");
+        if (this.detail > 0.5) beam(c, 100, -12, 230, 5, 0, "#ffb443");
+      } else if (e.kind === "plume" && this.detail > 0.6) {
+        c.rotate(e.a);
+        for (let i = -3; i <= 3; i++) {
+          c.save();
+          c.translate(q * 64, i * (6 + q * 11));
+          c.rotate(i * 0.21 - t * 0.7);
+          v.circle(
+            0,
+            0,
+            14 * (1 - t),
+            i % 2 ? e.hue : e.style.edge,
+            "",
+            0,
+            2.4,
+          );
+          c.restore();
         }
       } else if (e.kind === "pillar") {
         // High-rarity loot light pillar
         const h = (140 + e.rar * 42) * Math.min(1, t * 4);
         const w = (16 + e.rar * 4) * (1 - t * 0.45);
-        const grad = c.createLinearGradient(0, 0, 0, -h);
-        grad.addColorStop(0, e.hue + "cc");
-        grad.addColorStop(1, e.hue + "00");
-        c.fillStyle = grad;
-        c.fillRect(-w / 2, -h, w, h);
+        c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
         v.circle(0, 0, w * 1.3, e.hue + "55", e.hue, 2, w * 0.45);
       } else if (e.kind === "impact") {
         const r = (e.crit ? 200 : e.pet ? 66 : 128) * (0.46 + 0.68 * q);
-        stamp(c, img, 3, 0, 0, r, r, e.angle);
-        beam(c, 0, 0, r * 1.7, 6 * (1 - t), -0.4, "#ffbe36");
+        const size = r * Math.min(1, 0.4 + this.detail * 0.6);
+        if (e.style) {
+          v.localGlow(0, 0, size * 0.56, e.style.hue);
+          beam(c, 0, 0, size, 8 * (1 - t), e.angle, e.style.hue);
+          if (e.style.id === "frost")
+            crystal(c, 0, 0, 18 * (1 - t), e.style.hue);
+        } else stamp(c, img, 3, 0, 0, size, size, e.angle);
+        beam(
+          c,
+          0,
+          0,
+          size * 1.3,
+          6 * (1 - t),
+          -0.4,
+          e.style?.edge || "#ffbe36",
+        );
       } else if (e.kind === "bloom") {
         const r = e.size * (0.25 + 0.75 * q);
         stamp(c, img, 0, 0, 0, r, r * 0.78, t * 3, 0.76);
@@ -517,8 +846,43 @@ export class StageFX {
         stamp(c, img, 3, 0, 0, e.size * (1 + q), e.size * (1 + q), q * 0.33);
       } else if (e.kind === "ghost") {
         c.globalAlpha *= e.violet ? 0.5 : 0.25;
-        if (e.violet) v.glow(0, -45, 58, "#c27dffaa");
+        if (e.hue) v.localGlow(0, -62, 65, e.hue);
+        if (e.violet) v.localGlow(0, -45, 58, "#c27dffaa");
         v.sprite("combat", e.id, 0, 0, 130, e.face);
+      }
+      c.restore();
+    }
+
+    const p = game.p;
+    if (p.shield > 0) {
+      const parry = p.shield > arts.guard.duration - arts.guard.parry;
+      c.save();
+      c.translate(p.x, p.y - 57);
+      c.rotate(v.t * 1.6);
+      v.circle(
+        0,
+        0,
+        64,
+        "#65ffd719",
+        parry ? "#fff49a" : "#6dfbd9",
+        parry ? 4 : 2,
+      );
+      for (let j = 0; j < 6; j++) {
+        c.rotate(tau / 6);
+        crystal(c, 0, 63, parry ? 12 : 7, "#96ffe4");
+      }
+      c.restore();
+    }
+    if (p.wave > 0) {
+      const r = arts.frost.range * (1 - p.wave / arts.frost.duration);
+      c.save();
+      c.translate(p.waveX, p.waveY);
+      c.globalAlpha = Math.min(1, 0.48 + this.detail * 0.5);
+      v.circle(0, 0, r, "#75deff1f", "#a5f6ff", 3);
+      const count = Math.round(5 + 12 * this.detail);
+      for (let i = 0; i < count; i++) {
+        c.rotate(tau / count);
+        crystal(c, 0, r, 12, "#58cfff");
       }
       c.restore();
     }
@@ -555,10 +919,29 @@ export class StageFX {
       const t = Math.max(0, p.left / p.life);
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += 430 * dt;
+      p.vy +=
+        (p.shape === "flame" ? -90 : p.shape === "night" ? 600 : 430) * dt;
       p.vx *= Math.exp(-4 * dt);
       if (!v.inView(p.x, p.y, 40)) continue;
-      c.globalAlpha = t;
+      c.globalAlpha = t * (this.lite ? 0.48 : 1);
+      if (p.shape === "frost" || p.shape === "night") {
+        crystal(
+          c,
+          p.x,
+          p.y,
+          p.width * (p.shape === "night" ? 2 : 3) * t,
+          p.hue,
+        );
+        continue;
+      }
+      if (p.shape === "bell" || p.shape === "dust") {
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(t * 5 + p.width);
+        v.circle(0, 0, p.width * 2, p.hue, "", 0, p.width * 0.72);
+        c.restore();
+        continue;
+      }
       c.strokeStyle = p.hue;
       c.lineWidth = p.width * t;
       c.beginPath();
@@ -596,7 +979,12 @@ export class StageFX {
       c.fillText(str, 0, 0);
       c.restore();
     }
-    this.items = this.items.filter((e) => e.left > 0);
+    let alive = 0;
+    for (const e of this.items) {
+      if (e.left > 0) this.items[alive++] = e;
+      else this.free.push(e);
+    }
+    this.items.length = alive;
   }
 
   overlay(v, oath, game) {
@@ -611,6 +999,7 @@ export class StageFX {
       c.strokeRect(6, 6, w - 12, h - 12);
     }
     if (this.frost > 0.015 || this.light > 0.01) {
+      c.globalAlpha = this.lite ? 0.26 : 1;
       c.fillStyle =
         this.frost > 0.015
           ? "rgba(196,18,55," + this.frost + ")"
@@ -634,11 +1023,7 @@ export class StageFX {
       const width = w * (1.26 - t * 0.18),
         height = width / 2;
       c.drawImage(oath, (w - width) * 0.6, mid - height * 0.48, width, height);
-      const g = c.createLinearGradient(0, 0, w * 0.54, 0);
-      g.addColorStop(0, "#0b102ad9");
-      g.addColorStop(1, "#0b102a00");
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
+      c.drawImage(shade, 0, 0, w * 0.54, h);
       c.restore();
       c.strokeStyle = "#ffe6aa";
       c.lineWidth = 2;

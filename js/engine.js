@@ -1,13 +1,32 @@
 import {
   strikes,
+  arts,
+  artIds,
+  canUseArt,
   waves,
   initFighter,
   selectTarget,
   markHit,
   computeCounterWarp,
 } from "./combat.js";
-import { stats, gain, improve, scenes } from "./story.js";
-import { rollGear, addGearToBag, RARITIES } from "./gear.js";
+import {
+  stats,
+  gain,
+  improve,
+  scenes,
+  tales,
+  taleKeys,
+  activeTale,
+} from "./story.js";
+import { newGait, advanceGait } from "./motion.js";
+import {
+  findGear,
+  weaponStyle,
+  weaponTier,
+  rollGear,
+  addGearToBag,
+  RARITIES,
+} from "./gear.js";
 import {
   walk,
   route,
@@ -21,6 +40,8 @@ import {
   explorationDefs,
   grassPatches,
   miraPatrol,
+  birdPatrol,
+  exitToward,
 } from "./world.js";
 
 export const nearest = (a, arr) =>
@@ -59,6 +80,7 @@ export class Game {
       vy: 0,
       face: 1,
       dir: pos(0, 1),
+      gait: newGait(),
       travel: 0,
       run: false,
       combo: 0,
@@ -72,12 +94,15 @@ export class Game {
       buff: 0,
     };
     initFighter(this.p);
+    this.artSerial = 0;
+    this.waveSerial = 0;
     this.arena = null;
     this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0 };
     this.mobs = [];
     this.shots = [];
     this.queue = [];
     this.path = [];
+    this.guiding = false;
     this.target = null;
     this.buf = 0;
     this.seq = 0;
@@ -151,6 +176,9 @@ export class Game {
     p.vy = 0;
     p.inv = 1;
     p.dir = pos(1, 0);
+    p.queuedArt = null;
+    p.art = null;
+    p.shield = p.wave = 0;
     p.attack = p.dash = p.cast = p.pulse = 0;
     this.stop();
     this.shots = [];
@@ -182,17 +210,26 @@ export class Game {
       this.scan = 0;
       return;
     }
-    const prevMira = this.objects?.find((o) => o.id === "mira");
+    const prevMira = this.mira,
+      prevBird = this.bird;
     this.objects = places(this.s).filter(
       (o) => !this.trial || o.id !== "dragon",
     );
-    // Keep Mira's live patrol position across refreshes.
-    if (prevMira && this.s.zone === 0) {
-      const m = this.objects.find((o) => o.id === "mira");
-      if (m) {
-        m.x = prevMira.x;
-        m.y = prevMira.y;
-      }
+    this.mira = this.objects.find((o) => o.id === "mira");
+    if (this.mira) {
+      // Keep identity so a route follows her through the periodic pickup refresh.
+      if (prevMira) {
+        this.objects[this.objects.indexOf(this.mira)] = prevMira;
+        this.mira = prevMira;
+      } else this.mira.gait = newGait();
+    }
+    this.bird = this.objects.find((o) => o.id === "blue");
+    if (this.bird) {
+      if (prevBird) {
+        this.objects[this.objects.indexOf(this.bird)] = prevBird;
+        this.bird = prevBird;
+      } else
+        Object.assign(this.bird, { gait: newGait(), waypoint: 1, wait: 0 });
     }
     this.scan = 0;
   }
@@ -235,11 +272,14 @@ export class Game {
     if (z === 1 && s.stage < 3) return this.note("先和小满一起出发吧");
     if (z === 2 && s.stage < 7) return this.note("星门尚未回应");
     if (z === 1 && s.stage === 3) s.stage = 4;
-    if (z === 2 && s.stage === 7) {
+    const intro = z === 2 && s.stage === 7;
+    if (intro) {
       s.stage = 8;
       this.emit("talk", scenes.king);
     }
+    const follow = this.guiding;
     this.load(z, s.zone);
+    if (follow && !intro) this.guide();
     this.save();
   }
 
@@ -247,7 +287,9 @@ export class Game {
     const s = this.s,
       n = s.stage,
       z = s.zone,
-      where = n <= 3 || n === 10 ? 0 : n <= 7 ? 1 : 2;
+      side = activeTale(s),
+      step = side && tales[side].steps[s.side[side].step],
+      where = step ? step[0] : n <= 3 || n === 10 ? 0 : n <= 7 ? 1 : 2;
     let id = [
       "mira",
       "flower",
@@ -262,24 +304,21 @@ export class Game {
       "mira",
       "dragon",
     ][n];
-    if (z !== where)
-      id =
-        z === 3
-          ? "town"
-          : z === 0
-            ? "forest"
-            : z === 2
-              ? "back"
-              : where === 0
-                ? "town"
-                : "gate";
+    if (step) id = step[1];
+    if (z !== where) id = exitToward(z, where);
     if (this.trial || this.arena) id = "mob";
-    return nearest(
-      this.p,
-      id === "mob"
-        ? this.mobs
-        : this.objects.filter((o) => o.id.startsWith(id)),
-    );
+    if (id === "mob") return nearest(this.p, this.mobs);
+    let best = null;
+    for (const o of this.objects) {
+      if (id !== "flower") {
+        if (o.id === id) return o;
+      } else if (
+        o.id.startsWith(id) &&
+        (!best || dist(this.p, o) < dist(this.p, best))
+      )
+        best = o;
+    }
+    return best;
   }
 
   nearby() {
@@ -289,14 +328,34 @@ export class Game {
     );
   }
 
+  guide(track) {
+    if (track && !this.arena) {
+      if (
+        track !== "main" &&
+        (!taleKeys.includes(track) ||
+          this.s.stage < tales[track].unlock ||
+          this.s.side[track].step >= tales[track].steps.length)
+      )
+        return;
+      this.s.side.track = track;
+      this.save();
+    }
+    const target = this.goal();
+    if (!target) return this.note("稍等一下，新的目标就会出现");
+    this.go(target);
+    this.guiding = true;
+  }
+
   go(o, act = true) {
+    this.guiding = false;
     if (!o) return;
     this.path = route(this.s.zone, this.p, o);
     this.target = act ? o : null;
   }
 
   stop() {
-    this.path = [];
+    this.guiding = false;
+    this.path.length = 0;
     this.target = null;
   }
 
@@ -306,13 +365,31 @@ export class Game {
       n = s.stage,
       id = o.id;
     if (dist(this.p, o) > 110) return this.go(o);
+    const follow = this.guiding;
     this.stop();
+    if (
+      follow &&
+      ["town", "bay", "back", "forest", "gate"].includes(id) &&
+      (id !== "gate" || s.stage >= 7)
+    )
+      this.guiding = true;
     const talk = (lines, fn) => this.emit("talk", lines, fn);
     const done = (stage, xp, coins) => {
       s.stage = stage;
       this.refresh();
       this.reward(xp, coins);
     };
+
+    const quest = taleKeys.find((key) => {
+      const q = tales[key],
+        step = s.side[key].step;
+      if (n < q.unlock || q.steps[step]?.[1] !== id || this.trial) return false;
+      // The ending takes precedence unless the player explicitly tracked the letter.
+      return id !== "mira" || n !== 10 || activeTale(s) === key;
+    });
+    if (quest && !explorationDefs[id]) return this.tell(quest);
+    if (id === "watch")
+      return talk([["d", "早上好。今天，我梦见自己在海边晒太阳。"]]);
 
     // 1.2.0 Exploration points: hidden chests, landmarks, secret shrines, and world events.
     if (explorationDefs[id]) {
@@ -339,7 +416,20 @@ export class Game {
           this.emit("fx", "heal", this.p);
           if (!first) this.note("月林古泉的泉水抚平了疲惫 · 生命已恢复");
         }
-        if (def.lore) talk([["n", def.lore]]);
+        if (quest) this.tell(quest, first ? def.lore : null);
+        else if (
+          id === "landmark3" &&
+          s.side.tide.step === tales.tide.steps.length
+        )
+          talk([
+            [
+              "f",
+              s.side.tide.choice
+                ? "听，第七个浪头！又有人回信了。"
+                : "灯火连起来，像一条会游泳的星河。",
+            ],
+          ]);
+        else if (def.lore) talk([["n", def.lore]]);
       } else {
         if (s.explored[id]) return;
         s.explored[id] = true;
@@ -368,7 +458,32 @@ export class Game {
           done(11, 150, 300);
           this.emit("panel", "end");
         });
+      for (const key of ["vigil", "tide"]) {
+        const state = s.side[key];
+        if (state.step === tales[key].steps.length)
+          return talk([["m", tales[key].feedback[state.choice]]]);
+      }
+      if (n >= 3)
+        return talk([
+          ["m", "米菈指了指镇西。她画了一座旧灯塔，旁边是三朵浪花。"],
+          ...scenes.idle,
+        ]);
       return talk(scenes.idle);
+    }
+    if (id === "blue") {
+      const step = s.side.vigil.step;
+      return talk([
+        [
+          "b",
+          step === 4
+            ? "昨夜，我第一次听见晚安说梦话。它在数星星。"
+            : step === 2
+              ? "往北走，树影下面那盏灯还没熄。"
+              : step === 1
+                ? "古泉在东边，记得把纸页沿着月光铺开。"
+                : "我在这里等落单的旅人。你看，树叶倒过来的方向，就是回家的路。",
+        ],
+      ]);
     }
     if (id === "fox") {
       if (n !== 2)
@@ -450,6 +565,72 @@ export class Game {
     this.save();
   }
 
+  tell(key, lore) {
+    const s = this.s,
+      story = tales[key],
+      state = s.side[key];
+    const index = state.step,
+      step = story.steps[index];
+    const lines = typeof step[3] === "function" ? step[3](s) : step[3];
+    this.emit("talk", lore ? [["n", lore], ...lines] : lines, () => {
+      if (state.step !== index) return;
+      if (step[4]) this.emit("panel", "choice", key);
+      else this.advanceTale(key, index);
+    });
+  }
+
+  advanceTale(key, index, choice) {
+    const s = this.s,
+      story = tales[key],
+      state = s.side[key];
+    const step = story.steps[index];
+    if (
+      !step ||
+      state.step !== index ||
+      s.zone !== step[0] ||
+      s.stage < story.unlock
+    )
+      return;
+    if (step[4]) {
+      if (choice !== 0 && choice !== 1) return;
+      state.choice = choice;
+    }
+    state.step++;
+    const complete = state.step === story.steps.length;
+    s.side.track = complete ? "main" : key;
+    this.refresh();
+    this.emit("fx", "loot", this.p);
+    if (complete) {
+      const r = story.reward;
+      s.ore += r.ore;
+      const levels = gain(s, r.xp, r.coins);
+      if (levels) this.emit("fx", "level", this.p);
+      // grantGear saves all rewards together, including mailbox overflow.
+      this.grantGear({ ...r, slot: "weapon" });
+      this.emit("talk", [
+        [
+          "n",
+          "「" +
+            story.title +
+            "」完成 · " +
+            r.name +
+            "（" +
+            RARITIES[r.rarity].name +
+            "） · 经验 +" +
+            r.xp +
+            " · 金币 +" +
+            r.coins +
+            " · 星矿 +" +
+            r.ore +
+            (levels ? " · 等级 +" + levels : ""),
+        ],
+      ]);
+    } else {
+      this.save();
+      this.note(story.title + " · " + story.steps[state.step][2]);
+    }
+  }
+
   tune(i) {
     if (this.s.stage !== 6) return false;
     if (i !== [0, 2, 1, 2][this.seq]) {
@@ -498,13 +679,146 @@ export class Game {
     );
   }
 
+  beginArt(name, dir) {
+    const p = this.p,
+      a = arts[name];
+    if (!canUseArt(p, name)) {
+      if (p.energy < a.cost && !p.cooldowns[name])
+        this.note("龙息不足 · 需要 " + a.cost);
+      return false;
+    }
+    this.stop();
+    p.attack = this.buf = p.bufferSkill = 0;
+    p.timed = p.hit = false;
+    p.energy -= a.cost;
+    p.cooldowns[name] = a.cd;
+    p.queuedArt = null;
+    p.art = name;
+    p.artTime = 0;
+    this.artSerial++;
+    if (name === "guard") {
+      p.shield = a.duration;
+      this.emit("fx", "guard", p);
+    } else if (name === "pierce") {
+      const manual = dir && Math.hypot(dir.x, dir.y) > 0.2;
+      const m = selectTarget(p, this.mobs, p.dir);
+      const aim = manual
+        ? unit(dir.x, dir.y)
+        : m && dist(p, m) > 1
+          ? toward(p, m)
+          : p.dir;
+      p.thrustX = aim.x;
+      p.thrustY = aim.y;
+      if (Math.abs(aim.x) > 0.1) p.face = Math.sign(aim.x);
+      p.vx = p.vy = 0;
+    } else this.emit("fx", "chill", p);
+    return true;
+  }
+
+  updateArts(dt, st) {
+    const p = this.p;
+    for (const key of artIds)
+      p.cooldowns[key] =
+        p.cooldowns[key] <= dt + 1e-9 ? 0 : p.cooldowns[key] - dt;
+    p.shield = Math.max(0, p.shield - dt);
+    if (p.art) {
+      const a = arts[p.art],
+        before = p.artTime;
+      p.artTime += dt;
+      if (before < a.wind && p.artTime >= a.wind) {
+        if (p.art === "frost") {
+          p.wave = a.duration;
+          p.waveX = p.x;
+          p.waveY = p.y;
+          this.waveSerial++;
+        }
+        this.emit("fx", p.art, p);
+      }
+      if (p.art === "pierce") {
+        const slice =
+          Math.min(p.artTime, a.wind + a.active) - Math.max(before, a.wind);
+        if (slice > 0) {
+          const length = (slice * a.range) / a.active;
+          const x = p.x,
+            y = p.y;
+          move(this.s.zone, p, p.thrustX * length, p.thrustY * length);
+          const dx = p.x - x,
+            dy = p.y - y;
+          // Swept capsule, clipped to actual movement, hit once per charge.
+          for (const m of this.mobs) {
+            if (m.hp <= 0 || m.pierced === this.artSerial) continue;
+            const f = Math.max(
+              0,
+              Math.min(
+                1,
+                ((m.x - x) * dx + (m.y - y) * dy) / (dx * dx + dy * dy || 1),
+              ),
+            );
+            if (Math.hypot(m.x - x - f * dx, m.y - y - f * dy) > a.width)
+              continue;
+            m.pierced = this.artSerial;
+            this.damage(
+              m,
+              Math.round(st.atk * a.power * st.power),
+              true,
+              "pierce",
+            );
+          }
+        }
+      }
+      if (p.artTime >= a.wind + a.active + a.recovery) p.art = null;
+    }
+    if (p.wave > 0) {
+      const a = arts.frost;
+      p.wave = Math.max(0, p.wave - dt);
+      const radius = a.range * (1 - p.wave / a.duration);
+      for (const m of this.mobs) {
+        if (
+          m.hp <= 0 ||
+          m.frozenBy === this.waveSerial ||
+          Math.hypot(m.x - p.waveX, m.y - p.waveY) > radius
+        )
+          continue;
+        m.frozenBy = this.waveSerial;
+        this.damage(m, Math.round(st.atk * a.power * st.power), false, "frost");
+        m.wind = 0;
+        m.stun = Math.max(m.stun, m.type === 3 ? 0.32 : 0.7);
+        m.slow = 2.2;
+        m.cool = Math.max(0.8, m.cool);
+      }
+    }
+  }
+
   command(name, dir) {
     const p = this.p;
     if (this.ko || this.arena?.finished) return;
+    if (name === "ultimate") {
+      if (p.energy < 100) return this.note("断夜需要 100 龙息");
+      name = "skill";
+    }
+    if (artIds.includes(name)) {
+      if (
+        p.attack &&
+        !p.cooldowns[name] &&
+        p.energy >= arts[name].cost &&
+        name !== "guard" &&
+        p.total - p.attack < strikes[p.combo].cancel
+      ) {
+        p.queuedArt = name;
+        p.queuedDir = dir;
+        return true;
+      }
+      return this.beginArt(name, dir);
+    }
+    if (name === "skill" && p.art) return;
     if (name === "attack") {
       if (p.attack && p.attack <= strikes[p.combo].buffer && !p.hit)
         p.timed = true;
-      this.buf = p.attack ? Math.max(0.205, p.attack + 0.05) : 0.205;
+      this.buf = p.art
+        ? 0.22
+        : p.attack
+          ? Math.max(0.205, p.attack + 0.05)
+          : 0.205;
       return;
     }
     if (name === "heal") return this.use(name);
@@ -518,6 +832,9 @@ export class Game {
     }
     if (name === "dash" && p.cool <= 0) {
       if (dir && (dir.x || dir.y)) p.dir = unit(dir.x, dir.y);
+      p.queuedArt = null;
+      p.art = null;
+      p.shield = 0;
       p.bufferDash = 0;
       p.perfect = 0;
       p.vx = 0;
@@ -526,7 +843,7 @@ export class Game {
       this.stop();
       p.cool = 0.86 * stats(this.s).dashCoolMult;
       p.dash = 0.165;
-      p.inv = 0.31;
+      p.inv = Math.max(p.inv, 0.31);
       p.attack = 0;
       this.buf = 0;
       p.timed = false;
@@ -537,6 +854,7 @@ export class Game {
     if (name === "skill" && (p.skill <= 0 || p.energy >= 100) && !p.cast) {
       this.stop();
       p.bufferSkill = 0;
+      p.queuedArt = null;
       p.enhanced = p.energy >= 100;
       if (p.enhanced) p.energy = 0;
       p.skill = stats(this.s).cool;
@@ -568,7 +886,10 @@ export class Game {
         );
       }
     if (hitAny && st.bellheart4) {
-      this.s.hp = Math.min(st.max, this.s.hp + Math.max(4, Math.round(st.max * 0.03)));
+      this.s.hp = Math.min(
+        st.max,
+        this.s.hp + Math.max(4, Math.round(st.max * 0.03)),
+      );
       this.emit("fx", "heal", p);
     }
   }
@@ -586,6 +907,8 @@ export class Game {
     if (lift > 0 && o.type < 3) {
       o.liftV = Math.max(o.liftV || 0, lift * 8);
     }
+    o.blade = source === "sword" ? this.p.style : null;
+    o.tier = this.p.tier;
     this.emit("fx", "hit", o, d, crit);
     const u = toward(this.p, o);
     if (o.type < 3) {
@@ -649,6 +972,26 @@ export class Game {
       }
       return;
     }
+    if (p.shield > 0) {
+      const a = arts.guard;
+      if (p.shield > a.duration - a.parry + 1e-9) {
+        p.shield = 0;
+        p.inv = 0.35;
+        p.energy = Math.min(100, p.energy + 24);
+        this.emit("fx", "parry", p);
+        const st = stats(s);
+        for (const m of this.mobs) {
+          if (m.hp <= 0 || dist(m, p) > a.range) continue;
+          this.damage(m, Math.round(st.atk * a.power), true, "parry");
+          m.wind = m.rush = 0;
+          m.stun = Math.max(m.stun, 0.5);
+          if (m.type !== 3) m.knock = 600;
+        }
+        return;
+      }
+      d = Math.max(1, Math.round(d * 0.25));
+      this.emit("fx", "block", p);
+    }
     p.streak = 0;
     s.hp = Math.max(0, s.hp - d);
     p.inv = 0.67;
@@ -696,6 +1039,10 @@ export class Game {
       : r.step * 0.22;
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
+    const weapon =
+      this.arena?.preview || findGear(this.s, this.s.gear.equipped.weapon);
+    p.style = weaponStyle(weapon);
+    p.tier = weaponTier(weapon?.rarity);
     this.emit("fx", "windup", p, p.combo);
   }
 
@@ -719,6 +1066,7 @@ export class Game {
       o.knock *= Math.exp(-10 * dt);
     }
     o.recoil = Math.max(0, (o.recoil || 0) - dt);
+    if (o.slow > 0) o.slow -= dt;
     if (o.stun) return;
     if (o.rush > 0) {
       o.rush -= dt;
@@ -771,8 +1119,10 @@ export class Game {
       o.mark = pos(p.x, p.y);
       o.radius = boss ? 130 : 66;
       o.duration = o.wind = boss ? 0.88 : 0.64;
-    } else if (d > (boss ? 124 : 60))
-      move(z, o, u.x * o.speed * dt, u.y * o.speed * dt);
+    } else if (d > (boss ? 124 : 60)) {
+      const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
+      move(z, o, u.x * step, u.y * step);
+    }
   }
 
   tick(dt, input = {}) {
@@ -835,29 +1185,48 @@ export class Game {
       const a = this.path[0],
         o = this.target;
       if (o && dist(p, o) < 87) {
-        this.stop();
         if (o.type !== undefined) {
+          this.stop();
           this.buf = 0.18;
         } else this.interact(o);
         return;
       }
-      if (dist(p, a) < 6) {
+      if (dist(p, a) <= Math.max(3, dt * 355)) {
+        // Follow checked waypoints exactly. Coasting can cut across the pier inlet.
+        if (walk(s.zone, a.x, a.y)) {
+          p.x = a.x;
+          p.y = a.y;
+        }
+        p.vx = p.vy = 0;
         this.path.shift();
         if (!this.path.length && o?.hp > 0) this.go(o);
       } else ({ x, y } = toward(p, a));
     }
 
-    if ((input.attack || this.buf > 0) && !p.dash && !p.attack && !p.cast)
+    const st = stats(s);
+    if (p.queuedArt && canUseArt(p, p.queuedArt))
+      this.beginArt(p.queuedArt, p.queuedDir);
+    const thrust = p.art === "pierce";
+    this.updateArts(dt, st);
+    if (
+      !p.art &&
+      (input.attack || this.buf > 0) &&
+      !p.dash &&
+      !p.attack &&
+      !p.cast
+    )
       this.swing();
     this.buf -= dt;
 
-    const st = stats(s);
-    let speed =
-      (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) * st.speedMult;
+    let speed = thrust
+      ? 0
+      : p.art
+        ? 96
+        : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) * st.speedMult;
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
       const u = unit(x, y);
-      if (!p.attack && !p.dash) {
+      if (!p.attack && !p.dash && !thrust) {
         p.dir = u;
         if (Math.abs(u.x) > 0.1) p.face = Math.sign(u.x);
       }
@@ -870,7 +1239,7 @@ export class Game {
     }
 
     // Tuned 30–60 ms start and 30–50 ms stop responsiveness (zero lingering slide).
-    const k = 1 - Math.exp(-dt * (x || y ? 42 : 58));
+    const k = this.path.length ? 1 : 1 - Math.exp(-dt * (x || y ? 42 : 58));
     p.vx += (x * speed - p.vx) * k;
     p.vy += (y * speed - p.vy) * k;
     if (!(x || y) && Math.hypot(p.vx, p.vy) < 4) {
@@ -913,13 +1282,16 @@ export class Game {
         ) {
           connected = true;
           const gearCrit = st.critRate > 0 && Math.random() < st.critRate;
-          const critical = strike.finisher || p.buff > 0 || p.precise || gearCrit;
+          const critical =
+            strike.finisher || p.buff > 0 || p.precise || gearCrit;
           let dmg = Math.round(
             st.atk *
               strike.power *
               (p.precise ? 1.35 : 1) *
               (p.buff > 0 ? 2 : 1) *
-              (gearCrit && !strike.finisher && !p.precise && p.buff <= 0 ? 1.4 : 1),
+              (gearCrit && !strike.finisher && !p.precise && p.buff <= 0
+                ? 1.4
+                : 1),
           );
           this.damage(o, dmg, critical, "sword", strike.lift || 0);
           // Starfrost 4-piece visible bonus ice-shard follow-up damage.
@@ -933,9 +1305,15 @@ export class Game {
 
     const dx = p.vx * dt,
       dy = p.vy * dt;
-    p.run = move(s.zone, p, dx, dy) && Math.hypot(dx, dy) > dt * 30;
+    const ox = p.x,
+      oy = p.y;
+    if (dx || dy) move(s.zone, p, dx, dy);
+    const foot = advanceGait(p.gait, p.x - ox, p.y - oy, dt);
+    p.run = p.gait.speed > 0.025;
+    if (foot && !p.attack && !p.art && !p.dash && !p.cast)
+      this.emit("fx", "step", p, s.zone);
     if (p.run) {
-      p.travel += Math.hypot(dx, dy);
+      p.travel += Math.hypot(p.x - ox, p.y - oy);
       this.rustleCool = Math.max(0, this.rustleCool - dt);
       if (this.rustleCool <= 0) {
         const patches = grassPatches[s.zone] || [];
@@ -951,7 +1329,9 @@ export class Game {
 
     // Interruptible Mira patrol in Bellvale Town (pauses immediately when Lumi approaches).
     if (s.zone === 0 && !this.arena) {
-      const mira = this.objects.find((o) => o.id === "mira");
+      const mira = this.mira,
+        mx = mira.x,
+        my = mira.y;
       if (mira && dist(mira, p) > 135) {
         if (this.miraWait > 0) {
           this.miraWait -= dt;
@@ -966,6 +1346,26 @@ export class Game {
           }
         }
       }
+      if (advanceGait(mira.gait, mira.x - mx, mira.y - my, dt, 88, 23))
+        this.emit("fx", "step", mira, 0);
+    }
+
+    const bird = this.bird;
+    if (bird) {
+      const x = bird.x,
+        y = bird.y;
+      if (dist(p, bird) > 128) {
+        const target = birdPatrol[bird.waypoint];
+        if (bird.wait > 0) bird.wait -= dt;
+        else if (dist(bird, target) < 6) {
+          bird.wait = 1.8;
+          bird.waypoint = (bird.waypoint + 1) % birdPatrol.length;
+        } else {
+          const u = toward(bird, target);
+          move(s.zone, bird, u.x * 60 * dt, u.y * 60 * dt);
+        }
+      }
+      advanceGait(bird.gait, bird.x - x, bird.y - y, dt, 84, 26);
     }
 
     const pet = this.pet;
@@ -1022,8 +1422,12 @@ export class Game {
         }
       }
     }
-    this.mobs = this.mobs.filter((o) => o.hp > 0);
-    this.shots = this.shots.filter((b) => b.life > 0);
+    let alive = 0;
+    for (const m of this.mobs) if (m.hp > 0) this.mobs[alive++] = m;
+    this.mobs.length = alive;
+    alive = 0;
+    for (const b of this.shots) if (b.life > 0) this.shots[alive++] = b;
+    this.shots.length = alive;
     while (this.queue.length && this.queue[0].at < this.time) {
       const a = this.queue.shift();
       this.spawn(a.type, a.x, a.y);

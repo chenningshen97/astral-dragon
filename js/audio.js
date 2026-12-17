@@ -45,7 +45,8 @@ export function mute() {
 }
 
 function canPlay(tag, minGap = 0.025) {
-  if (!on || !ctx || document.hidden || activeVoices >= MAX_VOICES) return false;
+  if (!on || !ctx || document.hidden || activeVoices >= MAX_VOICES)
+    return false;
   const now = ctx.currentTime;
   if (tag && now - (lastPlayed[tag] || -1) < minGap) return false;
   if (tag) lastPlayed[tag] = now;
@@ -119,6 +120,20 @@ export function fxAudio(type, o, d, crit) {
     sound(178, 0.79, 0.13, 0.2);
     for (const [i, f] of [392, 494, 587, 784, 988, 1174].entries())
       sound(f, 0.86, 0.04, 1, 0.24 + i * 0.074);
+  } else if (type === "guard" || type === "block" || type === "parry") {
+    const counter = type === "parry";
+    sweep(counter ? 3800 : 580, counter ? 240 : 1680, 0.18, 0.12);
+    sound(counter ? 1320 : 660, 0.34, 0.064, 1.004);
+    sound(counter ? 1980 : 990, 0.44, 0.035, 1, 0.042);
+  } else if (type === "chill") {
+    sweep(720, 4200, 0.15, 0.07);
+  } else if (type === "frost") {
+    sweep(5300, 200, 0.38, 0.15);
+    for (let i = 0; i < 4; i++)
+      sound(1250 + i * 260, 0.3, 0.026, 0.96, i * 0.038);
+  } else if (type === "pierce") {
+    sweep(6900, 110, 0.19, 0.18);
+    sound(280, 0.23, 0.086, 0.33, 0.02, "triangle");
   } else if (type === "windup") {
     const k = Math.min(4, Math.max(0, d || 0));
     if (!canPlay("windup", 0.04)) return;
@@ -181,8 +196,7 @@ export function fxAudio(type, o, d, crit) {
   } else if (type === "drop") {
     const rar = d || 0;
     const notes = rar >= 4 ? [784, 988, 1175, 1568] : [659, 880, 1175];
-    for (const [i, f] of notes.entries())
-      sound(f, 0.52, 0.036, 1, i * 0.07);
+    for (const [i, f] of notes.entries()) sound(f, 0.52, 0.036, 1, i * 0.07);
   } else if (
     type === "loot" ||
     type === "pop" ||

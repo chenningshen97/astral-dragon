@@ -45,6 +45,7 @@
           <i data-i="8"></i>星庭试剑 <span>›</span>
         </button>
         <button id="leave" data-action="leave" hidden></button>
+        <button id="blade" hidden data-action="practice"></button>
       </section>
       <div id="fps-badge" hidden></div>
       <div id="perf-panel" hidden></div>
@@ -87,15 +88,64 @@
         <button data-action="map"><i data-i="7"></i><span>地图</span></button>
       </nav>
       <section id="pad">
+        <button
+          class="action art"
+          id="guard"
+          data-game="guard"
+          aria-label="星辉护盾"
+          title="星辉护盾 · 0 龙息"
+        >
+          <svg viewBox="0 0 48 48">
+            <path
+              d="M24 3Q32 10 41 10Q43 32 24 44Q5 32 7 10Q16 10 24 3Z"
+              fill="#22746b"
+            />
+            <path
+              d="M24 9L27 20L36 23L27 26L24 37L21 26L12 23L21 20Z"
+              fill="#fff4af"
+            />
+          </svg>
+          <strong></strong><kbd>U</kbd>
+        </button>
+        <button
+          class="action art"
+          id="frost"
+          data-game="frost"
+          aria-label="寒霜新星"
+          title="寒霜新星 · 25 龙息"
+        >
+          <svg viewBox="0 0 48 48">
+            <g id="snow">
+              <path d="M24 3V45M17 7L24 14L31 7M17 41L24 34L31 41" />
+            </g>
+            <use href="#snow" transform="rotate(60 24 24)" />
+            <use href="#snow" transform="rotate(120 24 24)" />
+            <path d="M24 17L30 24L24 31L18 24Z" fill="#87edff" />
+          </svg>
+          <strong></strong><kbd>I</kbd>
+        </button>
+        <button
+          class="action art"
+          id="pierce"
+          data-game="pierce"
+          aria-label="龙影突袭"
+          title="龙影突袭 · 15 龙息"
+        >
+          <svg viewBox="0 0 48 48">
+            <path d="M5 42L20 20L43 5L30 28L5 42L25 23Z" fill="#ffdb94" />
+            <path d="M4 29L18 13L30 8M18 42L33 33L40 19" />
+          </svg>
+          <strong></strong><kbd>O</kbd>
+        </button>
         <button id="heal" class="action" data-game="heal" aria-label="喝药">
-          <i data-i="2"></i><em id="count"></em><kbd>R</kbd>
+          <i data-i="2"></i><em id="count"></em><kbd>H</kbd>
         </button>
         <button id="dash" class="action" data-game="dash" aria-label="闪避">
           <i data-i="9"></i><strong></strong><kbd>空格</kbd>
         </button>
         <button id="skill" class="action" data-game="skill" aria-label="星落">
           <i data-i="10"></i><em id="mana" hidden></em><strong></strong
-          ><kbd>K</kbd>
+          ><kbd id="spellKey">K</kbd>
         </button>
         <button
           id="attack"

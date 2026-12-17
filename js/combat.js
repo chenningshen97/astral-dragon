@@ -95,6 +95,15 @@ export const waves = [
 export function initFighter(p) {
   Object.assign(p, {
     cast: 0,
+    art: null,
+    artTime: 0,
+    shield: 0,
+    wave: 0,
+    waveX: 0,
+    waveY: 0,
+    cooldowns: { guard: 0, frost: 0, pierce: 0 },
+    thrustX: 0,
+    thrustY: 0,
     comboHits: 0,
     maxCombo: 0,
     streak: 0,
@@ -166,6 +175,9 @@ export function computeCounterWarp(p, target, zone, walkFn) {
 const COMBO_ROW = [0, 1, 0, 1, 2];
 export function attackFrame(p) {
   if (p.dash) return p.dash > 0.115 ? 12 : 13;
+  if (p.art === "pierce")
+    return p.artTime < arts.pierce.wind ? 0 : p.artTime < 0.225 ? 13 : 3;
+  if (p.art) return p.artTime < arts[p.art].wind || p.art === "guard" ? 14 : 15;
   if (p.cast) return p.pulse ? 14 : 15;
   const t = p.total - p.attack;
   const idx = Math.min(strikes.length - 1, Math.max(0, p.combo || 0));
@@ -180,5 +192,62 @@ export function attackFrame(p) {
         : t < r.hit + (r.span - r.hit) * 0.54
           ? 2
           : 3)
+  );
+}
+
+// Timings are seconds. Dodge always wins; an already released wave is independent.
+export const arts = {
+  guard: {
+    label: "星辉护盾",
+    key: "U",
+    cd: 6,
+    cost: 0,
+    range: 160,
+    wind: 0,
+    active: 0,
+    recovery: 0.12,
+    duration: 1.4,
+    parry: 0.2,
+    power: 1.8,
+  },
+  frost: {
+    label: "寒霜新星",
+    key: "I",
+    cd: 7,
+    cost: 25,
+    range: 225,
+    wind: 0.15,
+    active: 0,
+    recovery: 0.22,
+    duration: 0.25,
+    power: 2.5,
+  },
+  pierce: {
+    label: "龙影突袭",
+    key: "O",
+    cd: 4.5,
+    cost: 15,
+    range: 210,
+    wind: 0.075,
+    active: 0.15,
+    recovery: 0.14,
+    width: 48,
+    power: 2.1,
+  },
+};
+export const artIds = Object.keys(arts);
+
+export function canUseArt(p, name) {
+  const art = arts[name];
+  return (
+    !!art &&
+    !p.dash &&
+    !p.cast &&
+    !p.art &&
+    !p.cooldowns[name] &&
+    p.energy >= art.cost &&
+    (!p.attack ||
+      name === "guard" ||
+      p.total - p.attack >= strikes[p.combo].cancel)
   );
 }

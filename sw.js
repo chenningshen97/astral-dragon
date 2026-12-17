@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':0731f8fa539d33';
+const name = 'bellvale:' + self.registration.scope + ':4bbfee173739a0';
 const files = [
   "./battle.html",
   "./index.html",
@@ -24,6 +24,7 @@ const files = [
   "./js/fishing.js",
   "./js/gear.js",
   "./js/input.js",
+  "./js/motion.js",
   "./js/perf.js",
   "./js/settings.js",
   "./js/story.js",
@@ -34,7 +35,7 @@ const files = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(name).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
+    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -58,7 +59,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== location.origin) return;
   event.respondWith(
     caches.open(name).then(cache =>
-      cache.match(event.request, {ignoreSearch: true}).then(hit => hit || fetch(event.request))
+      cache.match(url.href === self.registration.scope ? './index.html' : event.request, {ignoreSearch: true}).then(hit => hit || fetch(event.request))
     )
   );
 });

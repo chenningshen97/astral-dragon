@@ -351,7 +351,11 @@ em {
   background: #101b33cc;
   border: 1px solid #e9c78388;
   color: #ffe9aa;
-  font: 700 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    700 12px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
   pointer-events: none;
   z-index: 4;
   white-space: nowrap;
@@ -365,7 +369,11 @@ em {
   background: #0d162be0;
   border: 1px solid #e9c78388;
   color: #e9f2ff;
-  font: 600 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    600 11.5px/1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
   pointer-events: none;
   z-index: 5;
   min-width: 196px;
@@ -517,7 +525,9 @@ aside {
   border-image: linear-gradient(90deg, transparent, #ffe091, transparent) 1;
   border-bottom: 1px solid;
   z-index: 3;
-  transition: opacity 0.2s, transform 0.2s;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
 }
 /* Auto-collapse non-essential menu while actively in combat */
 .in-combat #menu {
@@ -1260,5 +1270,163 @@ kbd {
     bottom: 34%;
     font-size: 13px;
     padding: 6px 13px;
+  }
+}
+
+/* The thumb reaches two arcs. Keep all pointer targets inside the right edge. */
+#pad {
+  width: 212px;
+  height: 250px;
+  transform: scale(var(--pad-scale, 1));
+}
+#attack {
+  font-size: 90px;
+  bottom: 7px;
+  right: 4px;
+}
+#dash {
+  font-size: 72px;
+  bottom: 3px;
+  right: 109px;
+}
+#skill {
+  font-size: 66px;
+  bottom: 89px;
+  right: 97px;
+}
+#heal {
+  right: 157px;
+  bottom: 156px;
+}
+#mana {
+  top: -10px;
+}
+#pad .art {
+  font-size: 60px;
+}
+#pad .art svg {
+  width: 71%;
+  height: 71%;
+  fill: none;
+  stroke: #fffce1;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 2px 2px #19234c);
+}
+#guard {
+  right: 4px;
+  bottom: 114px;
+  --light: #6ffdd4;
+  --dark: #12605b;
+}
+#frost {
+  right: 5px;
+  bottom: 187px;
+  --light: #a2fdff;
+  --dark: #155bac;
+}
+#pierce {
+  right: 74px;
+  bottom: 177px;
+  --light: #ff9156;
+  --dark: #842965;
+}
+.art.hungry svg {
+  opacity: 0.53;
+}
+.art.lit {
+  box-shadow:
+    0 0 0 3px #afffec,
+    0 0 18px #2dffb2;
+}
+.art strong {
+  background: conic-gradient(#0a1025bf var(--cd), #0a10254d 0);
+  text-shadow: 0 1px 4px #050b24;
+}
+.art strong::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent var(--cd), #bcfaff 0);
+  mask: radial-gradient(circle, transparent 59%, black 61%);
+  -webkit-mask: radial-gradient(circle, transparent 59%, black 61%);
+}
+#blade {
+  display: block;
+  margin-top: 9px;
+  padding: 6px 14px;
+  border: 1px solid currentColor;
+  background: #0f1933df;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: bold;
+}
+#hud #pad {
+  pointer-events: none;
+}
+#hud #pad button {
+  pointer-events: auto;
+}
+.in-combat #hud #menu button {
+  pointer-events: none;
+}
+@media (orientation: portrait) {
+  #pad {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    right: 8px;
+  }
+  #stick {
+    left: 10px;
+    bottom: calc(104px + env(safe-area-inset-bottom));
+  }
+  #use {
+    bottom: 42%;
+  }
+  .sparring #pad {
+    bottom: var(--bottom);
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #chain {
+    top: 12%;
+    right: 17%;
+    pointer-events: none;
+  }
+  #map {
+    width: 95px;
+    height: 95px;
+  }
+  #blade,
+  #leave {
+    display: inline-block;
+    margin: 6px 4px 0 0;
+  }
+  #menu {
+    zoom: 0.61;
+  }
+}
+@media (orientation: landscape) and (max-width: 680px) {
+  #menu {
+    zoom: 0.52;
+    gap: 3px;
+  }
+  #stick {
+    left: var(--left);
+  }
+}
+.reduced #skill.charged i {
+  animation: none;
+}
+.reduced #skill.charged {
+  box-shadow: 0 0 4px #ffeb68;
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #use {
+    bottom: auto;
+    top: 36%;
+    left: 23%;
+    padding: 6px 10px;
   }
 }

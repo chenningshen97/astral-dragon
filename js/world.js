@@ -137,6 +137,13 @@ export const miraPatrol = [
   pos(552, 430),
 ];
 
+export const birdPatrol = [
+  pos(352, 395),
+  pos(296, 418),
+  pos(340, 466),
+  pos(391, 432),
+];
+
 export const explorationDefs = {
   secret0: {
     zone: 0,
@@ -287,7 +294,7 @@ export function move(z, p, dx, dy) {
   return false;
 }
 function straight(z, a, b) {
-  const n = Math.ceil(dist(a, b) / 10);
+  const n = Math.ceil(dist(a, b) / 2);
   for (let i = 1; i <= n; i++)
     if (!walk(z, a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n))
       return false;
@@ -295,6 +302,7 @@ function straight(z, a, b) {
 }
 export function route(z, a, b) {
   if (straight(z, a, b)) return [b];
+  const grid = z === 3 ? 11 : 23;
   const q = [{ x: a.x, y: a.y }],
     seen = new Set();
   let best = q[0];
@@ -315,10 +323,14 @@ export function route(z, a, b) {
       [-1, 1],
       [-1, -1],
     ]) {
-      const x = t.x + i * 23,
-        y = t.y + j * 23,
-        key = y * 2000 + x;
-      if (!seen.has(key) && walk(z, x, y)) {
+      const x = t.x + i * grid,
+        y = t.y + j * grid,
+        key = Math.round(y) * 2000 + Math.round(x);
+      if (
+        !seen.has(key) &&
+        walk(z, x, y) &&
+        (z !== 3 || straight(z, t, { x, y }))
+      ) {
         seen.add(key);
         q.push({ x, y, prev: t });
       }
@@ -353,6 +365,7 @@ export function places(s, now = Date.now()) {
     );
   } else if (z === 1) {
     add("town", 120, 466, "铃兰小镇", -1);
+    if (s.stage >= 7 && s.pet === 0) add("blue", 352, 395, "青羽", 2, 76);
     add(
       "gate",
       795,
@@ -371,6 +384,11 @@ export function places(s, now = Date.now()) {
     if (s.stage !== 8)
       add("dragon", 751, 455, s.stage === 9 ? "晚安" : "星龙试炼", 6, 155);
   }
+  if (z === 3 && s.side?.tide.step === 1) add("shell", 1090, 424, "回音螺", -4);
+  if (z === 1 && s.side?.vigil.step === 2)
+    add("lantern", 628, 310, "守夜灯", -4);
+  if (z === 2 && s.side?.vigil.step >= 3)
+    add("watch", 992, 555, s.side.vigil.step === 4 ? "长明灯" : "交班灯", -4);
   if (z < 3 && !s.pages[z]) {
     const [x, y] = [
       [250, 493],
@@ -424,4 +442,11 @@ export function places(s, now = Date.now()) {
     if (!(s.harvest[id] > now)) add(id, x, y, "", 8, 59);
   });
   return list;
+}
+
+// Only traverse exits connected to the current map, including the bay detour.
+export function exitToward(zone, dest) {
+  if (zone === 0) return dest === 3 ? "bay" : "forest";
+  if (zone === 1) return dest === 2 ? "gate" : "town";
+  return zone === 2 ? "back" : "town";
 }

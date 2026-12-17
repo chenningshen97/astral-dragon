@@ -32,7 +32,7 @@ const files = [
 
 self.addEventListener('install', event => {{
   event.waitUntil(
-    caches.open(name).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
+    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, {{ cache: 'reload' }})))).then(() => self.skipWaiting())
   );
 }});
 
@@ -56,7 +56,7 @@ self.addEventListener('fetch', event => {{
   if (url.origin !== location.origin) return;
   event.respondWith(
     caches.open(name).then(cache =>
-      cache.match(event.request, {{ignoreSearch: true}}).then(hit => hit || fetch(event.request))
+      cache.match(url.href === self.registration.scope ? './index.html' : event.request, {{ignoreSearch: true}}).then(hit => hit || fetch(event.request))
     )
   );
 }});

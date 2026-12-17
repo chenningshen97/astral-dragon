@@ -67,7 +67,7 @@ export class FramePacer {
 
   // Decide whether this rAF callback should draw a frame, with jitter-margin compensation
   // so an 8.30ms callback at 120Hz is never skipped down to 60 FPS.
-  advance(nowMs, visible = true) {
+  advance(nowMs, visible = true, paused = false, freeze = 0, timeScale = 1) {
     if (!visible) {
       this.resetClock(nowMs);
       return { shouldDraw: false, dtSec: 0, steps: 0, alpha: 0 };
@@ -116,7 +116,9 @@ export class FramePacer {
     }
 
     const drawMs =
-      this.lastDrawMs === null ? budgetMs : Math.max(0.5, nowMs - this.lastDrawMs);
+      this.lastDrawMs === null
+        ? budgetMs
+        : Math.max(0.5, nowMs - this.lastDrawMs);
     this.lastDrawMs = nowMs;
     if (drawMs < 250) {
       this.drawSamples.push(drawMs);
@@ -125,7 +127,8 @@ export class FramePacer {
     }
 
     const dtSec = Math.min(MAX_FRAME_DT, drawMs / 1000);
-    this.simAcc = Math.min(this.simAcc + dtSec, FIXED_DT * MAX_SUBSTEPS);
+    const activeTime = paused ? 0 : Math.max(0, dtSec - freeze) * timeScale;
+    this.simAcc = Math.min(this.simAcc + activeTime, FIXED_DT * MAX_SUBSTEPS);
     let steps = 0;
     while (this.simAcc >= FIXED_DT - 1e-7 && steps < MAX_SUBSTEPS) {
       this.simAcc = Math.max(0, this.simAcc - FIXED_DT);
@@ -133,7 +136,12 @@ export class FramePacer {
     }
     const alpha = Math.min(1, Math.max(0, this.simAcc / FIXED_DT));
 
-    this.evaluateHealth(dtSec);
+    // Percentiles require sorting. Sample at 5 Hz rather than sorting on every draw.
+    this.sampleTime = (this.sampleTime || 0) + dtSec;
+    if (this.sampleTime >= 0.2) {
+      this.evaluateHealth(this.sampleTime);
+      this.sampleTime = 0;
+    }
     return { shouldDraw: true, dtSec, steps, alpha };
   }
 

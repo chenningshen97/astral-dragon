@@ -16,12 +16,60 @@ export const SLOT_MAP = Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, s]));
 
 // 6 rarities distinguished by color + geometric shape + Chinese text badge.
 export const RARITIES = [
-  { id: 0, name: "普通", badge: "○", color: "#d6dce6", mult: 1.0, affixes: 1, dust: 2 },
-  { id: 1, name: "精良", badge: "◇", color: "#6be59d", mult: 1.28, affixes: 1, dust: 5 },
-  { id: 2, name: "稀有", badge: "◆", color: "#6ecbff", mult: 1.62, affixes: 2, dust: 11 },
-  { id: 3, name: "史诗", badge: "★", color: "#cf8dff", mult: 2.05, affixes: 3, dust: 22 },
-  { id: 4, name: "传说", badge: "✦", color: "#ffd86b", mult: 2.6, affixes: 4, dust: 45 },
-  { id: 5, name: "神话", badge: "♛", color: "#ff7e8f", mult: 3.3, affixes: 4, dust: 90 },
+  {
+    id: 0,
+    name: "普通",
+    badge: "○",
+    color: "#d6dce6",
+    mult: 1.0,
+    affixes: 1,
+    dust: 2,
+  },
+  {
+    id: 1,
+    name: "精良",
+    badge: "◇",
+    color: "#6be59d",
+    mult: 1.28,
+    affixes: 1,
+    dust: 5,
+  },
+  {
+    id: 2,
+    name: "稀有",
+    badge: "◆",
+    color: "#6ecbff",
+    mult: 1.62,
+    affixes: 2,
+    dust: 11,
+  },
+  {
+    id: 3,
+    name: "史诗",
+    badge: "★",
+    color: "#cf8dff",
+    mult: 2.05,
+    affixes: 3,
+    dust: 22,
+  },
+  {
+    id: 4,
+    name: "传说",
+    badge: "✦",
+    color: "#ffd86b",
+    mult: 2.6,
+    affixes: 4,
+    dust: 45,
+  },
+  {
+    id: 5,
+    name: "神话",
+    badge: "♛",
+    color: "#ff7e8f",
+    mult: 3.3,
+    affixes: 4,
+    dust: 90,
+  },
 ];
 
 export const SETS = {
@@ -108,9 +156,14 @@ export function sanitizeGearState(raw) {
     slot: it.slot,
     rarity: it.rarity,
     name: it.name.slice(0, 32),
+    ...(it.slot === "weapon" ? { vfxStyle: weaponStyle(it).id } : {}),
     set: SET_IDS.includes(it.set) ? it.set : null,
-    enhance: Number.isInteger(it.enhance) ? Math.min(15, Math.max(0, it.enhance)) : 0,
-    refine: Number.isInteger(it.refine) ? Math.min(5, Math.max(0, it.refine)) : 0,
+    enhance: Number.isInteger(it.enhance)
+      ? Math.min(15, Math.max(0, it.enhance))
+      : 0,
+    refine: Number.isInteger(it.refine)
+      ? Math.min(5, Math.max(0, it.refine))
+      : 0,
     locked: !!it.locked,
     base: {
       atk: Number.isFinite(it.base.atk) ? it.base.atk : 0,
@@ -284,6 +337,9 @@ export function rollGear(s, opts = {}) {
     slot,
     rarity,
     name,
+    ...(slot === "weapon"
+      ? { vfxStyle: weaponStyle({ name, vfxStyle: opts.vfxStyle }).id }
+      : {}),
     set,
     enhance: 0,
     refine: 0,
@@ -295,7 +351,10 @@ export function rollGear(s, opts = {}) {
 
 export function addGearToBag(s, item) {
   const g = ensureGear(s);
-  if (g.bag.some((i) => i.id === item.id) || g.mailbox.some((i) => i.id === item.id)) {
+  if (
+    g.bag.some((i) => i.id === item.id) ||
+    g.mailbox.some((i) => i.id === item.id)
+  ) {
     return { status: "duplicate", item };
   }
   if (g.bag.length < BAG_LIMIT) {
@@ -308,7 +367,8 @@ export function addGearToBag(s, item) {
 
 export function claimMailboxItem(s, id) {
   const g = ensureGear(s);
-  if (g.bag.length >= BAG_LIMIT) return { ok: false, reason: "行囊已满（80/80）" };
+  if (g.bag.length >= BAG_LIMIT)
+    return { ok: false, reason: "行囊已满（80/80）" };
   const idx = g.mailbox.findIndex((i) => i.id === id);
   if (idx < 0) return { ok: false, reason: "待领取记录不存在" };
   const [item] = g.mailbox.splice(idx, 1);
@@ -523,4 +583,59 @@ export function gearBonuses(s) {
   out.speedPct = Math.min(0.35, out.speedPct);
   out.critRate = Math.min(0.65, out.critRate);
   return out;
+}
+
+export const styles = [
+  {
+    id: "frost",
+    name: SLOT_NAMES.weapon[0],
+    label: "碎冰菱光",
+    hue: "#6cdfff",
+    edge: "#dbfbff",
+  },
+  {
+    id: "bell",
+    name: SLOT_NAMES.weapon[1],
+    label: "铃音飞花",
+    hue: "#60f5cf",
+    edge: "#ffdcf1",
+  },
+  {
+    id: "flame",
+    name: SLOT_NAMES.weapon[2],
+    label: "龙焰双月",
+    hue: "#ffb443",
+    edge: "#e582ff",
+  },
+  {
+    id: "night",
+    name: SLOT_NAMES.weapon[3],
+    label: "星轨雷隙",
+    hue: "#6086ff",
+    edge: "#eceeff",
+  },
+];
+export function weaponStyle(item) {
+  return (
+    styles.find((w) => w.id === item?.vfxStyle) ||
+    styles.find((w) => item?.name?.startsWith(w.name)) ||
+    styles[0]
+  );
+}
+
+const tiers = RARITIES.map(({ id: r }) =>
+  Object.freeze({
+    rank: r,
+    width: 5 + r * 1.6,
+    scale: 0.88 + 0.052 * r,
+    sparks: 3 + 3 * r,
+    layers: r < 2 ? 1 : r < 5 ? 2 : 3,
+    ghosts: r < 3 ? 0 : r === 5 ? 3 : 1,
+    shock: r >= 3,
+    sigil: r >= 4,
+    aurora: r === 5,
+  }),
+);
+export function weaponTier(rank) {
+  return tiers[rank] || tiers[0];
 }

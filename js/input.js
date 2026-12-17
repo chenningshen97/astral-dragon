@@ -42,7 +42,10 @@ export function isEditableTarget(el) {
   while (cur) {
     const tag = cur.tagName ? String(cur.tagName).toUpperCase() : "";
     if (tag === "INPUT" || tag === "TEXTAREA") return true;
-    if (cur.isContentEditable || cur.getAttribute?.("contenteditable") === "true")
+    if (
+      cur.isContentEditable ||
+      cur.getAttribute?.("contenteditable") === "true"
+    )
       return true;
     cur = cur.parentElement || cur.parentNode || null;
   }
@@ -70,10 +73,15 @@ export function installLongPressGuard(doc = document) {
       e.target?.closest?.("button[data-action]")
     )
       return;
-    const inGameArea = !!e.target?.closest?.("#scene, #stick, #stick-zone, #pad");
+    const inGameArea = !!e.target?.closest?.(
+      "#scene, #stick, #stick-zone, #pad",
+    );
     if (inGameArea && e.cancelable) e.preventDefault();
   };
-  doc.addEventListener("touchstart", touchGuard, { passive: false, capture: false });
+  doc.addEventListener("touchstart", touchGuard, {
+    passive: false,
+    capture: false,
+  });
 
   return () => {
     doc.removeEventListener("contextmenu", blockIfGame, true);
@@ -110,6 +118,26 @@ export class MultiTouchController {
     const { stickEl } = this.opts;
     const cfg = this.opts.getSettings();
     this.stickRadius = this.getRadiusCssPx();
+    if (typeof document !== "undefined") {
+      const portrait = innerWidth <= innerHeight;
+      if (portrait)
+        this.stickRadius = Math.min(
+          this.stickRadius,
+          Math.floor(innerWidth * 0.194),
+        );
+      const maxScale = portrait
+        ? Math.min(
+            (innerWidth * 0.55 - 12) / 210,
+            (innerHeight * 0.52 - 86) / 250,
+          )
+        : Math.min((innerHeight - 105) / 250, (innerWidth - 245) / 420);
+      const wanted =
+        cfg.btnSize * (portrait ? 0.9 : innerHeight < 530 ? 0.84 : 1);
+      document.documentElement.style.setProperty(
+        "--pad-scale",
+        Math.max(0.68, Math.min(wanted, maxScale)),
+      );
+    }
     if (!stickEl) return;
     const diameter = this.stickRadius * 2;
     stickEl.style.setProperty("--stick-d", diameter + "px");
@@ -252,7 +280,8 @@ export class MultiTouchController {
       cfg.deadzone,
       cfg.sensitivity,
     );
-    this.joy = { x: vec.x, y: vec.y };
+    this.joy.x = vec.x;
+    this.joy.y = vec.y;
     this.applyKnob(vec.knobX, vec.knobY, true);
   }
 
@@ -268,7 +297,10 @@ export class MultiTouchController {
   onSceneDown(e) {
     this.opts.onAwaken?.();
     if (this.opts.isBlocked?.()) return;
-    if (e.pointerId === this.stickPointer || this.buttonPointers.has(e.pointerId))
+    if (
+      e.pointerId === this.stickPointer ||
+      this.buttonPointers.has(e.pointerId)
+    )
       return;
     if (e.pointerType === "mouse") {
       this.opts.onPick?.(e);
@@ -377,3 +409,14 @@ export class MultiTouchController {
     this.refreshLayoutCache();
   }
 }
+
+export const combatKeys = Object.freeze({
+  KeyJ: "attack",
+  KeyK: "skill",
+  Space: "dash",
+  KeyH: "heal",
+  KeyR: "ultimate",
+  KeyU: "guard",
+  KeyI: "frost",
+  KeyO: "pierce",
+});
