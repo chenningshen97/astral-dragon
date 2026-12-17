@@ -1,6 +1,6 @@
 import { attackFrame } from "./combat.js";
 import { StageFX, bake } from "./vfx.js";
-import { W, H, clamp, pos, dist, occluders } from "./world.js";
+import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
 
@@ -168,47 +168,6 @@ export class View {
     this.vfx.event(this, ...args);
   }
 
-  // Procedural layered purple dragon wings & wagging tail anchored cleanly behind Lumi.
-  drawLumiAppendages(x, y, p, t, lowHp) {
-    const c = this.c;
-    const flapSpeed = p.cast ? 16 : p.attack ? 13 : p.run ? 9 : lowHp ? 2.2 : 4.2;
-    const flapAmp = p.cast || (p.attack && p.combo === 4) ? 0.42 : p.run ? 0.28 : 0.16;
-    const flap = Math.sin(t * flapSpeed) * flapAmp;
-    const spread = p.cast || (p.attack && p.combo === 4) ? 1.32 : 1.0;
-
-    c.save();
-    c.translate(x, y - 54);
-    // Wagging dragon tail
-    const tailWag = Math.sin(t * (p.run ? 10 : 3.5)) * 10;
-    c.strokeStyle = "#7d54b8";
-    c.lineWidth = 5;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(-p.face * 6, 18);
-    c.quadraticCurveTo(-p.face * 24, 22 + tailWag * 0.5, -p.face * 34, 10 + tailWag);
-    c.stroke();
-
-    // Independent left & right purple dragon wings
-    for (const side of [-1, 1]) {
-      c.save();
-      c.scale(side * spread, spread);
-      c.rotate(-0.22 + flap * side);
-      c.fillStyle = "rgba(142, 92, 214, 0.72)";
-      c.strokeStyle = "#e8c8ff";
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.moveTo(4, -2);
-      c.quadraticCurveTo(26, -26, 40, -8);
-      c.quadraticCurveTo(28, 6, 18, 12);
-      c.quadraticCurveTo(10, 6, 4, 5);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.restore();
-    }
-    c.restore();
-  }
-
   // Always render enemy warnings at all quality presets (readability invariant).
   warning(o) {
     if (!(o.wind > 0)) return;
@@ -320,29 +279,6 @@ export class View {
     } else if (weatherSlot === 2 && z !== 2) {
       c.fillStyle = "rgba(210,230,255,0.05)";
       c.fillRect(this.x, this.y, this.w, this.h);
-    }
-  }
-
-  drawOccluders(z, p, t) {
-    const list = occluders[z] || [];
-    if (!list.length) return;
-    const c = this.c;
-    for (const oc of list) {
-      if (!this.inView(oc.x, oc.y, oc.r + 40)) continue;
-      const behind = dist(p, oc) < oc.r + 36 && p.y < oc.y + 24;
-      const sway = Math.sin(t * 1.8 + oc.x * 0.01) * 4;
-      c.save();
-      c.globalAlpha = behind ? 0.34 : 0.72;
-      this.circle(
-        oc.x + sway,
-        oc.y - 36,
-        oc.r * 0.62,
-        oc.hue,
-        "#e8f5e033",
-        1.5,
-        oc.r * 0.44,
-      );
-      c.restore();
     }
   }
 
@@ -493,7 +429,6 @@ export class View {
             );
         }
         if (p.buff) this.glow(x, y - 57, 100, "#fff075bf");
-        this.drawLumiAppendages(x, y - jump, p, t, lowHp);
         if (p.flash > 0.04) c.globalAlpha = 0.55;
         this.sprite(
           combat ? "combat" : "lumi",
@@ -651,7 +586,6 @@ export class View {
       }
     }
 
-    this.drawOccluders(z, p, t);
 
     for (const b of game.shots) {
       if (!this.inView(b.x, b.y, 80)) continue;

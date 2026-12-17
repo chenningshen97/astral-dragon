@@ -64,8 +64,13 @@ export function installLongPressGuard(doc = document) {
 
   // Safari touch callout fallback ONLY on game touch areas (never on scrollable dialogs or inputs).
   const touchGuard = (e) => {
-    if (isEditableTarget(e.target) || isInsideDialog(e.target)) return;
-    const inGameArea = !!e.target?.closest?.("#scene, #stick, #stick-zone, #pad, #hud");
+    if (
+      isEditableTarget(e.target) ||
+      isInsideDialog(e.target) ||
+      e.target?.closest?.("button[data-action]")
+    )
+      return;
+    const inGameArea = !!e.target?.closest?.("#scene, #stick, #stick-zone, #pad");
     if (inGameArea && e.cancelable) e.preventDefault();
   };
   doc.addEventListener("touchstart", touchGuard, { passive: false, capture: false });

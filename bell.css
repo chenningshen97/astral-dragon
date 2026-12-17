@@ -344,10 +344,8 @@ em {
 }
 #fps-badge {
   position: fixed;
-  top: calc(var(--top) + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  margin-top: 44px;
+  top: calc(var(--top) + 52px);
+  right: calc(var(--right) + 140px);
   padding: 2px 10px;
   border-radius: 999px;
   background: #101b33cc;
@@ -360,7 +358,7 @@ em {
 }
 #perf-panel {
   position: fixed;
-  top: calc(var(--top) + 74px);
+  top: calc(var(--top) + 138px);
   right: var(--right);
   padding: 8px 11px;
   border-radius: 12px;
@@ -997,8 +995,17 @@ kbd {
   }
   #stick-zone {
     bottom: calc(105px + env(safe-area-inset-bottom));
-    width: 48vw;
-    height: 36vh;
+    width: 46vw;
+    height: min(32vh, 220px);
+  }
+  #fps-badge {
+    top: calc(var(--top) + 46px);
+    right: calc(var(--right) + 108px);
+    font-size: 11px;
+  }
+  #perf-panel {
+    top: calc(var(--top) + 114px);
+    font-size: 10.5px;
   }
   #menu {
     zoom: 0.8;
@@ -1195,12 +1202,8 @@ kbd {
 .sparring #menu,
 .sparring #money,
 .sparring #map,
-.sparring #location,
-.sparring #stick-zone {
+.sparring #location {
   display: none;
-}
-.sparring #stick-zone {
-  display: block;
 }
 .sparring #hero {
   pointer-events: none;
