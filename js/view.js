@@ -40,13 +40,23 @@ export async function preload() {
       "lumi",
       "folk",
       "oath",
+      "awaken",
+      "cleave",
+      "blades",
+      "thrust",
+      "impacts",
+      "astral",
       "combat",
       "flare",
     ].map(async (key) => {
       const img = new Image();
       img.src = "./art/" + key + ".webp";
       await img.decode();
-      assets[key] = key === "flare" ? bake(img) : img;
+      assets[key] = ["flare", "blades", "impacts", "astral", "thrust"].includes(
+        key,
+      )
+        ? bake(img)
+        : img;
     }),
   );
 }
@@ -90,6 +100,7 @@ export class View {
       ? 0
       : shakeScale * Math.min(1, next.particleScale);
     this.vfx.allowCutin = next.cutin && !reducedFx;
+    if (!this.vfx.allowCutin) this.vfx.nightfall.stop();
     if (dprChanged) this.resize();
   }
 
@@ -345,6 +356,13 @@ export class View {
       this.shake *
       0.65;
     c.setTransform(f, 0, 0, f, f * (-this.x + sx), f * (-this.y + sy));
+    // The middle of the cut-in is opaque. Advance existing effects, but skip
+    // map, character and particle draws that would immediately be covered.
+    if (fx.nightfall.coversWorld) {
+      fx.paint(this, assets, dt, game, true);
+      fx.overlay(this, assets);
+      return;
+    }
     c.drawImage(assets[maps[z]], 0, 0, W, H);
 
     this.drawEnvironment(z, t, s.clock || 0);
@@ -681,7 +699,7 @@ export class View {
       this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
 
-    fx.paint(this, assets.flare, dt, game);
+    fx.paint(this, assets, dt, game);
 
     // Ambient fireflies & drifting petals (time-driven, scaled by quality preset, culled to viewport)
     const amb = fx.lite ? 10 : this.preset.ambientCount;
@@ -698,6 +716,6 @@ export class View {
       }
     }
     c.globalAlpha = 1;
-    fx.overlay(this, assets.oath, game);
+    fx.overlay(this, assets);
   }
 }

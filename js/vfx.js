@@ -1,5 +1,6 @@
+import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
-import { arts } from "./combat.js";
+import { arts, strikes } from "./combat.js";
 import { RARITIES, styles, weaponTier } from "./gear.js";
 
 const tau = 2 * Math.PI;
@@ -158,124 +159,198 @@ function crystal(c, x, y, size, hue) {
   c.fill();
 }
 
-const reach = [132, 140, 168, 174, 192];
-function drawBlade(v, e, t, q, detail) {
+// Measured sprite bounds rather than equal quarters; leave room for shard tips.
+// Columns are frost, bell, flame, night (same ordering as gear.styles).
+const cells = {
+  frost: [0, 0, 624, 593],
+  bell: [631, 0, 623, 593],
+  flame: [0, 597, 624, 650],
+  night: [625, 597, 629, 650],
+};
+function element(c, sheet, w, size, aspect = 1) {
+  const cell = cells[w.id];
+  const s = sheet.width / 1254;
+  c.drawImage(
+    sheet,
+    cell[0] * s,
+    cell[1] * s,
+    cell[2] * s,
+    cell[3] * s,
+    -size / 2,
+    (-size * aspect) / 2,
+    size,
+    size * aspect,
+  );
+}
+
+// Rotate about the wielder, not the centre of the crescent texture.
+function sweep(c, sheet, w, radius, turn, alpha, aspect = 1) {
+  c.save();
+  c.globalAlpha *= alpha;
+  c.rotate(turn);
+  c.translate(radius * 0.38, 0);
+  c.scale(-1, 1);
+  element(c, sheet, w, radius * 1.93, aspect);
+  c.restore();
+}
+
+const thrustRows = { frost: 198, bell: 481, flame: 768, night: 1057 };
+function thrust(v, e, r, t, q, detail, art) {
   const c = v.c,
     w = e.style,
-    tier = e.tier,
-    k = e.k;
-  const radius = reach[k] * tier.scale * (0.8 + 0.25 * q);
-  const rank = tier.rank;
-  const layers =
-    detail < 0.5 ? 1 : detail < 0.8 ? Math.min(2, tier.layers) : tier.layers;
-  const turn = k === 1 ? -1 : 1;
-  c.rotate(e.a);
-  if (k === 2) {
-    const len = radius * (0.86 + q * 0.55);
-    beam(c, len * 0.44, 0, len, tier.width * 1.6, 0, w.hue);
-    for (let i = 1; i < layers; i++)
-      beam(c, len * 0.3, i % 2 ? 14 : -14, len * 0.78, 4, 0, w.edge);
-    if (w.id === "bell") beam(c, len * 0.34, -7, len * 0.9, 3, 0, w.hue);
-  } else {
-    c.scale(1, turn * (k === 1 ? 1 : 0.79));
-    c.rotate((q - 0.57) * (k >= 3 ? 3.1 : 1.35));
-    const blade = ribbons.get(w.id)[rank];
-    for (let i = 0; i < layers; i++) {
-      const r = radius * (1 - i * 0.114);
-      c.save();
-      c.rotate(-i * 0.38);
-      c.globalAlpha *= 1 - i * 0.21;
-      c.drawImage(
-        blade,
-        (-r * 35) / 219,
-        (-r * 230) / 219,
-        (r * 272) / 219,
-        (r * 460) / 219,
+    rank = e.tier.rank;
+  const tip = r * (0.65 + 0.51 * q),
+    length = tip * (1.08 - 0.23 * t * t);
+  const height = (36 + rank * 6) * (1.24 - 0.57 * t);
+  const sheet = art.thrust,
+    sy = sheet.height / 1254;
+  c.drawImage(
+    sheet,
+    0,
+    (thrustRows[w.id] - 142) * sy,
+    sheet.width,
+    284 * sy,
+    tip - length,
+    -height * 0.5,
+    length,
+    height,
+  );
+  if (detail < 0.46) return;
+  // A bright travelling point, then parallel, offset streaks. Preserve the
+  // centre line of the illustrated lance even when attacking on a diagonal.
+  const x = tip - length * (w.id === "night" || w.id === "flame" ? 0.16 : 0.07);
+  beam(c, x, 0, height * 0.72, 3, 1.18, w.edge);
+  if (w.id === "bell") {
+    for (let j = 0; j < 2; j++) {
+      const size = height * (0.55 - 0.12 * j) * (1 - t);
+      v.circle(
+        tip - length * (0.3 + 0.31 * j),
+        0,
+        size * 0.32,
+        null,
+        j ? w.edge : w.hue,
+        1.5,
+        size,
       );
-      if (k >= 3) {
-        c.rotate(Math.PI);
-        c.drawImage(
-          blade,
-          (-r * 35) / 219,
-          (-r * 230) / 219,
-          (r * 272) / 219,
-          (r * 460) / 219,
-        );
-      }
-      c.restore();
-    }
-    if (tier.aurora && detail > 0.7) {
-      c.globalAlpha *= 0.82;
-      c.strokeStyle = w.edge;
-      c.lineWidth = 4;
-      c.beginPath();
-      c.arc(0, 0, radius * 1.055, -1.4, 0.94);
-      c.stroke();
-      beam(c, radius * 0.7, radius * 0.69, radius, 9, -0.76, w.edge);
     }
   }
-  const r = radius * (k === 2 ? 1.18 : 1);
-  const count = 2 + Math.floor((rank + 3) * detail);
-  if (w.id === "frost") {
-    for (let i = 0; i < count; i++) {
-      const a = (i / count - 0.5) * 1.94;
-      const rr = r * (0.87 + (i % 3) * 0.085 + t * 0.14);
-      crystal(
-        c,
-        Math.cos(a) * rr,
-        Math.sin(a) * rr,
-        (9 + rank * 2) * (1 - t * 0.75),
-        w.hue,
-      );
+  if (rank < 2) return;
+  const n = 2 + Math.floor(rank * detail * 0.72);
+  for (let j = 0; j < n; j++) {
+    const off = (j % 2 ? 1 : -1) * (12 + 2 * j + 14 * t);
+    beam(
+      c,
+      tip * (0.51 + 0.09 * (j % 3)),
+      off,
+      length * (0.78 - 0.05 * j),
+      1.9,
+      0,
+      j % 2 ? w.hue : w.edge,
+    );
+  }
+}
+
+function drawBlade(v, e, t, q, detail, art) {
+  const c = v.c,
+    w = e.style,
+    k = e.k,
+    tier = e.tier,
+    rank = tier.rank;
+  const radius = strikes[k].reach * tier.scale * (0.84 + 0.19 * q);
+  c.rotate(e.a);
+  if (k === 2) return thrust(v, e, radius, t, q, detail, art);
+  const spin = k === 3,
+    heavy = k === 4;
+  // Give each strike a distinct trajectory: flat cut, rising return, straight
+  // thrust, horizontal spin and opposing downward wing cuts.
+  const turn = spin
+    ? -1.8 + q * 3.64
+    : heavy
+      ? -1.24 + q * 1.95
+      : -0.97 + q * 1.64;
+  c.scale(1, k === 1 ? -1 : spin ? 0.641 : heavy ? 0.91 : 0.762);
+  const opacity = 0.77 + 0.041 * rank;
+  if (detail >= 0.5 && tier.layers > 1) {
+    const blade = ribbons.get(w.id)[rank];
+    c.save();
+    c.rotate(turn * 0.76 - 0.44);
+    const s = radius / 219;
+    c.scale(s, s);
+    for (let j = 1; j < tier.layers; j++) {
+      c.globalAlpha *= 0.76;
+      c.rotate(-0.19);
+      c.scale(0.92, 0.92);
+      c.drawImage(blade, -35, -230);
     }
-  } else if (w.id === "bell") {
-    c.strokeStyle = "#eaffff";
-    c.lineWidth = 1.4;
-    c.beginPath();
-    c.arc(0, 0, r * 1.04, -0.56, 1.02);
-    c.stroke();
-    v.circle(r, 0, 4 + q * 11, null, w.hue, 2, 8 + q * 32);
-    beam(c, r * 0.76, 0, r * 0.96, 5, 0, w.hue);
-  } else if (w.id === "flame") {
-    c.fillStyle = "#b940ecb0";
-    c.beginPath();
-    c.moveTo(r * 0.29, -r);
-    c.quadraticCurveTo(r * 1.6, 0, r * 0.4, r);
-    c.quadraticCurveTo(r * 1.39, 0, r * 0.29, -r);
-    c.fill();
-    for (let i = 0; i < count; i++) {
-      const a = (i / count - 0.5) * 2.25;
-      const rr = r * (0.92 + Math.sin(i * 5 + q * 7) * 0.08);
+    c.restore();
+  }
+  if (spin || heavy) {
+    sweep(
+      c,
+      art.blades,
+      w,
+      radius * (heavy ? 0.83 : 0.9),
+      spin ? turn + Math.PI : Math.PI - turn * 0.84,
+      opacity * 0.83,
+    );
+  }
+  sweep(c, art.blades, w, radius, turn, opacity);
+  if (detail < 0.46) return;
+  // Moving edge light and loose fragments follow the arc, independently
+  // of the illustrated core. Avoid additive white-out over the hero.
+  c.rotate(turn);
+  const tip = 1.12,
+    x = Math.cos(tip) * radius,
+    y = Math.sin(tip) * radius;
+  v.localGlow(x, y, (18 + rank * 4) * (1 - 0.38 * t), w.hue);
+  beam(c, x, y, radius * 0.6, 1.9 + rank * 0.52, tip + Math.PI / 2, w.edge);
+  if (tier.aurora && detail > 0.7) {
+    c.save();
+    c.globalAlpha *= 0.59 * (1 - t);
+    c.rotate(-0.47);
+    c.scale(1.09, 1.05);
+    c.drawImage(
+      ribbons.get(w.id)[5],
+      (-radius * 35) / 219,
+      (-radius * 230) / 219,
+      (radius * 272) / 219,
+      (radius * 460) / 219,
+    );
+    c.restore();
+  }
+  const n = 2 + Math.floor((rank + 2) * detail);
+  for (let j = 0; j < n; j++) {
+    const angle = (j / n - 0.5) * 2.48 - t * 0.63,
+      r = radius * (0.9 + (j % 3) * 0.081 + t * 0.14),
+      ax = r * Math.cos(angle),
+      ay = r * Math.sin(angle),
+      width = (1 - t) * (6 + rank + 3 * (j % 2));
+    if (w.id === "frost") {
+      c.save();
+      c.translate(ax, ay);
+      c.rotate(angle + q * 1.8);
+      crystal(c, 0, 0, width * 1.38, w.hue);
+      c.restore();
+    } else if (w.id === "bell") {
+      c.save();
+      c.translate(ax, ay);
+      c.rotate(angle + q * 4);
+      v.circle(0, 0, width * 0.73, j % 2 ? w.edge : w.hue, "", 0, width * 0.29);
+      c.restore();
+    } else if (w.id === "flame") {
       beam(
         c,
-        Math.cos(a) * rr,
-        Math.sin(a) * rr,
-        r * 0.47,
-        6,
-        a + 1.24,
-        i % 2 ? w.edge : w.hue,
+        ax,
+        ay,
+        width * 5,
+        width * 0.34,
+        angle + 1.18,
+        j % 2 ? w.hue : w.edge,
       );
+    } else {
+      beam(c, ax, ay, width * 3, width * 0.21, angle, w.edge);
+      beam(c, ax, ay, width * 1.9, width * 0.15, angle + Math.PI / 2, w.hue);
     }
-  } else {
-    c.strokeStyle = "#243d99";
-    c.lineWidth = 5;
-    c.beginPath();
-    for (let i = 0; i <= 6; i++) {
-      const a = i * 0.38 - 1.14;
-      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    c.stroke();
-    c.lineWidth = 1.5;
-    c.strokeStyle = w.edge;
-    c.stroke();
-    c.beginPath();
-    for (let i = 0; i <= count * 2; i++) {
-      const a = i / count - 1,
-        rr = r * (0.82 + 0.09 * Math.sin(i * 4 + q * 9));
-      c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-    }
-    c.stroke();
-    crystal(c, r, 0, 14, w.edge);
   }
 }
 
@@ -293,6 +368,7 @@ export class StageFX {
     this.particleScale = 1.0;
     this.shakeScale = 1.0;
     this.allowCutin = true;
+    this.nightfall = new Nightfall();
     this.reset();
   }
 
@@ -303,12 +379,17 @@ export class StageFX {
     this.zoom = 0;
     this.light = 0;
     this.dark = 0;
-    this.title = 0;
+    this.nightfall.stop();
     this.frost = 0;
     this.slow = 0;
     this.refract = 0;
     for (const p of this.pool) p.left = 0;
     for (const o of this.orbs) o.left = 0;
+  }
+
+  get timeScale() {
+    if (this.slow > 0) return 0.36;
+    return this.nightfall.running ? 0.42 : 1;
   }
 
   get detail() {
@@ -424,6 +505,17 @@ export class StageFX {
           "flame",
         );
         break;
+      case "windup": {
+        if (this.detail < 0.5) break;
+        // Brief, narrow anticipation glint. No contact burst until the actual hit.
+        const a = Math.atan2(o.aim.y, o.aim.x);
+        this.add("glint", x, y, strikes[o.combo].hit, {
+          a,
+          style: o.style,
+          k: o.combo,
+        });
+        break;
+      }
       case "cut": {
         const a = Math.atan2(o.aim.y, o.aim.x),
           k = o.combo;
@@ -436,7 +528,7 @@ export class StageFX {
         if (tier.sigil && this.detail > 0.45) {
           this.add("crack", cx, cy + 36, 0.6, { a, hue: w.hue });
           this.add("sigil", cx, cy + 36, 0.52, { r: 112, hue: w.edge });
-          this.scatter(cx, cy, 9, w.edge, -1.57, 150, w.id, 0.42);
+          this.scatter(cx, cy, 6, w.edge, -1.57, 150, w.id, 0.42);
         }
         if (tier.aurora && this.detail > 0.6) {
           this.add("plume", cx, cy, 0.55, { a, hue: w.hue, style: w });
@@ -447,7 +539,7 @@ export class StageFX {
         this.scatter(
           cx,
           cy,
-          tier.sparks + k,
+          Math.ceil((tier.sparks + k) * (k === 2 ? 0.55 : 0.81)),
           w.hue,
           a,
           k === 2 ? 490 : 300,
@@ -541,7 +633,7 @@ export class StageFX {
         break;
       }
       case "oath":
-        this.title = 0.585;
+        if (this.allowCutin && !this.lite) this.nightfall.start(o);
         this.dark = 0.66;
         this.zoom = 0.075;
         this.add("seal", x, o.y, 0.97, { size: 700 });
@@ -553,14 +645,18 @@ export class StageFX {
       case "nova":
       case "spell": {
         const full = type === "nova";
-        this.add("bloom", x, y, 0.61, { size: full ? 735 : 510 });
+        if (full) {
+          this.nightfall.stop();
+          this.add("dragon", x, y, 0.78, { r: 370 });
+          if (!this.lite) this.dark = Math.max(this.dark, 0.57);
+        } else this.add("bloom", x, y, 0.61, { size: 510 });
         this.add("ring", x, o.y, 0.45, {
           r: full ? 370 : 260,
           hue: full ? "#f4a4ff" : "#98e4ff",
         });
         this.kick = (full ? 15 : 9) * this.shakeScale;
         this.zoom = 0.082;
-        this.light = this.lite ? 0.06 : full ? 0.24 : 0.1;
+        this.light = this.lite ? 0.04 : full ? 0.135 : 0.1;
         view.freeze = full ? 0.064 : 0.032;
         this.scatter(x, y, full ? 76 : 44, "#ffd883", null, 880);
         break;
@@ -608,17 +704,17 @@ export class StageFX {
   update(dt) {
     for (const k of ["zoom", "kick", "light", "dark", "frost", "refract"])
       this[k] *= Math.exp(-dt * (k === "dark" ? 5 : 12));
-    this.title = Math.max(0, this.title - dt);
+
     this.slow = Math.max(0, this.slow - dt);
   }
 
   ground(v, img, game) {
     const c = v.c;
-    if (game.arena || this.dark > 0.003 || this.title) {
+    if (game.arena || this.dark > 0.003 || this.nightfall.running) {
       c.fillStyle =
         "rgba(8,8,46," +
         ((game.arena ? 0.29 : 0) +
-          Math.max(this.title ? 0.35 : 0, this.dark) *
+          Math.max(this.nightfall.running ? 0.35 : 0, this.dark) *
             (this.lite ? 0.13 : 0.78)) +
         ")";
       c.fillRect(v.x - 40, v.y - 40, v.w + 80, v.h + 80);
@@ -671,7 +767,7 @@ export class StageFX {
         c.save();
         c.translate(e.x, e.y);
         c.rotate(e.a);
-        c.globalAlpha = clamp((1 - t) * 1.4, 0, 0.85);
+        c.globalAlpha = clamp((1 - t) * 0.72, 0, 0.48);
         c.strokeStyle = e.hue || "#ffbe73";
         c.lineWidth = 3;
         for (let i = -2; i <= 2; i++) {
@@ -738,11 +834,14 @@ export class StageFX {
     }
   }
 
-  paint(v, img, dt, game) {
-    const c = v.c;
+  paint(v, art, dt, game, covered = false) {
+    const c = v.c,
+      img = art.flare;
     for (const e of this.items) {
-      e.left -= dt;
+      e.left -=
+        e.kind === "seal" && this.nightfall.running ? dt * this.timeScale : dt;
       if (
+        covered ||
         e.left <= 0 ||
         e.kind === "seal" ||
         e.kind === "foot" ||
@@ -758,16 +857,32 @@ export class StageFX {
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.66 : 1);
       if (e.kind === "slash") {
-        drawBlade(v, e, t, q, this.detail);
+        drawBlade(v, e, t, q, this.detail, art);
+      } else if (e.kind === "glint") {
+        c.rotate(e.a);
+        const sign = e.k === 1 ? -1 : 1;
+        const y = e.k === 2 ? 0 : -sign * 46;
+        beam(
+          c,
+          43 + 15 * t,
+          y,
+          44 * t,
+          3.5,
+          e.k === 2 ? 0 : -0.64 * sign,
+          e.style.hue,
+        );
+        beam(c, 43 + 15 * t, y, 21 * t, 2, 1.15, e.style.edge);
       } else if (e.kind === "drive") {
         c.rotate(e.a);
         beam(c, 100, 0, 250, 19 * (1 - t), 0, "#ff88bf");
         if (this.detail > 0.5) beam(c, 100, -12, 230, 5, 0, "#ffb443");
       } else if (e.kind === "plume" && this.detail > 0.6) {
         c.rotate(e.a);
+        c.globalAlpha *= 0.63 * Math.sin(t * Math.PI);
         for (let i = -3; i <= 3; i++) {
+          if (!i) continue;
           c.save();
-          c.translate(q * 64, i * (6 + q * 11));
+          c.translate(q * 64 - Math.abs(i) * 9, i * (6 + q * 16));
           c.rotate(i * 0.21 - t * 0.7);
           v.circle(
             0,
@@ -790,10 +905,15 @@ export class StageFX {
         const r = (e.crit ? 200 : e.pet ? 66 : 128) * (0.46 + 0.68 * q);
         const size = r * Math.min(1, 0.4 + this.detail * 0.6);
         if (e.style) {
-          v.localGlow(0, 0, size * 0.56, e.style.hue);
-          beam(c, 0, 0, size, 8 * (1 - t), e.angle, e.style.hue);
-          if (e.style.id === "frost")
-            crystal(c, 0, 0, 18 * (1 - t), e.style.hue);
+          c.save();
+          c.rotate(
+            e.style.id === "flame"
+              ? 0.12 * q - 0.15
+              : e.angle * 0.38 + q * 0.42,
+          );
+          element(c, art.impacts, e.style, size * (0.91 + 0.26 * q));
+          c.restore();
+          beam(c, 0, 0, size, 6 * (1 - t), e.angle, e.style.hue);
         } else stamp(c, img, 3, 0, 0, size, size, e.angle);
         beam(
           c,
@@ -804,6 +924,37 @@ export class StageFX {
           -0.4,
           e.style?.edge || "#ffbe36",
         );
+      } else if (e.kind === "dragon") {
+        const u = Math.min(1, t * 2.23);
+        const size =
+          Math.min(e.r * 2, v.w * 0.985, v.h * 1.04) * (0.39 + 0.61 * fade(u));
+        const a = this.lite ? 0 : -1.4 + 1.47 * fade(u) + t * 0.5;
+        // Fit the dragon to portrait screens. The ground ring still uses
+        // the actual strike radius regardless of camera framing.
+        if (t < 0.4 && !this.lite) {
+          const flash = 1 - t / 0.4;
+          beam(
+            c,
+            0,
+            0,
+            Math.max(v.w * 2, 900),
+            44 * flash,
+            -Math.atan(0.28),
+            "#9983ff",
+          );
+          beam(c, 0, 0, 860 * flash, 12 * flash, -Math.atan(0.28), "#fe9bff");
+        }
+        c.save();
+        c.rotate(a);
+        c.scale(1, 0.84);
+        c.drawImage(art.astral, -size / 2, -size / 2, size, size);
+        c.restore();
+        if (this.detail > 0.48) {
+          c.save();
+          c.globalAlpha *= Math.max(0, 1 - 2.45 * t);
+          element(c, art.impacts, styles[3], size * 0.68);
+          c.restore();
+        }
       } else if (e.kind === "bloom") {
         const r = e.size * (0.25 + 0.75 * q);
         stamp(c, img, 0, 0, 0, r, r * 0.78, t * 3, 0.76);
@@ -854,7 +1005,7 @@ export class StageFX {
     }
 
     const p = game.p;
-    if (p.shield > 0) {
+    if (!covered && p.shield > 0) {
       const parry = p.shield > arts.guard.duration - arts.guard.parry;
       c.save();
       c.translate(p.x, p.y - 57);
@@ -873,7 +1024,7 @@ export class StageFX {
       }
       c.restore();
     }
-    if (p.wave > 0) {
+    if (!covered && p.wave > 0) {
       const r = arts.frost.range * (1 - p.wave / arts.frost.duration);
       c.save();
       c.translate(p.waveX, p.waveY);
@@ -904,6 +1055,7 @@ export class StageFX {
       }
       o.x += o.vx * dt;
       o.y += o.vy * dt;
+      if (covered) continue;
       c.globalAlpha = clamp(o.left * 3, 0, 1);
       v.circle(o.x, o.y, 4.5, o.hue, "#ffffff", 1.2);
     }
@@ -922,7 +1074,7 @@ export class StageFX {
       p.vy +=
         (p.shape === "flame" ? -90 : p.shape === "night" ? 600 : 430) * dt;
       p.vx *= Math.exp(-4 * dt);
-      if (!v.inView(p.x, p.y, 40)) continue;
+      if (covered || !v.inView(p.x, p.y, 40)) continue;
       c.globalAlpha = t * (this.lite ? 0.48 : 1);
       if (p.shape === "frost" || p.shape === "night") {
         crystal(
@@ -953,7 +1105,7 @@ export class StageFX {
 
     // Damage popups
     for (const e of this.items) {
-      if (e.kind !== "number" || e.left <= 0) continue;
+      if (covered || e.kind !== "number" || e.left <= 0) continue;
       const t = 1 - e.left / e.life;
       c.save();
       c.translate(e.x, e.y - 54 * Math.sqrt(t));
@@ -987,7 +1139,7 @@ export class StageFX {
     this.items.length = alive;
   }
 
-  overlay(v, oath, game) {
+  overlay(v, art) {
     const c = v.c,
       w = v.w,
       h = v.h;
@@ -1006,36 +1158,8 @@ export class StageFX {
           : "rgba(255,248,228," + this.light + ")";
       c.fillRect(0, 0, w, h);
     }
-    if (this.title > 0 && !this.lite && this.allowCutin) {
-      const t = 1 - this.title / 0.585,
-        vis = Math.min(1, 6 * t, 6 * (1 - t)),
-        hh = Math.min(h * 0.48, w * 0.48),
-        mid = h * 0.43;
-      c.globalAlpha = vis;
-      c.beginPath();
-      c.moveTo(0, mid - 0.42 * hh);
-      c.lineTo(w, mid - 0.63 * hh);
-      c.lineTo(w, mid + 0.4 * hh);
-      c.lineTo(0, mid + 0.61 * hh);
-      c.closePath();
-      c.save();
-      c.clip();
-      const width = w * (1.26 - t * 0.18),
-        height = width / 2;
-      c.drawImage(oath, (w - width) * 0.6, mid - height * 0.48, width, height);
-      c.drawImage(shade, 0, 0, w * 0.54, h);
-      c.restore();
-      c.strokeStyle = "#ffe6aa";
-      c.lineWidth = 2;
-      c.stroke();
-      c.translate(w * (0.072 + 0.04 * t), mid + hh * 0.12);
-      c.rotate(-0.074);
-      c.textAlign = "left";
-      c.font =
-        "bold " + Math.min(58, w * 0.071) + 'px "Noto Serif CJK SC",serif';
-      c.fillStyle = "white";
-      c.fillText("星龙 · 断夜", 0, 0);
-    }
     c.restore();
+    if (this.nightfall.running)
+      drawNightfall(v, art, beam, shade, this.nightfall.t);
   }
 }

@@ -216,7 +216,8 @@ function events(event, ...args) {
   if (event === "note") note(...args);
   if (event === "fx") {
     view.fx(...args);
-    fxAudio(...args);
+    if (args[0] === "oath" && view.vfx.nightfall.running) fxAudio("invoke");
+    else fxAudio(...args);
     if (args[0] === "wave" && args[2] > 1)
       note(
         "第 " + args[2] + " 波 · " + (args[2] === 3 ? "噬音星龙" : "幽夜骑士"),
@@ -1450,10 +1451,6 @@ function hud(force = false) {
       (player.chain > 0 || player.streak > 0 || player.attack > 0))
   );
   document.body.classList.toggle("in-combat", inCombat);
-  document.body.classList.toggle(
-    "cutin",
-    !!(view.vfx.title && !view.vfx.lite && view.vfx.allowCutin),
-  );
 
   // Dirty-checked non-critical HUD fields
   const a = stats(sCur),
@@ -1627,6 +1624,7 @@ function updatePerfDisplay(now) {
   }
 }
 
+let wasCinematic = false;
 let loopRunning = false;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1635,7 +1633,7 @@ function frame(now) {
     !document.hidden,
     !!active,
     view.freeze,
-    view.vfx.slow > 0 ? 0.36 : 1,
+    view.vfx.timeScale,
   );
   if (!stepInfo.shouldDraw) return;
 
@@ -1673,6 +1671,15 @@ function frame(now) {
   }
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
+  const scene = view.vfx.nightfall;
+  if (scene.running && !active) {
+    const cue = scene.sync(game.p, stepInfo.alpha * FIXED_DT);
+    if (cue) fxAudio(cue);
+  }
+  if (scene.running !== wasCinematic) {
+    wasCinematic = scene.running;
+    document.body.classList.toggle("cutin", wasCinematic);
+  }
   view.draw(game, active ? 0 : dt);
   if (now - lastUI > 65) {
     lastUI = now;

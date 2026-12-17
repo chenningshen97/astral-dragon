@@ -1222,7 +1222,11 @@ kbd {
   margin-top: 12px;
 }
 .cutin #hud {
-  opacity: 0.32;
+  opacity: 0.09;
+  transition-duration: 75ms;
+}
+.cutin #hud > :is(#top, #money, #menu, #king, #location, #chain, aside) {
+  visibility: hidden;
 }
 @media (orientation: portrait) {
   #chain {

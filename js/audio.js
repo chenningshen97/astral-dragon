@@ -152,6 +152,21 @@ export function fxAudio(type, o, d, crit) {
     const len = [0.14, 0.17, 0.19, 0.24, 0.34][k];
     sweep(from, to, len, k >= 3 ? 0.18 : 0.15);
     sound([1540, 1860, 2240, 1240, 820][k], 0.23, 0.032, k === 2 ? 1.15 : 0.92);
+    // Distinguish the weapon on the impact beat without changing the hit cadence.
+    switch (o?.style?.id) {
+      case "frost":
+        sound(2860, 0.16, 0.019, 0.78, 0.014);
+        break;
+      case "bell":
+        sound(1174, 0.38, 0.027, 1.002, 0.024);
+        break;
+      case "flame":
+        sweep(690, 90, 0.23, 0.105, 0.018);
+        break;
+      case "night":
+        sweep(5120, 1470, 0.076, 0.12, 0.054, 1.65);
+        break;
+    }
     if (k === 3) sound(620, 0.22, 0.055, 1.32, 0.03, "triangle");
     if (k === 4) {
       sound(162, 0.32, 0.12, 0.25, 0, "triangle");
@@ -175,6 +190,22 @@ export function fxAudio(type, o, d, crit) {
       for (const m of [1, 1.49, 2.54])
         sound(m * root, crit ? 0.42 : 0.2, 0.026 / m, 0.99, 0.01);
     }
+  } else if (type === "invoke") {
+    sweep(1600, 95, 0.38, 0.1);
+    sound(110, 0.62, 0.102, 0.46, 0, "triangle");
+    sound(880, 0.59, 0.043, 1.002);
+    sound(1320, 0.42, 0.021, 1.004, 0.055);
+  } else if (type === "awaken") {
+    sound(1760, 0.38, 0.044, 1.004);
+    sweep(240, 4600, 0.48, 0.18);
+    sound(196, 0.62, 0.065, 2.96, 0, "triangle");
+  } else if (type === "cleave") {
+    sweep(6200, 140, 0.29, 0.24);
+    sound(330, 0.28, 0.112, 0.2, 0, "triangle");
+    sound(1568, 0.26, 0.054, 0.51, 0.04);
+  } else if (type === "rift") {
+    sweep(180, 7600, 0.14, 0.21);
+    sound(2349, 0.25, 0.034, 0.93);
   } else if (type === "oath" || type === "gather") {
     const t = type === "oath" ? 0.58 : 0.15;
     sweep(210, 6500, t, 0.16);
