@@ -69,7 +69,8 @@ import { sound, awaken, suspendAudio, fxAudio, music, mute } from "./audio.js";
 const $ = (s) => document.querySelector(s),
   el = (id) => $("#" + id);
 const popup = el("popup"),
-  view = new View(el("scene"));
+  view = new View(el("scene")),
+  scene = view.vfx.nightfall;
 
 let active = "",
   dialog,
@@ -216,8 +217,14 @@ function events(event, ...args) {
   if (event === "note") note(...args);
   if (event === "fx") {
     view.fx(...args);
-    if (args[0] === "oath" && view.vfx.nightfall.running) fxAudio("invoke");
-    else fxAudio(...args);
+    // The film carries its own sword and impact track. Keep synthesized
+    // cues for the illustrated fallback and for muted-only browsers.
+    const voiced =
+      scene.film.audible && (args[0] === "oath" || args[0] === "nova");
+    if (!voiced) {
+      if (args[0] === "oath" && scene.running) fxAudio("invoke");
+      else fxAudio(...args);
+    }
     if (args[0] === "wave" && args[2] > 1)
       note(
         "第 " + args[2] + " 波 · " + (args[2] === 3 ? "噬音星龙" : "幽夜骑士"),
@@ -262,6 +269,7 @@ function resetInput() {
 function show(page, html) {
   resetInput();
   active = page;
+  scene.film.pause();
   document.body.classList.add("modal");
   popup.hidden = false;
   popup.className = page;
@@ -1115,7 +1123,9 @@ function act(id) {
     return;
   }
   if (id === "audio") {
-    text("audio", mute() ? "♫" : "×");
+    scene.film.sound = mute();
+    if (scene.film.active) scene.film.video.muted = !scene.film.sound;
+    text("audio", scene.film.sound ? "♫" : "×");
     return;
   }
   sound(738, 0.12, 0.022);
@@ -1314,7 +1324,7 @@ function direction() {
 }
 
 function pick(e) {
-  if (active || !ready) return;
+  if (active || !ready || scene.running) return;
   const q = view.screen(e.clientX, e.clientY);
   const o = [...game.objects, ...game.mobs].find(
     (o) =>
@@ -1333,7 +1343,9 @@ const inputCtrl = new MultiTouchController({
   buttons: [...document.querySelectorAll("[data-game]")],
   getSettings: () => settings,
   isBlocked: () => !ready || !!active,
-  onCommand: (cmd, dir) => game?.command(cmd, dir || direction()),
+  onCommand: (cmd, dir) => {
+    if (!scene.running) game?.command(cmd, dir || direction());
+  },
   onPick: pick,
   onAwaken: awaken,
 });
@@ -1355,6 +1367,7 @@ window.onkeydown = (e) => {
   }
   keys[k] = true;
   const action = combatKeys[k];
+  if (scene.running && (action || k === "KeyT")) return;
   if (k === "KeyT" && s.zone === 0 && !storyGame) return act("spar");
   if (action) game.command(action, direction());
   else
@@ -1384,6 +1397,7 @@ window.addEventListener("orientationchange", () => {
   }, 60);
 });
 window.onpagehide = () => {
+  scene.film.pause();
   resetInput();
   save();
 };
@@ -1391,6 +1405,7 @@ document.onvisibilitychange = () => {
   resetInput();
   save();
   if (document.hidden) {
+    scene.film.pause();
     suspendAudio();
     pacer.resetClock(null);
   } else {
@@ -1629,12 +1644,14 @@ let wasCinematic = false;
 let loopRunning = false;
 function frame(now) {
   requestAnimationFrame(frame);
+  scene.film.update(now, !!active || document.hidden);
   const stepInfo = pacer.advance(
     now,
     !document.hidden,
     !!active,
     view.freeze,
     view.vfx.timeScale,
+    scene.budget(game.p),
   );
   if (!stepInfo.shouldDraw) return;
 
@@ -1672,7 +1689,6 @@ function frame(now) {
   }
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
-  const scene = view.vfx.nightfall;
   if (scene.running && !active) {
     const cue = scene.sync(game.p, stepInfo.alpha * FIXED_DT);
     if (cue) fxAudio(cue);
@@ -1692,7 +1708,13 @@ function frame(now) {
 async function run() {
   paintIcons();
   applySettingsToRuntime(false);
+  const movie = scene.film.preload(el("nightfall"));
   await preload();
+  // Don't block entry on network failures or a browser waiting for a tap.
+  await Promise.race([
+    movie,
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
   let i = 1;
   try {
     i = +localStorage.getItem("bellvale.current") || 1;

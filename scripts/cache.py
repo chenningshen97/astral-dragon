@@ -32,7 +32,10 @@ const files = [
 
 self.addEventListener('install', event => {{
   event.waitUntil(
-    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, {{ cache: 'reload' }})))).then(() => self.skipWaiting())
+    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, {{
+      // Revalidate a clip already downloaded by the page instead of downloading it twice.
+      cache: path.endsWith('.mp4') ? 'no-cache' : 'reload'
+    }})))).then(() => self.skipWaiting())
   );
 }});
 

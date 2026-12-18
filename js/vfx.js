@@ -1,3 +1,4 @@
+import { IMPACT } from "./nightfallFilm.js";
 import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
 import { arts, strikes } from "./combat.js";
@@ -387,6 +388,8 @@ export class StageFX {
   }
 
   get timeScale() {
+    if (this.nightfall.running && this.nightfall.film.active)
+      return this.nightfall.duration / IMPACT;
     if (this.slow > 0) return 0.36;
     return this.nightfall.running ? 0.42 : 1;
   }
@@ -645,7 +648,7 @@ export class StageFX {
       case "spell": {
         const full = type === "nova";
         if (full) {
-          this.nightfall.stop();
+          this.nightfall.finish();
           this.add("dragon", x, y, 0.78, { r: 370 });
           if (!this.lite) this.dark = Math.max(this.dark, 0.57);
         } else this.add("bloom", x, y, 0.61, { size: 510 });

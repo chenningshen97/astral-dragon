@@ -67,7 +67,14 @@ export class FramePacer {
 
   // Decide whether this rAF callback should draw a frame, with jitter-margin compensation
   // so an 8.30ms callback at 120Hz is never skipped down to 60 FPS.
-  advance(nowMs, visible = true, paused = false, freeze = 0, timeScale = 1) {
+  advance(
+    nowMs,
+    visible = true,
+    paused = false,
+    freeze = 0,
+    timeScale = 1,
+    syncedBudget = null,
+  ) {
     if (!visible) {
       this.resetClock(nowMs);
       return { shouldDraw: false, dtSec: 0, steps: 0, alpha: 0 };
@@ -128,7 +135,11 @@ export class FramePacer {
 
     const dtSec = Math.min(MAX_FRAME_DT, drawMs / 1000);
     const activeTime = paused ? 0 : Math.max(0, dtSec - freeze) * timeScale;
-    this.simAcc = Math.min(this.simAcc + activeTime, FIXED_DT * MAX_SUBSTEPS);
+    // While an inline movie owns the clock, use its absolute remainder.
+    // Still cap catch-up and run the same fixed-step loop on slow devices.
+    const budget =
+      !paused && syncedBudget != null ? syncedBudget : this.simAcc + activeTime;
+    this.simAcc = Math.min(budget, FIXED_DT * MAX_SUBSTEPS);
     let steps = 0;
     while (this.simAcc >= FIXED_DT - 1e-7 && steps < MAX_SUBSTEPS) {
       this.simAcc = Math.max(0, this.simAcc - FIXED_DT);

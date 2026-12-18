@@ -1,6 +1,8 @@
 // 断夜. Drive the camera from the actual cast, including hit-stop and menu pauses.
 // No secondary timer, animation loop, or delayed damage callback.
 import { clamp } from "./world.js";
+import { FIXED_DT } from "./perf.js";
+import { NightfallFilm, IMPACT } from "./nightfallFilm.js";
 
 const phase = (t, start, end) => clamp((t - start) / (end - start), 0, 1);
 const ease = (t) => t * t * (3 - 2 * t);
@@ -25,12 +27,19 @@ export function shotAt(t) {
 
 export class Nightfall {
   constructor() {
+    this.film = new NightfallFilm();
     this.stop();
   }
   get coversWorld() {
+    if (this.film.active) return this.running && this.film.time >= 0.07;
     return this.running && this.t >= openEnd && this.t <= closeStart;
   }
   stop() {
+    this.film.stop();
+    this.finish();
+  }
+  // Detonation ends the action, but lets the film's short afterglow play out.
+  finish() {
     this.running = false;
     this.t = 0;
   }
@@ -38,6 +47,15 @@ export class Nightfall {
     this.duration = p.pulse;
     this.running = !!(p.enhanced && this.duration > 0);
     this.t = 0;
+    if (this.running) this.film.start();
+  }
+  // Return the time still owed since the last fixed step, including its
+  // fractional remainder. Only Game.tick can detonate or deal damage.
+  budget(p) {
+    if (!this.running || !this.film.active) return null;
+    const ticks = Math.ceil(this.duration / FIXED_DT);
+    const target = Math.min(1, this.film.time / IMPACT) * ticks * FIXED_DT;
+    return Math.max(0, target - (this.duration - p.pulse));
   }
   // Only advance the soundtrack when its matching drawing actually appears.
   sync(p, remainder = 0) {
@@ -48,6 +66,12 @@ export class Nightfall {
       prev,
       1 - Math.max(0, p.pulse - remainder) / this.duration,
     );
+    if (this.film.active) {
+      if (this.film.audible) return;
+      if (prev < 46 / 140 && this.t >= 46 / 140) return "awaken";
+      if (prev < 119 / 140 && this.t >= 119 / 140) return "cleave";
+      return;
+    }
     if (prev < beats[2] && this.t >= beats[2]) return "awaken";
     if (prev < beats[6] && this.t >= beats[6]) return "cleave";
     if (prev < 0.906 && this.t >= 0.906) return "rift";
@@ -240,7 +264,43 @@ function title(v, shade, beam, t, portrait, mid, half) {
   c.restore();
 }
 
+// The MP4 is a native layer above this canvas. Frame its unused margins
+// with the same star chart as the in-world seal, without cropping the wings.
+function filmBackdrop(v, art, beam, shade, t) {
+  const { c, w, h, canvas } = v;
+  const portrait = w <= h;
+  const mid = h * (portrait ? 0.44 : 0.5);
+  const half = Math.min((w * 2) / 7, h / 2);
+  c.save();
+  c.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  constellation(
+    v,
+    art,
+    t,
+    mid,
+    portrait ? Math.min(w * 0.86, h * 0.57) : w * 0.61,
+  );
+  sparks(v, beam, t, mid);
+  if (portrait) {
+    for (let j = -1; j <= 1; j += 2) {
+      const y = mid + j * (half + 1);
+      beam(c, w * 0.5, y, w * 1.5, w * 0.008, 0, "#ffbe36");
+      glint(c, beam, w * (j === 1 ? t : 1 - t), y, w * 0.047);
+    }
+    title(v, shade, beam, t, true, mid, half);
+  } else if (w / h > 1.79) {
+    for (let j = -1; j <= 1; j += 2) {
+      const x = w * 0.5 + j * (h * 0.875 + 1);
+      beam(c, x, mid, h * 1.5, h * 0.008, Math.PI / 2, "#ffbe36");
+      glint(c, beam, x, h * (j === 1 ? t : 1 - t), h * 0.047);
+    }
+  }
+  c.restore();
+}
+
 export function drawNightfall(v, art, beam, shade, t) {
+  if (v.vfx.nightfall?.film?.active)
+    return filmBackdrop(v, art, beam, shade, t);
   const c = v.c,
     w = v.w,
     h = v.h,

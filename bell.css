@@ -114,6 +114,22 @@ svg {
   width: 100%;
   height: 100%;
 }
+#nightfall {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+@media (orientation: portrait) {
+  #nightfall {
+    top: -6%;
+  }
+}
 #veil {
   pointer-events: none;
   background:
@@ -1222,7 +1238,7 @@ kbd {
   margin-top: 12px;
 }
 .cutin #hud {
-  opacity: 0.09;
+  opacity: 0;
   transition-duration: 75ms;
 }
 .cutin #hud > :is(#top, #money, #menu, #king, #location, #chain, aside) {

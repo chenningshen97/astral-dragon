@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':8715f83ad5f619';
+const name = 'bellvale:' + self.registration.scope + ':ba496251e218b6';
 const files = [
   "./battle.html",
   "./index.html",
@@ -12,6 +12,7 @@ const files = [
   "./art/blades.webp",
   "./art/cleave.webp",
   "./art/combat.webp",
+  "./art/duanye.mp4",
   "./art/flare.webp",
   "./art/folk.webp",
   "./art/grove.webp",
@@ -32,6 +33,7 @@ const files = [
   "./js/input.js",
   "./js/motion.js",
   "./js/nightfall.js",
+  "./js/nightfallFilm.js",
   "./js/perf.js",
   "./js/settings.js",
   "./js/story.js",
@@ -42,7 +44,10 @@ const files = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, { cache: 'reload' })))).then(() => self.skipWaiting())
+    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, {
+      // Revalidate a clip already downloaded by the page instead of downloading it twice.
+      cache: path.endsWith('.mp4') ? 'no-cache' : 'reload'
+    })))).then(() => self.skipWaiting())
   );
 });
 

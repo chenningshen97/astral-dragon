@@ -261,3 +261,125 @@ test("Offscreen effects age and return to the pool without drawing over the cut-
   scene.sync(game.p);
   assert.equal(scene.coversWorld, false);
 });
+
+function fakePlayer() {
+  return {
+    currentTime: 0,
+    style: {},
+    paused: true,
+    muted: false,
+    starts: 0,
+    play() {
+      this.paused = false;
+      this.starts++;
+      return Promise.resolve();
+    },
+    pause() {
+      this.paused = true;
+    },
+  };
+}
+
+test("Film frame 140 triggers one original 71-tick nova and hands off its last 10 frames", () => {
+  for (const hz of [30, 60, 90, 120]) {
+    const { game, fx, events } = spar();
+    const scene = fx.nightfall,
+      film = scene.film;
+    const video = (film.video = fakePlayer());
+    const timer = new FramePacer(String(hz));
+    timer.resetClock(0);
+    game.command(hz === 60 ? "ultimate" : "skill");
+    assert.ok(film.audible);
+    let ticks = 0;
+    for (let i = 1; i < hz * 2.5; i++) {
+      video.currentTime = i / hz;
+      film.update((i * 1000) / hz, false);
+      const info = timer.advance(
+        (i * 1000) / hz,
+        true,
+        false,
+        0,
+        fx.timeScale,
+        scene.budget(game.p),
+      );
+      for (let j = 0; j < info.steps; j++) {
+        game.tick(FIXED_DT);
+        if (++ticks === 71) {
+          assert.equal(i, Math.round((hz * 140) / 60));
+          assert.equal(scene.running, false);
+          assert.ok(film.active);
+          assert.equal(scene.budget(game.p), null);
+        }
+      }
+      assert.equal(scene.sync(game.p, info.alpha * FIXED_DT), undefined);
+      if (video.currentTime < 140 / 60) assert.ok(!events.includes("nova"));
+    }
+    assert.ok(+video.style.opacity > 0 && +video.style.opacity < 1);
+    video.ended = true;
+    film.update(2500, false);
+    assert.equal(film.active, false);
+    assert.equal(+video.style.opacity, 0);
+    assert.equal(events.filter((x) => x === "nova").length, 1);
+    assert.equal(events.filter((x) => x === "hit").length, 3);
+  }
+});
+
+test("Repeated casts rewind, respect mute and pause, and clear the movie on reset", () => {
+  const { game, fx, view } = spar();
+  const film = fx.nightfall.film;
+  const v = (film.video = fakePlayer());
+  for (let k = 1; k <= 3; k++) {
+    film.sound = k !== 2;
+    game.p.energy = 100;
+    game.command(k === 2 ? "skill" : "ultimate");
+    assert.equal(v.currentTime, 0);
+    assert.equal(v.muted, k === 2);
+    assert.equal(film.active, true);
+    v.currentTime = 0.8;
+    film.update(800, false);
+    film.update(801, true);
+    film.update(4900, true);
+    assert.equal(film.time, 0.8);
+    assert.ok(v.paused);
+    film.update(performance.now(), false);
+    assert.equal(v.paused, false);
+    View.prototype.applyQuality.call(view, "low");
+    assert.ok(film.active);
+    for (let j = 0; j < 103; j++) game.tick(FIXED_DT);
+    v.currentTime = 2.5;
+  }
+  fx.reset();
+  assert.ok(v.paused && !film.active);
+  assert.equal(v.starts, 6);
+  assert.equal(+v.style.opacity, 0);
+});
+
+test("Autoplay denial retries muted, stale play requests and decoder stalls cannot block combat", async () => {
+  const { fx, game, events } = spar();
+  const scene = fx.nightfall,
+    film = scene.film;
+  const v = (film.video = fakePlayer());
+  let reject;
+  v.play = () =>
+    new Promise((_, fail) => {
+      reject = fail;
+    });
+  game.command("ultimate");
+  film.pause();
+  v.play = () =>
+    v.muted ? Promise.resolve() : Promise.reject(new Error("autoplay"));
+  film.update(performance.now(), false);
+  reject(new Error("old request"));
+  await Promise.resolve();
+  assert.equal(film.active, true);
+  assert.ok(v.muted);
+  v.currentTime = 0.7;
+  film.update(700, false);
+  film.update(1200, false);
+  assert.equal(film.active, false);
+  assert.equal(scene.budget(game.p), null);
+  assert.equal(fx.timeScale, 0.42);
+  for (let j = 0; j < 82; j++) game.tick(FIXED_DT);
+  assert.equal(events.filter((x) => x === "nova").length, 1);
+  assert.equal(fx.timeScale, 1);
+});
