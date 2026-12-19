@@ -266,6 +266,61 @@ export const explorationDefs = {
   },
 };
 
+// Stage 3 (Moonwing) flight-unlocked elevated secret chests (all verified inside walkable bounds).
+export const skySecretDefs = {
+  sky0: {
+    zone: 0,
+    x: 910,
+    y: 290,
+    label: "高阁星翼秘箱",
+    toast: "御风发现天空秘境 · 高阁星翼秘箱！",
+    coins: 120,
+    xp: 65,
+    ore: 3,
+    starlight: 2,
+    moonscale: 1,
+    rarity: 3,
+  },
+  sky1: {
+    zone: 1,
+    x: 1120,
+    y: 380,
+    label: "树冠月华秘箱",
+    toast: "御风发现天空秘境 · 树冠月华秘箱！",
+    coins: 150,
+    xp: 85,
+    ore: 4,
+    starlight: 2,
+    moonscale: 2,
+    rarity: 4,
+  },
+  sky2: {
+    zone: 2,
+    x: 1240,
+    y: 360,
+    label: "穹顶星辰秘箱",
+    toast: "御风发现天空秘境 · 穹顶星辰秘箱！",
+    coins: 200,
+    xp: 120,
+    ore: 5,
+    moonscale: 2,
+    soulcore: 1,
+    rarity: 4,
+  },
+  sky3: {
+    zone: 3,
+    x: 880,
+    y: 255,
+    label: "海崖风铃秘箱",
+    toast: "御风发现天空秘境 · 海崖风铃秘箱！",
+    coins: 140,
+    xp: 75,
+    ore: 3,
+    moonscale: 2,
+    rarity: 3,
+  },
+};
+
 export function walk(z, x, y) {
   const a = paths[z];
   let ok = false;
@@ -276,6 +331,34 @@ export function walk(z, x, y) {
       ok = !ok;
   }
   return ok;
+}
+
+// Strict flight boundary guard: flying stays strictly inside the current zone's
+// validated boundary so Lumi can never bypass locked areas, story barriers, or get stuck landing.
+export function canFlyAt(z, x, y) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  if (x < 36 || x > W - 36 || y < 170 || y > H - 48) return false;
+  return walk(z, x, y);
+}
+
+// Surface type lookup for terrain-aware footsteps (grass, stone, snow/starlight, water).
+export function getSurfaceType(z, x, y) {
+  if (z === 3) {
+    return x > 620 || y > 620 ? "water" : "stone";
+  }
+  if (z === 2) {
+    return y < 480 ? "snow" : "stone";
+  }
+  if (z === 1) {
+    const patches = grassPatches[1] || [];
+    if (patches.some((gp) => Math.hypot(x - gp.x, y - gp.y) < gp.r + 36)) {
+      return "grass";
+    }
+    return y < 440 && x > 860 ? "water" : "grass";
+  }
+  // Zone 0: town plaza is stone, outskirts & flower field are grass
+  if (y > 680 || x < 420 || x > 1060) return "grass";
+  return "stone";
 }
 export function move(z, p, dx, dy) {
   if (walk(z, p.x + dx, p.y + dy)) {
@@ -415,6 +498,49 @@ export function places(s, now = Date.now()) {
     } else if (def.kind === "event") {
       if (!(events[id] > now)) add(id, def.x, def.y, def.label, -6, 66);
     }
+  }
+
+  // Stage 3 (Moonwing) flight-unlocked elevated secret chests
+  if ((s.dragon?.stage || 1) >= 3) {
+    const skyDone = s.dragon?.skyChests || {};
+    for (const [id, def] of Object.entries(skySecretDefs)) {
+      if (def.zone === z && !skyDone[id]) {
+        add(id, def.x, def.y, def.label, -7, 66);
+      }
+    }
+  }
+
+  // Awakening Storyline & Side Quest interactive markers (only when active/unlocked)
+  const aw = s.awakening;
+  if (aw && s.stage >= 11) {
+    if (z === 1 && (aw.step === 3 || aw.step === 5)) {
+      add("aw_foxmark", 640, 480, "狐火星痕", -4, 68);
+    }
+    if (z === 1 && aw.step === 7 && !aw.puzzleDone) {
+      add("aw_puzzle", 860, 390, "四方星盘", -5, 72);
+    }
+    if (z === 1 && aw.step === 8) {
+      add("aw_ruin", 900, 340, "星界遗碑", -5, 72);
+    }
+    if (z === 3 && (aw.step === 9 || aw.step === 11)) {
+      add("aw_scale_shore", 680, 390, "月华星痕", -4, 68);
+    }
+    if (z === 1 && (aw.step === 12 || aw.step === 13)) {
+      add("aw_feather_tree", 495, 360, "月林古树", -5, 72);
+    }
+    if (z === 2 && (aw.step === 16 || aw.step === 17 || aw.step >= 22)) {
+      add(
+        "aw_altar",
+        760,
+        595,
+        aw.step >= 22 ? "镜渊试炼法阵" : "龙魂觉醒法阵",
+        -6,
+        74,
+      );
+    }
+  }
+  if (z === 3 && aw?.sides?.star_pastry === 1) {
+    add("aw_starsand", 760, 560, "星砂海滩", -4, 66);
   }
 
   const nodes = [

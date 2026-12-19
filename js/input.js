@@ -448,4 +448,8 @@ export const combatKeys = Object.freeze({
   KeyU: "guard",
   KeyI: "frost",
   KeyO: "pierce",
+  KeyV: "fly",
+  KeyG: "breath",
+  KeyX: "avatar",
+  KeyN: "partnerCombo",
 });

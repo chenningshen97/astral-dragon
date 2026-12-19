@@ -1,5 +1,6 @@
 import {
   strikes,
+  dragonStrikes,
   arts,
   artIds,
   canUseArt,
@@ -26,6 +27,24 @@ import {
   BOSS_PHASE3_HP,
   BOSS_FINISHER_HP,
 } from "./combat.js";
+import {
+  DRAGON_MATERIALS,
+  DRAGON_STAGES,
+  FLY_MAX_STAMINA,
+  FLY_DRAIN_PER_SEC,
+  FLY_RECOVER_PER_SEC,
+  FLY_MIN_TAKEOFF,
+  AVATAR_BASE_DURATION,
+  AVATAR_MAX_CHARGE,
+  getDragonStageDef,
+  dragonAbilities,
+  evolveDragon,
+  setDragonAppearance,
+  grantMaterial,
+  completeEvolutionTrial,
+  ensureDragon,
+} from "./dragon.js";
+import { syncSoundscape } from "./soundscape.js";
 import {
   stats,
   gain,
@@ -56,6 +75,8 @@ import {
 } from "./gear.js";
 import {
   walk,
+  canFlyAt,
+  getSurfaceType,
   route,
   dist,
   toward,
@@ -65,6 +86,7 @@ import {
   unit,
   pos,
   explorationDefs,
+  skySecretDefs,
   grassPatches,
   miraPatrol,
   birdPatrol,
@@ -128,16 +150,22 @@ export class Game {
       buff: 0,
     };
     initFighter(this.p);
+    const dAb = dragonAbilities(s);
+    this.p.dashCharges = dAb.maxDashCharges;
+    this.p.dashRecharge = 0;
+    this.p.flyStamina = FLY_MAX_STAMINA;
     this.artSerial = 0;
     this.waveSerial = 0;
     this.swingSerial = 0;
     this.p.weaponId = this.activeWeaponStyle().id;
     if (this.attackBufferSec) this.p.attackBufferSec = this.attackBufferSec;
     this.arena = null;
+    this.evoTrial = null;
     this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0 };
     this.mobs = [];
     this.shots = [];
     this.hazards = [];
+    this.domains = [];
     this.darkNight = false;
     this.queue = [];
     this.path = [];
@@ -457,6 +485,119 @@ export class Game {
     this.emit("panel", "score");
   }
 
+  // ===== Stage 2: Five-Stage Dragon Evolution Helpers =====
+  evolve() {
+    const res = evolveDragon(this.s);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    const st = stats(this.s);
+    this.s.hp = st.max;
+    const dAb = dragonAbilities(this.s);
+    this.p.dashCharges = Math.max(this.p.dashCharges || 0, dAb.maxDashCharges);
+    this.p.victory = 2.0;
+    this.emit("fx", "evolve", this.p, `${res.stage.name} · ${res.stage.title}`);
+    this.note(
+      `龙魂进化成功！晋阶「${res.stage.name}」` +
+        (res.rewardPoints ? ` · 天赋点 +${res.rewardPoints}` : ""),
+    );
+    this.checkSoundscape();
+    this.refresh();
+    this.save();
+    return res;
+  }
+
+  switchAppearance(stageId) {
+    const res = setDragonAppearance(this.s, stageId);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    this.emit("fx", "loot", this.p);
+    this.note(`已切换外观为「${res.def.name}」（能力保持当前最高阶）`);
+    this.save();
+    return res;
+  }
+
+  trackMaterial(matId) {
+    const def = DRAGON_MATERIALS[matId];
+    if (!def) return false;
+    if (this.s.zone !== def.trackZone) {
+      const targetExit = exitToward(this.s.zone, def.trackZone);
+      const ex = this.objects.find((o) => o.id === targetExit);
+      if (ex) {
+        this.go(ex);
+        this.guiding = true;
+        this.note(`追踪「${def.name}」来源 · 前往${["铃兰小镇", "萤火月林", "沉星王庭", "风铃海湾"][def.trackZone]}`);
+        return true;
+      }
+    }
+    const obj =
+      def.trackId === "mob"
+        ? nearest(this.p, this.mobs)
+        : this.objects.find((o) => o.id === def.trackId);
+    if (obj) {
+      this.go(obj);
+      this.note(`已标记「${def.name}」获取点`);
+      return true;
+    }
+    this.note(`${def.name} 获取途径：${def.sources}`);
+    return false;
+  }
+
+  startEvolutionTrial(stageId) {
+    if (this.arena) return false;
+    const def = getDragonStageDef(stageId);
+    if (!def.reqTrial) return false;
+    this.load(2);
+    this.evoTrial = { stageId: def.id, trialId: def.reqTrial, name: def.name };
+    this.mobs = [];
+    this.shots = [];
+    this.hazards = [];
+    this.domains = [];
+    const s = this.s;
+    s.hp = stats(s).max;
+    this.p.energy = 100;
+    if (def.id === 2) {
+      this.spawn(4, 620, 490);
+      this.spawn(6, 900, 490);
+    } else if (def.id === 3) {
+      this.spawn(4, 610, 480);
+      this.spawn(5, 760, 440);
+      this.spawn(6, 910, 480);
+    } else if (def.id === 4) {
+      this.spawn(5, 620, 500);
+      this.spawn(6, 900, 500);
+      const elite = this.spawn(3, 760, 445);
+      elite.hp = elite.max = Math.round(elite.max * 0.8);
+    } else {
+      const boss = this.spawn(3, 760, 445);
+      boss.hp = boss.max = Math.round(boss.max * 1.15);
+    }
+    this.refresh();
+    this.note(`开启觉醒试炼 ·「${def.name}试炼」`);
+    return true;
+  }
+
+  checkSoundscape() {
+    const unlocked = syncSoundscape(this.s);
+    for (const def of unlocked) {
+      this.emit("fx", "soundRestore", this.p, def.id);
+      this.note(`世界声音恢复 ·「${def.name}」已重现！`);
+    }
+    return unlocked;
+  }
+
+  addAvatarCharge(amount) {
+    const p = this.p;
+    if (!p || p.dragonForm > 0) return; // Never recharge while transformed (prevents infinite avatar)
+    const st = stats(this.s);
+    if (!st.dragon?.dragonAvatar) return;
+    const gainAmt = amount * (st.talents?.avatarChargeMult || 1);
+    p.avatarCharge = Math.min(AVATAR_MAX_CHARGE, (p.avatarCharge || 0) + gainAmt);
+  }
+
   refresh() {
     if (this.arena) {
       this.scan = 0;
@@ -671,6 +812,26 @@ export class Game {
     if (id === "watch")
       return talk([["d", "早上好。今天，我梦见自己在海边晒太阳。"]]);
 
+    // Stage 3 Flight-unlocked Sky Secret Chests
+    if (skySecretDefs[id]) {
+      const def = skySecretDefs[id];
+      const d = ensureDragon(s);
+      if (d.stage < 3) return this.note("进化至三阶「月华翼龙」后可御风开启天空秘境");
+      if (d.skyChests[id]) return;
+      d.skyChests[id] = true;
+      if (def.ore) s.ore += def.ore;
+      if (def.starlight) grantMaterial(s, "starlight", def.starlight);
+      if (def.moonscale) grantMaterial(s, "moonscale", def.moonscale);
+      if (def.soulcore) grantMaterial(s, "soulcore", def.soulcore);
+      this.reward(def.xp || 60, def.coins || 120);
+      this.grantGear({ minRarity: def.rarity || 3, forceSet: true }, o);
+      this.note(def.toast);
+      this.refresh();
+      this.emit("fx", "loot", o);
+      this.save();
+      return;
+    }
+
     // 1.2.0 Exploration points: hidden chests, landmarks, secret shrines, and world events.
     if (explorationDefs[id]) {
       const def = explorationDefs[id];
@@ -717,12 +878,16 @@ export class Game {
         if (s.explored[id]) return;
         s.explored[id] = true;
         if (def.ore) s.ore += def.ore;
+        if (def.kind === "secret") {
+          grantMaterial(s, def.zone === 3 || def.zone === 2 ? "moonscale" : "starlight", 1);
+        }
         this.reward(def.xp || 22, def.coins || 50);
         if (def.rarity !== undefined)
           this.grantGear({ minRarity: def.rarity, forceSet: true }, o);
         this.note(def.toast);
         if (def.lore) talk([["n", def.lore]]);
       }
+      this.checkSoundscape();
       this.refresh();
       this.emit("fx", "loot", o);
       this.save();
@@ -967,8 +1132,9 @@ export class Game {
       r = res.reward;
     if (r.ore) s.ore += r.ore;
     if (r.bond && s.stage >= 3) {
-      s.bonds[s.pet] = Math.min(10, (s.bonds[s.pet] || 0) + r.bond);
+      s.bonds[s.pet] = Math.min(20, (s.bonds[s.pet] || 0) + r.bond);
     }
+    grantMaterial(s, "starlight", 1);
     this.reward(r.xp || 50, r.coins || 100);
     if (r.gear) this.grantGear(r.gear, this.p);
     this.refresh();
@@ -1143,6 +1309,133 @@ export class Game {
       name = "skill";
     }
     this.syncWeaponStyle();
+    const stNow = stats(this.s);
+    const dAb = stNow.dragon || dragonAbilities(this.s);
+
+    // Stage 3: Low-altitude Flight toggle
+    if (name === "fly") {
+      if (!dAb.canFly) {
+        this.note("进化至三阶「月华翼龙」后解锁低空飞行");
+        return false;
+      }
+      if (p.flying) {
+        p.flying = false;
+        p.landTimer = 0.22;
+        this.emit("fx", "flyLand", p);
+        return true;
+      }
+      if (p.flyStamina < FLY_MIN_TAKEOFF) {
+        this.note("飞行体力不足，落地恢复中");
+        return false;
+      }
+      if (p.dash || p.cast || p.art || p.charging) return false;
+      p.flying = true;
+      p.landTimer = 0;
+      p.attack = 0;
+      this.buf = 0;
+      this.emit("fx", "flyTakeoff", p);
+      return true;
+    }
+
+    // Stage 4: Dragon Breath + Star Domain
+    if (name === "breath") {
+      if (!dAb.dragonBreath) {
+        this.note("进化至四阶「星穹龙姬」后解锁龙息吐息");
+        return false;
+      }
+      if (p.breathCool > 0 || p.dash || p.cast || p.art) return false;
+      if (p.energy < 20) {
+        this.note("龙息不足 · 需要 20");
+        return false;
+      }
+      this.stop();
+      p.energy -= 20;
+      p.breathCool = 10 * stNow.artCoolMult;
+      p.inv = Math.max(p.inv, 0.35);
+      p.cast = 0.36;
+      const manual = dir && Math.hypot(dir.x, dir.y) > 0.2;
+      const m = selectTarget(p, this.mobs, p.dir);
+      const aim = manual
+        ? unit(dir.x, dir.y)
+        : m && dist(p, m) > 1
+          ? toward(p, m)
+          : { ...p.dir };
+      p.dir = aim;
+      if (Math.abs(aim.x) > 0.1) p.face = Math.sign(aim.x);
+      const dmgMult = 1 + (stNow.talents?.harmonyDmgBonus || 0);
+      const dmg = Math.round(stNow.atk * 3.4 * stNow.power * dmgMult);
+      const len = 320,
+        halfW = 74;
+      for (const o of this.mobs) {
+        if (o.hp <= 0) continue;
+        const rx = o.x - p.x,
+          ry = o.y - p.y;
+        const proj = rx * aim.x + ry * aim.y;
+        const perp = Math.abs(rx * -aim.y + ry * aim.x);
+        if (proj >= -20 && proj <= len + o.size * 0.25 && perp <= halfW + o.size * 0.25) {
+          this.damage(o, dmg, true, "breath", 10, {
+            weight: 3,
+            hitStun: 0.28,
+            knockMult: 1.2,
+          });
+        }
+      }
+      // Deploy Star Domain at breath focus
+      const domX = p.x + aim.x * 135;
+      const domY = p.y + aim.y * 135;
+      const domR = Math.round(175 * (stNow.talents?.domainRangeMult || 1));
+      this.domains.push({
+        kind: "starDomain",
+        x: canFlyAt(this.s.zone, domX, domY) ? domX : p.x,
+        y: canFlyAt(this.s.zone, domX, domY) ? domY : p.y,
+        r: domR,
+        life: 5.0,
+        maxLife: 5.0,
+        tick: 0.35,
+        dmg: Math.max(8, Math.round(stNow.atk * 0.85 * stNow.power * dmgMult)),
+      });
+      this.addAvatarCharge(12);
+      this.emit("fx", "dragonBreath", p);
+      return true;
+    }
+
+    // Stage 5: Timed Astral Dragon Avatar
+    if (name === "avatar") {
+      if (!dAb.dragonAvatar) {
+        this.note("进化至五阶「永夜星神」后解锁星龙化身");
+        return false;
+      }
+      if (p.dragonForm > 0) return false;
+      if ((p.avatarCharge || 0) < AVATAR_MAX_CHARGE) {
+        this.note(`龙魂蓄能不足 (${Math.floor(p.avatarCharge || 0)}/100)`);
+        return false;
+      }
+      this.stop();
+      p.avatarCharge = 0;
+      p.dragonForm = AVATAR_BASE_DURATION + (stNow.talents?.avatarExtendSec || 0);
+      p.dragonCombo = 0;
+      p.dragonDomainTick = 0.2;
+      p.flying = false;
+      p.charging = false;
+      p.charge = 0;
+      p.chargeTier = 0;
+      p.inv = Math.max(p.inv, 0.65);
+      // Roar shockwave on transformation
+      const roarDmg = Math.round(stNow.atk * 2.8 * stNow.power);
+      for (const o of this.mobs) {
+        if (o.hp > 0 && dist(p, o) <= 270) {
+          this.damage(o, roarDmg, true, "avatar", 16, { weight: 4, hitStun: 0.4 });
+        }
+      }
+      this.emit("fx", "avatarTransform", p);
+      this.note(`星龙化身降临 · 持续 ${p.dragonForm.toFixed(1)} 秒！`);
+      return true;
+    }
+
+    // Stage 3: Aerial Raid when pressing attack while flying
+    if (name === "attack" && p.flying) {
+      return this.performAirRaid(dir);
+    }
     if (name === "chargeStart") {
       if (
         this.activeWeaponStyle().id !== "flame" ||
@@ -1205,7 +1498,7 @@ export class Game {
       return;
     }
     if (name === "heal") return this.use(name);
-    if (name === "dash" && p.cool > 0 && p.cool < 0.13) {
+    if (name === "dash" && (p.dashCharges || 0) <= 0 && p.cool > 0 && p.cool < 0.13) {
       p.bufferDash = 0.14;
       return;
     }
@@ -1213,7 +1506,7 @@ export class Game {
       p.bufferSkill = 0.18;
       return;
     }
-    if (name === "dash" && p.cool <= 0) {
+    if (name === "dash" && ((p.dashCharges || 0) > 0 || p.cool <= 0)) {
       if (dir && (dir.x || dir.y)) p.dir = unit(dir.x, dir.y);
       p.queuedArt = null;
       p.art = null;
@@ -1227,7 +1520,14 @@ export class Game {
       p.vy = 0;
       if (Math.abs(p.dir.x) > 0.1) p.face = Math.sign(p.dir.x);
       this.stop();
-      p.cool = 0.86 * stats(this.s).dashCoolMult;
+      const dashCd = 0.86 * stNow.dashCoolMult;
+      const maxC = dAb.maxDashCharges || 1;
+      const curC = Math.min(maxC, Math.max(1, p.dashCharges || (p.cool <= 0 ? 1 : 0)));
+      p.dashCharges = Math.max(0, curC - 1);
+      if (p.dashCharges < maxC && !(p.dashRecharge > 0)) {
+        p.dashRecharge = dashCd;
+      }
+      p.cool = p.dashCharges > 0 ? 0 : p.dashRecharge;
       p.dash = 0.165;
       p.inv = Math.max(p.inv, 0.31);
       p.attack = 0;
@@ -1256,6 +1556,79 @@ export class Game {
       p.timed = false;
       this.emit("fx", p.enhanced ? "oath" : "gather", p);
     }
+  }
+
+  performAirRaid(dir) {
+    const p = this.p;
+    if (!p.flying) return false;
+    const st = stats(this.s);
+    const manual = dir && Math.hypot(dir.x, dir.y) > 0.2;
+    const m = selectTarget(p, this.mobs, p.dir);
+    const aim = manual
+      ? unit(dir.x, dir.y)
+      : m && dist(p, m) > 1
+        ? toward(p, m)
+        : { ...p.dir };
+    p.dir = aim;
+    if (Math.abs(aim.x) > 0.1) p.face = Math.sign(aim.x);
+    // Dive along strictly walkable path so player can never clip out of bounds
+    const diveDist = m ? Math.min(160, Math.max(40, dist(p, m) - 48)) : 120;
+    const steps = 8;
+    for (let i = 0; i < steps; i++) {
+      move(this.s.zone, p, (aim.x * diveDist) / steps, (aim.y * diveDist) / steps);
+    }
+    p.flying = false;
+    p.flyHeight = 0;
+    p.landTimer = 0.28;
+    p.inv = Math.max(p.inv, 0.28);
+    p.attack = p.total = 0.24;
+    p.hit = false;
+    this.swingSerial++;
+    const dmg = Math.round(st.atk * 2.4 * st.power);
+    for (const o of this.mobs) {
+      if (o.hp > 0 && dist(p, o) <= 185 + o.size * 0.2) {
+        this.damage(o, dmg, true, "airRaid", 16, {
+          swingSerial: this.swingSerial,
+          weight: 3,
+          finisher: true,
+          hitStun: 0.3,
+          knockMult: 1.35,
+        });
+      }
+    }
+    this.addAvatarCharge(10);
+    this.emit("fx", "airRaid", p);
+    return true;
+  }
+
+  dragonSwing(moveDir = null) {
+    const p = this.p;
+    const st = stats(this.s);
+    const manualVec =
+      moveDir && Math.hypot(moveDir.x, moveDir.y) > 0.15
+        ? unit(moveDir.x, moveDir.y)
+        : p.attackAimDir || null;
+    p.attackAimDir = null;
+    if (manualVec) p.dir = manualVec;
+    const m = selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
+    this.buf = 0;
+    this.stop();
+    const idx = p.chain > 0 ? (p.dragonCombo + 1) % dragonStrikes.length : 0;
+    p.dragonCombo = idx;
+    p.combo = idx;
+    const ds = dragonStrikes[idx];
+    this.swingSerial++;
+    p.attack = p.total = ds.span;
+    p.chain = ds.span + 0.52;
+    p.focus = m;
+    p.aim = m && dist(p, m) > 0.01 ? toward(p, m) : { ...p.dir };
+    p.step = m
+      ? Math.min(ds.step, Math.max(0, dist(p, m) - 72 - m.size * 0.12))
+      : ds.step * 0.3;
+    if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
+    p.hit = true;
+    p.dragonStrikePending = ds;
+    this.emit("fx", "windup", p, idx);
   }
 
   detonate() {
@@ -1341,7 +1714,8 @@ export class Game {
         if (o.hp > 0) {
           o.burnTimer = 4.0;
           o.burnTick = 0.5;
-          o.burnDps = Math.max(4, Math.round(st.atk * (0.28 + tier * 0.14)));
+          const enhMult = st.dragon?.enhancedWeaponPassive ? 1.35 : 1;
+          o.burnDps = Math.max(4, Math.round(st.atk * (0.28 + tier * 0.14) * enhMult));
         }
       }
     }
@@ -1383,10 +1757,14 @@ export class Game {
     o.frostStacks = 0;
     o.frostTimer = 0;
     this.emit("fx", "shatter", o);
-    const dmg = Math.round(st.atk * 1.85);
+    const enh = st.dragon?.enhancedWeaponPassive;
+    const radius = FROST_SHATTER_RADIUS + (enh ? 45 : 0);
+    const dmg = Math.round(
+      st.atk * (enh ? 2.35 : 1.85) * (st.talents?.elementMult || 1),
+    );
     for (const target of this.mobs) {
       if (target.hp <= 0) continue;
-      if (dist(o, target) <= FROST_SHATTER_RADIUS + target.size * 0.2) {
+      if (dist(o, target) <= radius + target.size * 0.2) {
         this.damage(target, dmg, true, "shatter");
       }
     }
@@ -1400,7 +1778,8 @@ export class Game {
     if (!live.length) return 0; // Retain star swords when no valid target exists
     const count = p.starSwords;
     p.starSwords = 0;
-    const dmg = Math.max(5, Math.round(st.atk * 0.9 * st.power));
+    const enhMult = st.dragon?.enhancedWeaponPassive ? 1.25 : 1;
+    const dmg = Math.max(5, Math.round(st.atk * 0.9 * st.power * enhMult));
     for (let i = 0; i < count; i++) {
       const ang = p.starAngle + (i * Math.PI * 2) / count;
       this.shots.push({
@@ -1483,7 +1862,11 @@ export class Game {
               ? 22
               : 16
             : 0;
-      markHit(this.p, eGain);
+      const mult = stats(this.s).energyGainMult || 1;
+      markHit(this.p, Math.round(eGain * mult));
+      if (source === "sword" || source === "charge" || source === "pierce") {
+        this.addAvatarCharge(crit ? 9 : 6);
+      }
     }
     o.source = source;
     o.angle = Math.atan2(o.y - this.p.y, o.x - this.p.x);
@@ -1586,18 +1969,36 @@ export class Game {
       this.arena.count++;
       return;
     }
+    if (this.evoTrial) {
+      const aliveTrial = this.mobs.filter((m) => m.hp > 0 && m.type !== 7).length;
+      if (aliveTrial === 0) {
+        const tr = this.evoTrial;
+        this.evoTrial = null;
+        completeEvolutionTrial(s, tr.trialId);
+        grantMaterial(s, tr.stageId >= 4 ? "soulcore" : tr.stageId === 3 ? "moonscale" : "starlight", 2);
+        this.p.victory = 1.8;
+        this.reward(160, 220);
+        this.note(`觉醒试炼通过 · 已解锁「${tr.name}」进化资格！`);
+        this.save();
+      }
+      return;
+    }
     if (o.type === 3) {
       this.p.victory = 1.6;
       if (this.trial) {
         s.trial++;
         this.trial = false;
-        this.note("试炼成功 · 星矿 +5  金币 +180");
+        grantMaterial(s, "moonscale", 1);
+        grantMaterial(s, "soulcore", 1);
+        this.note("试炼成功 · 星矿 +5  月华龙鳞 +1  龙魂核心 +1");
       } else {
         s.stage = 9;
+        grantMaterial(s, "starlight", 2);
         this.note("噩梦散去 · 和晚安对话");
       }
       s.ore += 5;
       this.shots = [];
+      this.checkSoundscape();
       this.refresh();
       this.reward(130, 180);
       this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
@@ -1606,6 +2007,10 @@ export class Game {
       s.ore++;
       s.kills++;
       if (o.type === 4 || o.type === 5 || o.type === 6) {
+        if (Math.random() < 0.45) {
+          grantMaterial(s, "starlight", 1);
+          this.note("精英掉落 · 星辉结晶 +1");
+        }
         if (recordBountyProgress(s, "elite", 1) && s.bounties?.active?.status === "done") {
           this.note("精英讨伐委托完成 · 可前往委托板领奖");
         }
@@ -1640,7 +2045,20 @@ export class Game {
         p.perfect = 0.65;
         p.skill = Math.max(0, p.skill - 3);
         if (this.activeWeaponStyle().id === "bell") p.bellGrace = true;
+        this.addAvatarCharge(15);
         this.emit("fx", "perfect", p);
+        // Stage 2: Perfect-dodge Starlight Afterimage counter-burst
+        if (st.dragon?.starAfterimage) {
+          const afterDmg = Math.round(
+            st.atk * (1.15 + (st.talents?.afterimageMult || 0)) * st.power,
+          );
+          this.emit("fx", "starAfterimage", p);
+          for (const m of this.mobs) {
+            if (m.hp > 0 && dist(p, m) <= 155 + m.size * 0.2) {
+              this.damage(m, afterDmg, true, "afterimage");
+            }
+          }
+        }
       }
       return;
     }
@@ -1649,18 +2067,32 @@ export class Game {
       if (p.shield > a.duration - a.parry + 1e-9) {
         p.shield = 0;
         p.inv = 0.35;
+        p.counterAnim = 0.35;
         p.energy = Math.min(100, p.energy + 24);
+        const st = stats(s);
+        const maxSwords = STAR_SWORD_MAX + (st.dragon?.enhancedWeaponPassive ? 2 : 0);
         if (this.activeWeaponStyle().id === "night") {
-          p.starSwords = Math.min(STAR_SWORD_MAX, (p.starSwords || 0) + 2);
+          p.starSwords = Math.min(maxSwords, (p.starSwords || 0) + 2);
           this.emit("fx", "starGain", p, p.starSwords);
         }
+        this.addAvatarCharge(15);
         this.emit("fx", "parry", p);
-        const st = stats(s);
+        const parryRange =
+          a.range +
+          (st.dragon?.dragonCounter ? 70 : 0) +
+          (st.talents?.parryRangeBonus || 0);
+        const parryMult =
+          a.power +
+          (st.dragon?.dragonCounter ? 1.4 : 0) +
+          (st.talents?.parryDmgBonus || 0);
+        if (st.dragon?.dragonCounter) {
+          this.emit("fx", "dragonCounter", p);
+        }
         for (const m of this.mobs) {
-          if (m.hp <= 0 || dist(m, p) > a.range) continue;
-          this.damage(m, Math.round(st.atk * a.power), true, "parry");
+          if (m.hp <= 0 || dist(m, p) > parryRange) continue;
+          this.damage(m, Math.round(st.atk * parryMult), true, "parry");
           m.wind = m.rush = 0;
-          m.stun = Math.max(m.stun, 0.5);
+          m.stun = Math.max(m.stun, st.dragon?.dragonCounter ? 0.9 : 0.5);
           if (m.type !== 3) m.knock = 600;
         }
         return;
@@ -1668,10 +2100,15 @@ export class Game {
       d = Math.max(1, Math.round(d * 0.25));
       this.emit("fx", "block", p);
     }
+    if (p.dragonForm > 0) {
+      d = Math.max(1, Math.round(d * 0.65));
+    }
     p.streak = 0;
     s.hp = Math.max(0, s.hp - d);
     p.inv = 0.67;
     p.flash = 0.22;
+    p.hitTimer = 0.24;
+    if (d >= Math.max(18, stats(s).max * 0.12)) p.knockbackTimer = 0.28;
     this.emit("fx", "hurt", p, d);
     if (s.hp === 0) {
       if (this.arena) return this.finishArena(false);
@@ -1725,7 +2162,8 @@ export class Game {
         p.bellStreak = (p.bellStreak || 0) + 1;
         if (p.bellStreak >= BELL_STREAK_NEED) {
           p.bellStreak = 0;
-          p.bellDance = BELL_DANCE_SEC;
+          const enhBell = stats(this.s).dragon?.enhancedWeaponPassive;
+          p.bellDance = enhBell ? 6.8 : BELL_DANCE_SEC;
           this.emit("fx", "bellDance", p);
         }
       } else {
@@ -2112,7 +2550,6 @@ export class Game {
     for (const k of [
       "inv",
       "buff",
-      "cool",
       "dash",
       "skill",
       "attack",
@@ -2127,12 +2564,110 @@ export class Game {
       "victory",
       "brake",
       "bellDance",
+      "landTimer",
+      "breathCool",
+      "enchantTimer",
+      "aegisCool",
+      "aegisBuff",
+      "immortalCool",
+      "comboCool",
+      "hitTimer",
+      "knockbackTimer",
+      "counterAnim",
+      "restTimer",
     ])
       p[k] = Math.max(0, (p[k] || 0) - dt);
+
+    const stTick = stats(s);
+    const dAbTick = stTick.dragon || dragonAbilities(s);
+
+    // Stage 2: Double-dash independent charge recovery (keeps p.cool synced for 1-charge Stage 1 compat)
+    const maxDashC = dAbTick.maxDashCharges || 1;
+    const dashCdFull = 0.86 * stTick.dashCoolMult;
+    if ((p.dashCharges || 0) < maxDashC) {
+      if (!(p.dashRecharge > 0)) p.dashRecharge = dashCdFull;
+      p.dashRecharge = Math.max(0, p.dashRecharge - dt);
+      if (p.dashRecharge <= 0) {
+        p.dashCharges = Math.min(maxDashC, (p.dashCharges || 0) + 1);
+        if (p.dashCharges < maxDashC) p.dashRecharge = dashCdFull;
+      }
+      p.cool = p.dashCharges > 0 ? 0 : p.dashRecharge;
+    } else {
+      p.dashCharges = maxDashC;
+      p.dashRecharge = 0;
+      p.cool = 0;
+    }
+
+    // Stage 3: Flight stamina drain, recovery & smooth altitude interpolation
+    if (p.flying) {
+      p.flyStamina = Math.max(0, (p.flyStamina ?? FLY_MAX_STAMINA) - FLY_DRAIN_PER_SEC * dt);
+      p.flyHeight = Math.min(34, (p.flyHeight || 0) + 140 * dt);
+      if (p.flyStamina <= 0 || !dAbTick.canFly) {
+        p.flying = false;
+        p.landTimer = 0.24;
+        this.emit("fx", "flyLand", p);
+      }
+    } else {
+      p.flyStamina = Math.min(
+        FLY_MAX_STAMINA,
+        (p.flyStamina ?? FLY_MAX_STAMINA) + FLY_RECOVER_PER_SEC * dt,
+      );
+      p.flyHeight = Math.max(0, (p.flyHeight || 0) - 180 * dt);
+    }
+
+    // Stage 5: Timed Astral Dragon Avatar countdown & Dragon Soul Domain pulse
+    if (p.dragonForm > 0) {
+      p.dragonForm = Math.max(0, p.dragonForm - dt);
+      p.dragonDomainTick = (p.dragonDomainTick || 0) - dt;
+      if (p.dragonDomainTick <= 0 && p.dragonForm > 0) {
+        p.dragonDomainTick = 0.8;
+        const domRadius = Math.round(215 * (stTick.talents?.domainRangeMult || 1));
+        const domDmg = Math.max(10, Math.round(stTick.atk * 0.95 * stTick.power));
+        for (const o of this.mobs) {
+          if (o.hp > 0 && dist(p, o) <= domRadius + o.size * 0.2) {
+            this.damage(o, domDmg, false, "dragonDomain");
+          }
+        }
+      }
+      if (p.dragonForm <= 0) {
+        p.dragonStrikePending = null;
+        this.note("星龙化身时间结束");
+      }
+    }
+
+    // Persistent ground domains (Stage 4 Star Domain, Talent Astral Descent, Feather Sanctuary)
+    if (this.domains?.length) {
+      let dAlive = 0;
+      for (const dom of this.domains) {
+        dom.life -= dt;
+        dom.tick -= dt;
+        if (dom.life > 0) {
+          if (dom.tick <= 0) {
+            dom.tick += dom.interval || 0.65;
+            for (const o of this.mobs) {
+              if (o.hp > 0 && dist(dom, o) <= dom.r + o.size * 0.2) {
+                this.damage(o, dom.dmg, dom.crit || false, dom.kind);
+                if (dom.kind === "starDomain") o.slow = Math.max(o.slow || 0, 1.0);
+              }
+            }
+            if (dom.healPct && dist(dom, p) <= dom.r + 24) {
+              const prevHp = s.hp;
+              const healAmt = Math.max(6, Math.round(stTick.max * dom.healPct * stTick.healMult));
+              s.hp = Math.min(stTick.max, s.hp + healAmt);
+              if (s.hp > prevHp) this.emit("fx", "heal", p, s.hp - prevHp);
+            }
+          }
+          this.domains[dAlive++] = dom;
+        }
+      }
+      this.domains.length = dAlive;
+    }
+
     this.syncWeaponStyle();
     p.starAngle = ((p.starAngle || 0) + dt * 2.8) % (Math.PI * 2);
     if (p.charging) {
-      p.charge += dt;
+      const chargeScale = dAbTick.enhancedWeaponPassive ? 1.25 : 1;
+      p.charge += dt * chargeScale;
       const nextTier = chargeTierFor(p.charge);
       if (nextTier > p.chargeTier) {
         p.chargeTier = nextTier;
@@ -2187,12 +2722,15 @@ export class Game {
       !p.art &&
       !p.charging &&
       !p.bufferDash &&
+      !p.flying &&
       (input.attack || this.buf > 0) &&
       !p.dash &&
       !p.attack &&
       !p.cast
-    )
-      this.swing(x || y ? { x, y } : null);
+    ) {
+      if (p.dragonForm > 0) this.dragonSwing(x || y ? { x, y } : null);
+      else this.swing(x || y ? { x, y } : null);
+    }
     this.buf -= dt;
 
     let speed = thrust
@@ -2201,7 +2739,9 @@ export class Game {
         ? 124 * st.speedMult
         : p.art
           ? 96
-          : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) * st.speedMult;
+          : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) *
+            st.speedMult *
+            (p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1);
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
       const u = unit(x, y);
@@ -2233,8 +2773,8 @@ export class Game {
       p.vx = p.vy = 0;
     }
 
-    const strike = strikes[p.combo];
-    const hitTime = strike.hit / (p.atkSpeed || 1);
+    const strike = p.dragonStrikePending || strikes[p.combo];
+    const hitTime = strike.hit / (p.dragonStrikePending ? 1 : p.atkSpeed || 1);
     if (p.attack && p.hit) {
       const u = Math.max(0, Math.min(1, (p.total - p.attack) / hitTime));
       const v = Math.max(0, Math.min(1, (p.total - p.attack + dt) / hitTime));
@@ -2243,6 +2783,52 @@ export class Game {
     }
 
     if (p.attack && p.hit && p.total - p.attack + dt >= hitTime) {
+      if (p.dragonStrikePending) {
+        const ds = p.dragonStrikePending;
+        p.dragonStrikePending = null;
+        p.hit = false;
+        const fxName =
+          ds.id === "dragon_breath"
+            ? "dragonBeam"
+            : ds.id === "dragon_tail"
+              ? "dragonTail"
+              : "dragonClaw";
+        this.emit("fx", fxName, p);
+        const dmg = Math.round(
+          st.atk * ds.power * st.power * (1 + (st.talents?.harmonyDmgBonus || 0)),
+        );
+        for (const o of this.mobs) {
+          if (o.hp <= 0) continue;
+          let hitOk = false;
+          if (ds.fullCircle) {
+            hitOk = dist(p, o) <= ds.reach + o.size * 0.25;
+          } else if (ds.line) {
+            const rx = o.x - p.x,
+              ry = o.y - p.y;
+            const proj = rx * p.aim.x + ry * p.aim.y;
+            const perp = Math.abs(rx * -p.aim.y + ry * p.aim.x);
+            hitOk = proj >= -20 && proj <= ds.reach + o.size * 0.25 && perp <= 78 + o.size * 0.25;
+          } else {
+            const u = toward(p, o);
+            const dot = u.x * p.aim.x + u.y * p.aim.y;
+            hitOk = dist(p, o) <= ds.reach + o.size * 0.25 && dot > -0.35;
+          }
+          if (hitOk) {
+            this.damage(o, dmg, true, ds.id, 12, {
+              swingSerial: this.swingSerial,
+              weight: ds.weight,
+              finisher: ds.id === "dragon_breath",
+              hitStun: ds.hitStun,
+              knockMult: ds.knockMult,
+            });
+            if (ds.id === "dragon_breath" && o.hp > 0) {
+              o.burnTimer = 4.0;
+              o.burnTick = 0.5;
+              o.burnDps = Math.max(8, Math.round(st.atk * 0.55));
+            }
+          }
+        }
+      } else {
       let connected = false;
       p.hit = false;
       const wId = p.style?.id || "frost";
@@ -2276,7 +2862,7 @@ export class Game {
               (p.precise ? 1.35 : 1) *
               (p.buff > 0 ? 2 : 1) *
               (gearCrit && !strike.finisher && !p.precise && p.buff <= 0
-                ? 1.4
+                ? st.critMult || 1.4
                 : 1),
           );
           const wasFrozen = o.frozen > 0;
@@ -2291,7 +2877,8 @@ export class Game {
           if (wId === "frost" && o.hp > 0 && !wasFrozen) {
             this.applyFrost(o, st);
           } else if (wId === "bell" && p.precise && o.hp > 0) {
-            const echoDmg = Math.max(4, Math.round(dmg * 0.55));
+            const echoRatio = st.dragon?.enhancedWeaponPassive ? 0.75 : 0.55;
+            const echoDmg = Math.max(4, Math.round(dmg * echoRatio));
             this.emit("fx", "echo", p, o);
             this.damage(o, echoDmg, false, "echo");
           } else if (
@@ -2299,7 +2886,8 @@ export class Game {
             p.starSwordSwingSerial !== this.swingSerial
           ) {
             p.starSwordSwingSerial = this.swingSerial;
-            if (p.starSwords < STAR_SWORD_MAX) {
+            const maxSwords = STAR_SWORD_MAX + (st.dragon?.enhancedWeaponPassive ? 2 : 0);
+            if (p.starSwords < maxSwords) {
               p.starSwords++;
               this.emit("fx", "starGain", p, p.starSwords);
             }
@@ -2314,17 +2902,37 @@ export class Game {
         this.launchStarSwords(st);
       }
       if (connected) p.buff = 0;
+      }
     }
 
     const dx = p.vx * dt,
       dy = p.vy * dt;
     const ox = p.x,
       oy = p.y;
-    if (dx || dy) move(s.zone, p, dx, dy);
+    if (dx || dy) {
+      if (p.flying) {
+        // Strict flight boundary guard (never clips outside walkable area or across locked gates)
+        if (canFlyAt(s.zone, p.x + dx, p.y + dy)) {
+          p.x += dx;
+          p.y += dy;
+        } else if (dx && canFlyAt(s.zone, p.x + dx, p.y)) {
+          p.x += dx;
+        } else if (dy && canFlyAt(s.zone, p.x, p.y + dy)) {
+          p.y += dy;
+        }
+      } else {
+        move(s.zone, p, dx, dy);
+      }
+    }
     const foot = advanceGait(p.gait, p.x - ox, p.y - oy, dt);
     p.run = p.gait.speed > 0.025;
-    if (foot && !p.attack && !p.art && !p.dash && !p.cast)
-      this.emit("fx", "step", p, s.zone);
+    if (p.run || p.attack || p.dash || p.cast || p.art || p.flying) {
+      p.idleSec = 0;
+    } else {
+      p.idleSec = (p.idleSec || 0) + dt;
+    }
+    if (foot && !p.flying && !p.attack && !p.art && !p.dash && !p.cast)
+      this.emit("fx", "step", p, s.zone, getSurfaceType(s.zone, p.x, p.y));
     if (p.run) {
       p.travel += Math.hypot(p.x - ox, p.y - oy);
       this.rustleCool = Math.max(0, this.rustleCool - dt);
@@ -2400,9 +3008,13 @@ export class Game {
             : 1.5;
         if (s.pet) {
           const prevHp = s.hp;
-          const healAmt = 7 + s.bonds[1] * 2;
+          const healAmt = Math.round((7 + s.bonds[1] * 2) * st.healMult);
           s.hp = Math.min(st.max, s.hp + healAmt);
-          if (s.bonds[1] >= 5) p.cool = 0;
+          if (s.bonds[1] >= 5) {
+            p.cool = 0;
+            p.dashCharges = st.dragon?.maxDashCharges || 1;
+            p.dashRecharge = 0;
+          }
           this.emit("fx", "heal", p, Math.max(0, s.hp - prevHp));
         } else {
           for (let j = 0; j < (s.bonds[0] >= 5 ? 2 : 1); j++)

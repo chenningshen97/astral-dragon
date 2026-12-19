@@ -940,6 +940,89 @@ export class StageFX {
         this.add("impact", x, y, 0.16, { crit: false, angle: 1.2, style: styles[3] });
         this.scatter(x, y, 10, "#eceeff", null, 380, "night");
         break;
+      case "evolve":
+        this.evolutionBanner = { title: d || "龙魂觉醒", timer: 2.6, max: 2.6 };
+        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.11);
+        this.dark = Math.max(this.dark, 0.55);
+        this.light = Math.max(this.light, this.lite ? 0.05 : 0.16);
+        this.add("seal", x, o.y, 1.4, { size: 460 });
+        this.add("ring", x, o.y, 0.72, { r: 320, hue: "#e09cff" });
+        this.scatter(x, y, 60, "#ffe48f", -1.57, 540);
+        break;
+      case "starAfterimage":
+        this.add("ghost", o.x, o.y, 0.3, { face: o.face || 1, id: 12, hue: "#d19cff", violet: true });
+        this.add("ring", o.x, o.y, 0.34, { r: 155, hue: "#d6a4ff" });
+        this.scatter(x, y, 22, "#e8c4ff", null, 440, "night");
+        break;
+      case "flyTakeoff":
+      case "flyLand":
+        this.add("ring", o.x, o.y, 0.28, { r: 84, hue: "#a7dcff" });
+        this.scatter(o.x, o.y - 10, 12, "#cceeff", -1.57, 220);
+        break;
+      case "airRaid":
+        this.add("ring", o.x, o.y, 0.42, { r: 190, hue: "#c796ff" });
+        this.add("crack", o.x, o.y, 0.65, { a: 0, hue: "#c796ff" });
+        this.kick = Math.max(this.kick, 7.5 * this.shakeScale);
+        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.048);
+        this.scatter(x, y, 32, "#e5b8ff", null, 520);
+        break;
+      case "dragonBreath":
+      case "dragonBeam":
+        this.add("ring", x, o.y, 0.48, { r: 240, hue: "#c584ff" });
+        this.add("sigil", x, o.y, 0.62, { r: 175, hue: "#ffd980" });
+        this.kick = Math.max(this.kick, 8 * this.shakeScale);
+        this.scatter(x, y, 38, "#d498ff", Math.atan2(o.dir?.y || 0, o.dir?.x || o.face || 1), 620);
+        break;
+      case "dragonCounter":
+        this.add("ring", x, o.y, 0.44, { r: 230, hue: "#ffdf7c" });
+        this.add("sigil", x, o.y, 0.48, { r: 200, hue: "#d39aff" });
+        this.kick = Math.max(this.kick, 7.5 * this.shakeScale);
+        this.scatter(x, y, 32, "#ffe38e", null, 540);
+        break;
+      case "avatarTransform":
+        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.095);
+        this.dark = Math.max(this.dark, 0.5);
+        this.light = Math.max(this.light, this.lite ? 0.04 : 0.14);
+        this.add("seal", x, o.y, 0.9, { size: 380 });
+        this.add("ring", x, o.y, 0.56, { r: 290, hue: "#c688ff" });
+        this.scatter(x, y, 52, "#e8baff", null, 620);
+        break;
+      case "dragonClaw":
+      case "dragonTail":
+        this.add("ring", x, o.y, 0.32, { r: type === "dragonTail" ? 215 : 185, hue: "#cfa0ff" });
+        this.kick = Math.max(this.kick, 5.5 * this.shakeScale);
+        this.scatter(x, y, 24, "#ffd98c", null, 480);
+        break;
+      case "foxCombo":
+        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.07);
+        this.dark = Math.max(this.dark, 0.35);
+        this.add("ring", x, o.y, 0.55, { r: 310, hue: "#ff9b42" });
+        this.add("sigil", x, o.y, 0.65, { r: 250, hue: "#ffda70" });
+        this.kick = Math.max(this.kick, 9 * this.shakeScale);
+        this.scatter(x, y, 48, "#ffb347", null, 680, "flame");
+        break;
+      case "featherCombo":
+        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.055);
+        this.add("ring", x, o.y, 0.55, { r: 290, hue: "#7ef3ff" });
+        this.add("seal", x, o.y, 0.72, { size: 340 });
+        this.scatter(x, y, 42, "#9ff8ff", -1.57, 480, "frost");
+        break;
+      case "aegis":
+      case "immortal":
+        this.add("seal", x, o.y, 0.72, { size: 280 });
+        this.add("ring", x, o.y, 0.46, { r: 220, hue: "#ffe284" });
+        this.kick = Math.max(this.kick, (type === "immortal" ? 9 : 5) * this.shakeScale);
+        this.scatter(x, y, 36, "#ffea99", null, 520);
+        break;
+      case "myriad":
+      case "astralDescent":
+        this.add("sigil", x, o.y, 0.5, { r: 165, hue: "#b48aff" });
+        this.scatter(x, y, 22, "#d8b8ff", null, 460, "night");
+        break;
+      case "soundRestore":
+        this.add("ring", x, o.y, 0.65, { r: 260, hue: "#ffe494" });
+        this.scatter(x, y, 30, "#fff0a8", -1.57, 360, "bell");
+        break;
       case "loot":
         this.scatter(x, y, 22, "#ffc453", -1.57, 335);
         break;
@@ -961,6 +1044,10 @@ export class StageFX {
     if (this.bossFinishCam > 0) {
       this.bossFinishCam = Math.max(0, this.bossFinishCam - dt);
       if (this.bossFinishCam === 0) this.bossFinishTarget = null;
+    }
+    if (this.evolutionBanner) {
+      this.evolutionBanner.timer -= dt;
+      if (this.evolutionBanner.timer <= 0) this.evolutionBanner = null;
     }
   }
 

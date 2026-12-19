@@ -305,6 +305,54 @@ export function fxAudio(type, o, d, crit) {
     const rar = d || 0;
     const notes = rar >= 4 ? [784, 988, 1175, 1568] : [659, 880, 1175];
     for (const [i, f] of notes.entries()) sound(f, 0.52, 0.036, 1, i * 0.07);
+  } else if (type === "evolve") {
+    sweep(220, 4800, 0.9, 0.2);
+    for (const [i, f] of [440, 554, 659, 880, 1108, 1318, 1760].entries())
+      sound(f, 0.85, 0.042, 1.01, i * 0.085);
+  } else if (type === "starAfterimage") {
+    if (!canPlay("starAfterimage", 0.08)) return;
+    sweep(3800, 900, 0.22, 0.14);
+    sound(1396, 0.28, 0.036, 1.15);
+  } else if (type === "flyTakeoff" || type === "flyLand") {
+    if (!canPlay("fly", 0.08)) return;
+    sweep(type === "flyTakeoff" ? 420 : 1800, type === "flyTakeoff" ? 2600 : 320, 0.24, 0.11);
+    sound(type === "flyTakeoff" ? 660 : 392, 0.22, 0.03, type === "flyTakeoff" ? 1.35 : 0.78);
+  } else if (type === "airRaid") {
+    sweep(5400, 120, 0.36, 0.2);
+    sound(156, 0.38, 0.13, 0.28, 0, "triangle");
+    sound(1046, 0.34, 0.04, 0.86, 0.02);
+  } else if (type === "dragonBreath" || type === "dragonBeam") {
+    sweep(3200, 140, 0.62, 0.22);
+    sound(138, 0.58, 0.13, 0.42, 0, "triangle");
+    sound(880, 0.45, 0.042, 1.25, 0.03);
+  } else if (type === "dragonCounter") {
+    sweep(4800, 220, 0.34, 0.2);
+    sound(1568, 0.42, 0.055, 1.06);
+    sound(262, 0.35, 0.11, 0.4, 0, "triangle");
+  } else if (type === "avatarTransform") {
+    sweep(180, 5600, 0.75, 0.22);
+    sound(110, 0.72, 0.14, 0.55, 0, "triangle");
+    for (const [i, f] of [523, 659, 784, 1046, 1568].entries())
+      sound(f, 0.6, 0.04, 1.02, i * 0.06);
+  } else if (type === "dragonClaw" || type === "dragonTail") {
+    if (!canPlay("dragonAtk", 0.05)) return;
+    sweep(4900, 160, 0.26, 0.19);
+    sound(type === "dragonTail" ? 185 : 240, 0.28, 0.11, 0.35, 0, "triangle");
+  } else if (type === "foxCombo" || type === "featherCombo") {
+    sweep(360, 4800, 0.52, 0.2);
+    const notes = type === "foxCombo" ? [587, 740, 880, 1175] : [523, 659, 784, 1318];
+    for (const [i, f] of notes.entries()) sound(f, 0.58, 0.04, 1.02, i * 0.065);
+  } else if (type === "aegis" || type === "immortal") {
+    sweep(320, 3400, 0.44, 0.16);
+    for (const [i, f] of [440, 659, 880, 1318].entries())
+      sound(f, 0.55, 0.04, 1.01, i * 0.05);
+  } else if (type === "myriad" || type === "astralDescent") {
+    if (!canPlay("capstone", 0.08)) return;
+    sweep(5200, 620, 0.32, 0.16);
+    sound(1318, 0.36, 0.036, 1.18);
+  } else if (type === "soundRestore") {
+    for (const [i, f] of [523, 659, 784, 1046, 1318].entries())
+      sound(f, 0.72, 0.036, 1.005, i * 0.08);
   } else if (
     type === "loot" ||
     type === "pop" ||

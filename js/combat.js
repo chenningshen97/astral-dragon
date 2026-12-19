@@ -129,6 +129,51 @@ export const CHARGE_REACH = Object.freeze([0, 212, 254, 302]);
 
 export const STAR_SWORD_MAX = 6;
 
+// Independent 3-hit Astral Dragon Avatar combo (Stage 5 playable dragon form).
+export const dragonStrikes = Object.freeze([
+  {
+    id: "dragon_claw",
+    label: "星爪撕裂",
+    span: 0.34,
+    hit: 0.09,
+    reach: 235,
+    step: 62,
+    power: 2.25,
+    aoe: true,
+    weight: 3,
+    hitStun: 0.24,
+    knockMult: 1.25,
+  },
+  {
+    id: "dragon_tail",
+    label: "龙尾横扫",
+    span: 0.38,
+    hit: 0.11,
+    reach: 215,
+    step: 46,
+    power: 2.65,
+    aoe: true,
+    fullCircle: true,
+    weight: 4,
+    hitStun: 0.3,
+    knockMult: 1.6,
+  },
+  {
+    id: "dragon_breath",
+    label: "星河吐息",
+    span: 0.48,
+    hit: 0.14,
+    reach: 345,
+    step: 28,
+    power: 3.75,
+    aoe: true,
+    line: true,
+    weight: 5,
+    hitStun: 0.4,
+    knockMult: 1.45,
+  },
+]);
+
 export function chargeTierFor(sec) {
   if (sec >= CHARGE_STAGES[2]) return 3;
   if (sec >= CHARGE_STAGES[1]) return 2;
@@ -222,6 +267,30 @@ export function initFighter(p) {
     starAngle: 0,
     starSwordSwingSerial: 0,
     attackBufferSec: 0.13,
+    // 1.5.0 Dragon Evolution, Talents, Companion Combo & Rig Animation state
+    dashCharges: 1,
+    dashRecharge: 0,
+    flying: false,
+    flyStamina: 100,
+    flyHeight: 0,
+    landTimer: 0,
+    breathCool: 0,
+    avatarCharge: 0,
+    dragonForm: 0,
+    dragonCombo: 0,
+    dragonDomainTick: 0,
+    enchantTimer: 0,
+    absorbShield: 0,
+    aegisCool: 0,
+    aegisBuff: 0,
+    immortalCool: 0,
+    comboCharge: 0,
+    comboCool: 0,
+    hitTimer: 0,
+    knockbackTimer: 0,
+    counterAnim: 0,
+    restTimer: 0,
+    idleSec: 0,
   });
 }
 
