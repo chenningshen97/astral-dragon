@@ -1,6 +1,26 @@
 import { fullNet } from "./fishing.js";
 import { createGearState, sanitizeGearState, gearBonuses } from "./gear.js";
 import { createBountyState, sanitizeBountyState } from "./bounty.js";
+import {
+  createDragonState,
+  sanitizeDragonState,
+  dragonStatBonuses,
+  dragonAbilities,
+} from "./dragon.js";
+import {
+  createTalentState,
+  sanitizeTalentState,
+  allocateTalent,
+  talentBonuses,
+} from "./talents.js";
+import {
+  BOND_MAX,
+  createCompanionState,
+  sanitizeCompanionState,
+  addBond,
+} from "./companions.js";
+import { createAwakeningState, sanitizeAwakeningState } from "./awakening.js";
+import { createSoundscapeState, sanitizeSoundscapeState } from "./soundscape.js";
 
 export const zones = ["铃兰小镇", "萤火月林", "沉星王庭", "风铃海湾"];
 export const chapters = [
@@ -161,39 +181,59 @@ export function fresh() {
     explored: {},
     events: {},
     bounties: createBountyState(),
+    dragon: createDragonState(),
+    talentTree: createTalentState(),
+    companion: createCompanionState(),
+    awakening: createAwakeningState(),
+    soundscape: createSoundscapeState(),
   };
 }
 
 export const stats = (s) => {
   const gb = gearBonuses(s);
+  const db = dragonStatBonuses(s);
+  const tb = talentBonuses(s);
+  const useLegacy = !s.talentTree;
   const baseMax =
     120 +
     (fullNet(s) ? 30 : 0) +
     14 * (s.level - 1) +
-    25 * s.talents[1] +
+    (useLegacy ? 25 * (s.talents?.[1] || 0) : tb.hpFlat) +
     (s.ending === 1 ? 40 : 0) +
-    gb.hpFlat;
-  // Starfrost Sword forging (+6/lvl) integrates cleanly with equipped weapon & sets without double-counting.
+    gb.hpFlat +
+    db.hpFlat;
+  // Starfrost Sword forging (+6/lvl) integrates cleanly with equipped weapon, sets, dragon stage & talents without double-counting.
   const baseAtk =
     16 +
     3 * (s.level - 1) +
     6 * (s.sword - 1) +
-    4 * s.talents[0] +
+    (useLegacy ? 4 * (s.talents?.[0] || 0) : tb.atkFlat) +
     (s.ending === 0 ? 6 : 0) +
-    gb.atkFlat;
-  const rawCool = (6 - 0.6 * s.talents[2]) * (1 - gb.cdrPct);
+    gb.atkFlat +
+    db.atkFlat;
+  const coolSub = useLegacy ? 0.6 * (s.talents?.[2] || 0) : tb.skillCoolFlat;
+  const rawCool = (6 - coolSub) * (1 - gb.cdrPct);
   return {
-    max: Math.round(baseMax * (1 + gb.hpPct)),
-    atk: Math.round(baseAtk * (1 + gb.atkPct)),
-    cool: Math.max(1.8, Math.round(rawCool * 100) / 100),
+    max: Math.round(baseMax * (1 + gb.hpPct + db.hpPct + tb.hpPct)),
+    atk: Math.round(baseAtk * (1 + gb.atkPct + db.atkPct)),
+    cool: Math.max(1.6, Math.round(rawCool * 100) / 100),
     next: 50 + 22 * (s.level - 1),
-    power: (s.pages.every(Boolean) ? 1.35 : 1) * (1 + gb.skillPowerPct),
-    critRate: gb.critRate,
-    speedMult: 1 + gb.speedPct,
-    dashCoolMult: 1 - gb.cdrPct * 0.6,
+    power:
+      (s.pages.every(Boolean) ? 1.35 : 1) *
+      (1 + gb.skillPowerPct + tb.skillPowerPct),
+    critRate: Math.min(0.95, gb.critRate + db.critRate + tb.critRate),
+    critMult: 1.4 + tb.critMultBonus,
+    speedMult: 1 + gb.speedPct + db.speedPct,
+    dashCoolMult: Math.max(0.45, 1 - gb.cdrPct * 0.6 - tb.dashCdrPct),
+    artCoolMult: Math.max(0.55, 1 - gb.cdrPct * 0.5 - tb.artCdrPct),
+    damageReducePct: tb.damageReducePct,
+    healMult: tb.healMult,
+    energyGainMult: tb.energyGainMult,
     starfrost4: gb.starfrost4,
     moonwing4: gb.moonwing4,
     bellheart4: gb.bellheart4,
+    talents: tb,
+    dragon: dragonAbilities(s),
   };
 };
 
@@ -225,18 +265,20 @@ export function improve(s, id) {
     id === "meal" &&
     s.meals > 0 &&
     s.stage >= 3 &&
-    s.bonds[s.pet] < 10
+    s.bonds[s.pet] < BOND_MAX
   ) {
-    s.bonds[s.pet] = Math.min(10, s.bonds[s.pet] + 2);
+    addBond(s, s.pet, 2);
     s.meals--;
-  } else if (id === "feed" && s.stage >= 3 && s.bonds[s.pet] < 10 && pay(15, 1))
-    s.bonds[s.pet]++;
+  } else if (id === "feed" && s.stage >= 3 && s.bonds[s.pet] < BOND_MAX && pay(15, 1))
+    addBond(s, s.pet, 1);
   else if (id === "heal" && s.potions > 0 && s.hp < stats(s).max) {
+    const st = stats(s);
     s.potions--;
-    s.hp = Math.min(stats(s).max, s.hp + Math.round(stats(s).max * 0.55));
-  } else if (/^t[012]$/.test(id) && s.points > 0 && s.talents[+id[1]] < 5) {
-    s.points--;
-    s.talents[+id[1]]++;
+    s.hp = Math.min(st.max, s.hp + Math.round(st.max * 0.55 * st.healMult));
+  } else if (/^t[012]$/.test(id) && s.points > 0) {
+    const nodeId = ["sw_mastery", "gd_vitality", "dr_breath"][+id[1]];
+    const res = allocateTalent(s, nodeId);
+    if (!res.ok) return false;
     if (id === "t1") s.hp += 25;
   } else return false;
   return true;
@@ -252,7 +294,16 @@ export function needsMigration(raw) {
     return !!(
       x &&
       x.version === 1 &&
-      (!x.side || !x.gear || !x.explored || !x.events || !x.bounties)
+      (!x.side ||
+        !x.gear ||
+        !x.explored ||
+        !x.events ||
+        !x.bounties ||
+        !x.dragon ||
+        !x.talentTree ||
+        !x.companion ||
+        !x.awakening ||
+        !x.soundscape)
     );
   } catch {
     return false;
@@ -308,12 +359,12 @@ export function parseSave(raw) {
       x[k].some((v) =>
         k === "pages"
           ? typeof v !== "boolean"
-          : !Number.isInteger(v) || v < 0 || v > (k === "bonds" ? 10 : 5),
+          : !Number.isInteger(v) || v < 0 || v > (k === "bonds" ? BOND_MAX : 5),
       )
     )
       throw Error("无效天赋");
   }
-  // Safe additive migration for 1.1.0 -> 1.2.0 saves: fill missing new fields before returning.
+  // Safe additive migration for 1.1.0 -> 1.5.0 saves: fill missing new fields before returning.
   x.side = sideState(x.side);
   x.gear = sanitizeGearState(x.gear);
   x.explored =
@@ -325,6 +376,16 @@ export function parseSave(raw) {
       ? x.events
       : {};
   x.bounties = sanitizeBountyState(x.bounties);
+  const hadTalentTree = !!x.talentTree;
+  x.dragon = sanitizeDragonState(x.dragon, x);
+  x.talentTree = sanitizeTalentState(x.talentTree, x);
+  if (!hadTalentTree) {
+    // Clear legacy talent slots after clean migration into talentTree to prevent double-counting.
+    x.talents = [0, 0, 0];
+  }
+  x.companion = sanitizeCompanionState(x.companion, x);
+  x.awakening = sanitizeAwakeningState(x.awakening);
+  x.soundscape = sanitizeSoundscapeState(x.soundscape, x);
   return x;
 }
 

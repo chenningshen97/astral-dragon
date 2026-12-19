@@ -211,8 +211,13 @@ function start(i, replace) {
           const backup = backupKey(i);
           if (localStorage.getItem(backup) === null)
             localStorage.setItem(backup, raw);
-          else if (localStorage.getItem(backup) !== raw)
-            localStorage.setItem(backup + ".pre130", raw);
+          else if (localStorage.getItem(backup) !== raw) {
+            const pre150 = backup + ".pre150";
+            if (localStorage.getItem(pre150) === null)
+              localStorage.setItem(pre150, raw);
+            else if (localStorage.getItem(backup + ".pre130") === null)
+              localStorage.setItem(backup + ".pre130", raw);
+          }
         } catch {
           note("空间不足，未能备份，已保留原档");
           return false;
