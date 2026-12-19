@@ -37,37 +37,38 @@ export const ASSET_REGISTRY = Object.freeze({
     purpose: "角色养成页面日系幻想星穹露台背景",
   },
 
-  // === Drop-in Ready Slots (Safe Fallback Active — See ASSET_REQUIREMENTS.md) ===
+  // === Five-stage showcase portraits (3-5 derived from the same transparent art) ===
   lumi_stage3: {
     key: "lumi_stage3",
     file: "art/lumi_stage3.webp",
-    available: false,
+    available: true,
     fallback: "art/lumi_stage2.webp",
     canvasPreload: true,
     transparent: true,
-    size: "512×512",
-    purpose: "露弥三阶「月华翼龙」角色立绘",
+    size: "700×700",
+    purpose: "露弥三阶「月华翼龙」角色立绘（冷蓝月华、水晶翼辉与月轮）",
   },
   lumi_stage4: {
     key: "lumi_stage4",
     file: "art/lumi_stage4.webp",
-    available: false,
+    available: true,
     fallback: "art/lumi_stage2.webp",
     canvasPreload: true,
     transparent: true,
-    size: "512×512",
-    purpose: "露弥四阶「星穹龙姬」角色立绘",
+    size: "700×700",
+    purpose: "露弥四阶「星穹龙姬」角色立绘（金色星环、紫金星辉与星尘）",
   },
   lumi_stage5: {
     key: "lumi_stage5",
     file: "art/lumi_stage5.webp",
-    available: false,
+    available: true,
     fallback: "art/lumi_stage2.webp",
     canvasPreload: true,
     transparent: true,
-    size: "512×512",
-    purpose: "露弥五阶「永夜星神」角色立绘",
+    size: "700×700",
+    purpose: "露弥五阶「永夜星神」角色立绘（银河翼辉、神圣光环与永夜星海）",
   },
+  // === Drop-in Ready Slots (Safe Fallback Active — See ASSET_REQUIREMENTS.md) ===
   lumi_dragon: {
     key: "lumi_dragon",
     file: "art/lumi_dragon.webp",

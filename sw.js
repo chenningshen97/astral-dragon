@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':37836b57128fa0';
+const name = 'bellvale:' + self.registration.scope + ':253f9992dc3ca5';
 const files = [
   "./battle.html",
   "./index.html",
@@ -22,6 +22,9 @@ const files = [
   "./art/items.webp",
   "./art/lumi.webp",
   "./art/lumi_stage2.webp",
+  "./art/lumi_stage3.webp",
+  "./art/lumi_stage4.webp",
+  "./art/lumi_stage5.webp",
   "./art/oath.webp",
   "./art/palace.webp",
   "./art/portrait.webp",

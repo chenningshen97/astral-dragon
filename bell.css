@@ -218,11 +218,19 @@ h2,
   background: radial-gradient(#ae97e5, #403c76);
   box-shadow: 0 0 0 4px #172943a8;
 }
+/* Face-focused crop for the 1-5 stage portraits (700x700, face centred around 50% x / 44% y).
+   Scoped strictly to the HUD avatar so #say, #load, .evo-thumb and material icons stay untouched. */
 .avatar img {
-  width: 145%;
   position: absolute;
-  left: -22%;
-  top: -4%;
+  width: 230%;
+  height: 230%;
+  max-width: none;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -44%);
+  object-fit: cover;
+  object-position: 50% 44%;
+  filter: saturate(1.06) contrast(1.03);
 }
 #status {
   flex: 1;
@@ -1676,7 +1684,10 @@ kbd {
 #popup.hero .dialog,
 #popup.pet .dialog,
 #popup.log .dialog {
-  width: min(95vw, 680px);
+  width: min(calc(100vw - 18px), 880px);
+}
+#popup.gear .dialog {
+  width: min(calc(100vw - 18px), 920px);
 }
 .rpg-tabs {
   display: flex;
@@ -1709,7 +1720,7 @@ kbd {
 }
 .rpg-hero-layout {
   display: grid;
-  grid-template-columns: 225px 1fr;
+  grid-template-columns: 240px 1fr;
   gap: 14px;
   align-items: start;
 }
@@ -1739,9 +1750,12 @@ kbd {
   margin-bottom: 4px;
 }
 #hero-stage {
-  width: 204px;
-  height: 194px;
+  width: 100%;
+  max-width: 300px;
+  height: 236px;
   display: block;
+  margin: 0 auto;
+  touch-action: manipulation;
 }
 .rpg-stage-sub {
   font-size: 11.5px;
@@ -2306,13 +2320,17 @@ kbd {
   filter: drop-shadow(0 3px 10px rgba(255, 208, 118, 0.45));
 }
 
-/* Contextual Stage 3-5 & Partner Combo HUD Buttons (hidden until unlocked) */
+/* Contextual Stage 3-5 & Partner Combo HUD Buttons (hidden until unlocked).
+   2x2 arc sitting directly above the 1.4.0 action wheel. All `right` offsets stay
+   >= 143px while every 1.4.0 button ends at <= 209px, and the rows (bottom 254px /
+   312px) sit above #frost's top edge (247px), so #guard/#frost/#pierce/#heal/#dash/
+   #skill/#attack keep their exact original positions and hit areas. */
 #pad .evo-btn {
   font-size: 52px;
 }
 #fly {
-  right: 164px;
-  bottom: 92px;
+  right: 143px;
+  bottom: 320px;
   --light: #9ce6ff;
   --dark: #1d4c8c;
 }
@@ -2320,14 +2338,14 @@ kbd {
   box-shadow: 0 0 0 3px #9ce6ff, 0 0 18px #66d8ff;
 }
 #breath {
-  right: 140px;
-  bottom: 204px;
+  right: 201px;
+  bottom: 320px;
   --light: #d698ff;
   --dark: #5b2699;
 }
 #avatar {
-  right: 204px;
-  bottom: 146px;
+  right: 143px;
+  bottom: 262px;
   --light: #ffe488;
   --dark: #7432a8;
 }
@@ -2336,10 +2354,31 @@ kbd {
   box-shadow: 0 0 0 3px #ffe894, 0 0 20px #d58aff;
 }
 #combo {
-  right: 182px;
-  bottom: 22px;
+  right: 201px;
+  bottom: 262px;
   --light: #ffbf69;
   --dark: #256e85;
+}
+/* Portraits: the bottom-centre interaction prompt (#use, bottom 42%) sits in the
+   left-centre area, so the 2x2 arc anchors above the wheel on the right side instead
+   (still clear of #use, #stick, #chain, boss bar and every 1.4.0 button). */
+@media (orientation: portrait) {
+  #fly {
+    right: 5px;
+    bottom: 312px;
+  }
+  #breath {
+    right: 63px;
+    bottom: 312px;
+  }
+  #avatar {
+    right: 5px;
+    bottom: 254px;
+  }
+  #combo {
+    right: 63px;
+    bottom: 254px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -2367,5 +2406,1007 @@ kbd {
   .tnode {
     font-size: 11px;
     padding: 5px 4px;
+  }
+}
+
+/* =====================================================================
+   v1.5.0 UI polish — stage showcase, five-stage rail, talent/pet/gear layout
+   and compact responsive rules for 360×800 / 390×844 / 844×390 / 1920×1080.
+   ===================================================================== */
+
+/* ---------- Modal feedback: never cover tabs / rail / cards with fixed toast ---------- */
+body.modal #toast {
+  display: none !important;
+}
+.dialog-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 9px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: #fff5d6;
+  background: rgba(242, 196, 98, 0.16);
+  border: 1px solid rgba(255, 224, 132, 0.52);
+  box-shadow: inset 0 0 0 1px rgba(255, 246, 208, 0.1);
+  animation: noteIn 0.18s ease-out;
+}
+.dialog-note::before {
+  content: "✦";
+  flex: none;
+  color: #ffe184;
+}
+@keyframes noteIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---------- Overview showcase ---------- */
+.rpg-stage-card {
+  transition: box-shadow 0.2s, border-color 0.2s;
+}
+.rpg-stage-card.poked {
+  animation: stagePoke 0.62s ease-out;
+}
+@keyframes stagePoke {
+  0% {
+    box-shadow: inset 0 0 26px rgba(132, 88, 232, 0.26), 0 0 0 0 rgba(255, 226, 150, 0.55);
+  }
+  40% {
+    box-shadow:
+      inset 0 0 34px rgba(176, 136, 255, 0.46),
+      0 0 0 5px rgba(255, 226, 150, 0.28),
+      0 0 26px rgba(255, 216, 128, 0.45);
+  }
+  100% {
+    box-shadow: inset 0 0 26px rgba(132, 88, 232, 0.26), 0 0 0 0 rgba(255, 226, 150, 0);
+  }
+}
+.rpg-stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.rpg-stage-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffe184;
+  box-shadow: 0 0 6px #ffe184;
+  flex: none;
+}
+.rpg-stage-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9em;
+  padding: 0 2px;
+}
+.rpg-crest-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.rpg-name-head > div:first-child {
+  min-width: 0;
+}
+.rpg-name-head h3 {
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rpg-app-hint {
+  display: block;
+  margin-top: 6px;
+  color: #b9c8e8;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.rpg-app-pill {
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.rpg-app-pill.active {
+  font-weight: 700;
+  box-shadow: 0 0 0 1px #ffe39688, 0 2px 10px #f2c46a33;
+}
+.rpg-app-pill:disabled {
+  cursor: default;
+}
+.rpg-hero-info {
+  min-width: 0;
+}
+
+/* ---------- Five-stage evolution rail ---------- */
+.evo-track {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.evo-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  padding: 22px 3px 5px;
+  border-radius: 11px;
+  background: rgba(16, 21, 46, 0.78);
+  border: 1px solid rgba(160, 152, 206, 0.28);
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+.evo-step:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.evo-step:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.evo-step.locked {
+  opacity: 0.5;
+}
+/* Corner badges sit in the 22px top strip, never on top of the portrait art. */
+.evo-step .evo-num {
+  position: absolute;
+  top: 4px;
+  left: 3px;
+  z-index: 2;
+  width: 17px;
+  height: 17px;
+  line-height: 17px;
+  font-size: 9.5px;
+  margin: 0;
+  flex: none;
+}
+.evo-step-tag {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  z-index: 2;
+  font-size: 8.5px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: rgba(255, 224, 140, 0.2);
+  border: 1px solid rgba(255, 224, 140, 0.46);
+  color: #ffe9a8;
+  white-space: nowrap;
+}
+.evo-step .evo-step-thumb {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 1px;
+  filter: drop-shadow(0 3px 8px rgba(110, 74, 220, 0.42));
+  transition: transform 0.16s, filter 0.16s;
+}
+.evo-step:hover:not(:disabled) .evo-step-thumb {
+  transform: scale(1.06);
+}
+.evo-step b {
+  display: block;
+  max-width: 100%;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #fff6de;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.evo-step small {
+  display: block;
+  color: #a8b7d9;
+  font-size: 9.5px;
+  line-height: 1.3;
+}
+.evo-step.done {
+  border-color: rgba(132, 244, 192, 0.6);
+  background: rgba(34, 72, 68, 0.35);
+}
+.evo-step.current {
+  border-color: #ffe184;
+  background: rgba(146, 102, 242, 0.32);
+}
+.evo-step.next {
+  border-color: rgba(206, 152, 255, 0.72);
+}
+.evo-step.is-app {
+  box-shadow: inset 0 0 0 1px #ffe184, 0 0 12px rgba(242, 196, 106, 0.32);
+}
+.evo-step.is-app .evo-step-thumb {
+  filter: drop-shadow(0 0 8px rgba(255, 225, 132, 0.85));
+}
+.evo-step.current .evo-num {
+  background: rgba(255, 224, 140, 0.36);
+}
+.evo-track-hint {
+  display: block;
+  margin: 0 0 8px;
+  color: #cbbcf0;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+.evo-col {
+  min-width: 0;
+}
+.evo-col small {
+  display: block;
+  line-height: 1.5;
+}
+.evo-col h4 {
+  font-size: 15px;
+  margin-top: 2px;
+}
+.evo-thumb {
+  width: clamp(84px, 22vw, 112px) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+}
+.evo-col-note {
+  margin-top: 4px;
+  color: #ffda8c !important;
+  font-size: 10.5px !important;
+}
+.evo-max {
+  flex-wrap: wrap;
+}
+.evo-max-body {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.evo-max-body h3 {
+  margin: 0 0 4px;
+  color: #ffe8ad;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  letter-spacing: 1px;
+}
+.evo-max-body p {
+  margin: 5px 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.evo-portrait-wrap img {
+  width: clamp(84px, 24vw, 112px) !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+}
+.evo-req {
+  line-height: 1.4;
+  white-space: normal;
+}
+.mat-card {
+  gap: 8px;
+}
+.mat-card > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mat-card small {
+  line-height: 1.45;
+}
+.mat-card .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.mat-ok {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8ef0b8;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: rgba(56, 180, 118, 0.14);
+  border: 1px solid rgba(120, 240, 170, 0.4);
+  white-space: nowrap;
+}
+.evo-options {
+  gap: 8px;
+}
+.options .btn {
+  max-width: 100%;
+}
+
+/* ---------- Talent tree ---------- */
+.talent-route-tabs {
+  margin: 8px 0;
+  gap: 6px;
+}
+.talent-route-tabs .rpg-talent-tab {
+  gap: 5px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.tt-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+.tt-label b {
+  font-size: 12px;
+}
+.tt-label small {
+  font-size: 10.5px;
+  color: #b9c7e6;
+}
+.tt-label small::before {
+  content: "· ";
+  color: #8fa3c7;
+}
+.talent-detail-head > div {
+  min-width: 0;
+}
+.talent-detail-head b {
+  line-height: 1.4;
+}
+.talent-detail-head .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.talent-bar .chip-row {
+  gap: 5px;
+}
+.talent-bar .btn.sm {
+  padding: 4px 8px;
+}
+.talent-tree-stage {
+  padding: 12px 8px;
+}
+
+/* ---------- Companions ---------- */
+.pet-hero {
+  align-items: flex-start;
+}
+.pet-portrait {
+  flex: none;
+}
+.pet-hero-body {
+  flex: 1;
+  min-width: 0;
+}
+.pet-hero .rpg-name-head {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  align-items: flex-start;
+}
+.pet-switch {
+  flex: none;
+  white-space: nowrap;
+}
+.pet-skills {
+  margin-top: 6px;
+}
+.pet-skill {
+  display: block;
+  margin-top: 2px;
+  color: #c9d6ef;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.pet-skill b {
+  color: #fff2c8;
+}
+.combo-copy {
+  flex: 1;
+  min-width: 0;
+}
+.combo-preview-row {
+  align-items: flex-start;
+}
+.gift-card {
+  align-items: center;
+  gap: 8px;
+}
+.gift-copy {
+  flex: 1;
+  min-width: 0;
+}
+.gift-card b {
+  line-height: 1.45;
+}
+.gift-gain {
+  display: inline !important;
+  margin-left: 3px;
+  color: #ffd98a !important;
+  font-size: 11px !important;
+}
+.gift-card .gift-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.gift-card small {
+  line-height: 1.5;
+}
+.story-card b {
+  display: block;
+  line-height: 1.45;
+}
+.story-card b small {
+  display: inline !important;
+  margin-left: 4px;
+  color: #ffe29d;
+  font-weight: 600;
+  font-size: 11px;
+}
+.echo-foot > div {
+  min-width: 0;
+}
+.echo-foot .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.echo-head {
+  row-gap: 3px;
+}
+
+/* ---------- Gear ---------- */
+#popup.gear .gear-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#popup.gear .slot-card {
+  min-width: 0;
+  padding: 8px 5px;
+}
+.gear-detail > div:not(.gear-detail-model) {
+  min-width: 0;
+}
+.gear-detail b {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.gear-row > div:not(.gear-row-icon):not(.gear-row-acts) {
+  min-width: 0;
+}
+.gear-row b {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.gear-row small {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.gear-row-acts .btn {
+  white-space: nowrap;
+}
+.gear-detail .chip-row .btn {
+  white-space: nowrap;
+}
+.gear-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Wider desktops: give the showcase + five-stage rail more presence. */
+@media (min-width: 1000px) {
+  .rpg-hero-layout {
+    grid-template-columns: 300px 1fr;
+  }
+  #hero-stage {
+    height: 280px;
+    max-width: 320px;
+  }
+  .evo-step {
+    padding: 24px 4px 6px;
+  }
+  .evo-step .evo-num {
+    top: 5px;
+    left: 5px;
+  }
+  .evo-step-tag {
+    top: 5px;
+    right: 5px;
+  }
+  .evo-step .evo-step-thumb {
+    width: 54px;
+    height: 54px;
+  }
+  .evo-step b {
+    font-size: 12px;
+  }
+  .evo-step small {
+    font-size: 10.5px;
+  }
+}
+
+/* ---------- Compact short landscape (844×390 phones) ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  #popup {
+    padding: 6px 9px;
+  }
+  #popup.hero .dialog,
+  #popup.pet .dialog,
+  #popup.log .dialog,
+  #popup.gear .dialog {
+    width: min(calc(100vw - 18px), 880px);
+    max-height: 96dvh;
+    padding: 10px 14px;
+  }
+  #popup.hero .dialog header,
+  #popup.pet .dialog header {
+    padding-bottom: 6px;
+    margin-bottom: 7px;
+  }
+  #popup.hero .dialog h2,
+  #popup.pet .dialog h2 {
+    font-size: 18px;
+  }
+  #popup.hero .dialog header button,
+  #popup.pet .dialog header button {
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+  }
+  .rpg-tabs {
+    margin-bottom: 7px;
+    padding: 3px;
+    gap: 4px;
+  }
+  .rpg-tab {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .rpg-hero-layout {
+    grid-template-columns: 232px 1fr;
+    gap: 11px;
+  }
+  .rpg-stage-card {
+    padding: 5px 6px 6px;
+  }
+  .rpg-stage-badge {
+    font-size: 10px;
+    padding: 1px 8px;
+    margin-bottom: 1px;
+  }
+  #hero-stage {
+    height: 188px;
+    max-width: 220px;
+  }
+  .rpg-stage-sub {
+    min-height: 2.8em;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .rpg-stage-tip {
+    font-size: 9px;
+    margin-top: 2px;
+  }
+  .rpg-hero-info .rpg-name-head h3 {
+    font-size: 17px;
+  }
+  .rpg-crest-row {
+    margin-top: 2px;
+    gap: 3px;
+  }
+  .rpg-crest {
+    font-size: 10px;
+    padding: 1px 7px;
+  }
+  .rpg-lv-badge {
+    font-size: 14px;
+    padding: 2px 8px;
+  }
+  .rpg-meter {
+    margin: 3px 0;
+  }
+  .rpg-meter-label {
+    margin-bottom: 1px;
+    font-size: 11px;
+  }
+  .rpg-bar {
+    height: 7px;
+  }
+  .rpg-stat-grid {
+    gap: 4px;
+    margin: 5px 0;
+  }
+  .stat-box {
+    padding: 3px 4px;
+  }
+  .stat-box small {
+    font-size: 10px;
+  }
+  .stat-box b {
+    font-size: 12.5px;
+  }
+  .rpg-sec-title {
+    margin: 6px 0 4px;
+    font-size: 11.5px;
+  }
+  .rpg-pill {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .rpg-app-hint {
+    margin-top: 3px;
+    font-size: 9.5px;
+    line-height: 1.4;
+  }
+  .rpg-hero-layout + .rpg-sec-title {
+    margin-top: 8px;
+  }
+  .evo-track {
+    gap: 4px;
+  }
+  .evo-step {
+    padding: 19px 2px 4px;
+  }
+  .evo-step .evo-num {
+    top: 3px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    font-size: 9px;
+  }
+  .evo-step-tag {
+    top: 3px;
+    right: 2px;
+    font-size: 8px;
+    padding: 1.5px 3.5px;
+  }
+  .evo-step .evo-step-thumb {
+    width: 38px;
+    height: 38px;
+  }
+  .evo-step b {
+    font-size: 10px;
+  }
+  .evo-track-hint {
+    margin-bottom: 5px;
+    font-size: 9.5px;
+  }
+  .evo-compare {
+    padding: 6px;
+  }
+  .evo-col {
+    padding: 6px 8px;
+  }
+  .evo-thumb {
+    width: 72px !important;
+  }
+  .evo-col h4 {
+    font-size: 13px;
+  }
+  .evo-col small {
+    font-size: 10px;
+  }
+  .rpg-card {
+    padding: 8px 10px;
+    margin: 6px 0;
+  }
+  .talent-tree-stage {
+    padding: 8px 6px;
+  }
+  .talent-svg {
+    inset: 8px 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 16px);
+  }
+  .talent-bar {
+    padding: 6px 8px;
+  }
+  .tnode {
+    padding: 5px 6px;
+  }
+  .pet-hero {
+    gap: 10px;
+  }
+  .pet-portrait .folk {
+    font-size: 68px !important;
+  }
+  .gift-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gift-card {
+    padding: 6px 7px;
+  }
+  .gift-card small {
+    font-size: 10.5px;
+  }
+  .gear-tools {
+    padding: 6px 7px;
+  }
+}
+
+/* ---------- Narrow phones (<=480px) ---------- */
+@media (max-width: 480px) {
+  #popup {
+    padding: 8px;
+  }
+  .rpg-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .rpg-tab {
+    min-width: 0;
+    padding: 7px 5px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .talent-route-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .talent-route-tabs .rpg-talent-tab {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 2px;
+    text-align: center;
+  }
+  .tt-label {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .tt-label b {
+    font-size: 11.5px;
+  }
+  .tt-label small {
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+  .tt-label small::before {
+    content: "";
+  }
+  .rpg-hero-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  #hero-stage {
+    height: 226px;
+  }
+  .rpg-hero-info {
+    padding: 0 2px;
+  }
+  .rpg-name-head h3 {
+    font-size: 19px;
+  }
+  .evo-track {
+    gap: 4px;
+  }
+  .evo-step {
+    padding: 21px 2px 4px;
+  }
+  .evo-step .evo-num {
+    top: 3px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    font-size: 9px;
+  }
+  .evo-step-tag {
+    top: 3px;
+    right: 2px;
+    font-size: 8px;
+    padding: 1.5px 3.5px;
+  }
+  .evo-step .evo-step-thumb {
+    width: 42px;
+    height: 42px;
+  }
+  .evo-step b {
+    font-size: 10px;
+  }
+  .evo-track-hint {
+    font-size: 10px;
+  }
+  .evo-compare {
+    padding: 7px;
+    gap: 4px;
+  }
+  .evo-thumb {
+    width: 92px !important;
+  }
+  .mat-card {
+    flex-wrap: wrap;
+  }
+  .mat-card > div {
+    flex: 1 1 140px;
+  }
+  .mat-card .mat-ok,
+  .mat-card .btn {
+    margin-left: auto;
+  }
+  .pet-portrait .folk {
+    font-size: 72px !important;
+  }
+  .pet-hero .rpg-name-head h3 {
+    font-size: 18px;
+  }
+  .gift-card {
+    flex-wrap: wrap;
+  }
+  .gift-card .gift-btn {
+    margin-left: auto;
+  }
+  .gift-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero-gear-row {
+    grid-template-columns: 1fr;
+  }
+  .rpg-card {
+    padding: 9px 10px;
+  }
+  #popup.hero .dialog,
+  #popup.pet .dialog,
+  #popup.log .dialog,
+  #popup.gear .dialog {
+    padding: 14px 13px 16px;
+  }
+  #popup.gear .gear-grid,
+  .gear-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gear-detail {
+    flex-wrap: wrap;
+  }
+  .gear-row {
+    gap: 7px;
+  }
+  .gear-row-acts {
+    gap: 4px;
+  }
+  .gear-row-acts .btn.sm {
+    padding: 4px 7px;
+  }
+  .slot-card b {
+    font-size: 11.5px;
+  }
+  .talent-tree-stage {
+    padding: 10px 6px;
+  }
+  .talent-svg {
+    inset: 10px 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 20px);
+  }
+  .tnode {
+    padding: 5px 4px;
+  }
+  .tnode-name {
+    font-size: 11px;
+  }
+  .talent-detail-head {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 630px) {
+  #popup.gear .gear-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Max evolution card + inline note polish ---------- */
+.evo-max-hint {
+  display: block;
+  margin: 2px 2px 6px;
+  color: #cbbcf0;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+.evo-max-body p {
+  margin: 4px 0;
+}
+.evo-story {
+  color: #ffe6b0;
+}
+
+@media (max-width: 480px) {
+  .rpg-card {
+    margin: 6px 0;
+  }
+  .evo-max {
+    padding: 8px 10px;
+  }
+  .rpg-sec-title {
+    margin: 8px 0 4px;
+  }
+  .dialog-note {
+    margin-bottom: 7px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .evo-max-hint {
+    font-size: 10px;
+    margin-bottom: 4px;
+  }
+}
+
+/* ---------- Compact 360/390px portrait overview: keep all five appearance pills above the fold ---------- */
+@media (max-width: 420px) {
+  #popup.hero .dialog {
+    padding: 12px 13px 14px;
+  }
+  #popup.hero .dialog header {
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+  }
+  #popup.hero .dialog h2 {
+    font-size: 19px;
+  }
+  #popup.hero .dialog header button {
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+  }
+  #popup.hero .rpg-tabs {
+    padding: 3px;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  #popup.hero .rpg-tab {
+    padding: 5px 4px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  #popup.hero .rpg-hero-layout {
+    gap: 8px;
+  }
+  #popup.hero .rpg-stage-card {
+    padding: 6px 6px 8px;
+  }
+  #popup.hero .rpg-stage-badge {
+    margin-bottom: 2px;
+  }
+  #hero-stage {
+    height: 190px;
+  }
+  #popup.hero .rpg-stage-sub {
+    min-height: 2.8em;
+  }
+  #popup.hero .rpg-stage-tip {
+    margin-top: 2px;
+    font-size: 10px;
+  }
+  #popup.hero .rpg-name-head h3 {
+    font-size: 18px;
+  }
+  #popup.hero .rpg-meter {
+    margin: 4px 0;
+  }
+  #popup.hero .rpg-sec-title {
+    margin: 8px 0 4px;
+    font-size: 12.5px;
+  }
+  #popup.hero .rpg-app-hint {
+    margin-top: 4px;
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+  #popup.hero .rpg-pill-row {
+    gap: 5px;
+  }
+  #popup.hero .rpg-pill {
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+  #popup.hero .rpg-stat-grid {
+    margin: 7px 0 0;
   }
 }

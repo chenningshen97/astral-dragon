@@ -33,7 +33,7 @@ function makePlayer(extra = {}) {
   };
 }
 
-test("Stage 3 Rig: 20+ layered anatomy, 23 animation states, and priority resolution", () => {
+test("Stage 3 Rig: atlas-driven 27-state animation machine and priority resolution", () => {
   for (const part of [
     "backHair",
     "frontHair",
@@ -63,7 +63,10 @@ test("Stage 3 Rig: 20+ layered anatomy, 23 animation states, and priority resolu
   ]) {
     assert.ok(RIG_LAYERS.includes(part), `Rig includes ${part}`);
   }
-  assert.equal(ANIM_STATES.length, 23);
+  assert.equal(ANIM_STATES.length, 27);
+  for (const added of ["Aerial", "ChargeAttack", "Death", "Interact"]) {
+    assert.ok(ANIM_STATES.includes(added), `Refactor adds ${added} state`);
+  }
 
   const rig = new LumiRig();
   const cases = [
@@ -88,6 +91,8 @@ test("Stage 3 Rig: 20+ layered anatomy, 23 animation states, and priority resolu
     ["Land", { landTimer: 0.18 }],
     ["Victory", { victory: 1.0 }],
     ["Rest", { restTimer: 1.0 }],
+    ["Aerial", { airRaid: 0.3, attack: 0.2, total: 0.24 }],
+    ["ChargeAttack", { attack: 0.2, total: 0.22, chargeRelease: 0.3 }],
   ];
   for (const [expected, overrides] of cases) {
     const p = makePlayer(overrides);
@@ -95,13 +100,30 @@ test("Stage 3 Rig: 20+ layered anatomy, 23 animation states, and priority resolu
     rig.update(p, FIXED_DT, 1, true, -1);
     assert.equal(rig.state, expected, `Expected state ${expected}`);
   }
+  // Death has top priority even while other timers are active
+  rig.update(makePlayer({ hitTimer: 0.2, attack: 0.2 }), FIXED_DT, 1, true, -1, true);
+  assert.equal(rig.state, "Death");
+  assert.equal(rig.sprite.clip, "death");
+
+  // Nurture interaction state is entered from the hero showcase gesture, then exits cleanly
+  rig.reset();
+  rig.triggerGesture("flapWings");
+  rig.update(makePlayer(), FIXED_DT, 1, true, -1);
+  assert.equal(rig.state, "Interact");
+  assert.equal(rig.idleAction, "flapWings");
+  for (let i = 0; i < 230; i++) rig.update(makePlayer({ idleSec: 0 }), FIXED_DT, 1, true, -1);
+  assert.notEqual(rig.state, "Interact");
+  assert.equal(rig.manualGesture, null);
+
   // Verify Start & Blink states
+  rig.reset();
   rig.prevState = "Idle";
   rig.update(makePlayer({ gait: { ...newGait(), speed: 0.25, rebound: 0.4 } }), FIXED_DT);
   assert.equal(rig.state, "Start");
   rig.blinkProgress = 0.1;
   rig.update(makePlayer(), FIXED_DT);
   assert.equal(rig.state, "Blink");
+  assert.ok(rig.blinkAmount > 0.2, "Blink overlay amount rises during the closed phase");
 });
 
 test("Stage 3 Rig: ground-synced alternating stride, clamped springs, surface feedback & idle interactions", () => {

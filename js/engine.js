@@ -169,6 +169,8 @@ const PLAYER_TIMERS = Object.freeze([
   "knockbackTimer",
   "counterAnim",
   "restTimer",
+  "airRaid",
+  "chargeRelease",
 ]);
 
 export const mobDefs = [
@@ -2147,6 +2149,7 @@ export class Game {
     p.flying = false;
     p.flyHeight = 0;
     p.landTimer = 0.28;
+    p.airRaid = 0.34;
     p.inv = Math.max(p.inv, 0.28);
     p.attack = p.total = 0.24;
     p.hit = false;
@@ -2257,6 +2260,7 @@ export class Game {
     p.atkSpeed = 1;
     p.combo = 4;
     p.attack = p.total = 0.22;
+    p.chargeRelease = 0.3;
     p.hit = false;
     p.chain = 0.55;
     this.swingSerial++;

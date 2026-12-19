@@ -62,6 +62,21 @@ export function stagePortraitSrc(stageId) {
   return stagePortraitUrl(stageId);
 }
 
+const ROMAN = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"];
+const portraitFallback = "art/portrait.webp";
+const stageImg = (stageId, cls = "") =>
+  `<img${cls ? ` class="${cls}"` : ""} src="${stagePortraitSrc(stageId)}" onerror="this.onerror=null;this.src='${portraitFallback}'" alt="" draggable="false">`;
+
+// Shared five-stage appearance selector. Locked stages stay visible but disabled;
+// unlocked stages can be switched freely without touching combat stats/abilities.
+function appearancePillsHtml(d) {
+  return DRAGON_STAGES.map((stDef) => {
+    const unlocked = d.unlockedAppearances.includes(stDef.id);
+    const active = d.appearance === stDef.id;
+    return `<button class="rpg-pill rpg-app-pill${active ? " active" : ""}${unlocked ? "" : " locked"}" data-action="${unlocked ? "app:" + stDef.id : ""}" data-appearance="${stDef.id}" aria-pressed="${active}" title="${unlocked ? `切换为「${stDef.name}」外观（不改变战斗能力）` : `进化至 ${ROMAN[stDef.id - 1]} 阶后解锁`}" ${unlocked ? "" : "disabled"}>${ROMAN[stDef.id - 1]} ${stDef.name}</button>`;
+  }).join("");
+}
+
 export function renderHeroHub(s, uiState) {
   const tab = uiState.heroTab || "overview";
   const st = stats(s);
@@ -99,12 +114,11 @@ export function renderHeroHub(s, uiState) {
       : "白铃旅人";
   const xpPct = Math.min(100, Math.round((s.xp / st.next) * 100));
   const hpPct = Math.min(100, Math.round((s.hp / st.max) * 100));
-
-  const appearancePills = DRAGON_STAGES.map((stDef) => {
-    const unlocked = d.unlockedAppearances.includes(stDef.id);
-    const active = d.appearance === stDef.id;
-    return `<button class="rpg-pill${active ? " active" : ""}${unlocked ? "" : " locked"}" data-action="${unlocked ? "app:" + stDef.id : ""}" ${unlocked ? "" : "disabled"}>${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][stDef.id - 1]} ${stDef.name}</button>`;
-  }).join("");
+  // Poke dialogue only survives while the same appearance is displayed.
+  const pokeLine =
+    uiState.pokeAppearance === d.appearance && uiState.pokeLine
+      ? uiState.pokeLine
+      : appDef.storyLine;
 
   const eqMini = GEAR_SLOTS.slice(0, 4)
     .map((sl) => {
@@ -120,17 +134,20 @@ export function renderHeroHub(s, uiState) {
   return (
     tabBar +
     `<div class="rpg-hero-layout">
-      <div class="rpg-stage-card" data-action="heroPoke" title="轻触露弥触发互动动作">
-        <div class="rpg-stage-badge">${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][d.stage - 1]} 阶 · ${stageDef.name}</div>
-        <canvas id="hero-stage" width="220" height="210" aria-label="露弥动态展示"></canvas>
-        <div class="rpg-stage-sub">${esc(uiState.pokeLine || appDef.storyLine)}</div>
+      <div class="rpg-stage-card" data-action="heroPoke" data-appearance="${d.appearance}" title="轻触露弥触发互动动作">
+        <div class="rpg-stage-badge"><span class="rpg-stage-dot"></span>${ROMAN[d.appearance - 1]} 阶外观 · ${appDef.name}</div>
+        <canvas id="hero-stage" aria-label="露弥动态展示"></canvas>
+        <div class="rpg-stage-sub" data-line="${esc(pokeLine)}" aria-live="polite">${esc(pokeLine)}</div>
         <small class="rpg-stage-tip">✦ 点击露弥可触发随机互动姿态</small>
       </div>
       <div class="rpg-hero-info">
         <div class="rpg-name-head">
           <div>
-            <h3>露弥 · ${stageDef.title}</h3>
-            <span class="rpg-crest">${titleTag}</span>
+            <h3>露弥 · ${appDef.title}</h3>
+            <div class="rpg-crest-row">
+              <span class="rpg-crest">${titleTag}</span>
+              <span class="rpg-crest gold">进化阶位 ${ROMAN[d.stage - 1]} · ${stageDef.name}</span>
+            </div>
           </div>
           <div class="rpg-lv-badge">Lv.${s.level}</div>
         </div>
@@ -142,6 +159,9 @@ export function renderHeroHub(s, uiState) {
           <div class="rpg-meter-label"><span>经验</span><b>${s.xp} / ${st.next}</b></div>
           <div class="rpg-bar xp"><i style="width:${xpPct}%"></i></div>
         </div>
+        <div class="rpg-sec-title">外观切换 · 当前「${appDef.name}」</div>
+        <div class="rpg-pill-row">${appearancePillsHtml(d)}</div>
+        <small class="rpg-app-hint">已解锁 ${d.unlockedAppearances.length}/5 形态 · 切换外观不改变战斗能力，立绘、头像与对白立即更新。</small>
         <div class="rpg-stat-grid">
           <div class="stat-box"><small>攻击</small><b>${st.atk}</b></div>
           <div class="stat-box"><small>暴击率</small><b>${Math.round(st.critRate * 100)}%</b></div>
@@ -150,8 +170,6 @@ export function renderHeroHub(s, uiState) {
           <div class="stat-box"><small>技能倍率</small><b>${Math.round(st.power * 100)}%</b></div>
           <div class="stat-box"><small>伤害减免</small><b>${Math.round((st.damageReducePct || 0) * 100)}%</b></div>
         </div>
-        <div class="rpg-sec-title">已解锁外观切换（切换外观不失去能力）</div>
-        <div class="rpg-pill-row">${appearancePills}</div>
       </div>
     </div>
     <div class="rpg-sec-title">核心装备速览 · 星霜剑 +${s.sword - 1}</div>
@@ -168,36 +186,53 @@ export function renderHeroHub(s, uiState) {
 
 function renderEvolutionTab(s, st, d, evoCheck) {
   const curDef = getDragonStageDef(d.stage);
+  const appDef = getDragonStageDef(d.appearance);
   const nextDef = d.stage < 5 ? getDragonStageDef(d.stage + 1) : null;
 
-  const trackHtml = `<div class="evo-track">${DRAGON_STAGES.map((stDef) => {
-    const cls =
-      stDef.id < d.stage
-        ? "done"
-        : stDef.id === d.stage
-          ? "current"
-          : stDef.id === d.stage + 1
-            ? "next"
-            : "locked";
-    return `<div class="evo-step ${cls}">
-      <span class="evo-num">${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][stDef.id - 1]}</span>
-      <b>${stDef.name}</b>
-      <small>Lv.${stDef.reqLevel}</small>
-    </div>`;
-  }).join("")}</div>`;
+  // Five-stage thumbnail rail. Every unlocked stage is also a quick appearance
+  // switch, so the five unlocked forms can be swapped freely right from this tab.
+  const trackHtml =
+    `<div class="evo-track">${DRAGON_STAGES.map((stDef) => {
+      const isStage = stDef.id === d.stage;
+      const isApp = stDef.id === d.appearance;
+      const isUnlocked = d.unlockedAppearances.includes(stDef.id);
+      const cls =
+        stDef.id < d.stage
+          ? "done"
+          : isStage
+            ? "current"
+            : stDef.id === d.stage + 1
+              ? "next"
+              : "locked";
+      const tag = isStage && isApp ? "当前" : isStage ? "阶位" : isApp ? "外观" : "";
+      const label = isUnlocked
+        ? `切换为「${stDef.name}」外观（不改变战斗能力）`
+        : `进化至 ${ROMAN[stDef.id - 1]} 阶后解锁`;
+      return `<button class="evo-step ${cls}${isApp ? " is-app" : ""}" data-action="${isUnlocked ? "app:" + stDef.id : ""}" data-appearance="${stDef.id}" aria-pressed="${isApp}" title="${label}" ${isUnlocked ? "" : "disabled"}>
+        <span class="evo-num">${isUnlocked && !isStage && !isApp ? "✓" : ROMAN[stDef.id - 1]}</span>${tag ? `<span class="evo-step-tag">${tag}</span>` : ""}
+        ${stageImg(stDef.id, "evo-step-thumb")}
+        <b>${stDef.name}</b>
+        <small>Lv.${stDef.reqLevel}</small>
+      </button>`;
+    }).join("")}</div>` +
+    `<small class="evo-track-hint">✦ 点击已解锁阶位切换外观 · 当前「${appDef.name}」· 属性与战斗能力始终按最高进化阶位结算</small>`;
 
   if (!nextDef) {
+    // Max stage: the five-stage rail above is already the appearance switcher
+    // (every unlocked step is a button), so no duplicate pill card is needed and
+    // the final awakening card fits the first screen even with the inline note.
     return (
       trackHtml +
       `<div class="rpg-card evo-max">
-        <div class="evo-portrait-wrap"><img src="${stagePortraitSrc(5)}" onerror="this.src='art/portrait.webp'" alt="" draggable="false"></div>
-        <div>
-          <h3>✦ 永夜星神 · 终极觉醒达成</h3>
+        <div class="evo-portrait-wrap">${stageImg(5)}</div>
+        <div class="evo-max-body">
+          <h3>✦ ${curDef.name} · 终极觉醒达成</h3>
           <p>${curDef.desc}</p>
           <p class="evo-story">「${curDef.storyLine}」</p>
           <div class="evo-ability-list">${curDef.abilitiesDesc.map((a) => `<span>✦ ${a}</span>`).join("")}</div>
         </div>
-      </div>`
+      </div>
+      <small class="evo-max-hint">✦ 已解锁 ${d.unlockedAppearances.length}/5 形态 · 当前外观「${appDef.name}」· 点击上方阶位可随时切换，能力与属性始终按最高阶结算。</small>`
     );
   }
 
@@ -221,7 +256,7 @@ function renderEvolutionTab(s, st, d, evoCheck) {
           <b>${mDef.name} <span class="${ok ? "diff-up" : "diff-dn"}">${have}/${need}</span></b>
           <small>${mDef.sources}</small>
         </div>
-        ${btn("trackMat:" + id, "追踪", !ok, false, "sm")}
+        ${ok ? `<span class="mat-ok" title="材料已备齐">✓ 已足</span>` : btn("trackMat:" + id, "追踪", false, false, "sm")}
       </div>`;
     })
     .join("");
@@ -232,17 +267,19 @@ function renderEvolutionTab(s, st, d, evoCheck) {
     trackHtml +
     `<div class="evo-compare">
       <div class="evo-col">
-        <span class="rpg-crest">当前阶段</span>
-        <img class="evo-thumb" src="${stagePortraitSrc(curDef.id)}" onerror="this.src='art/portrait.webp'" alt="" draggable="false">
+        <span class="rpg-crest">当前阶位</span>
+        ${stageImg(curDef.id, "evo-thumb")}
         <h4>${curDef.name}</h4>
         <small>${curDef.visualDesc}</small>
+        <small class="evo-col-note">${d.appearance === curDef.id ? "当前展示此形态" : `当前外观：${ROMAN[d.appearance - 1]} ${appDef.name}`}</small>
       </div>
       <div class="evo-arrow">✦ ➜</div>
       <div class="evo-col highlight">
         <span class="rpg-crest gold">下一阶预览</span>
-        <img class="evo-thumb" src="${stagePortraitSrc(nextDef.id)}" onerror="this.src='art/portrait.webp'" alt="" draggable="false">
+        ${stageImg(nextDef.id, "evo-thumb")}
         <h4>${nextDef.name}</h4>
         <small>${nextDef.visualDesc}</small>
+        <small class="evo-col-note">进化后解锁 ${ROMAN[nextDef.id - 1]} 阶外观与专属演出</small>
       </div>
     </div>
     <div class="rpg-card">
@@ -251,16 +288,16 @@ function renderEvolutionTab(s, st, d, evoCheck) {
       <div class="evo-ability-list">${nextDef.abilitiesDesc.map((a) => `<span>✦ ${a}</span>`).join("")}</div>
     </div>
     <div class="rpg-card">
-      <div class="rpg-sec-title">进化条件与材料（点击材料可追踪地点）</div>
+      <div class="rpg-sec-title">进化条件与材料（材料不足时可点击「追踪」）</div>
       <div class="evo-req-row">
         <span class="evo-req ${(s.level || 1) >= nextDef.reqLevel ? "ok" : "lack"}">等级 Lv.${s.level}/${nextDef.reqLevel}</span>
         <span class="evo-req ${(s.ore || 0) >= nextDef.cost.ore ? "ok" : "lack"}">星矿 ${s.ore}/${nextDef.cost.ore}</span>
         <span class="evo-req ${(s.coins || 0) >= nextDef.cost.coins ? "ok" : "lack"}">金币 ${s.coins}/${nextDef.cost.coins}</span>
-        <span class="evo-req ${!trialMissing ? "ok" : "lack"}">${!trialMissing ? "✓ 觉醒试炼已达成" : `需完成觉醒剧情或${nextDef.name}试炼`}</span>
+        <span class="evo-req ${!trialMissing ? "ok" : "lack"}">${!trialMissing ? "✓ 觉醒剧情 / 试炼已达成" : `需完成觉醒剧情或${nextDef.name}试炼`}</span>
       </div>
       <div class="mat-list">${matsHtml}</div>
     </div>
-    <div class="options">
+    <div class="options evo-options">
       ${trialMissing ? btn("evoTrial:" + nextDef.id, `挑战「${nextDef.name}试炼」`, true) : ""}
       ${btn("doEvolve", evoCheck.ok ? `✦ 进化为「${nextDef.name}」` : evoCheck.reason || "条件未满", evoCheck.ok, !evoCheck.ok)}
     </div>`
@@ -285,15 +322,16 @@ function renderTalentTab(s, uiState) {
     <small>可用天赋点 <b style="color:#ffe58c">${sum.available}</b>（已用 ${sum.spent} / 总计 ${sum.total}：等级+${sum.fromLevel} 进化+${sum.fromDragon} 觉醒+${sum.fromAwakening} 回响+${sum.fromSoundscape}）</small>
   </div>`;
 
-  const routeTabs = `<div class="rpg-pill-row" style="margin:8px 0">${TALENT_TREES.map(
+  const routeTabs = `<div class="rpg-pill-row talent-route-tabs">${TALENT_TREES.map(
     (tr) =>
-      `<button class="rpg-pill rpg-talent-tab${tr.id === treeId ? " active" : ""}" style="border-color:${tr.color}99" data-action="ttree:${tr.id}">${assetIconHtml("talent_" + tr.id, 18, "talent-tab-icon")}<b style="color:${tr.color}">${tr.name}</b> · ${tr.subtitle}</button>`,
+      `<button class="rpg-pill rpg-talent-tab${tr.id === treeId ? " active" : ""}" style="border-color:${tr.color}99;--tr-color:${tr.color}" data-action="ttree:${tr.id}" title="${tr.name} · ${tr.subtitle}">${assetIconHtml("talent_" + tr.id, 18, "talent-tab-icon")}<span class="tt-label"><b style="color:${tr.color}">${tr.name}</b><small>${tr.subtitle}</small></span></button>`,
   ).join("")}</div>`;
 
-  // Compute SVG connector lines between parent & child nodes in 3-col × 6-row grid
+  // Compute SVG connector lines between parent & child nodes in the 3-col × 6-row grid.
+  // Rows are 52px with 10px gaps (total 362px) so percentages map to exact row centres.
   const nodePos = (n) => ({
-    x: n.col === 0 ? 18 : n.col === 1 ? 50 : 82,
-    y: (n.tier - 0.5) * (100 / 6),
+    x: n.col === 0 ? 16.5 : n.col === 1 ? 50 : 83.5,
+    y: (((n.tier - 1) * 62 + 26) / 362) * 100,
   });
   const linesSvg = nodes
     .filter((n) => n.parent && TALENT_MAP[n.parent])
@@ -430,11 +468,11 @@ export function renderCompanionHub(s, uiState) {
     const label = owned > 0 ? `赠送 (${owned})` : g.useMeal ? "需海钓" : `${g.price}金赠礼`;
     const dis = !unlocked || bond >= BOND_MAX || (g.useMeal && owned <= 0);
     return `<div class="gift-card${isFav ? " fav" : ""}">
-      <div>
-        <b>${g.name}${isFav ? ` <span class="fav-tag">♥ 最爱 +${g.bondGain + g.favBonus}</span>` : ` <small>+${g.bondGain}</small>`}</b>
+      <div class="gift-copy">
+        <b>${g.name}${isFav ? ` <span class="fav-tag">♥ 最爱 +${g.bondGain + g.favBonus}</span>` : ` <small class="gift-gain">+${g.bondGain}</small>`}</b>
         <small>${g.desc}</small>
       </div>
-      ${btn(`gift:${viewIdx}:${g.id}`, label, isFav && !dis, dis, "sm")}
+      ${btn(`gift:${viewIdx}:${g.id}`, label, isFav && !dis, dis, "sm gift-btn")}
     </div>`;
   }).join("");
 
@@ -452,26 +490,28 @@ export function renderCompanionHub(s, uiState) {
     switcher +
     `<div class="rpg-card pet-hero" style="border-color:${prof.hue}88">
       <div class="pet-portrait"><i class="folk" style="background-position:${(prof.sprite % 3) * 50}% ${Math.floor(prof.sprite / 3) * 50}%"></i></div>
-      <div style="flex:1;min-width:0">
-        <div class="rpg-name-head">
+      <div class="pet-hero-body">
+        <div class="rpg-name-head pet-head">
           <div>
             <h3 style="color:${prof.hue}">${prof.name} · ${prof.title}</h3>
             <small>${prof.role}</small>
           </div>
-          ${unlocked ? btn("pet" + viewIdx, s.pet === viewIdx ? "同行出战中" : "切换出战", s.pet !== viewIdx, s.pet === viewIdx, "sm") : `<span class="rpg-crest">未入队</span>`}
+          ${unlocked ? btn("pet" + viewIdx, s.pet === viewIdx ? "同行出战中" : "切换出战", s.pet !== viewIdx, s.pet === viewIdx, "sm pet-switch") : `<span class="rpg-crest">未入队</span>`}
         </div>
         <div class="rpg-meter" style="margin-top:8px">
           <div class="rpg-meter-label"><span>羁绊等级</span><b>Lv.${bond} / ${BOND_MAX}</b></div>
           <div class="rpg-bar hp"><i style="width:${bondPct}%;background:linear-gradient(90deg,${prof.hue},#ffe894)"></i></div>
         </div>
-        <small><b>探索能力：</b>${prof.exploreSkill}</small>
-        <small><b>战斗能力：</b>${prof.combatSkill}</small>
+        <div class="pet-skills">
+          <small class="pet-skill"><b>探索能力：</b>${prof.exploreSkill}</small>
+          <small class="pet-skill"><b>战斗能力：</b>${prof.combatSkill}</small>
+        </div>
       </div>
     </div>
     <div class="rpg-card combo-preview" style="border-color:${prof.hue}99">
       <div class="combo-preview-row">
         ${assetIconHtml("combo_icons", 48, "combo-crest-img")}
-        <div style="flex:1;min-width:0">
+        <div class="combo-copy">
           <div class="echo-head">
             <b style="color:${prof.hue}">✦ 双人合击 · ${prof.combo.name}</b>
             <span class="rpg-crest ${comboReady ? "gold" : ""}">${comboReady ? "已解锁 · N 键释放" : `羁绊 Lv.${prof.combo.unlockBond} 解锁`}</span>

@@ -557,7 +557,7 @@ export class View {
       if (o === p) {
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
-        this.rig.update(p, dt, appearance, s.stage >= 3, petSide);
+        this.rig.update(p, dt, appearance, s.stage >= 3, petSide, s.hp <= 0);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
         if (combat && p.dragonForm <= 0) {
           const rushing = p.dash || p.art === "pierce";
@@ -608,10 +608,12 @@ export class View {
             "#ffe694",
           );
         } else {
-          // 20-part Articulated Layered Lumi Rig (zero duplicate wings/tail)
+          // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
+          // at the feet, with stage aura and zero duplicate procedural anatomy.
           this.rig.draw(c, x, y, {
+            atlas: { lumi: assets.lumi, combat: assets.combat },
             face: p.face || 1,
-            scale: 1.06,
+            scale: 1.08,
             appearance,
             weaponStyle: p.style,
             flash: p.flash,
@@ -620,12 +622,12 @@ export class View {
             drawShadow: this.preset.shadows,
           });
           if (p.flying) {
-            // Subtle flight stamina arc above Lumi
+            // Subtle flight stamina arc above Lumi (clears the atlas sprite and halo)
             const frac = clamp((p.flyStamina || 0) / 100, 0, 1);
             c.fillStyle = "#16213ccc";
-            c.fillRect(x - 24, y - 134 - (p.flyHeight || 0), 48, 6);
+            c.fillRect(x - 24, y - 178 - (p.flyHeight || 0), 48, 6);
             c.fillStyle = frac < 0.25 ? "#ff7e8f" : "#89f0ff";
-            c.fillRect(x - 23, y - 133 - (p.flyHeight || 0), 46 * frac, 4);
+            c.fillRect(x - 23, y - 177 - (p.flyHeight || 0), 46 * frac, 4);
           }
         }
         c.globalAlpha = 1;

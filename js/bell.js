@@ -99,7 +99,7 @@ import {
   stagePortraitSrc,
 } from "./ui150.js";
 import { checkEvolutionStatus, dragonAbilities } from "./dragon.js";
-import { isComboUnlocked, COMPANION_PROFILES } from "./companions.js";
+import { isComboUnlocked, isCompanionUnlocked, COMPANION_PROFILES } from "./companions.js";
 import { AWAKENING_NODES, AWAKENING_SIDES, currentAwakeningNode, isAwakeningUnlocked } from "./awakening.js";
 
 const $ = (s) => document.querySelector(s),
@@ -120,6 +120,14 @@ let active = "",
   outdated = false,
   unavailable = false,
   selectedGearId = null;
+// In-panel feedback strip: replaces the fixed #toast while a modal is open so
+// notifications can never cover tabs, five-stage rails or action buttons.
+let modalNoteText = "",
+  modalNoteUntil = 0,
+  modalNoteTimer = 0;
+// Re-rendering the same panel (talent select, gear filter, appearance switch…) keeps
+// the user's scroll position instead of jumping back to the top.
+let resetDialogScroll = false;
 
 const selectedSalvageIds = new Set();
 const defaultGearFilter = () => ({
@@ -139,8 +147,12 @@ const uiState = {
   selectedTalent: "sw_mastery",
   petTab: 0,
   pokeLine: "",
+  pokeAppearance: 0,
 };
 const previewRig = new LumiRig();
+
+// Curated showcase interaction dialogue: gesture-specific lines, current-appearance
+// lines and a shared pool. Clicking Lumi triggers a random rig gesture + matching line.
 const POKE_LINES = [
   "露弥轻轻晃了晃龙翼，细碎星光洒满肩头~",
   "「角上的小铃铛，今天也为你响得很开心哦！」",
@@ -148,6 +160,211 @@ const POKE_LINES = [
   "「下次飞上云端的时候，要一起看铃兰小镇的屋顶吗？」",
   "露弥把玩着掌心浮现的一缕星辉，露出温柔的笑容。",
 ];
+const POKE_GESTURE_LINES = {
+  fixHair: [
+    "露弥抬手理了理被风吹乱的银发，发梢的星光轻轻晃动。",
+    "「龙角上的铃铛要好好系紧才行呢。」",
+  ],
+  flapWings: [
+    "龙翼轻振，星屑像细雪一样落在肩头。",
+    "「翅膀今天也很有精神哦，要不要一起飞一圈？」",
+  ],
+  playStarlight: [
+    "露弥把一簇星辉拢在掌心，看它像小萤火般明明灭灭。",
+    "「看，今天的星光特别听话呢。」",
+  ],
+  lookPet: [
+    "露弥侧过头，朝身旁的伙伴弯起眼睛。",
+    "「有你在身边，守夜也不会觉得孤单啦。」",
+  ],
+  yawn: [
+    "露弥掩唇打了个小哈欠，眼角泛起一点困倦的星光。",
+    "「呼啊……昨晚守钟守得太晚啦。」",
+  ],
+  lookAround: [
+    "露弥好奇地张望四周，龙尾在身后轻轻晃动。",
+    "「小镇今天也很热闹呢，铃兰花开得正好。」",
+  ],
+  blink: [
+    "露弥眨了眨眼，紫眸里掠过一抹清亮的星芒。",
+    "「诶？我脸上沾了什么吗？」",
+  ],
+};
+const POKE_APPEARANCE_LINES = {
+  1: [
+    "「刚睡醒的龙角还有点软乎乎的……请多指教！」",
+    "幼龙形态的露弥抱着尾巴，把铃铛摇得叮当作响。",
+  ],
+  2: [
+    "星辉在角尖亮起，露弥惊喜地摸了摸新生的星光。",
+    "「感觉身体里多了一颗小小的星星，在和我一起呼吸。」",
+  ],
+  3: [
+    "月华顺着羽翼流淌，露弥轻盈地踮起脚尖转了个圈。",
+    "「月光落在翅膀上的感觉……凉凉的，很舒服。」",
+  ],
+  4: [
+    "星环在身后缓缓旋转，露弥认真整理着星穹战甲的肩饰。",
+    "「星穹的声音，我正在慢慢听懂。」",
+  ],
+  5: [
+    "银河翼辉铺展开来，露弥的紫眸里仿佛倒映着整片永夜。",
+    "「千年的星钟，终于等到和你一起迎接黎明。」",
+  ],
+};
+const GESTURE_LABELS = {
+  fixHair: "整理发丝",
+  flapWings: "轻振龙翼",
+  playStarlight: "戏玩星辉",
+  lookPet: "看向伙伴",
+  yawn: "小小哈欠",
+  lookAround: "好奇张望",
+  blink: "轻眨双眼",
+};
+
+function pickPokeLine(gesture, appearance, petIdx, hasPet = false) {
+  const appId = Math.max(1, Math.min(5, Number(appearance) || 1));
+  const gKey = gesture === "lookPet" && !hasPet ? "lookAround" : gesture;
+  const gestureLines = POKE_GESTURE_LINES[gKey] || [];
+  const appearanceLines = POKE_APPEARANCE_LINES[appId] || [];
+  const petName = petNames?.[petIdx] || "伙伴";
+  const petLines =
+    gesture === "lookPet" && hasPet
+      ? [
+          `露弥侧过头，朝${petName}弯起眼睛。`,
+          `「${petName}，今天也要一起守夜哦。」`,
+        ]
+      : [];
+  // Keep the dialogue coherent with the action: mostly gesture-specific lines,
+  // then current-appearance lines, with the shared pool as a light garnish.
+  const roll = Math.random();
+  let pool;
+  if (petLines.length && roll < 0.45) pool = petLines;
+  else if (roll < 0.55) pool = gestureLines.concat(petLines);
+  else if (roll < 0.85) pool = appearanceLines;
+  else pool = POKE_LINES;
+  const prev = uiState.pokeLine;
+  const choices = pool.filter((l) => l !== prev);
+  const list = choices.length ? choices : pool;
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+// ---------------------------------------------------------------------------
+// Hero showcase canvas: HiDPI backing store + atlas-driven Lumi preview.
+// Backing store = CSS size × min(devicePixelRatio, 2.5); all drawing uses CSS px.
+// ---------------------------------------------------------------------------
+const HERO_CELL = 128;
+const previewPose = {
+  vx: 0,
+  vy: 0,
+  face: 1,
+  dir: { x: 0, y: 1 },
+  gait: {
+    speed: 0,
+    phase: 0,
+    amplitude: 0,
+    bob: 0,
+    stretch: 1,
+    rebound: 0,
+    turn: 0,
+  },
+  idleSec: 5,
+};
+const heroAtlas = { lumi: null, combat: null };
+const heroDrawOpts = {
+  atlas: heroAtlas,
+  face: 1,
+  scale: 1,
+  appearance: 1,
+  weaponStyle: null,
+  drawShadow: true,
+  preview: true,
+};
+const heroStage = {
+  canvas: null,
+  ctx: null,
+  cssW: 0,
+  cssH: 0,
+  dpr: 1,
+  dirty: true,
+  pokeTimer: 0,
+  ro:
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          heroStage.dirty = true;
+        })
+      : null,
+};
+
+function invalidateHeroStage() {
+  heroStage.dirty = true;
+}
+
+function attachHeroStage(canvas) {
+  if (heroStage.canvas === canvas && heroStage.ctx) return;
+  if (heroStage.ro && heroStage.canvas) heroStage.ro.unobserve(heroStage.canvas);
+  heroStage.canvas = canvas;
+  heroStage.ctx = canvas.getContext("2d", { alpha: true });
+  heroStage.dirty = true;
+  if (heroStage.ro) heroStage.ro.observe(canvas);
+}
+
+function fitHeroStage() {
+  const canvas = heroStage.canvas;
+  if (!canvas || !canvas.isConnected) return;
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(1, rect.width);
+  const cssH = Math.max(1, rect.height);
+  const dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+  const bw = Math.max(1, Math.round(cssW * dpr));
+  const bh = Math.max(1, Math.round(cssH * dpr));
+  if (canvas.width !== bw) canvas.width = bw;
+  if (canvas.height !== bh) canvas.height = bh;
+  heroStage.cssW = cssW;
+  heroStage.cssH = cssH;
+  heroStage.dpr = dpr;
+  heroStage.dirty = false;
+}
+
+function drawHeroStage(dt) {
+  if (!s) return;
+  const canvas = el("hero-stage");
+  if (!canvas) return;
+  if (heroStage.canvas !== canvas || !heroStage.ctx) attachHeroStage(canvas);
+  const liveDpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+  if (
+    heroStage.dirty ||
+    !heroStage.cssW ||
+    !heroStage.cssH ||
+    heroStage.dpr !== liveDpr
+  )
+    fitHeroStage();
+  const ctx = heroStage.ctx;
+  const { cssW, cssH, dpr } = heroStage;
+  if (!ctx || cssW < 8 || cssH < 8) return;
+
+  const appearance = Math.max(1, Math.min(5, Number(s.dragon?.appearance) || 1));
+  const hasPet = isCompanionUnlocked(s, s.pet ?? 0);
+  const petSide = hasPet ? (s.pet === 1 ? 1 : -1) : -1;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
+  previewRig.update(previewPose, dt, appearance, hasPet, petSide);
+
+  // Base atlas cell is 128 world units. Every appearance uses the same fit and
+  // baseline so switching forms never makes the character jump in size. The stage-5
+  // galaxy aura + halo spans ~100.5 world units per side and ~145 upward incl. hover;
+  // the shared envelope keeps all 1-5 grades inside the canvas at every aspect ratio
+  // (pixel-bbox verified at 360×800, 390×844, 844×390 and 1920×1080).
+  const cell = Math.min(cssW * 0.6, cssH * 0.72);
+  const scale = Math.max(0.2, cell / HERO_CELL);
+  if (heroAtlas.lumi !== assets.lumi) heroAtlas.lumi = assets.lumi;
+  if (heroAtlas.combat !== assets.combat) heroAtlas.combat = assets.combat;
+  heroDrawOpts.scale = scale;
+  heroDrawOpts.appearance = appearance;
+  heroDrawOpts.weaponStyle = game?.activeWeaponStyle?.() || null;
+  previewRig.draw(ctx, cssW * 0.5, cssH * 0.89, heroDrawOpts);
+}
 
 let settings = loadSettings();
 const pacer = new FramePacer(settings.fpsMode, settings.quality);
@@ -201,11 +418,46 @@ function paintIcons() {
   }
 }
 
+function mountModalNote() {
+  if (!modalNoteText || performance.now() > modalNoteUntil) return;
+  const dlg = popup.querySelector(".dialog");
+  if (!dlg) return;
+  let node = dlg.querySelector(".dialog-note");
+  if (!node) {
+    node = document.createElement("div");
+    node.className = "dialog-note";
+    node.setAttribute("role", "status");
+    const header = dlg.querySelector("header");
+    if (header) header.after(node);
+    else dlg.prepend(node);
+  }
+  if (node.textContent !== modalNoteText) node.textContent = modalNoteText;
+}
+
+function showModalNote(msg) {
+  modalNoteText = String(msg ?? "");
+  modalNoteUntil = performance.now() + 2300;
+  clearTimeout(modalNoteTimer);
+  modalNoteTimer = setTimeout(() => {
+    modalNoteText = "";
+    popup.querySelector(".dialog-note")?.remove();
+  }, 2300);
+  mountModalNote();
+}
+
+function clearModalNote() {
+  modalNoteText = "";
+  modalNoteUntil = 0;
+  clearTimeout(modalNoteTimer);
+  popup.querySelector(".dialog-note")?.remove();
+}
+
 function note(msg) {
   clearTimeout(timer);
   text("toast", msg);
   el("toast").hidden = false;
   timer = setTimeout(() => (el("toast").hidden = true), 2300);
+  if (active && !popup.hidden) showModalNote(msg);
 }
 
 function read(i) {
@@ -344,13 +596,21 @@ function resetInput() {
 function show(page, html) {
   hideGearTip();
   resetInput();
+  const prevDlg = popup.querySelector(".dialog");
+  const keepTop =
+    !resetDialogScroll && active === page && prevDlg ? prevDlg.scrollTop : 0;
+  resetDialogScroll = false;
   active = page;
   scene.film.pause();
   document.body.classList.add("modal");
   popup.hidden = false;
   popup.className = page;
   popup.innerHTML = html;
+  invalidateHeroStage();
   paintIcons();
+  mountModalNote();
+  const nextDlg = popup.querySelector(".dialog");
+  if (nextDlg && keepTop > 0) nextDlg.scrollTop = keepTop;
 }
 
 function close() {
@@ -363,6 +623,8 @@ function close() {
   }
   hideGearTip();
   selectedSalvageIds.clear();
+  clearModalNote();
+  resetDialogScroll = false;
   active = "";
   popup.hidden = true;
   document.body.classList.remove("modal");
@@ -1356,24 +1618,54 @@ function act(id) {
   // ===== 1.5.0 Hero Hub, Evolution, Talents, Companions, Awakening & Soundscape Actions =====
   if (id.startsWith("htab:")) {
     uiState.heroTab = id.slice(5);
+    resetDialogScroll = true;
+    invalidateHeroStage();
     return panel("hero");
   }
   if (id === "heroPoke") {
-    previewRig.triggerGesture();
-    uiState.pokeLine = POKE_LINES[Math.floor(Math.random() * POKE_LINES.length)];
+    const appId = Math.max(1, Math.min(5, Number(s?.dragon?.appearance) || 1));
+    const gesture = previewRig.triggerGesture();
+    const hasPet = isCompanionUnlocked(s, s?.pet ?? 0);
+    uiState.pokeLine = pickPokeLine(gesture, appId, s?.pet ?? 0, hasPet);
+    uiState.pokeAppearance = appId;
+    const card = popup.querySelector(".rpg-stage-card");
     const sub = popup.querySelector(".rpg-stage-sub");
-    if (sub) sub.textContent = uiState.pokeLine;
-    sound(988, 0.16, 0.025);
+    if (sub) {
+      sub.textContent = uiState.pokeLine;
+      sub.dataset.line = uiState.pokeLine;
+    }
+    if (card) {
+      card.dataset.gesture = gesture;
+      card.dataset.gestureLabel = GESTURE_LABELS[gesture] || gesture;
+      card.dataset.pokeCount = String((Number(card.dataset.pokeCount) || 0) + 1);
+      card.classList.remove("poked");
+      // Restart the subtle showcase pulse without re-rendering the canvas.
+      void card.offsetWidth;
+      card.classList.add("poked");
+      clearTimeout(heroStage.pokeTimer);
+      heroStage.pokeTimer = setTimeout(() => {
+        if (card.isConnected) card.classList.remove("poked");
+      }, 720);
+    }
+    sound(gesture === "yawn" ? 660 : 988, 0.16, 0.025);
     return;
   }
   if (id.startsWith("app:")) {
-    game.switchAppearance(Number(id.slice(4)));
+    const res = game.switchAppearance(Number(id.slice(4)));
+    if (res?.ok) {
+      // Appearance changed: clear stale dialogue so the new form's story line shows.
+      uiState.pokeLine = "";
+      uiState.pokeAppearance = 0;
+      invalidateHeroStage();
+    }
     hud(true);
     return panel("hero");
   }
   if (id === "doEvolve") {
     const res = game.evolve();
     if (res.ok) {
+      uiState.pokeLine = "";
+      uiState.pokeAppearance = 0;
       close();
       hud(true);
     } else {
@@ -1428,6 +1720,7 @@ function act(id) {
   }
   if (id.startsWith("ptab:")) {
     uiState.petTab = Number(id.slice(5));
+    resetDialogScroll = true;
     return panel("pet");
   }
   if (id.startsWith("gift:")) {
@@ -1918,14 +2211,18 @@ window.onblur = resetInput;
 window.onresize = () => {
   view.resize();
   inputCtrl.refreshLayoutCache();
+  invalidateHeroStage();
 };
 window.addEventListener("orientationchange", () => {
   resetInput();
+  invalidateHeroStage();
   setTimeout(() => {
     view.resize();
     inputCtrl.refreshLayoutCache();
+    invalidateHeroStage();
   }, 60);
 });
+window.visualViewport?.addEventListener("resize", invalidateHeroStage);
 window.onpagehide = () => {
   scene.film.pause();
   resetInput();
@@ -1940,6 +2237,7 @@ document.onvisibilitychange = () => {
     pacer.resetClock(null);
   } else {
     awaken();
+    invalidateHeroStage();
     pacer.resetClock(performance.now());
   }
 };
@@ -2366,25 +2664,7 @@ function frame(now) {
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
   if (active === "hero" && uiState.heroTab === "overview") {
-    const hc = el("hero-stage");
-    if (hc) {
-      const ctx = hc.getContext("2d");
-      ctx.clearRect(0, 0, hc.width, hc.height);
-      previewRig.update(
-        { vx: 0, vy: 0, face: 1, gait: { speed: 0, phase: 0, amplitude: 0, bob: 0, stretch: 1, rebound: 0, turn: 0 }, idleSec: 5 },
-        dt,
-        s.dragon?.appearance || 1,
-        s.stage >= 3,
-        -1,
-      );
-      previewRig.draw(ctx, hc.width * 0.5, hc.height - 26, {
-        face: 1,
-        scale: 1.55,
-        appearance: s.dragon?.appearance || 1,
-        weaponStyle: game?.activeWeaponStyle?.(),
-        drawShadow: true,
-      });
-    }
+    drawHeroStage(dt);
   }
   if (scene.running && !active) {
     const cue = scene.sync(game.p, stepInfo.alpha * FIXED_DT);
@@ -2394,7 +2674,7 @@ function frame(now) {
     wasCinematic = scene.running;
     document.body.classList.toggle("cutin", wasCinematic);
   }
-  view.draw(game, active ? 0 : dt);
+  view.draw(game, active === "ko" ? dt : active ? 0 : dt);
   if (now - lastUI > 65) {
     lastUI = now;
     hud();

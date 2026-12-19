@@ -353,6 +353,13 @@ export function parseSave(raw) {
   )
     throw Error("无效存档");
   for (const k of ["pages", "talents", "bonds"]) {
+    // Very early 1.x saves predate these arrays. Preserve every existing field and
+    // seed only a missing array with the fresh defaults; present-but-corrupt arrays
+    // are still rejected so damaged/tampered saves cannot silently reset progress.
+    if (!(k in x)) {
+      x[k] = [...s[k]];
+      continue;
+    }
     if (
       !Array.isArray(x[k]) ||
       x[k].length !== s[k].length ||
