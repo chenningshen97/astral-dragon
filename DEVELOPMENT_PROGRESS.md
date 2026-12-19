@@ -140,8 +140,9 @@
 
 ### 发布
 
-- 提交：`1.5.0 龙娘角色美术重构与动作优化` + `chore(1.5.0): 刷新 Service Worker 缓存哈希` + `docs: 新增1.5.0美术重绘提示词包`；本批豆包新美术为后续新提交（见发布汇报），全部快进推送 `main`，不强制覆盖远程。
-- GitHub Pages：推送后核验 `https://chenningshen97.github.io/astral-dragon/play.html` 可访问且更新为新构建；核验结果见本轮发布汇报。
+- 提交链：`12084c8`（角色美术重构）→ `8e6917c`（SW 缓存哈希）→ `b80cf5c`（提示词包文档）→ **`79ee1d6`（本批豆包重绘美术 31 张 + 头像特写 + 翼光/Boss/法阵/图标/背景 + 文档与测试）**；全部快进推送 `main`（`b80cf5c..79ee1d6`），未强推、未覆盖远程历史。
+- GitHub Pages：Actions run `50497579169`（`79ee1d67`）**completed success**，2026-12-19T14:15:17Z（本地 22:15）；线上 `sw.js` 缓存哈希 `5b8a62c52d6858`（86 项），`play.html` 200（7822B，Last-Modified 14:15:03 GMT）；9 张抽检新图（真龙/翼光/头像/Boss/法阵/HUD/装备/背景/五阶立绘）全部 HTTP 200 且字节与磁盘一致。
+- 线上实机冒烟（Playwright，390×844）：首屏加载完成、SW 缓存名 `bellvale:https://chenningshen97.github.io/astral-dragon/:5b8a62c52d6858`；7 个 HUD 新图标全部加载、无旧 SVG；五阶养成 `avatar=lumi_face5.webp`、`data-face=1`、画布 600×380；进化页 computed background 含 `bg_evolve.webp` 且五阶缩略图正确；装备页 8 槽 8 个 `eq_*.webp` 全部加载；console error 0、pageerror 0、应用资源 404/≥400 为 0。线上 CDN 在本机较慢（首屏资源加载需数分钟），但最终完整加载成功；产物与线上一致。
 
 ---
 
