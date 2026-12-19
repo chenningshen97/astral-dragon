@@ -26,6 +26,9 @@ import {
 } from "./story.js";
 import {
   GEAR_SLOTS,
+  SLOT_MAP,
+  AFFIX_META,
+  AFFIX_KEYS,
   styles,
   weaponStyle,
   RARITIES,
@@ -41,12 +44,23 @@ import {
   enhanceCost,
   refineItem,
   refineCost,
+  canSalvage,
+  salvageValue,
   salvageItem,
+  listSalvageableByRarity,
+  salvageBatch,
+  salvageByRarity,
   saveLoadout,
   applyLoadout,
   claimMailboxItem,
   compareItem,
   itemEffectiveStats,
+  itemBaseStatDetails,
+  itemAffixDetails,
+  itemScore,
+  filterGear,
+  gearModelSvg,
+  emptySlotSvg,
   gearBonuses,
 } from "./gear.js";
 import {
@@ -86,6 +100,19 @@ let active = "",
   outdated = false,
   unavailable = false,
   selectedGearId = null;
+
+const selectedSalvageIds = new Set();
+const defaultGearFilter = () => ({
+  slot: "all",
+  rarity: "all",
+  affix: "all",
+  set: "all",
+  onlySalvageable: false,
+  sort: "rarity",
+});
+let gearFilter = defaultGearFilter();
+let gearTipEl = null;
+let gearTipId = null;
 
 let settings = loadSettings();
 const pacer = new FramePacer(settings.fpsMode, settings.quality);
@@ -204,6 +231,9 @@ function start(i, replace) {
   snapshot = raw;
   outdated = false;
   selectedGearId = null;
+  selectedSalvageIds.clear();
+  gearFilter = defaultGearFilter();
+  hideGearTip();
   try {
     localStorage.setItem("bellvale.current", String(slot));
   } catch {}
@@ -271,6 +301,7 @@ function resetInput() {
 }
 
 function show(page, html) {
+  hideGearTip();
   resetInput();
   active = page;
   scene.film.pause();
@@ -289,6 +320,8 @@ function close() {
     document.body.classList.remove("sparring");
     hud(true);
   }
+  hideGearTip();
+  selectedSalvageIds.clear();
   active = "";
   popup.hidden = true;
   document.body.classList.remove("modal");
@@ -334,14 +367,142 @@ function fmtStats(st) {
   return parts.join(" · ") || "基础属性";
 }
 
+function ensureGearTip() {
+  if (!gearTipEl) {
+    gearTipEl = document.createElement("div");
+    gearTipEl.id = "gear-tip";
+    gearTipEl.hidden = true;
+    document.body.appendChild(gearTipEl);
+  }
+  return gearTipEl;
+}
+
+function hideGearTip() {
+  gearTipId = null;
+  if (gearTipEl) gearTipEl.hidden = true;
+}
+
+function findGearByScope(id, scope) {
+  if (!s || !id) return null;
+  const g = ensureGear(s);
+  if (scope === "mail") return g.mailbox.find((i) => i.id === id) || null;
+  return findGear(s, id) || g.mailbox.find((i) => i.id === id) || null;
+}
+
+function renderGearTipHtml(item) {
+  const r = RARITIES[item.rarity] || RARITIES[0];
+  const slotLabel = SLOT_MAP[item.slot]?.label || item.slot;
+  const baseDetails = itemBaseStatDetails(item);
+  const affixDetails = itemAffixDetails(item);
+  const sv = salvageValue(item);
+  const eq = isEquipped(s, item.id);
+  const ws = item.slot === "weapon" ? weaponStyle(item) : null;
+  const gb = gearBonuses(s);
+  const setDef = item.set ? SETS[item.set] : null;
+  const setCnt = item.set ? gb.setCounts[item.set] || 0 : 0;
+  const check = canSalvage(s, item.id);
+
+  const affixHtml = affixDetails.length
+    ? affixDetails
+        .map(
+          (a) =>
+            `<span class="tip-affix">◆ ${escapeHtml(a.text)}</span>`,
+        )
+        .join("")
+    : `<span class="tip-muted">无附加词条（普通品质）</span>`;
+
+  const statusTag = eq
+    ? "已穿戴"
+    : item.locked
+      ? "已锁定"
+      : !check.ok
+        ? check.reason
+        : "可分解";
+
+  return `<div class="tip-head" style="border-bottom-color:${r.color}55">
+    <div class="tip-icon">${gearModelSvg(item, 48)}</div>
+    <div class="tip-title">
+      <div class="tip-name" style="color:${r.color}">${escapeHtml(item.name)}${item.enhance ? " +" + item.enhance : ""}${item.refine ? ` [精${item.refine}]` : ""}</div>
+      <div class="tip-sub"><span class="rbadge" style="color:${r.color}">${r.badge} ${r.name}</span>${slotLabel}${ws ? " · " + ws.label : ""} · 评分 ${itemScore(item)}</div>
+    </div>
+  </div>
+  <div class="tip-sec">
+    <div class="tip-label">基础主属性</div>
+    <div class="tip-base">${baseDetails.map((b) => escapeHtml(b.text)).join(" · ") || "基础属性"}</div>
+  </div>
+  <div class="tip-sec">
+    <div class="tip-label">装备词条（${affixDetails.length}）</div>
+    <div class="tip-affix-list">${affixHtml}</div>
+  </div>
+  ${
+    setDef
+      ? `<div class="tip-sec tip-set">
+          <div class="tip-label">套装 · ${setDef.name}（${setCnt}/4）</div>
+          <small>${setDef.desc2}</small>
+          <small>${setDef.desc4}</small>
+        </div>`
+      : ""
+  }
+  ${
+    ws
+      ? `<div class="tip-sec tip-weapon">
+          <div class="tip-label">${ws.passiveTitle}</div>
+          <small>${ws.passiveDesc}</small>
+          <small style="color:#a8d4ff">操作：${ws.controlHint}</small>
+        </div>`
+      : ""
+  }
+  <div class="tip-foot">
+    <span>${escapeHtml(statusTag)}</span>
+    <span>分解：${sv.coins}金 / ${sv.dust}尘</span>
+  </div>`;
+}
+
+function positionGearTip(x, y) {
+  if (!gearTipEl || gearTipEl.hidden) return;
+  const pad = 14;
+  const rect = gearTipEl.getBoundingClientRect();
+  let left = x + 16;
+  let top = y + 16;
+  if (left + rect.width + pad > window.innerWidth) {
+    left = Math.max(pad, x - rect.width - 16);
+  }
+  if (top + rect.height + pad > window.innerHeight) {
+    top = Math.max(pad, window.innerHeight - rect.height - pad);
+  }
+  gearTipEl.style.left = Math.round(left) + "px";
+  gearTipEl.style.top = Math.round(top) + "px";
+}
+
+function showGearTip(id, scope, x, y) {
+  const item = findGearByScope(id, scope);
+  if (!item) return hideGearTip();
+  const tip = ensureGearTip();
+  const keyStr = `${scope || "bag"}:${id}:${item.enhance || 0}:${item.refine || 0}:${item.locked ? 1 : 0}`;
+  if (gearTipId !== keyStr) {
+    gearTipId = keyStr;
+    const r = RARITIES[item.rarity] || RARITIES[0];
+    tip.style.borderColor = r.color;
+    tip.innerHTML = renderGearTipHtml(item);
+  }
+  tip.hidden = false;
+  positionGearTip(x, y);
+}
+
 function renderGearPanel() {
   const g = ensureGear(s);
   const gb = gearBonuses(s);
+  const bagIdSet = new Set(g.bag.map((i) => i.id));
+  for (const id of Array.from(selectedSalvageIds)) {
+    if (!bagIdSet.has(id) || !canSalvage(s, id).ok) selectedSalvageIds.delete(id);
+  }
+
   const slotHtml = GEAR_SLOTS.map((sl) => {
     const id = g.equipped[sl.id];
     const it = id ? findGear(s, id) : null;
     const rar = it ? RARITIES[it.rarity] : null;
-    return `<button class="slot-card" style="${rar ? `border-color:${rar.color}` : ""}" data-action="${it ? "gpick:" + escapeHtml(it.id) : ""}">
+    return `<button class="slot-card" style="${rar ? `border-color:${rar.color}` : ""}" data-action="${it ? "gpick:" + escapeHtml(it.id) : ""}" ${it ? `data-gear-id="${escapeHtml(it.id)}"` : ""}>
+      <div class="slot-model">${it ? gearModelSvg(it, 42) : emptySlotSvg(sl.id, 38)}</div>
       <small>${sl.label}</small>
       <b style="color:${rar ? rar.color : "#8ea2bd"}">${it ? `${rar.badge} ${escapeHtml(it.name)}${it.enhance ? " +" + it.enhance : ""}` : "空槽位"}</b>
       <small>${it ? (it.set ? SETS[it.set].name : rar.name) : "点击下方穿戴"}</small>
@@ -371,6 +532,8 @@ function renderGearPanel() {
   if (sel) {
     const r = RARITIES[sel.rarity];
     const st = itemEffectiveStats(sel);
+    const baseDetails = itemBaseStatDetails(sel);
+    const affixDetails = itemAffixDetails(sel);
     const cmp = compareItem(s, sel);
     const eq = isEquipped(s, sel.id);
     const ec = enhanceCost(sel);
@@ -383,11 +546,18 @@ function renderGearPanel() {
         : eq
           ? "已穿戴"
           : "战力持平";
-    detailHtml = `<div class="row" style="border:1px solid ${r.color};border-radius:12px;padding:10px;margin:8px 0;background:#132138e0">
+    const affixTags = affixDetails.length
+      ? affixDetails
+          .map((a) => `<span class="affix-pill">${escapeHtml(a.text)}</span>`)
+          .join("")
+      : `<span class="affix-pill muted">无附加词条</span>`;
+    detailHtml = `<div class="row gear-detail" style="border:1px solid ${r.color};border-radius:12px;padding:10px;margin:8px 0;background:#132138e0" data-gear-id="${escapeHtml(sel.id)}">
+      <div class="gear-detail-model">${gearModelSvg(sel, 56)}</div>
       <div>
         <span class="rbadge" style="color:${r.color}">${r.badge} ${r.name}</span>
         <b>${escapeHtml(sel.name)}${sel.enhance ? " +" + sel.enhance : ""}${sel.refine ? ` [精${sel.refine}]` : ""}</b> ${diffStr}
-        <small>${sel.slot === "weapon" ? "剑光 · " + weaponStyle(sel).label + " ｜ " : ""}${fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
+        <small>${sel.slot === "weapon" ? "剑光 · " + weaponStyle(sel).label + " ｜ " : ""}主属性：${baseDetails.map((b) => b.text).join(" · ") || fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
+        <div class="affix-row">${affixTags}</div>
         ${sel.slot === "weapon" ? `<small style="display:block;margin-top:4px;color:#ffdca8"><b>${weaponStyle(sel).passiveTitle}</b>：${weaponStyle(sel).passiveDesc}</small><small style="display:block;color:#a8d4ff">操作：${weaponStyle(sel).controlHint}</small>` : ""}
         <div class="chip-row">
           ${eq ? btn("gunequip:" + sel.slot, "卸下", false, false, "sm") : btn("gequip:" + sel.id, "穿戴", true, false, "sm")}
@@ -405,43 +575,113 @@ function renderGearPanel() {
       g.mailbox
         .map((it) => {
           const r = RARITIES[it.rarity];
-          return row(
-            `<span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>`,
-            escapeHtml(it.name),
-            fmtStats(itemEffectiveStats(it)),
-            btn(
-              "gclaim:" + it.id,
-              "领取",
-              true,
-              g.bag.length >= BAG_LIMIT,
-              "sm",
-            ),
-          );
+          const affs = itemAffixDetails(it);
+          return `<div class="row gear-row" data-gear-id="${escapeHtml(it.id)}" data-gear-scope="mail">
+            <div class="gear-row-icon">${gearModelSvg(it, 40)}</div>
+            <div>
+              <span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>
+              <b>${escapeHtml(it.name)}</b>
+              <small>${fmtStats(itemEffectiveStats(it))}${affs.length ? " ｜ 词条：" + affs.map((a) => a.text).join(" · ") : ""}</small>
+            </div>
+            ${btn("gclaim:" + it.id, "领取", true, g.bag.length >= BAG_LIMIT, "sm")}
+          </div>`;
         })
         .join("")
     : "";
 
+  const c1 = listSalvageableByRarity(s, 1).length;
+  const c2 = listSalvageableByRarity(s, 2).length;
+  const c3 = listSalvageableByRarity(s, 3).length;
+  const filteredBag = filterGear(g.bag, gearFilter, s);
+  const filteredSalvageableCount = filteredBag.filter((it) => canSalvage(s, it.id).ok).length;
+
+  const slotOpts =
+    `<option value="all"${gearFilter.slot === "all" ? " selected" : ""}>全部部位</option>` +
+    GEAR_SLOTS.map(
+      (sl) =>
+        `<option value="${sl.id}"${gearFilter.slot === sl.id ? " selected" : ""}>${sl.label}</option>`,
+    ).join("");
+  const rarOpts =
+    `<option value="all"${gearFilter.rarity === "all" ? " selected" : ""}>全部品质</option>` +
+    RARITIES.map(
+      (r) =>
+        `<option value="${r.id}"${String(gearFilter.rarity) === String(r.id) ? " selected" : ""}>${r.badge} ${r.name}</option>`,
+    ).join("");
+  const affixOpts =
+    `<option value="all"${gearFilter.affix === "all" ? " selected" : ""}>全部词条</option>` +
+    AFFIX_KEYS.map(
+      (k) =>
+        `<option value="${k}"${gearFilter.affix === k ? " selected" : ""}>含${AFFIX_META[k].label}词条</option>`,
+    ).join("");
+  const setOpts =
+    `<option value="all"${gearFilter.set === "all" ? " selected" : ""}>全部套装</option>` +
+    `<option value="any"${gearFilter.set === "any" ? " selected" : ""}>仅套装装备</option>` +
+    Object.entries(SETS)
+      .map(
+        ([id, def]) =>
+          `<option value="${id}"${gearFilter.set === id ? " selected" : ""}>${def.name}</option>`,
+      )
+      .join("");
+  const sortOpts = [
+    ["rarity", "按品质排序"],
+    ["score", "按评分排序"],
+    ["enhance", "按强化排序"],
+  ]
+    .map(
+      ([val, label]) =>
+        `<option value="${val}"${gearFilter.sort === val ? " selected" : ""}>${label}</option>`,
+    )
+    .join("");
+
+  const filterBarHtml = `<div class="gear-tools">
+    <div class="gear-filter-bar">
+      <select class="gear-select" data-gear-filter="slot" aria-label="按部位筛选">${slotOpts}</select>
+      <select class="gear-select" data-gear-filter="rarity" aria-label="按品质筛选">${rarOpts}</select>
+      <select class="gear-select" data-gear-filter="affix" aria-label="按词条筛选">${affixOpts}</select>
+      <select class="gear-select" data-gear-filter="set" aria-label="按套装筛选">${setOpts}</select>
+      <select class="gear-select" data-gear-filter="sort" aria-label="排序方式">${sortOpts}</select>
+      ${btn("gfilt:salv", gearFilter.onlySalvageable ? "✓ 仅可分解" : "仅可分解", gearFilter.onlySalvageable, false, "sm")}
+      ${btn("gfilt:reset", "重置", false, false, "sm")}
+    </div>
+    <div class="chip-row gear-batch-bar">
+      ${btn("gsalvrar:1", `一键分解白/绿(${c1})`, false, c1 === 0, "sm")}
+      ${btn("gsalvrar:2", `蓝及以下(${c2})`, false, c2 === 0, "sm")}
+      ${btn("gsalvrar:3", `紫及以下(${c3})`, false, c3 === 0, "sm")}
+      ${btn("gselall", `全选当前可分解(${filteredSalvageableCount})`, false, filteredSalvageableCount === 0, "sm")}
+      ${selectedSalvageIds.size ? btn("gselclear", "清空勾选", false, false, "sm") : ""}
+      ${btn("gsalvbatch", `分解所选(${selectedSalvageIds.size})`, selectedSalvageIds.size > 0, selectedSalvageIds.size === 0, "sm")}
+    </div>
+    <small class="gear-hint">悬停装备可查看完整词条；批量分解自动跳过已穿戴、已锁定或配装方案引用的装备</small>
+  </div>`;
+
   const bagHtml = g.bag.length
-    ? g.bag
-        .slice()
-        .sort((a, b) => b.rarity - a.rarity || b.enhance - a.enhance)
-        .map((it) => {
-          const r = RARITIES[it.rarity];
-          const eq = isEquipped(s, it.id);
-          return row(
-            `<span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>`,
-            `${escapeHtml(it.name)}${it.enhance ? " +" + it.enhance : ""}${it.locked ? " 🔒" : ""}${eq ? " [已穿]" : ""}`,
-            fmtStats(itemEffectiveStats(it)),
-            btn(
-              "gpick:" + it.id,
-              selectedGearId === it.id ? "已选" : "查看",
-              selectedGearId === it.id,
-              false,
-              "sm",
-            ),
-          );
-        })
-        .join("")
+    ? filteredBag.length
+      ? filteredBag
+          .map((it) => {
+            const r = RARITIES[it.rarity];
+            const eq = isEquipped(s, it.id);
+            const salvOk = canSalvage(s, it.id).ok;
+            const checked = selectedSalvageIds.has(it.id);
+            const affs = itemAffixDetails(it);
+            const affixBrief = affs.length
+              ? affs.map((a) => `<span class="affix-mini">${escapeHtml(a.text)}</span>`).join("")
+              : `<span class="affix-mini muted">无词条</span>`;
+            return `<div class="row gear-row${checked ? " gear-checked" : ""}" data-gear-id="${escapeHtml(it.id)}">
+              <div class="gear-row-icon">${gearModelSvg(it, 40)}</div>
+              <div>
+                <span class="rbadge" style="color:${r.color}">${r.badge}${r.name}</span>
+                <b>${escapeHtml(it.name)}${it.enhance ? " +" + it.enhance : ""}${it.refine ? ` [精${it.refine}]` : ""}${it.locked ? " 🔒" : ""}${eq ? " [已穿]" : ""}</b>
+                <small>${fmtStats(itemEffectiveStats(it))}${it.set ? " · " + SETS[it.set].name : ""}</small>
+                <div class="affix-mini-row">${affixBrief}</div>
+              </div>
+              <div class="gear-row-acts">
+                ${salvOk ? `<button class="btn sm gear-chk${checked ? " primary" : ""}" data-action="gcheck:${escapeHtml(it.id)}" title="加入批量分解">${checked ? "☑" : "☐"}</button>` : ""}
+                ${btn("gpick:" + it.id, selectedGearId === it.id ? "已选" : "查看", selectedGearId === it.id, false, "sm")}
+              </div>
+            </div>`;
+          })
+          .join("")
+      : "<p>当前筛选条件下没有匹配的装备，可点击「重置」查看全部。</p>"
     : "<p>行囊暂无装备。击败月林梦魇、开启隐藏宝箱、触发奇遇或挑战星龙即可掉落。</p>";
 
   return (
@@ -452,7 +692,8 @@ function renderGearPanel() {
     `<div class="section-h">套装激活</div>${setHtml}` +
     detailHtml +
     mailHtml +
-    `<div class="section-h">装备行囊（${g.bag.length}/${BAG_LIMIT}）</div>` +
+    `<div class="section-h">装备行囊（显示 ${filteredBag.length}/${g.bag.length} · 上限 ${BAG_LIMIT}）</div>` +
+    filterBarHtml +
     bagHtml
   );
 }
@@ -480,7 +721,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.3.0",
+      "失声的星钟　1.4.0",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1226,6 +1467,62 @@ function act(id) {
     if (r.ok) save();
     return panel("gear");
   }
+  if (id.startsWith("gcheck:")) {
+    const gid = id.slice(7);
+    if (selectedSalvageIds.has(gid)) selectedSalvageIds.delete(gid);
+    else if (canSalvage(s, gid).ok) selectedSalvageIds.add(gid);
+    return panel("gear");
+  }
+  if (id === "gselall") {
+    const filtered = filterGear(ensureGear(s).bag, gearFilter, s);
+    for (const it of filtered) {
+      if (canSalvage(s, it.id).ok) selectedSalvageIds.add(it.id);
+    }
+    return panel("gear");
+  }
+  if (id === "gselclear") {
+    selectedSalvageIds.clear();
+    return panel("gear");
+  }
+  if (id === "gsalvbatch") {
+    const r = salvageBatch(s, Array.from(selectedSalvageIds));
+    if (r.ok) {
+      for (const removedId of r.ids) {
+        selectedSalvageIds.delete(removedId);
+        if (selectedGearId === removedId) selectedGearId = null;
+      }
+      save();
+      note(
+        `已批量分解 ${r.count} 件装备 · 获得 ${r.coins} 金币 / ${r.dust} 星尘` +
+          (r.skipped ? `（跳过 ${r.skipped} 件保护装备）` : ""),
+      );
+    } else note(r.reason);
+    return panel("gear");
+  }
+  if (id.startsWith("gsalvrar:")) {
+    const maxR = Number(id.slice(9));
+    const r = salvageByRarity(s, maxR);
+    if (r.ok) {
+      for (const removedId of r.ids) {
+        selectedSalvageIds.delete(removedId);
+        if (selectedGearId === removedId) selectedGearId = null;
+      }
+      save();
+      note(
+        `已一键分解 ${r.count} 件装备 · 获得 ${r.coins} 金币 / ${r.dust} 星尘` +
+          (r.skipped ? `（跳过 ${r.skipped} 件保护装备）` : ""),
+      );
+    } else note(r.reason);
+    return panel("gear");
+  }
+  if (id === "gfilt:salv") {
+    gearFilter.onlySalvageable = !gearFilter.onlySalvageable;
+    return panel("gear");
+  }
+  if (id === "gfilt:reset") {
+    gearFilter = defaultGearFilter();
+    return panel("gear");
+  }
 
   if (id.startsWith("pier")) {
     close();
@@ -1428,6 +1725,43 @@ document.addEventListener("input", (e) => {
     }
   }
 });
+
+// Equipment filter dropdowns inside Gear panel
+document.addEventListener("change", (e) => {
+  const keyName = e.target?.dataset?.gearFilter;
+  if (!keyName || active !== "gear") return;
+  gearFilter[keyName] = e.target.value;
+  panel("gear");
+});
+
+// Desktop hover tooltip for equipment affixes & details
+popup.addEventListener("pointerover", (e) => {
+  if (active !== "gear" || e.pointerType === "touch") return;
+  const host = e.target.closest?.("[data-gear-id]");
+  if (!host) return;
+  showGearTip(host.dataset.gearId, host.dataset.gearScope, e.clientX, e.clientY);
+});
+popup.addEventListener("pointermove", (e) => {
+  if (active !== "gear" || e.pointerType === "touch") return;
+  const host = e.target.closest?.("[data-gear-id]");
+  if (!host) {
+    hideGearTip();
+    return;
+  }
+  showGearTip(host.dataset.gearId, host.dataset.gearScope, e.clientX, e.clientY);
+});
+popup.addEventListener("pointerout", (e) => {
+  if (active !== "gear") return;
+  const toHost = e.relatedTarget?.closest?.("[data-gear-id]");
+  if (!toHost) hideGearTip();
+});
+popup.addEventListener(
+  "scroll",
+  () => {
+    hideGearTip();
+  },
+  true,
+);
 
 function direction() {
   return {

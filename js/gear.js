@@ -94,7 +94,7 @@ export const SETS = {
 };
 
 export const SET_IDS = Object.keys(SETS);
-export const BAG_LIMIT = 80;
+export const BAG_LIMIT = 200;
 export const LOADOUT_COUNT = 3;
 
 const SLOT_NAMES = {
@@ -116,6 +116,24 @@ const AFFIX_POOL = [
   { key: "cdr", label: "冷却", base: 2.2, unit: "%" },
   { key: "power", label: "技伤", base: 3.5, unit: "%" },
 ];
+
+export const AFFIX_META = {
+  atk: { key: "atk", label: "攻击", sign: "+", unit: "" },
+  hp: { key: "hp", label: "生命", sign: "+", unit: "" },
+  crit: { key: "crit", label: "暴击", sign: "+", unit: "%" },
+  speed: { key: "speed", label: "移速", sign: "+", unit: "%" },
+  cdr: { key: "cdr", label: "冷却", sign: "-", unit: "%" },
+  power: { key: "power", label: "技伤", sign: "+", unit: "%" },
+};
+
+export const AFFIX_KEYS = Object.keys(AFFIX_META);
+
+export function formatStatValue(key, val) {
+  const m = AFFIX_META[key];
+  if (!m) return String(val);
+  const rounded = Math.round(val * 10) / 10;
+  return `${m.label} ${m.sign}${rounded}${m.unit}`;
+}
 
 export function createGearState() {
   const equipped = {};
@@ -252,6 +270,39 @@ export function itemEffectiveStats(item) {
   return out;
 }
 
+export function itemBaseStatDetails(item) {
+  const enhMult = 1 + (item.enhance || 0) * 0.12;
+  const list = [];
+  for (const k of AFFIX_KEYS) {
+    if (item.base && item.base[k]) {
+      const value = Math.round(item.base[k] * enhMult * 10) / 10;
+      list.push({
+        key: k,
+        label: AFFIX_META[k].label,
+        value,
+        text: formatStatValue(k, value),
+      });
+    }
+  }
+  return list;
+}
+
+export function itemAffixDetails(item) {
+  const refMult = 1 + (item.refine || 0) * 0.15;
+  const list = [];
+  for (const af of item.affixes || []) {
+    if (!(af.key in AFFIX_META)) continue;
+    const value = Math.round(af.val * refMult * 10) / 10;
+    list.push({
+      key: af.key,
+      label: AFFIX_META[af.key].label,
+      value,
+      text: formatStatValue(af.key, value),
+    });
+  }
+  return list;
+}
+
 export function itemScore(item) {
   const st = itemEffectiveStats(item);
   return Math.round(
@@ -368,7 +419,7 @@ export function addGearToBag(s, item) {
 export function claimMailboxItem(s, id) {
   const g = ensureGear(s);
   if (g.bag.length >= BAG_LIMIT)
-    return { ok: false, reason: "行囊已满（80/80）" };
+    return { ok: false, reason: `行囊已满（${BAG_LIMIT}/${BAG_LIMIT}）` };
   const idx = g.mailbox.findIndex((i) => i.id === id);
   if (idx < 0) return { ok: false, reason: "待领取记录不存在" };
   const [item] = g.mailbox.splice(idx, 1);
@@ -472,17 +523,133 @@ export function canSalvage(s, id) {
   return { ok: true };
 }
 
+export function salvageValue(item) {
+  const r = RARITIES[item?.rarity] || RARITIES[0];
+  const enh = item?.enhance || 0;
+  return {
+    dust: r.dust + enh * 2,
+    coins: 15 + (item?.rarity || 0) * 18 + enh * 10,
+  };
+}
+
 export function salvageItem(s, id) {
   const check = canSalvage(s, id);
   if (!check.ok) return check;
   const g = ensureGear(s);
   const idx = g.bag.findIndex((i) => i.id === id);
   const [item] = g.bag.splice(idx, 1);
-  const dustGain = RARITIES[item.rarity].dust + (item.enhance || 0) * 2;
-  const coinGain = 15 + item.rarity * 18 + (item.enhance || 0) * 10;
+  const { dust: dustGain, coins: coinGain } = salvageValue(item);
   g.dust += dustGain;
   s.coins += coinGain;
   return { ok: true, dust: dustGain, coins: coinGain, item };
+}
+
+export function listSalvageableByRarity(s, maxRarity) {
+  const g = ensureGear(s);
+  const cap = Number.isInteger(maxRarity) ? maxRarity : 0;
+  return g.bag.filter(
+    (item) => item.rarity <= cap && canSalvage(s, item.id).ok,
+  );
+}
+
+export function salvageBatch(s, ids = []) {
+  ensureGear(s);
+  const seen = new Set();
+  const salvaged = [];
+  let skipped = 0;
+  let dust = 0;
+  let coins = 0;
+  for (const id of ids) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const r = salvageItem(s, id);
+    if (r.ok) {
+      salvaged.push(id);
+      dust += r.dust;
+      coins += r.coins;
+    } else {
+      skipped++;
+    }
+  }
+  if (!salvaged.length) {
+    return {
+      ok: false,
+      count: 0,
+      skipped,
+      dust: 0,
+      coins: 0,
+      ids: [],
+      reason: skipped ? "所选装备均已受保护（已穿戴/锁定/配装引用）" : "没有可分解的装备",
+    };
+  }
+  return {
+    ok: true,
+    count: salvaged.length,
+    skipped,
+    dust,
+    coins,
+    ids: salvaged,
+  };
+}
+
+export function salvageByRarity(s, maxRarity) {
+  const g = ensureGear(s);
+  const cap = Number.isInteger(maxRarity) ? maxRarity : 0;
+  const candidates = g.bag.filter((i) => i.rarity <= cap).map((i) => i.id);
+  return salvageBatch(s, candidates);
+}
+
+export function filterGear(items = [], criteria = {}, s = null) {
+  const slot = criteria.slot || "all";
+  const rarity =
+    criteria.rarity === "all" || criteria.rarity === undefined || criteria.rarity === null
+      ? "all"
+      : Number(criteria.rarity);
+  const affix = criteria.affix || "all";
+  const setFilter = criteria.set || "all";
+  const onlySalvageable = Boolean(criteria.onlySalvageable);
+  const sort = criteria.sort || "rarity";
+
+  const filtered = items.filter((item) => {
+    if (slot !== "all" && item.slot !== slot) return false;
+    if (rarity !== "all" && item.rarity !== rarity) return false;
+    if (affix !== "all") {
+      const hasAffix = (item.affixes || []).some((a) => a.key === affix);
+      const hasBase = Boolean(item.base && item.base[affix] > 0);
+      if (!hasAffix && !hasBase) return false;
+    }
+    if (setFilter === "any") {
+      if (!item.set) return false;
+    } else if (setFilter !== "all") {
+      if (item.set !== setFilter) return false;
+    }
+    if (onlySalvageable && s && !canSalvage(s, item.id).ok) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    if (sort === "score") {
+      return (
+        itemScore(b) - itemScore(a) ||
+        b.rarity - a.rarity ||
+        (b.enhance || 0) - (a.enhance || 0)
+      );
+    }
+    if (sort === "enhance") {
+      return (
+        (b.enhance || 0) - (a.enhance || 0) ||
+        b.rarity - a.rarity ||
+        itemScore(b) - itemScore(a)
+      );
+    }
+    return (
+      b.rarity - a.rarity ||
+      (b.enhance || 0) - (a.enhance || 0) ||
+      itemScore(b) - itemScore(a)
+    );
+  });
+
+  return filtered;
 }
 
 export function saveLoadout(s, index) {
@@ -654,4 +821,141 @@ const tiers = RARITIES.map(({ id: r }) =>
 );
 export function weaponTier(rank) {
   return tiers[rank] || tiers[0];
+}
+
+const SET_ACCENTS = {
+  starfrost: "#7ee8ff",
+  moonwing: "#76f6d4",
+  bellheart: "#ffd878",
+};
+
+function slotGlyph(slot, primary, secondary, weaponId = "frost") {
+  if (slot === "weapon") {
+    if (weaponId === "bell") {
+      return `
+        <path d="M16 48 L49 15 L52 12 L48 16" stroke="${secondary}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M19 45 L51 13 L47 21 L23 45 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.2"/>
+        <path d="M14 42 C18 37, 26 45, 22 50 C18 53, 12 47, 14 42 Z" fill="none" stroke="${secondary}" stroke-width="2"/>
+        <circle cx="15" cy="49" r="3" fill="${primary}" stroke="#fff6df" stroke-width="1.2"/>
+        <path d="M29 36 C33 34, 36 37, 34 41" fill="none" stroke="#ffdcf1" stroke-width="1.5" stroke-linecap="round"/>
+      `;
+    }
+    if (weaponId === "flame") {
+      return `
+        <path d="M16 49 C24 39, 36 22, 51 11 C49 23, 41 34, 26 46 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.5"/>
+        <path d="M26 39 C35 30, 42 22, 47 16" stroke="#fff4cc" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <path d="M15 39 L26 49 L22 52 L12 43 Z" fill="${secondary}" stroke="#fff0c4" stroke-width="1"/>
+        <path d="M14 49 L9 54" stroke="#f7cf86" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="19" cy="44" r="2.6" fill="#fff2b2"/>
+      `;
+    }
+    if (weaponId === "night") {
+      return `
+        <path d="M18 47 L49 12 L52 15 L22 50 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.5"/>
+        <path d="M24 41 L46 17" stroke="#eef4ff" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M13 40 L25 52 L22 54 L11 43 Z" fill="#2c3e78" stroke="${secondary}" stroke-width="1.3"/>
+        <path d="M15 49 L10 54" stroke="${secondary}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M40 16 L42 12 L44 16 L48 18 L44 20 L42 24 L40 20 L36 18 Z" fill="#fff5cc"/>
+      `;
+    }
+    // frost dagger
+    return `
+      <path d="M21 44 L48 13 L51 16 L26 48 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.4"/>
+      <path d="M26 39 L46 17" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M16 38 L28 49 L25 52 L13 41 Z" fill="#1e4469" stroke="${secondary}" stroke-width="1.3"/>
+      <path d="M17 47 L11 53" stroke="#d8f6ff" stroke-width="3" stroke-linecap="round"/>
+      <polygon points="36,15 39,19 36,23 33,19" fill="#e6fbff" opacity="0.9"/>
+    `;
+  }
+  if (slot === "head") {
+    return `
+      <path d="M12 40 C15 26, 24 22, 32 28 C40 22, 49 26, 52 40 C44 45, 20 45, 12 40 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.6"/>
+      <path d="M18 28 L14 15 L25 24 M46 28 L50 15 L39 24" fill="${secondary}" stroke="#fff5d8" stroke-width="1.2"/>
+      <polygon points="32,20 37,29 32,37 27,29" fill="#fff7dc" stroke="${primary}" stroke-width="1.2"/>
+    `;
+  }
+  if (slot === "body") {
+    return `
+      <path d="M21 14 L27 19 L37 19 L43 14 L51 22 L45 30 L47 50 L17 50 L19 30 L13 22 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M27 19 L32 32 L37 19" fill="none" stroke="#fff6db" stroke-width="1.6"/>
+      <path d="M23 36 L41 36" stroke="${secondary}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="32" cy="27" r="3" fill="#fff4c8"/>
+    `;
+  }
+  if (slot === "boots") {
+    return `
+      <path d="M22 16 L36 16 L37 36 L49 41 C52 43, 52 48, 47 49 L19 49 L21 36 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M19 44 L49 44" stroke="#fff4d0" stroke-width="1.5"/>
+      <path d="M20 22 L12 18 L17 26 L11 26 L19 30" fill="${secondary}" stroke="#fff7df" stroke-width="1"/>
+    `;
+  }
+  if (slot === "neck") {
+    return `
+      <path d="M15 17 C17 31, 24 37, 32 37 C40 37, 47 31, 49 17" fill="none" stroke="${secondary}" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="32" cy="38" r="3" fill="#fff4cc"/>
+      <polygon points="32,39 40,48 32,55 24,48" fill="${primary}" stroke="${secondary}" stroke-width="1.5"/>
+      <polygon points="32,42 35,48 32,52 29,48" fill="#ffffff" opacity="0.85"/>
+    `;
+  }
+  if (slot === "ring") {
+    return `
+      <ellipse cx="32" cy="36" rx="15" ry="13" fill="none" stroke="${secondary}" stroke-width="4.2"/>
+      <ellipse cx="32" cy="36" rx="15" ry="13" fill="none" stroke="#fff6db" stroke-width="1.2" opacity="0.8"/>
+      <polygon points="32,12 40,21 32,29 24,21" fill="${primary}" stroke="#fff7de" stroke-width="1.4"/>
+      <polygon points="32,15 36,21 32,25 28,21" fill="#ffffff" opacity="0.8"/>
+    `;
+  }
+  if (slot === "wings") {
+    return `
+      <path d="M31 37 C23 22, 13 15, 9 18 C11 27, 13 33, 18 39 C14 40, 12 44, 15 47 C22 47, 27 43, 31 39 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.4"/>
+      <path d="M33 37 C41 22, 51 15, 55 18 C53 27, 51 33, 46 39 C50 40, 52 44, 49 47 C42 47, 37 43, 33 39 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.4"/>
+      <circle cx="32" cy="37" r="4" fill="#fff4cf" stroke="${secondary}" stroke-width="1.3"/>
+    `;
+  }
+  // soul
+  return `
+    <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(-28 32 32)" fill="none" stroke="${secondary}" stroke-width="1.7" opacity="0.9"/>
+    <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(28 32 32)" fill="none" stroke="${primary}" stroke-width="1.7" opacity="0.9"/>
+    <circle cx="32" cy="32" r="10.5" fill="${primary}" stroke="#fff7de" stroke-width="1.6"/>
+    <path d="M32 23 L34.5 29.5 L41 32 L34.5 34.5 L32 41 L29.5 34.5 L23 32 L29.5 29.5 Z" fill="#fff9e6"/>
+  `;
+}
+
+export function gearModelSvg(item, size = 44) {
+  if (!item) return emptySlotSvg("weapon", size);
+  const rDef = RARITIES[item.rarity] || RARITIES[0];
+  const st = item.slot === "weapon" ? weaponStyle(item) : null;
+  const primary = st ? st.hue : rDef.color;
+  const secondary = st
+    ? st.edge
+    : item.set && SET_ACCENTS[item.set]
+      ? SET_ACCENTS[item.set]
+      : "#fff0c8";
+  const aura =
+    item.rarity >= 4
+      ? `<circle cx="32" cy="32" r="27" fill="none" stroke="${rDef.color}" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.72"/>`
+      : "";
+  const sparkles =
+    item.rarity >= 3
+      ? `<circle cx="13" cy="14" r="1.8" fill="#fff7d6"/><circle cx="51" cy="50" r="1.6" fill="${secondary}"/>`
+      : "";
+  const mythCrown =
+    item.rarity >= 5
+      ? `<path d="M24 9 L28 5 L32 8 L36 5 L40 9" fill="none" stroke="#ffe58f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+      : "";
+  return `<svg class="gear-svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="3" y="3" width="58" height="58" rx="13" fill="#0f1c33" stroke="${rDef.color}" stroke-width="${item.rarity >= 4 ? 2.2 : 1.5}"/>
+    <circle cx="32" cy="32" r="22" fill="${rDef.color}" opacity="${0.1 + item.rarity * 0.035}"/>
+    ${aura}
+    ${slotGlyph(item.slot, primary, secondary, st ? st.id : "frost")}
+    ${sparkles}
+    ${mythCrown}
+  </svg>`;
+}
+
+export function emptySlotSvg(slotId, size = 38) {
+  return `<svg class="gear-svg gear-svg-empty" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <rect x="3" y="3" width="58" height="58" rx="13" fill="#0d172b" stroke="#6f85a6" stroke-width="1.3" stroke-dasharray="4 3"/>
+    <g opacity="0.34">${slotGlyph(slotId, "#8da2c2", "#c8d7ee", "frost")}</g>
+  </svg>`;
 }
