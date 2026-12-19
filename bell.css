@@ -1450,3 +1450,8 @@ kbd {
     padding: 6px 10px;
   }
 }
+
+#attack.charging {
+  box-shadow: 0 0 0 3px #ffb443, 0 0 22px #ff8428cc;
+  transform: scale(1.06);
+}

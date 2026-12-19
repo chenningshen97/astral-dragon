@@ -592,6 +592,10 @@ export const styles = [
     label: "碎冰菱光",
     hue: "#6cdfff",
     edge: "#dbfbff",
+    passiveTitle: "寒霜碎冰（控场流）",
+    passiveDesc:
+      "普攻叠1层寒霜（4秒，上限5层），满层冻结普通怪1.5秒（Boss触发寒霜破韧）；重击引爆冻结造成范围碎冰伤害。",
+    controlHint: "连斩叠满5层寒霜后，用五段重击或暴击/技能触发碎冰爆炸。",
   },
   {
     id: "bell",
@@ -599,6 +603,10 @@ export const styles = [
     label: "铃音飞花",
     hue: "#60f5cf",
     edge: "#ffdcf1",
+    passiveTitle: "铃舞残影（高速连击流）",
+    passiveDesc:
+      "普攻提速20%；精准衔接触发残影追击，连续3次精准衔接进入5秒「铃舞」（再提速并附加穿刺）；完美闪避赠1次精准衔接。",
+    controlHint: "长按连斩，在剑钮亮起金边时轻点衔接节奏；闪避后接普攻必触发精准衔接。",
   },
   {
     id: "flame",
@@ -606,6 +614,10 @@ export const styles = [
     label: "龙焰双月",
     hue: "#ffb443",
     edge: "#e582ff",
+    passiveTitle: "龙焰蓄斩（蓄力爆发流）",
+    passiveDesc:
+      "普攻自带强力击退；蓄力0.35/0.75/1.2秒释放三阶龙焰剑气并附加持续燃烧，满蓄附带地面裂痕与爆裂冲击。",
+    controlHint: "手机端按住普攻键向上拖动蓄力；电脑端按住 L 键蓄力，蓄力中可慢移或闪避取消。",
   },
   {
     id: "night",
@@ -613,6 +625,10 @@ export const styles = [
     label: "星轨雷隙",
     hue: "#6086ff",
     edge: "#eceeff",
+    passiveTitle: "悬浮星剑（魔剑召唤流）",
+    passiveDesc:
+      "普攻命中积攒环绕悬浮星剑（最多6把），完美格挡立即+2把；打出第五段攻击齐射全部星剑自动追敌。",
+    controlHint: "普攻或星辉护盾完美格挡积攒星剑，打出五段终结斩发射追击星剑。",
   },
 ];
 export function weaponStyle(item) {

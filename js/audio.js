@@ -4,7 +4,12 @@ let ctx,
   compressor,
   on = true,
   n = 0,
-  activeVoices = 0;
+  activeVoices = 0,
+  musicSilentUntil = 0;
+
+export function silenceMusic(sec = 2.4) {
+  musicSilentUntil = Math.max(musicSilentUntil, Date.now() + sec * 1000);
+}
 
 const MAX_VOICES = 18;
 const lastPlayed = {};
@@ -220,6 +225,78 @@ export function fxAudio(type, o, d, crit) {
     if (type !== "rush")
       for (let i = 0; i < 8; i++)
         sound(1318 * 2 ** (i / 8), 0.34, 0.02, 0.96, i * 0.049);
+  } else if (type === "freeze") {
+    if (!canPlay("freeze", 0.06)) return;
+    sweep(4800, 1200, 0.2, 0.12);
+    sound(2100, 0.24, 0.032, 0.88);
+    sound(2960, 0.2, 0.02, 0.92, 0.03);
+  } else if (type === "shatter") {
+    if (!canPlay("shatter", 0.06)) return;
+    sweep(6400, 180, 0.34, 0.2);
+    sound(128, 0.28, 0.13, 0.28, 0, "triangle");
+    for (let i = 0; i < 3; i++)
+      sound(2200 + i * 520, 0.18, 0.026, 0.72, i * 0.025);
+  } else if (type === "echo") {
+    if (!canPlay("echo", 0.04)) return;
+    sound(1396, 0.3, 0.032, 1.005);
+    sound(2093, 0.26, 0.02, 1.003, 0.028);
+  } else if (type === "bellDance") {
+    if (!canPlay("bellDance", 0.12)) return;
+    for (const [i, f] of [1046, 1318, 1568, 2093].entries())
+      sound(f, 0.42, 0.03, 1.004, i * 0.045);
+  } else if (type === "chargeStart") {
+    if (!canPlay("charge", 0.08)) return;
+    sweep(320, 960, 0.22, 0.075);
+  } else if (type === "chargeStage") {
+    const tier = Math.min(3, Math.max(1, d || 1));
+    sound(520 + tier * 220, 0.22, 0.042, 1.15);
+    sweep(420 * tier, 1600 * tier, 0.15, 0.09);
+  } else if (type === "chargeRelease") {
+    const tier = Math.min(3, Math.max(1, d || 1));
+    sweep(4600, 95, 0.24 + tier * 0.09, 0.16 + tier * 0.04);
+    sound(170 - tier * 18, 0.34, 0.12 + tier * 0.02, 0.24, 0, "triangle");
+    if (tier === 3) sound(880, 0.36, 0.045, 0.68, 0.02);
+  } else if (type === "starGain") {
+    if (!canPlay("starGain", 0.05)) return;
+    sound(1480 + (d || 1) * 90, 0.18, 0.024, 1.12);
+  } else if (type === "starLaunch") {
+    sweep(5400, 920, 0.22, 0.15, 0, 1.35);
+    sound(1174, 0.3, 0.04, 1.25);
+    sound(1760, 0.26, 0.028, 1.18, 0.04);
+  } else if (type === "starHit") {
+    if (!canPlay("starHit", 0.035)) return;
+    sweep(4800, 1100, 0.09, 0.11, 0, 1.6);
+    sound(1660, 0.15, 0.025, 0.82);
+  } else if (type === "shieldBreak") {
+    sweep(5200, 260, 0.3, 0.18);
+    sound(180, 0.28, 0.11, 0.35, 0, "triangle");
+    sound(1480, 0.24, 0.035, 0.72, 0.02);
+  } else if (type === "interrupt") {
+    sweep(3600, 740, 0.18, 0.12);
+    sound(920, 0.2, 0.036, 0.65);
+  } else if (type === "bossPhase2") {
+    sweep(280, 3200, 0.55, 0.18);
+    sound(146, 0.65, 0.12, 0.6, 0, "triangle");
+    sound(587, 0.48, 0.04, 1.02, 0.08);
+  } else if (type === "bossPhase3") {
+    silenceMusic(2.4);
+    sweep(1900, 90, 0.82, 0.2);
+    sound(98, 0.85, 0.14, 0.45, 0, "triangle");
+  } else if (type === "coreDestroy" || type === "coreBreak") {
+    const big = type === "coreBreak";
+    sweep(5800, 160, big ? 0.45 : 0.22, big ? 0.2 : 0.13);
+    sound(big ? 1320 : 988, 0.34, 0.04, 1.12);
+    if (big) sound(1975, 0.42, 0.032, 1.05, 0.06);
+  } else if (type === "breath") {
+    sweep(1600, 110, 0.72, 0.22);
+    sound(118, 0.66, 0.13, 0.5, 0, "triangle");
+  } else if (type === "bossPunish" || type === "finisherReady") {
+    for (const [i, f] of [880, 1175, 1760].entries())
+      sound(f, 0.36, 0.034, 1.01, i * 0.05);
+  } else if (type === "meteorHit" || type === "sigilHit") {
+    if (!canPlay("hazardHit", 0.06)) return;
+    sweep(3200, 130, 0.26, 0.15);
+    sound(140, 0.22, 0.09, 0.35, 0, "triangle");
   } else if (type === "perfect") {
     sweep(390, 4700, 0.32, 0.15);
     sound(1760, 0.6, 0.046, 1.05);
@@ -243,6 +320,7 @@ export function fxAudio(type, o, d, crit) {
 export function music(zone) {
   setInterval(() => {
     if (!on || !ctx || document.hidden || ctx.state !== "running") return;
+    if (Date.now() < musicSilentUntil) return;
     const z = zone(),
       root = [196, 164.81, 146.83, 220][z];
     const chords = [

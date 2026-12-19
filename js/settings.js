@@ -82,6 +82,7 @@ export function defaultSettings() {
     sensitivity: 1.0,
     btnSize: 1.0,
     shake: 1.0,
+    attackBufferMs: 130,
     reducedFx: prefersReducedMotion(),
   };
 }
@@ -115,6 +116,9 @@ export function sanitizeSettings(raw) {
     sensitivity: clampNum(Number(raw.sensitivity), 0.7, 1.4, base.sensitivity),
     btnSize: clampNum(Number(raw.btnSize), 0.85, 1.25, base.btnSize),
     shake: clampNum(Number(raw.shake), 0, 1.0, base.shake),
+    attackBufferMs: Math.round(
+      clampNum(Number(raw.attackBufferMs), 100, 150, base.attackBufferMs),
+    ),
     reducedFx:
       typeof raw.reducedFx === "boolean" ? raw.reducedFx : base.reducedFx,
   };

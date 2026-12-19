@@ -8,6 +8,23 @@ import {
   selectTarget,
   markHit,
   computeCounterWarp,
+  FROST_MAX_STACKS,
+  FROST_DURATION,
+  FROST_FREEZE_SEC,
+  FROST_BOSS_IMMUNE_SEC,
+  FROST_SHATTER_RADIUS,
+  BELL_DANCE_SEC,
+  BELL_STREAK_NEED,
+  CHARGE_STAGES,
+  CHARGE_MULT,
+  CHARGE_REACH,
+  STAR_SWORD_MAX,
+  chargeTierFor,
+  weaponSpeedScale,
+  resetWeaponState,
+  BOSS_PHASE2_HP,
+  BOSS_PHASE3_HP,
+  BOSS_FINISHER_HP,
 } from "./combat.js";
 import {
   stats,
@@ -47,12 +64,19 @@ import {
 export const nearest = (a, arr) =>
   arr.reduce((b, o) => (!b || dist(a, o) < dist(a, b) ? o : b), null);
 
-const mobDefs = [
-  [58, 89, 9, 72],
-  [80, 130, 12, 88],
-  [136, 76, 18, 90],
-  [1200, 94, 24, 178],
+export const mobDefs = [
+  [58, 89, 9, 72], // 0: 梦魇史莱姆
+  [80, 130, 12, 88], // 1: 梦魇幽灵
+  [136, 76, 18, 90], // 2: 梦魇重影
+  [1200, 94, 24, 178], // 3: 噬音星龙 (Boss)
+  [92, 142, 14, 84], // 4: 月影狼
+  [152, 74, 18, 96], // 5: 晶甲守卫
+  [86, 98, 15, 86], // 6: 星蚀法师
+  [115, 0, 0, 56], // 7: 噬音星核
 ];
+const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1];
+const mobXp = [18, 24, 36, 130, 32, 42, 38, 0];
+const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0];
 
 export class Game {
   constructor(s, emit = () => {}) {
@@ -96,10 +120,15 @@ export class Game {
     initFighter(this.p);
     this.artSerial = 0;
     this.waveSerial = 0;
+    this.swingSerial = 0;
+    this.p.weaponId = this.activeWeaponStyle().id;
+    if (this.attackBufferSec) this.p.attackBufferSec = this.attackBufferSec;
     this.arena = null;
     this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0 };
     this.mobs = [];
     this.shots = [];
+    this.hazards = [];
+    this.darkNight = false;
     this.queue = [];
     this.path = [];
     this.guiding = false;
@@ -112,11 +141,11 @@ export class Game {
     if (zone === 1)
       for (const [type, x, y] of [
         [0, 478, 540],
-        [1, 685, 697],
-        [0, 826, 444],
-        [2, 1100, 572],
+        [4, 685, 697],
+        [5, 826, 444],
+        [6, 1100, 572],
         [1, 586, 352],
-        [0, 1020, 380],
+        [4, 1020, 380],
       ])
         this.spawn(type, x, y);
     if (zone === 2 && s.stage === 8) this.spawn(3, 754, 504);
@@ -124,22 +153,71 @@ export class Game {
     this.emit("zone", zone);
   }
 
-  spawn(type, x, y) {
-    const [hp, speed, dmg, size] = mobDefs[type],
-      k = type === 3 && this.trial ? 1.45 + this.s.trial * 0.48 : 1;
-    this.mobs.push({
+  activeWeapon() {
+    return (
+      this.arena?.preview || findGear(this.s, this.s.gear?.equipped?.weapon)
+    );
+  }
+
+  activeWeaponStyle() {
+    return weaponStyle(this.activeWeapon());
+  }
+
+  activeWeaponTier() {
+    return weaponTier(this.activeWeapon()?.rarity);
+  }
+
+  onWeaponChange() {
+    if (!this.p) return;
+    resetWeaponState(this.p);
+    const w = this.activeWeapon();
+    this.p.style = weaponStyle(w);
+    this.p.tier = weaponTier(w?.rarity);
+    this.p.weaponId = this.p.style.id;
+    this.p.atkSpeed = weaponSpeedScale(this.p.weaponId, 0);
+    // Clear any in-flight star swords when changing weapon
+    if (this.shots?.length) {
+      this.shots = this.shots.filter((b) => b.kind !== "starsword");
+    }
+  }
+
+  syncWeaponStyle() {
+    const style = this.activeWeaponStyle();
+    if (this.p.weaponId !== style.id) {
+      this.onWeaponChange();
+    } else {
+      this.p.style = style;
+      this.p.tier = this.activeWeaponTier();
+    }
+  }
+
+  setAttackBufferMs(ms) {
+    const clamped = Math.min(150, Math.max(100, Number(ms) || 130));
+    this.attackBufferSec = clamped / 1000;
+    if (this.p) this.p.attackBufferSec = this.attackBufferSec;
+  }
+
+  spawn(type, x, y, extra = null) {
+    const [hp, speed, dmg, size] = mobDefs[type];
+    const trialTier = type === 3 && this.trial ? (this.s.trial || 0) + 1 : 0;
+    // Mild stat scaling for repeat trials; difficulty primarily comes from extra mechanics.
+    const hpMult =
+      trialTier > 0 ? 1.2 + Math.min(trialTier, 6) * 0.18 : 1;
+    const dmgMult =
+      trialTier > 0 ? 1.06 + Math.min(trialTier, 6) * 0.08 : 1;
+    const m = {
       x,
       y,
       type,
       size,
       home: pos(x, y),
-      hp: hp * k,
-      max: hp * k,
+      hp: Math.round(hp * hpMult),
+      max: Math.round(hp * hpMult),
       speed,
-      dmg: Math.round(dmg * Math.sqrt(k)),
-      sprite: type + 3,
+      dmg: Math.round(dmg * dmgMult),
+      sprite: mobSprites[type] ?? 3,
       face: 1,
-      cool: 0.65,
+      cool: type === 3 ? 1.1 : 0.65,
       wind: 0,
       flash: 0,
       cycle: 0,
@@ -147,7 +225,157 @@ export class Game {
       rush: 0,
       lift: 0,
       liftV: 0,
-    });
+      frostStacks: 0,
+      frostTimer: 0,
+      frozen: 0,
+      frostImmune: 0,
+      lastFrostSwing: 0,
+      burnTimer: 0,
+      burnTick: 0,
+      burnDps: 0,
+    };
+    if (type === 4) {
+      // 月影狼
+      m.strafeDir = (this.mobs.length % 2 ? 1 : -1);
+      m.strafeTimer = 1.4;
+      m.pounce = 0;
+      m.pounceHit = false;
+      m.whiffStun = 0;
+    } else if (type === 5) {
+      // 晶甲守卫
+      m.shieldUp = true;
+      m.guardBroken = 0;
+      m.guardDir = pos(-1, 0);
+    } else if (type === 6) {
+      // 星蚀法师
+      m.retreat = 0;
+      m.retreatCool = 0;
+    } else if (type === 3) {
+      // 噬音星龙 3-phase state
+      m.phase = 1;
+      m.phase2Done = false;
+      m.phase3Done = false;
+      m.phaseInv = 0;
+      m.coreShield = false;
+      m.meteorCool = 0;
+      m.safeZone = null;
+      m.breathPunish = 0;
+      m.finisherReady = false;
+      m.finisherNotified = false;
+      m.trialTier = trialTier;
+    } else if (type === 7) {
+      // 噬音星核
+      m.isCore = true;
+      m.bossRef = extra?.bossRef || null;
+      m.orbitAngle = extra?.orbitAngle || 0;
+    }
+    this.mobs.push(m);
+    return m;
+  }
+
+  summonStarCores(boss) {
+    const z = this.s.zone;
+    const baseHp = Math.max(85, Math.round(boss.max * 0.095));
+    boss.coreShield = true;
+    for (let i = 0; i < 3; i++) {
+      const ang = (i * Math.PI * 2) / 3 - Math.PI / 2;
+      let cx = boss.x + Math.cos(ang) * 168;
+      let cy = boss.y + Math.sin(ang) * 126;
+      if (!walk(z, cx, cy)) {
+        cx = boss.x + Math.cos(ang) * 95;
+        cy = boss.y + Math.sin(ang) * 75;
+      }
+      if (!walk(z, cx, cy)) {
+        cx = boss.x;
+        cy = boss.y;
+      }
+      const core = this.spawn(7, cx, cy, { bossRef: boss, orbitAngle: ang });
+      core.hp = core.max = baseHp;
+    }
+  }
+
+  spawnMeteors(boss) {
+    const z = this.s.zone;
+    const p = this.p;
+    const count = boss.trialTier >= 1 ? 3 : 2;
+    const placed = [];
+    for (let i = 0; i < count; i++) {
+      let mx, my;
+      if (i === 0) {
+        // Offset slightly from player so walking out is always viable
+        const a = (boss.cycle + i) * 1.9;
+        mx = p.x + Math.cos(a) * 42;
+        my = p.y + Math.sin(a) * 36;
+      } else {
+        const a = ((boss.cycle + i * 2.1) * 1.37) % (Math.PI * 2);
+        mx = boss.x + Math.cos(a) * (150 + i * 55);
+        my = boss.y + Math.sin(a) * (115 + i * 38);
+      }
+      mx = Math.max(260, Math.min(1276, mx));
+      my = Math.max(240, Math.min(820, my));
+      if (!walk(z, mx, my)) {
+        mx = p.x + (i % 2 ? 95 : -95);
+        my = p.y + (i % 2 ? -65 : 65);
+      }
+      // Keep minimum spacing between meteors to preserve dodge corridors
+      if (placed.some((q) => Math.hypot(q.x - mx, q.y - my) < 125)) {
+        mx += 110;
+      }
+      const pt = { x: mx, y: my };
+      placed.push(pt);
+      this.hazards.push({
+        kind: "meteor",
+        x: pt.x,
+        y: pt.y,
+        r: 68,
+        delay: 1.15,
+        maxDelay: 1.15,
+        dmg: Math.round(boss.dmg * 0.9),
+      });
+    }
+  }
+
+  checkBossPhase(o) {
+    if (!o || o.type !== 3 || o.hp <= 0) return;
+    const ratio = o.hp / o.max;
+    if (ratio <= BOSS_PHASE3_HP && !o.phase3Done) {
+      // Handles normal transition AND high-damage phase skip cleanly without permanent invuln.
+      o.phase2Done = true;
+      o.phase3Done = true;
+      o.phase = 3;
+      o.phaseInv = 0.65;
+      o.coreShield = false;
+      for (const m of this.mobs) {
+        if (m.type === 7) m.hp = 0;
+      }
+      o.wind = 0;
+      o.rush = 0;
+      o.safeZone = null;
+      this.hazards = this.hazards.filter((h) => h.kind !== "meteor");
+      o.cool = 0.85;
+      this.darkNight = true;
+      this.emit("fx", "bossPhase3", o);
+      this.note("噬音星龙进入暗夜形态 · 寻找安全区！");
+    } else if (ratio <= BOSS_PHASE2_HP && !o.phase2Done) {
+      o.phase2Done = true;
+      o.phase = 2;
+      o.phaseInv = 0.65;
+      o.wind = 0;
+      o.rush = 0;
+      o.cool = 0.95;
+      o.meteorCool = 2.2;
+      this.summonStarCores(o);
+      this.emit("fx", "bossPhase2", o);
+      this.note("星核降临 · 摧毁三颗星核破除减伤护盾！");
+    }
+    if (ratio <= BOSS_FINISHER_HP && !o.finisherReady) {
+      o.finisherReady = true;
+      if (!o.finisherNotified) {
+        o.finisherNotified = true;
+        this.emit("fx", "finisherReady", o);
+        this.note("终结之机 · 释放断夜或重击终结星龙！");
+      }
+    }
   }
 
   spar() {
@@ -180,16 +408,29 @@ export class Game {
     p.art = null;
     p.shield = p.wave = 0;
     p.attack = p.dash = p.cast = p.pulse = 0;
+    p.charging = false;
+    p.charge = 0;
+    p.chargeTier = 0;
     this.stop();
     this.shots = [];
+    this.hazards = [];
+    this.darkNight = false;
     this.buf = 0;
     for (const [type, x, y] of waves[a.wave]) {
       this.spawn(type, p.x + x, p.y + y);
       const m = this.mobs.at(-1);
       m.cool = 1.2;
-      m.hp = m.max = Math.ceil(
-        (type === 3 ? 40 : type === 2 ? 10 : 6) * stats(this.s).atk,
-      );
+      const mult =
+        type === 3
+          ? 40
+          : type === 5
+            ? 11
+            : type === 2
+              ? 10
+              : type === 4 || type === 6
+                ? 7
+                : 6;
+      m.hp = m.max = Math.ceil(mult * stats(this.s).atk);
     }
     a.wave++;
     a.interval = 0;
@@ -201,6 +442,7 @@ export class Game {
     if (!a || a.finished) return;
     a.finished = true;
     a.won = won;
+    if (!won) resetWeaponState(this.p);
     if (won) this.p.victory = 1.8;
     this.emit("panel", "score");
   }
@@ -688,6 +930,9 @@ export class Game {
       return false;
     }
     this.stop();
+    p.charging = false;
+    p.charge = 0;
+    p.chargeTier = 0;
     p.attack = this.buf = p.bufferSkill = 0;
     p.timed = p.hit = false;
     p.energy -= a.cost;
@@ -796,13 +1041,45 @@ export class Game {
       if (p.energy < 100) return this.note("断夜需要 100 龙息");
       name = "skill";
     }
+    this.syncWeaponStyle();
+    if (name === "chargeStart") {
+      if (
+        this.activeWeaponStyle().id !== "flame" ||
+        p.dash ||
+        p.cast ||
+        p.art ||
+        p.charging
+      )
+        return false;
+      this.stop();
+      p.charging = true;
+      p.charge = 0;
+      p.chargeTier = 0;
+      p.attack = 0;
+      this.buf = 0;
+      p.hit = false;
+      p.timed = false;
+      this.emit("fx", "chargeStart", p);
+      return true;
+    }
+    if (name === "chargeRelease") {
+      if (!p.charging) return false;
+      return this.releaseCharge(dir);
+    }
+    if (name === "chargeCancel") {
+      if (!p.charging) return false;
+      p.charging = false;
+      p.charge = 0;
+      p.chargeTier = 0;
+      return true;
+    }
     if (artIds.includes(name)) {
       if (
         p.attack &&
         !p.cooldowns[name] &&
         p.energy >= arts[name].cost &&
         name !== "guard" &&
-        p.total - p.attack < strikes[p.combo].cancel
+        (p.total - p.attack) * (p.atkSpeed || 1) < strikes[p.combo].cancel
       ) {
         p.queuedArt = name;
         p.queuedDir = dir;
@@ -812,13 +1089,18 @@ export class Game {
     }
     if (name === "skill" && p.art) return;
     if (name === "attack") {
-      if (p.attack && p.attack <= strikes[p.combo].buffer && !p.hit)
-        p.timed = true;
+      if (p.charging) return;
+      const baseBuf = Math.min(0.15, Math.max(0.1, p.attackBufferSec || 0.13));
+      const bufWin = strikes[p.combo].buffer / (p.atkSpeed || 1);
+      if (p.attack && p.attack <= bufWin && !p.hit) p.timed = true;
       this.buf = p.art
-        ? 0.22
+        ? Math.max(baseBuf, 0.2)
         : p.attack
-          ? Math.max(0.205, p.attack + 0.05)
-          : 0.205;
+          ? Math.max(baseBuf, p.attack + 0.05)
+          : baseBuf;
+      if (dir && Math.hypot(dir.x, dir.y) > 0.15) {
+        p.attackAimDir = unit(dir.x, dir.y);
+      }
       return;
     }
     if (name === "heal") return this.use(name);
@@ -835,6 +1117,9 @@ export class Game {
       p.queuedArt = null;
       p.art = null;
       p.shield = 0;
+      p.charging = false;
+      p.charge = 0;
+      p.chargeTier = 0;
       p.bufferDash = 0;
       p.perfect = 0;
       p.vx = 0;
@@ -855,6 +1140,9 @@ export class Game {
       this.stop();
       p.bufferSkill = 0;
       p.queuedArt = null;
+      p.charging = false;
+      p.charge = 0;
+      p.chargeTier = 0;
       p.enhanced = p.energy >= 100;
       if (p.enhanced) p.energy = 0;
       p.skill = stats(this.s).cool;
@@ -886,43 +1174,313 @@ export class Game {
         );
       }
     if (hitAny && st.bellheart4) {
+      const prevHp = this.s.hp;
       this.s.hp = Math.min(
         st.max,
         this.s.hp + Math.max(4, Math.round(st.max * 0.03)),
       );
-      this.emit("fx", "heal", p);
+      this.emit("fx", "heal", p, Math.max(0, this.s.hp - prevHp));
     }
   }
 
-  damage(o, d, crit = false, source = "sword", lift = 0) {
-    if (o.hp <= 0) return;
-    if (o.stun > 0 && o.type === 3) d = Math.round(d * 1.6);
-    o.hp -= d;
-    o.flash = 0.078;
-    if (source !== "pet")
-      markHit(this.p, source === "sword" ? (crit ? 18 : 12) : 0);
-    o.source = source;
-    o.angle = Math.atan2(o.y - this.p.y, o.x - this.p.x);
-    o.recoil = crit ? 0.16 : 0.095;
-    if (lift > 0 && o.type < 3) {
-      o.liftV = Math.max(o.liftV || 0, lift * 8);
+  releaseCharge(dir) {
+    const p = this.p;
+    const tier = chargeTierFor(p.charge);
+    p.charging = false;
+    p.charge = 0;
+    p.chargeTier = 0;
+    if (tier <= 0) {
+      this.buf = 0.205;
+      return false;
     }
-    o.blade = source === "sword" ? this.p.style : null;
-    o.tier = this.p.tier;
-    this.emit("fx", "hit", o, d, crit);
-    const u = toward(this.p, o);
-    if (o.type < 3) {
-      o.knock = crit ? 325 : 106;
-      o.force = u;
-      if (crit && o.wind > 0) {
-        o.wind = 0;
-        o.stun = 0.34;
+    const st = stats(this.s);
+    const manual = dir && Math.hypot(dir.x, dir.y) > 0.2;
+    const m = selectTarget(p, this.mobs, p.dir);
+    const aim = manual
+      ? unit(dir.x, dir.y)
+      : m && dist(p, m) > 0.01
+        ? toward(p, m)
+        : { ...p.dir };
+    p.aim = aim;
+    if (Math.abs(aim.x) > 0.1) p.face = Math.sign(aim.x);
+    p.style = this.activeWeaponStyle();
+    p.tier = this.activeWeaponTier();
+    p.atkSpeed = 1;
+    p.combo = 4;
+    p.attack = p.total = 0.22;
+    p.hit = false;
+    p.chain = 0.55;
+    this.swingSerial++;
+    const reach = CHARGE_REACH[tier] + (st.starfrost4 ? 22 : 0);
+    this.emit("fx", "chargeRelease", p, tier);
+    let connected = false;
+    for (const o of this.mobs) {
+      if (o.hp <= 0) continue;
+      const u = toward(p, o);
+      const dot = u.x * aim.x + u.y * aim.y;
+      const inArc = tier === 3 ? dot > -0.25 : dot > 0.05;
+      if (dist(p, o) < reach + o.size * 0.25 && inArc) {
+        connected = true;
+        const gearCrit = st.critRate > 0 && Math.random() < st.critRate;
+        const critical = tier >= 2 || p.buff > 0 || gearCrit;
+        const dmg = Math.round(
+          st.atk *
+            CHARGE_MULT[tier] *
+            st.power *
+            (p.buff > 0 ? 1.5 : 1) *
+            (tier === 1 && gearCrit ? 1.35 : 1),
+        );
+        this.damage(o, dmg, critical, "charge", tier === 3 ? 16 : 6, {
+          swingSerial: this.swingSerial,
+          chargeTier: tier,
+          finisher: tier === 3,
+          weight: tier + 1,
+          hitStun: tier === 3 ? 0.45 : tier === 2 ? 0.28 : 0.18,
+        });
+        if (o.hp > 0) {
+          o.burnTimer = 4.0;
+          o.burnTick = 0.5;
+          o.burnDps = Math.max(4, Math.round(st.atk * (0.28 + tier * 0.14)));
+        }
       }
     }
+    if (connected) p.buff = 0;
+    return true;
+  }
+
+  applyFrost(o, st) {
+    if (!o || o.hp <= 0 || o.lastFrostSwing === this.swingSerial) return;
+    if (o.type === 7) return;
+    if (o.type === 3 && o.frostImmune > 0) return;
+    if (o.type !== 3 && o.frozen > 0) return;
+    o.lastFrostSwing = this.swingSerial;
+    o.frostStacks = Math.min(FROST_MAX_STACKS, (o.frostStacks || 0) + 1);
+    o.frostTimer = FROST_DURATION;
+    if (o.frostStacks >= FROST_MAX_STACKS) {
+      if (o.type === 3) {
+        // Boss frost poise break instead of infinite freeze
+        o.frostStacks = 0;
+        o.frostTimer = 0;
+        o.frostImmune = FROST_BOSS_IMMUNE_SEC;
+        o.wind = 0;
+        o.rush = 0;
+        o.stun = Math.max(o.stun || 0, 1.35);
+        this.emit("fx", "shatter", o);
+        this.damage(o, Math.round(st.atk * 1.9), true, "shatter");
+      } else {
+        o.frozen = FROST_FREEZE_SEC;
+        o.wind = 0;
+        o.rush = 0;
+        this.emit("fx", "freeze", o);
+      }
+    }
+  }
+
+  triggerShatter(o, st) {
+    if (!o || !(o.frozen > 0)) return false;
+    o.frozen = 0;
+    o.frostStacks = 0;
+    o.frostTimer = 0;
+    this.emit("fx", "shatter", o);
+    const dmg = Math.round(st.atk * 1.85);
+    for (const target of this.mobs) {
+      if (target.hp <= 0) continue;
+      if (dist(o, target) <= FROST_SHATTER_RADIUS + target.size * 0.2) {
+        this.damage(target, dmg, true, "shatter");
+      }
+    }
+    return true;
+  }
+
+  launchStarSwords(st) {
+    const p = this.p;
+    if (!(p.starSwords > 0)) return 0;
+    const live = this.mobs.filter((m) => m.hp > 0);
+    if (!live.length) return 0; // Retain star swords when no valid target exists
+    const count = p.starSwords;
+    p.starSwords = 0;
+    const dmg = Math.max(5, Math.round(st.atk * 0.9 * st.power));
+    for (let i = 0; i < count; i++) {
+      const ang = p.starAngle + (i * Math.PI * 2) / count;
+      this.shots.push({
+        kind: "starsword",
+        x: p.x + Math.cos(ang) * 56,
+        y: p.y - 36 + Math.sin(ang) * 32,
+        target: live[i % live.length],
+        life: 2.2,
+        speed: 640,
+        d: dmg,
+      });
+    }
+    this.emit("fx", "starLaunch", p, count);
+    return count;
+  }
+
+  damage(o, d, crit = false, source = "sword", lift = 0, hitMeta = null) {
+    if (o.hp <= 0) return;
+    if (o.type === 3 && o.phaseInv > 0) return;
+    const passiveDot = source === "burn";
+    const heavySource =
+      source === "parry" ||
+      source === "charge" ||
+      source === "pierce" ||
+      source === "nova" ||
+      source === "spell" ||
+      source === "shatter" ||
+      !!hitMeta?.finisher;
+
+    let blockedFront = false;
+    // 晶甲守卫: frontal block, back weakness, heavy/parry shield break -> vulnerability
+    if (o.type === 5 && !passiveDot) {
+      const fromPlayer = toward(o, this.p);
+      const gd = o.guardDir || pos(o.face < 0 ? 1 : -1, 0);
+      const facingDot = fromPlayer.x * gd.x + fromPlayer.y * gd.y;
+      if (o.shieldUp && !(o.guardBroken > 0)) {
+        if (heavySource) {
+          o.shieldUp = false;
+          o.guardBroken = 2.6;
+          o.wind = 0;
+          o.stun = Math.max(o.stun || 0, 1.35);
+          crit = true;
+          this.emit("fx", "shieldBreak", o);
+        } else if (facingDot < -0.25) {
+          // Back weakness
+          d = Math.round(d * 1.55);
+          crit = true;
+        } else if (facingDot > 0.2) {
+          // Frontal block
+          d = Math.max(1, Math.round(d * 0.25));
+          crit = false;
+          blockedFront = true;
+          this.emit("fx", "block", o);
+        }
+      } else if (o.guardBroken > 0) {
+        d = Math.round(d * 1.45);
+      }
+    }
+
+    // Boss modifiers: Star Core damage reduction shield, stun punish, low-HP finisher bonus
+    if (o.type === 3) {
+      if (o.coreShield) d = Math.max(1, Math.round(d * 0.45));
+      if (o.stun > 0) d = Math.round(d * 1.6);
+      if (o.finisherReady && heavySource) {
+        d = Math.round(d * 1.35);
+        crit = true;
+      }
+    }
+
+    o.hp -= d;
+    o.flash = passiveDot ? Math.max(o.flash || 0, 0.03) : 0.078;
+    if (source !== "pet" && source !== "burn" && o.type !== 7) {
+      const eGain =
+        source === "sword"
+          ? crit
+            ? 18
+            : 12
+          : source === "charge"
+            ? crit
+              ? 22
+              : 16
+            : 0;
+      markHit(this.p, eGain);
+    }
+    o.source = source;
+    o.angle = Math.atan2(o.y - this.p.y, o.x - this.p.x);
+    if (!passiveDot && !blockedFront) o.recoil = crit ? 0.16 : 0.095;
+    if (lift > 0 && o.type !== 3 && o.type !== 7 && !blockedFront) {
+      o.liftV = Math.max(o.liftV || 0, lift * 8);
+    }
+    o.blade =
+      source === "sword" || source === "charge" || source === "echo"
+        ? this.p.style
+        : null;
+    o.tier = this.p.tier;
+    const heavyBlade = this.p.style?.id === "flame";
+    o.hitMeta = {
+      swingSerial: hitMeta?.swingSerial ?? this.swingSerial,
+      weight: hitMeta?.weight ?? (crit ? 3 : 1),
+      finisher: !!hitMeta?.finisher,
+      chargeTier: hitMeta?.chargeTier || 0,
+      heavyBlade,
+      source,
+    };
+    this.emit("fx", "hit", o, d, crit);
+
+    // 星蚀法师: interruptible channel
+    if (o.type === 6 && o.hp > 0 && o.wind > 0 && !passiveDot && source !== "pet") {
+      o.wind = 0;
+      o.stun = Math.max(o.stun || 0, 0.75);
+      o.cool = Math.max(o.cool || 0, 1.2);
+      this.emit("fx", "interrupt", o);
+    }
+
+    const u = toward(this.p, o);
+    if (o.type !== 3 && o.type !== 7 && !passiveDot && !blockedFront) {
+      const kMult = hitMeta?.knockMult ?? 1;
+      if (source === "charge") {
+        o.knock = (crit ? 460 : 280) * (hitMeta?.chargeTier === 3 ? 1.15 : 1);
+      } else if (source === "sword" && heavyBlade) {
+        o.knock = (crit ? 420 : 165) * kMult;
+      } else {
+        o.knock = (crit ? 325 : 106) * kMult;
+      }
+      o.force = u;
+      if (hitMeta?.hitStun && o.wind <= 0) {
+        o.stun = Math.max(o.stun || 0, hitMeta.hitStun);
+      }
+      if (crit && o.wind > 0) {
+        o.wind = 0;
+        o.stun = Math.max(o.stun || 0, hitMeta?.hitStun || 0.34);
+      }
+    }
+
+    // Trigger shatter on heavy hit against a frozen enemy (never recursively from shatter/burn/etc.)
+    if (
+      o.hp > 0 &&
+      o.frozen > 0 &&
+      (source === "pierce" ||
+        source === "frost" ||
+        source === "spell" ||
+        source === "nova" ||
+        source === "charge" ||
+        (source === "sword" &&
+          (crit || strikes[this.p.combo]?.finisher)))
+    ) {
+      this.triggerShatter(o, stats(this.s));
+    }
+
+    // Check Boss phase transitions while still alive
+    if (o.type === 3 && o.hp > 0) {
+      this.checkBossPhase(o);
+    }
+
     if (o.hp > 0) return;
+
+    // Star Core destroyed: break Boss shield when all cores are down
+    if (o.type === 7) {
+      this.emit("fx", "coreDestroy", o);
+      const boss = o.bossRef || this.mobs.find((m) => m.type === 3 && m.hp > 0);
+      const left = this.mobs.filter((m) => m.type === 7 && m.hp > 0).length;
+      if (boss && boss.hp > 0 && left === 0 && boss.coreShield) {
+        boss.coreShield = false;
+        boss.wind = 0;
+        boss.rush = 0;
+        boss.stun = Math.max(boss.stun || 0, 2.6);
+        this.emit("fx", "coreBreak", boss);
+        this.note("星核粉碎 · 噬音星龙陷入虚弱！");
+      }
+      return;
+    }
+
     this.emit("fx", "pop", o);
     this.emit("fx", "orb", o, this.p);
     const s = this.s;
+    if (o.type === 3) {
+      // Clean up any leftover Star Cores, hazards, and Dark Night state
+      for (const m of this.mobs) if (m.type === 7) m.hp = 0;
+      this.hazards = [];
+      this.darkNight = false;
+    }
     if (this.arena) {
       this.arena.count++;
       return;
@@ -950,9 +1508,10 @@ export class Game {
         s.stage = 5;
         this.note("梦魇消散 · 前往北方的星门");
       }
-      this.reward([18, 24, 36][o.type], 14 + o.type * 6);
-      if (Math.random() < 0.32 + o.type * 0.1) {
-        this.grantGear({ tierBonus: o.type * 0.08 }, o);
+      this.reward(mobXp[o.type] ?? 24, mobCoins[o.type] ?? 20);
+      const tierIdx = Math.min(3, o.type);
+      if (Math.random() < 0.32 + tierIdx * 0.1) {
+        this.grantGear({ tierBonus: tierIdx * 0.08 }, o);
       }
     }
   }
@@ -968,6 +1527,7 @@ export class Game {
         p.energy = Math.min(100, p.energy + 32 + (st.moonwing4 ? 15 : 0));
         p.perfect = 0.65;
         p.skill = Math.max(0, p.skill - 3);
+        if (this.activeWeaponStyle().id === "bell") p.bellGrace = true;
         this.emit("fx", "perfect", p);
       }
       return;
@@ -978,6 +1538,10 @@ export class Game {
         p.shield = 0;
         p.inv = 0.35;
         p.energy = Math.min(100, p.energy + 24);
+        if (this.activeWeaponStyle().id === "night") {
+          p.starSwords = Math.min(STAR_SWORD_MAX, (p.starSwords || 0) + 2);
+          this.emit("fx", "starGain", p, p.starSwords);
+        }
         this.emit("fx", "parry", p);
         const st = stats(s);
         for (const m of this.mobs) {
@@ -999,6 +1563,7 @@ export class Game {
     this.emit("fx", "hurt", p, d);
     if (s.hp === 0) {
       if (this.arena) return this.finishArena(false);
+      resetWeaponState(p);
       this.ko = true;
       this.emit("panel", "ko");
     }
@@ -1011,9 +1576,15 @@ export class Game {
     this.save();
   }
 
-  swing() {
-    const p = this.p,
-      m = selectTarget(p, this.mobs, p.dir);
+  swing(moveDir = null) {
+    const p = this.p;
+    const manualVec =
+      moveDir && Math.hypot(moveDir.x, moveDir.y) > 0.15
+        ? unit(moveDir.x, moveDir.y)
+        : p.attackAimDir || null;
+    p.attackAimDir = null;
+    if (manualVec) p.dir = manualVec;
+    const m = selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
     this.buf = 0;
     this.stop();
     // Perfect-dodge counter-warp: safely blink near target if walkable and unobstructed.
@@ -1026,12 +1597,32 @@ export class Game {
         p.counterWarp = 0.18;
       }
     }
+    this.syncWeaponStyle();
+    const weapon = this.activeWeapon();
+    p.style = weaponStyle(weapon);
+    p.tier = weaponTier(weapon?.rarity);
+    this.swingSerial++;
     p.combo = p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
     const r = strikes[p.combo];
-    p.chain = r.span + 0.46;
-    p.precise = !!p.timed && p.chain > 0;
+    const hadGrace = p.style.id === "bell" && !!p.bellGrace;
+    if (hadGrace) p.bellGrace = false;
+    p.precise = (!!p.timed || hadGrace) && (p.chain > 0 || hadGrace);
     p.timed = false;
-    p.attack = p.total = r.span;
+    if (p.style.id === "bell") {
+      if (p.precise) {
+        p.bellStreak = (p.bellStreak || 0) + 1;
+        if (p.bellStreak >= BELL_STREAK_NEED) {
+          p.bellStreak = 0;
+          p.bellDance = BELL_DANCE_SEC;
+          this.emit("fx", "bellDance", p);
+        }
+      } else {
+        p.bellStreak = 0;
+      }
+    }
+    p.atkSpeed = weaponSpeedScale(p.style.id, p.bellDance);
+    p.attack = p.total = r.span / p.atkSpeed;
+    p.chain = p.total + 0.46;
     p.focus = m;
     p.aim = m && dist(p, m) > 0.01 ? toward(p, m) : { ...p.dir };
     p.step = m
@@ -1039,10 +1630,6 @@ export class Game {
       : r.step * 0.22;
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
-    const weapon =
-      this.arena?.preview || findGear(this.s, this.s.gear.equipped.weapon);
-    p.style = weaponStyle(weapon);
-    p.tier = weaponTier(weapon?.rarity);
     this.emit("fx", "windup", p, p.combo);
   }
 
@@ -1052,7 +1639,18 @@ export class Game {
       boss = o.type === 3,
       d = dist(p, o),
       u = toward(o, p);
-    for (const k of ["cool", "flash", "stun"]) o[k] = Math.max(0, o[k] - dt);
+    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool"]) {
+      if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
+    }
+    if (o.type === 7) {
+      // Stationary pulsing Star Core
+      o.orbitAngle = (o.orbitAngle || 0) + dt * 2.2;
+      return;
+    }
+    if (o.type === 5 && o.guardBroken > 0) {
+      o.guardBroken = Math.max(0, o.guardBroken - dt);
+      if (o.guardBroken <= 0) o.shieldUp = true;
+    }
     if (o.lift > 0 || o.liftV > 0) {
       o.lift = Math.max(0, (o.lift || 0) + (o.liftV || 0) * dt);
       o.liftV = (o.liftV || 0) - 520 * dt;
@@ -1067,24 +1665,114 @@ export class Game {
     }
     o.recoil = Math.max(0, (o.recoil || 0) - dt);
     if (o.slow > 0) o.slow -= dt;
-    if (o.stun) return;
+    if (o.frostImmune > 0) o.frostImmune = Math.max(0, o.frostImmune - dt);
+    if (o.frostTimer > 0) {
+      o.frostTimer = Math.max(0, o.frostTimer - dt);
+      if (o.frostTimer <= 0 && !(o.frozen > 0)) o.frostStacks = 0;
+    }
+    if (o.burnTimer > 0) {
+      o.burnTimer = Math.max(0, o.burnTimer - dt);
+      o.burnTick = (o.burnTick || 0) - dt;
+      if (o.burnTick <= 0 && o.hp > 0) {
+        o.burnTick += 0.5;
+        this.damage(o, o.burnDps || 4, false, "burn");
+        if (o.hp <= 0) return;
+      }
+    }
+    if (o.frozen > 0) {
+      o.frozen = Math.max(0, o.frozen - dt);
+      if (o.frozen <= 0) o.frostStacks = 0;
+      return;
+    }
+    if (boss && o.phaseInv > 0) return;
+    if (o.stun > 0) return;
+
+    // Boss Phase 2 periodic meteors (never overlapping active breath/rush)
+    if (boss && o.phase === 2 && !(o.wind > 0) && !(o.rush > 0)) {
+      o.meteorCool = (o.meteorCool || 0) - dt;
+      if (o.meteorCool <= 0) {
+        this.spawnMeteors(o);
+        o.meteorCool = o.trialTier >= 2 ? 3.2 : 4.1;
+      }
+    }
+
+    // Active dash/rush/pounce/retreat states
     if (o.rush > 0) {
       o.rush -= dt;
       move(z, o, o.aim.x * 860 * dt, o.aim.y * 860 * dt);
       if (d < 81) this.hurt(o.dmg);
-      if (o.rush <= 0) o.stun = 1.3;
+      if (o.rush <= 0) o.stun = boss ? 0.95 : 1.3;
       return;
     }
+    if (o.type === 4 && o.pounce > 0) {
+      o.pounce -= dt;
+      move(z, o, o.aim.x * 700 * dt, o.aim.y * 700 * dt);
+      if (!o.pounceHit && d < 68) {
+        o.pounceHit = true;
+        this.hurt(o.dmg);
+      }
+      if (o.pounce <= 0) {
+        if (!o.pounceHit) {
+          // Whiffed pounce creates clear counter-attack window
+          o.stun = 1.15;
+          o.whiffStun = 1.15;
+        }
+        o.cool = 1.25;
+      }
+      return;
+    }
+    if (o.type === 6 && o.retreat > 0) {
+      o.retreat -= dt;
+      move(z, o, -u.x * 340 * dt, -u.y * 340 * dt);
+      return;
+    }
+
+    // Telegraph resolution
     if (o.wind > 0) {
       o.wind -= dt;
       if (o.wind <= 0) {
         if (o.mode === "rush") {
           o.rush = 0.44;
           this.emit("fx", "rush", o);
+        } else if (o.mode === "pounce") {
+          o.pounce = 0.34;
+          o.pounceHit = false;
+          this.emit("fx", "rush", o);
+        } else if (o.mode === "claw") {
+          const toP = toward(o, p);
+          const dot = toP.x * o.aim.x + toP.y * o.aim.y;
+          if (d < o.radius + 10 && dot > 0.25) this.hurt(o.dmg);
+          this.emit("fx", "strike", {
+            x: o.x + o.aim.x * 90,
+            y: o.y + o.aim.y * 90,
+          });
+        } else if (o.mode === "tail") {
+          if (d < o.radius + 10) this.hurt(o.dmg);
+          this.emit("fx", "strike", o);
+        } else if (o.mode === "breath") {
+          this.emit("fx", "breath", o);
+          const inSafe = o.safeZone && dist(p, o.safeZone) <= o.safeZone.r + 8;
+          const parried =
+            p.shield > arts.guard.duration - arts.guard.parry + 1e-9;
+          if (inSafe || parried) {
+            if (parried) {
+              p.shield = 0;
+              p.inv = 0.4;
+              p.energy = Math.min(100, p.energy + 24);
+              this.emit("fx", "parry", p);
+            }
+            o.stun = Math.max(o.stun || 0, 1.9);
+            o.breathPunish = 1.9;
+            this.emit("fx", "bossPunish", o);
+            this.note("看破吐息 · 抓住反击破绽！");
+          } else if (d < 460) {
+            this.hurt(Math.round(o.dmg * 1.25));
+          }
+          o.safeZone = null;
         } else if (o.mode === "nova") {
-          const n = o.hp < o.max * 0.5 ? 18 : 12;
+          const n = o.phase >= 3 || o.trialTier >= 1 ? 16 : 12;
           for (let j = 0; j < n; j++)
-            if (j % 6 !== 0) {
+            if (j % 4 !== 0) {
               const t = (j * Math.PI * 2) / n + o.cycle;
               this.shots.push({
                 x: o.x,
@@ -1096,15 +1784,45 @@ export class Game {
               });
             }
           this.emit("fx", "rush", o);
+        } else if (o.mode === "bolt") {
+          for (let j = -1; j <= 1; j += 2) {
+            const ang = Math.atan2(u.y, u.x) + j * 0.28;
+            this.shots.push({
+              kind: "homing",
+              x: o.x,
+              y: o.y,
+              vx: Math.cos(ang) * 195,
+              vy: Math.sin(ang) * 195,
+              speed: 195,
+              turn: 1.55,
+              d: o.dmg,
+              life: 3.2,
+            });
+          }
+          this.emit("fx", "strike", o);
+        } else if (o.mode === "sigil") {
+          this.hazards.push({
+            kind: "sigil",
+            x: o.mark.x,
+            y: o.mark.y,
+            r: 78,
+            delay: 1.05,
+            maxDelay: 1.05,
+            dmg: Math.round(o.dmg * 1.15),
+          });
+          this.emit("fx", "strike", o.mark);
         } else {
           if (dist(p, o.mark) < o.radius + 8) this.hurt(o.dmg);
           this.emit("fx", "strike", o.mark);
         }
-        o.cool = boss ? 0.94 : 1.35;
+        const cadence = boss && o.trialTier >= 2 ? 0.88 : 1;
+        o.cool =
+          (boss ? (o.mode === "breath" ? 1.55 : 0.98) : 1.35) * cadence;
       }
       return;
     }
-    if (!boss && !this.arena && d > 305) return;
+
+    if (!boss && !this.arena && d > (o.type === 6 ? 380 : 305)) return;
     if (
       !boss &&
       !this.arena &&
@@ -1112,15 +1830,141 @@ export class Game {
       dist(p, pos(795, 279)) < 120
     )
       return;
+
     o.face = u.x > 0 ? -1 : 1;
-    if (o.cool <= 0 && (d < 85 || (boss && d < 430))) {
-      o.mode = boss ? ["rush", "nova", "smash"][o.cycle++ % 3] : "smash";
+    const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
+
+    // Type 4: 月影狼 (flanking + charged pounce)
+    if (o.type === 4) {
+      if (o.cool <= 0 && d < 250) {
+        o.mode = "pounce";
+        o.aim = u;
+        o.mark = pos(p.x, p.y);
+        o.radius = 64;
+        o.duration = o.wind = 0.62;
+        return;
+      }
+      o.strafeTimer = (o.strafeTimer || 0) - dt;
+      if (o.strafeTimer <= 0) {
+        o.strafeDir = -(o.strafeDir || 1);
+        o.strafeTimer = 1.4;
+      }
+      if (d > 105 && d < 270) {
+        // Lateral flanking orbit
+        const px = -u.y * o.strafeDir;
+        const py = u.x * o.strafeDir;
+        move(z, o, (px * 0.85 + u.x * 0.25) * step, (py * 0.85 + u.y * 0.25) * step);
+      } else if (d >= 270) {
+        move(z, o, u.x * step, u.y * step);
+      }
+      return;
+    }
+
+    // Type 5: 晶甲守卫 (frontal shield tracking + heavy slam)
+    if (o.type === 5) {
+      o.guardDir = u;
+      if (o.cool <= 0 && d < 92) {
+        o.mode = "smash";
+        o.aim = u;
+        o.mark = pos(p.x, p.y);
+        o.radius = 74;
+        o.duration = o.wind = 0.72;
+      } else if (d > 64) {
+        move(z, o, u.x * step, u.y * step);
+      }
+      return;
+    }
+
+    // Type 6: 星蚀法师 (keeps distance, short retreat when approached, homing bolts & delayed blast sigils)
+    if (o.type === 6) {
+      if (d < 155 && !(o.retreatCool > 0)) {
+        o.retreat = 0.28;
+        o.retreatCool = 2.4;
+        return;
+      }
+      if (o.cool <= 0 && d < 360) {
+        o.mode = o.cycle++ % 2 === 0 ? "bolt" : "sigil";
+        o.aim = u;
+        o.mark = pos(p.x, p.y);
+        o.radius = 78;
+        o.duration = o.wind = o.mode === "bolt" ? 0.72 : 0.78;
+      } else if (d > 275) {
+        move(z, o, u.x * step, u.y * step);
+      } else if (d < 185) {
+        move(z, o, -u.x * step * 0.8, -u.y * step * 0.8);
+      }
+      return;
+    }
+
+    // Type 3: 噬音星龙 3-Phase AI
+    if (boss) {
+      if (o.cool <= 0 && d < 460) {
+        let mode;
+        if (o.phase === 1) {
+          mode = ["claw", "rush", "tail"][o.cycle++ % 3];
+        } else if (o.phase === 2) {
+          const seq = o.trialTier >= 1 ? ["claw", "nova", "rush"] : ["claw", "rush", "tail"];
+          mode = seq[o.cycle++ % seq.length];
+        } else {
+          // Phase 3: alternates breath (with clear safe zone), claw, and rush/nova
+          const seq = o.trialTier >= 1 ? ["breath", "claw", "nova"] : ["breath", "claw", "rush"];
+          mode = seq[o.cycle++ % seq.length];
+        }
+        o.mode = mode;
+        o.aim = u;
+        o.mark = pos(p.x, p.y);
+        if (mode === "claw") {
+          o.radius = 175;
+          o.duration = o.wind = 0.78;
+        } else if (mode === "tail") {
+          o.radius = 158;
+          o.duration = o.wind = 0.76;
+        } else if (mode === "rush") {
+          o.radius = 146;
+          o.duration = o.wind = 0.86;
+        } else if (mode === "breath") {
+          o.radius = 440;
+          o.duration = o.wind = 1.45;
+          // Clear any active meteors so breath never overlaps with meteors
+          this.hazards = this.hazards.filter((h) => h.kind !== "meteor");
+          // Place a guaranteed walkable, reachable Safe Zone
+          const baseAng = Math.atan2(p.y - o.y, p.x - o.x);
+          const candidates = [
+            baseAng + 0.85,
+            baseAng - 0.85,
+            baseAng + 1.4,
+            baseAng - 1.4,
+          ];
+          let sx = p.x,
+            sy = p.y;
+          for (const a of candidates) {
+            const tx = o.x + Math.cos(a) * 165;
+            const ty = o.y + Math.sin(a) * 135;
+            if (walk(z, tx, ty)) {
+              sx = tx;
+              sy = ty;
+              break;
+            }
+          }
+          o.safeZone = { x: sx, y: sy, r: 96 };
+        } else {
+          o.radius = 164;
+          o.duration = o.wind = 0.88;
+        }
+      } else if (d > 124) {
+        move(z, o, u.x * step, u.y * step);
+      }
+      return;
+    }
+
+    // Classic types 0, 1, 2
+    if (o.cool <= 0 && d < 85) {
+      o.mode = "smash";
       o.aim = u;
       o.mark = pos(p.x, p.y);
-      o.radius = boss ? 130 : 66;
-      o.duration = o.wind = boss ? 0.88 : 0.64;
-    } else if (d > (boss ? 124 : 60)) {
-      const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
+      o.radius = 66;
+      o.duration = o.wind = 0.64;
+    } else if (d > 60) {
       move(z, o, u.x * step, u.y * step);
     }
   }
@@ -1166,8 +2010,19 @@ export class Game {
       "counterWarp",
       "victory",
       "brake",
+      "bellDance",
     ])
       p[k] = Math.max(0, (p[k] || 0) - dt);
+    this.syncWeaponStyle();
+    p.starAngle = ((p.starAngle || 0) + dt * 2.8) % (Math.PI * 2);
+    if (p.charging) {
+      p.charge += dt;
+      const nextTier = chargeTierFor(p.charge);
+      if (nextTier > p.chargeTier) {
+        p.chargeTier = nextTier;
+        this.emit("fx", "chargeStage", p, nextTier);
+      }
+    }
 
     let x = input.x || 0,
       y = input.y || 0;
@@ -1178,7 +2033,10 @@ export class Game {
         this.detonate();
       }
     }
-    if (p.bufferDash && !p.cool) this.command("dash", { x, y });
+    if (p.bufferDash && !p.cool) {
+      this.buf = 0;
+      this.command("dash", { x, y });
+    }
     if (p.bufferSkill && !p.skill) this.command("skill");
     if ((x || y) && !p.dash) p.dir = unit(x, y);
     if (x || y) this.stop();
@@ -1211,19 +2069,23 @@ export class Game {
     this.updateArts(dt, st);
     if (
       !p.art &&
+      !p.charging &&
+      !p.bufferDash &&
       (input.attack || this.buf > 0) &&
       !p.dash &&
       !p.attack &&
       !p.cast
     )
-      this.swing();
+      this.swing(x || y ? { x, y } : null);
     this.buf -= dt;
 
     let speed = thrust
       ? 0
-      : p.art
-        ? 96
-        : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) * st.speedMult;
+      : p.charging
+        ? 124 * st.speedMult
+        : p.art
+          ? 96
+          : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) * st.speedMult;
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
       const u = unit(x, y);
@@ -1256,26 +2118,32 @@ export class Game {
     }
 
     const strike = strikes[p.combo];
+    const hitTime = strike.hit / (p.atkSpeed || 1);
     if (p.attack && p.hit) {
-      const u = Math.max(0, Math.min(1, (p.total - p.attack) / strike.hit));
-      const v = Math.max(
-        0,
-        Math.min(1, (p.total - p.attack + dt) / strike.hit),
-      );
+      const u = Math.max(0, Math.min(1, (p.total - p.attack) / hitTime));
+      const v = Math.max(0, Math.min(1, (p.total - p.attack + dt) / hitTime));
       const step = p.step * ((1 - u) ** 2 - (1 - v) ** 2);
       move(s.zone, p, p.aim.x * step, p.aim.y * step);
     }
 
-    if (p.attack && p.hit && p.total - p.attack + dt >= strike.hit) {
+    if (p.attack && p.hit && p.total - p.attack + dt >= hitTime) {
       let connected = false;
       p.hit = false;
+      const wId = p.style?.id || "frost";
+      const bellPiercing = wId === "bell" && p.bellDance > 0;
       const wide = strike.aoe || strike.finisher;
-      const reachBoost = st.starfrost4 ? 22 : 0;
+      const reachBoost = (st.starfrost4 ? 22 : 0) + (bellPiercing ? 26 : 0);
       this.emit("fx", "cut", p);
       for (const o of this.mobs) {
         const u = toward(p, o);
         const dot = u.x * p.aim.x + u.y * p.aim.y;
-        const angleOk = wide || (strike.pierce ? dot > 0.25 : dot > -0.32);
+        const angleOk =
+          wide ||
+          (bellPiercing
+            ? dot > -0.45
+            : strike.pierce
+              ? dot > 0.25
+              : dot > -0.32);
         if (
           o.hp > 0 &&
           dist(p, o) < strike.reach + reachBoost + o.size * 0.25 &&
@@ -1288,18 +2156,46 @@ export class Game {
           let dmg = Math.round(
             st.atk *
               strike.power *
+              (bellPiercing ? 1.15 : 1) *
               (p.precise ? 1.35 : 1) *
               (p.buff > 0 ? 2 : 1) *
               (gearCrit && !strike.finisher && !p.precise && p.buff <= 0
                 ? 1.4
                 : 1),
           );
-          this.damage(o, dmg, critical, "sword", strike.lift || 0);
+          const wasFrozen = o.frozen > 0;
+          this.damage(o, dmg, critical, "sword", strike.lift || 0, {
+            swingSerial: this.swingSerial,
+            weight: strike.weight || 1,
+            finisher: !!strike.finisher,
+            hitStun: strike.hitStun || 0.14,
+            knockMult: strike.knockMult || 1,
+          });
+          // Module A weapon passives (strictly non-recursive, independent damage sources)
+          if (wId === "frost" && o.hp > 0 && !wasFrozen) {
+            this.applyFrost(o, st);
+          } else if (wId === "bell" && p.precise && o.hp > 0) {
+            const echoDmg = Math.max(4, Math.round(dmg * 0.55));
+            this.emit("fx", "echo", p, o);
+            this.damage(o, echoDmg, false, "echo");
+          } else if (
+            wId === "night" &&
+            p.starSwordSwingSerial !== this.swingSerial
+          ) {
+            p.starSwordSwingSerial = this.swingSerial;
+            if (p.starSwords < STAR_SWORD_MAX) {
+              p.starSwords++;
+              this.emit("fx", "starGain", p, p.starSwords);
+            }
+          }
           // Starfrost 4-piece visible bonus ice-shard follow-up damage.
           if (st.starfrost4 && o.hp > 0) {
             this.damage(o, Math.max(3, Math.round(st.atk * 0.3)), false, "pet");
           }
         }
+      }
+      if (wId === "night" && strike.finisher && p.starSwords > 0) {
+        this.launchStarSwords(st);
       }
       if (connected) p.buff = 0;
     }
@@ -1387,9 +2283,11 @@ export class Game {
             ? 0.85
             : 1.5;
         if (s.pet) {
-          s.hp = Math.min(st.max, s.hp + 7 + s.bonds[1] * 2);
+          const prevHp = s.hp;
+          const healAmt = 7 + s.bonds[1] * 2;
+          s.hp = Math.min(st.max, s.hp + healAmt);
           if (s.bonds[1] >= 5) p.cool = 0;
-          this.emit("fx", "heal", p);
+          this.emit("fx", "heal", p, Math.max(0, s.hp - prevHp));
         } else {
           for (let j = 0; j < (s.bonds[0] >= 5 ? 2 : 1); j++)
             this.shots.push({
@@ -1406,13 +2304,58 @@ export class Game {
     for (const o of this.mobs) if (o.hp > 0) this.enemy(o, dt);
     for (const b of this.shots) {
       b.life -= dt;
-      if (b.target) {
+      if (b.kind === "starsword") {
+        if (
+          !b.target ||
+          b.target.hp <= 0 ||
+          !this.mobs.includes(b.target)
+        ) {
+          const live = this.mobs.filter((m) => m.hp > 0);
+          b.target = live.length ? nearest(b, live) : null;
+          if (!b.target) {
+            b.life = 0;
+            continue;
+          }
+        }
+        const u = toward(b, b.target);
+        const spd = b.speed || 640;
+        b.x += u.x * spd * dt;
+        b.y += u.y * spd * dt;
+        if (dist(b, b.target) < 24) {
+          b.life = 0;
+          if (b.target.hp > 0) {
+            this.emit("fx", "starHit", b.target);
+            this.damage(b.target, b.d, false, "starsword");
+          }
+        }
+      } else if (b.target) {
+        if (b.target.hp <= 0) {
+          b.life = 0;
+          continue;
+        }
         const u = toward(b, b.target);
         b.x += u.x * 490 * dt;
         b.y += u.y * 490 * dt;
         if (dist(b, b.target) < 18) {
           b.life = 0;
           this.damage(b.target, b.d, false, "pet");
+        }
+      } else if (b.kind === "homing") {
+        const curAng = Math.atan2(b.vy, b.vx);
+        const tgtAng = Math.atan2(p.y - b.y, p.x - b.x);
+        let diff = tgtAng - curAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const maxTurn = (b.turn || 1.55) * dt;
+        const nextAng = curAng + Math.max(-maxTurn, Math.min(maxTurn, diff));
+        const spd = b.speed || 195;
+        b.vx = Math.cos(nextAng) * spd;
+        b.vy = Math.sin(nextAng) * spd;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (dist(b, p) < 30) {
+          b.life = 0;
+          this.hurt(b.d);
         }
       } else {
         b.x += b.vx * dt;
@@ -1422,6 +2365,19 @@ export class Game {
           this.hurt(b.d);
         }
       }
+    }
+    if (this.hazards.length) {
+      let hAlive = 0;
+      for (const h of this.hazards) {
+        h.delay -= dt;
+        if (h.delay <= 0) {
+          if (dist(p, h) <= h.r + 10) this.hurt(h.dmg);
+          this.emit("fx", h.kind === "meteor" ? "meteorHit" : "sigilHit", h);
+        } else {
+          this.hazards[hAlive++] = h;
+        }
+      }
+      this.hazards.length = hAlive;
     }
     let alive = 0;
     for (const m of this.mobs) if (m.hp > 0) this.mobs[alive++] = m;

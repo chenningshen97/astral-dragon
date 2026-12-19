@@ -217,26 +217,65 @@ export class View {
     const c = this.c,
       k = 1 - o.wind / o.duration;
     c.save();
-    if (o.mode === "rush") {
+    if (o.mode === "rush" || o.mode === "pounce") {
+      const len = o.mode === "pounce" ? 235 : 390;
+      const halfW = o.mode === "pounce" ? 36 : 73;
       c.translate(o.x, o.y);
       c.rotate(Math.atan2(o.aim.y, o.aim.x));
-      c.fillStyle = "#df003d4d";
-      c.fillRect(0, -73, 390, 146);
-      c.fillStyle = "#f31243a4";
-      c.fillRect(0, -73, 390 * k, 146);
-      for (let i = 0; i < 5; i++) {
+      c.fillStyle = o.mode === "pounce" ? "#7a4cff44" : "#df003d4d";
+      c.fillRect(0, -halfW, len, halfW * 2);
+      c.fillStyle = o.mode === "pounce" ? "#b482ff99" : "#f31243a4";
+      c.fillRect(0, -halfW, len * k, halfW * 2);
+      for (let i = 0; i < (o.mode === "pounce" ? 3 : 5); i++) {
         c.beginPath();
-        const posX = (i * 80 + k * 160) % 357;
-        c.moveTo(posX, -20);
-        c.lineTo(posX + 20, 0);
-        c.lineTo(posX, 20);
-        c.lineWidth = 5;
+        const posX = (i * 80 + k * 160) % (len - 28);
+        c.moveTo(posX, -halfW * 0.32);
+        c.lineTo(posX + 18, 0);
+        c.lineTo(posX, halfW * 0.32);
+        c.lineWidth = 4;
         c.strokeStyle = "#fff8ce";
         c.stroke();
       }
       c.strokeStyle = "#ffdcce";
       c.lineWidth = 3;
-      c.strokeRect(0, -73, 390, 146);
+      c.strokeRect(0, -halfW, len, halfW * 2);
+    } else if (o.mode === "claw") {
+      const ang = Math.atan2(o.aim.y, o.aim.x);
+      const r = o.radius || 175;
+      c.beginPath();
+      c.moveTo(o.x, o.y);
+      c.arc(o.x, o.y, r, ang - 1.05, ang + 1.05);
+      c.closePath();
+      c.fillStyle = "#eb063d3c";
+      c.fill();
+      c.strokeStyle = "#ff5468";
+      c.lineWidth = 3.5;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(o.x, o.y);
+      c.arc(o.x, o.y, r * k, ang - 1.05, ang + 1.05);
+      c.closePath();
+      c.fillStyle = "#ff205266";
+      c.fill();
+    } else if (o.mode === "tail") {
+      const r = o.radius || 158;
+      this.circle(o.x, o.y, r, "#eb063d3c", "#ff5266", 4);
+      this.circle(o.x, o.y, r * k, "#f3124368", "#fff0dc", 2);
+    } else if (o.mode === "breath") {
+      const r = o.radius || 440;
+      this.circle(o.x, o.y, r, "#a8003638", "#ff3b6b", 4);
+      this.circle(o.x, o.y, r * k, "#d80c4242", "#ffd2dc", 2);
+      if (o.safeZone) {
+        const sz = o.safeZone;
+        this.circle(sz.x, sz.y, sz.r, "#2ef2a448", "#80ffd0", 4);
+        this.circle(sz.x, sz.y, sz.r * (0.72 + 0.14 * Math.sin(this.t * 9)), null, "#fff8c7", 2);
+        this.text("✦ 安全区", sz.x, sz.y - sz.r - 10, 18, "#9cffda");
+      }
+    } else if (o.mode === "bolt" || o.mode === "sigil") {
+      const r = o.mode === "sigil" ? o.radius || 78 : 54;
+      const pt = o.mode === "sigil" ? o.mark : o;
+      this.circle(pt.x, pt.y, r, "#8436ff33", "#c88aff", 3);
+      this.circle(pt.x, pt.y, r * k, "#a75eff55", "#f4ddff", 2);
     } else {
       const { x, y } = o.mode === "nova" ? o : o.mark,
         r = o.mode === "nova" ? 164 : o.radius;
@@ -339,10 +378,18 @@ export class View {
     this.h = innerHeight / this.scale;
     const bossCam = game.mobs.find((m) => m.type === 3);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
-    if (!this.center) this.center = { x: p.x, y: p.y - 46 + lead };
-    const a = 1 - Math.exp(-14 * dt);
-    this.center.x += (p.x - this.center.x) * a;
-    this.center.y += (p.y - 46 + lead - this.center.y) * a;
+    const camGoalX =
+      fx.bossFinishCam > 0 && fx.bossFinishTarget
+        ? p.x + (fx.bossFinishTarget.x - p.x) * 0.42
+        : p.x;
+    const camGoalY =
+      fx.bossFinishCam > 0 && fx.bossFinishTarget
+        ? p.y - 46 + (fx.bossFinishTarget.y - (p.y - 46)) * 0.42
+        : p.y - 46 + lead;
+    if (!this.center) this.center = { x: camGoalX, y: camGoalY };
+    const a = 1 - Math.exp(-(fx.bossFinishCam > 0 ? 9 : 14) * dt);
+    this.center.x += (camGoalX - this.center.x) * a;
+    this.center.y += (camGoalY - this.center.y) * a;
     this.x = clamp(this.center.x - this.w / 2, 0, W - this.w);
     this.y = clamp(this.center.y - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
@@ -394,6 +441,19 @@ export class View {
       c.restore();
     }
 
+    if (game.darkNight) {
+      c.fillStyle = "rgba(10, 8, 28, 0.36)";
+      c.fillRect(this.x, this.y, this.w, this.h);
+    }
+    if (game.hazards?.length) {
+      for (const h of game.hazards) {
+        if (!this.inView(h.x, h.y, h.r + 40)) continue;
+        const prog = 1 - Math.max(0, h.delay) / (h.maxDelay || 1);
+        const col = h.kind === "meteor" ? "#ff683b" : "#be72ff";
+        this.circle(h.x, h.y, h.r, col + "33", col, 3.5);
+        this.circle(h.x, h.y, h.r * prog, col + "5a", "#fff3dc", 2);
+      }
+    }
     for (const o of game.mobs) this.warning(o);
 
     const people = this.people;
@@ -425,7 +485,7 @@ export class View {
           jump = 0,
           angle = 0,
           scaleY = 1 + Math.sin(t * (lowHp ? 4.8 : 2.6)) * 0.018;
-        const combat = !!(p.dash || p.cast || p.attack || p.art);
+        const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
         if (combat) {
           frame = attackFrame(p);
           flip = p.face;
@@ -438,7 +498,10 @@ export class View {
           } else if (p.cast)
             jump =
               Math.sin((p.cast / (p.enhanced ? 0.84 : 0.415)) * Math.PI) * 34;
-          else {
+          else if (p.charging) {
+            jump = 4 + Math.sin(t * 18) * 1.5;
+            angle = -flip * 0.08;
+          } else {
             const u = 1 - p.attack / p.total;
             const k = Math.min(4, Math.max(0, p.combo || 0));
             jump = Math.sin(u * Math.PI) * [4, 15, 8, 22, 32][k];
@@ -532,13 +595,83 @@ export class View {
         );
         if (bond >= 10) this.text("✦", x, y - 89 + bob, 18, "#ffec74");
       } else if (o.type !== undefined) {
-        const flying = o.type === 1 || o.type === 2;
+        if (o.type === 7) {
+          const bossRef = o.bossRef;
+          if (bossRef && bossRef.hp > 0) {
+            c.save();
+            c.beginPath();
+            c.moveTo(x, y - 26);
+            c.lineTo(bossRef.x, bossRef.y - bossRef.size * 0.5);
+            c.setLineDash([6, 6]);
+            c.strokeStyle = "#84ecffcc";
+            c.lineWidth = 2.5;
+            c.stroke();
+            c.restore();
+          }
+          const pulse = 1 + Math.sin(t * 6 + (o.orbitAngle || 0)) * 0.1;
+          this.glow(x, y - 28, 44 * pulse, "#68f5ffc5");
+          c.save();
+          c.translate(x, y - 28 + bob);
+          c.rotate(t * 1.4);
+          c.fillStyle = "#5ad4ffdd";
+          c.strokeStyle = "#e8fdff";
+          c.lineWidth = 2.5;
+          c.beginPath();
+          c.moveTo(0, -22 * pulse);
+          c.lineTo(17 * pulse, 0);
+          c.lineTo(0, 22 * pulse);
+          c.lineTo(-17 * pulse, 0);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.restore();
+          c.fillStyle = "#301d32";
+          c.fillRect(x - 24, y - 64, 48, 7);
+          c.fillStyle = "#7cf4ff";
+          c.fillRect(x - 22, y - 62, (44 * o.hp) / o.max, 3);
+          this.text("星核", x, y - 68, 12, "#b5faff");
+          continue;
+        }
+        const flying = o.type === 1 || o.type === 2 || o.type === 6;
         if (o === p.focus && p.chain)
           this.circle(x, y, o.size * 0.38, null, "#ffd574bc", 2, 12);
+        if (o.type === 4) {
+          this.circle(x, y, 36, "#7b8cff26", "#b8d0ff", 1.8, 12);
+        } else if (o.type === 5) {
+          const gd = o.guardDir || pos(o.face < 0 ? 1 : -1, 0);
+          const gAng = Math.atan2(gd.y, gd.x);
+          if (o.shieldUp && !(o.guardBroken > 0)) {
+            c.save();
+            c.beginPath();
+            c.arc(x, y - 36, 44, gAng - 0.95, gAng + 0.95);
+            c.strokeStyle = "#7ef3ff";
+            c.lineWidth = 5.5;
+            c.stroke();
+            c.restore();
+            this.circle(
+              x - Math.cos(gAng) * 32,
+              y - 36 - Math.sin(gAng) * 24,
+              6,
+              "#ffca54cc",
+              "#fff5cc",
+              1.4,
+            );
+          }
+        } else if (o.type === 6) {
+          this.circle(x, y - 42 + bob, 36, null, "#c77dffaa", 2, 16);
+          const orbA = t * 3.2;
+          this.circle(
+            x + Math.cos(orbA) * 34,
+            y - 42 + Math.sin(orbA) * 14 + bob,
+            4.5,
+            "#e7c0ff",
+          );
+        } else if (o.type === 3 && o.coreShield) {
+          this.circle(x, y - o.size * 0.46, o.size * 0.56, "#6ae6ff22", "#8ef4ff", 3);
+        }
         const recoil = (o.recoil || 0) * 0.96;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
-        // Avoid expensive per-frame CSS canvas filter on low/medium quality; use subtle alpha flash.
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
         this.sprite(
           "folk",
@@ -547,23 +680,71 @@ export class View {
           y - liftY + (flying ? bob * 2 - 10 : bob),
           o.size * (1 + 0.064 * wind),
           o.face,
-          o.rush
+          o.rush || o.pounce
             ? 0.19 * o.face
             : (recoil - 0.091 * wind) * o.face + bob * 0.009,
         );
         if (o.flash && this.preset.id === "ultra") c.filter = "none";
-        else if (o.flash)
-          this.glow(x, y - o.size * 0.5, o.size * 0.48, "#ffffffb0");
-        if (o.slow > 0) {
+        else if (o.flash) {
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          c.globalAlpha = Math.min(0.65, o.flash * 7.5);
+          this.circle(
+            x,
+            y - liftY - o.size * 0.46,
+            o.size * 0.34,
+            "#ffffffcc",
+            "",
+            0,
+            o.size * 0.4,
+          );
+          c.restore();
+        }
+        if (o.type === 4 && o.whiffStun > 0) {
+          this.text("破绽", x, y - o.size - 32, 15, "#ffe570");
+        } else if (o.type === 5 && o.guardBroken > 0) {
+          this.text("破盾 · 虚弱", x, y - o.size - 32, 15, "#7cf4ff");
+        }
+        if (o.frozen > 0) {
+          this.circle(
+            x,
+            y - o.size * 0.42,
+            o.size * 0.44,
+            "#7be8ff44",
+            "#dbfbff",
+            2.4,
+            o.size * 0.5,
+          );
+          this.text("❄ 冻结", x, y - o.size - 26, 15, "#ccf9ff");
+        } else if (o.frostStacks > 0) {
+          this.circle(x, y, o.size * 0.4, "#6cdfff33", "#a8f4ff", 1.4, 8);
+          this.text("❄" + o.frostStacks, x, y - o.size - 26, 15, "#9cf3ff");
+        } else if (o.slow > 0) {
           this.circle(x, y, o.size * 0.42, "#82eaffe0", "#dbfeff", 1, 4);
           this.text("❄", x, y - o.size - 26, 16, "#a7ffff");
+        }
+        if (o.burnTimer > 0) {
+          this.text(
+            "🔥",
+            x + (o.frostStacks > 0 || o.frozen > 0 ? 28 : 0),
+            y - o.size - 26,
+            14,
+            "#ffb443",
+          );
         }
         if (o.type !== 3) {
           c.fillStyle = "#301d32";
           c.fillRect(x - 28, y - o.size - 13 - liftY, 56, 8);
           c.fillStyle = "#fa5971";
           c.fillRect(x - 26, y - o.size - 11 - liftY, (52 * o.hp) / o.max, 4);
-        } else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");
+        } else {
+          if (o.finisherReady)
+            this.text("✦ 终结之机 · 释放断夜 / 重击", x, y - o.size - 26, 17, "#ffe97a");
+          if (o.breathPunish > 0)
+            this.text("反击破绽", x, y - o.size, 22, "#9cffda");
+          else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");
+          else if (o.coreShield) this.text("星核护盾", x, y - o.size, 18, "#8ef4ff");
+        }
       } else {
         if (o.sprite < 0) {
           this.glow(
@@ -680,7 +861,35 @@ export class View {
 
     for (const b of game.shots) {
       if (!this.inView(b.x, b.y, 80)) continue;
-      const color = b.target ? "#ffb03d" : "#fa245a";
+      if (b.kind === "starsword") {
+        const ang = b.target
+          ? Math.atan2(b.target.y - b.y, b.target.x - b.x)
+          : 0;
+        c.save();
+        c.translate(b.x, b.y - 24);
+        c.rotate(ang);
+        c.fillStyle = "#6086ffcc";
+        c.beginPath();
+        c.moveTo(-42, 0);
+        c.lineTo(14, -5);
+        c.lineTo(24, 0);
+        c.lineTo(14, 5);
+        c.closePath();
+        c.fill();
+        c.fillStyle = "#eceeff";
+        c.beginPath();
+        c.moveTo(-18, 0);
+        c.lineTo(12, -2.5);
+        c.lineTo(24, 0);
+        c.lineTo(12, 2.5);
+        c.closePath();
+        c.fill();
+        c.restore();
+        this.glow(b.x, b.y - 24, 24, "#6086ff");
+        continue;
+      }
+      const color =
+        b.kind === "homing" ? "#c27dff" : b.target ? "#ffb03d" : "#fa245a";
       const angle = b.target
         ? Math.atan2(b.target.y - b.y, b.target.x - b.x)
         : Math.atan2(b.vy, b.vx);

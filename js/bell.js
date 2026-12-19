@@ -103,6 +103,7 @@ function applySettingsToRuntime(persist = true) {
   document.body.classList.toggle("reduced", settings.reducedFx);
   el("fps-badge").hidden = !settings.showFps;
   el("perf-panel").hidden = !settings.showPerf;
+  game?.setAttackBufferMs?.(settings.attackBufferMs);
   inputCtrl.refreshLayoutCache();
 }
 
@@ -261,6 +262,7 @@ function resetInput() {
   if (game) {
     game.buf = 0;
     game.p.queuedArt = null;
+    game.command("chargeCancel");
   }
   keys = {};
   inputCtrl.resetAll();
@@ -384,6 +386,7 @@ function renderGearPanel() {
         <span class="rbadge" style="color:${r.color}">${r.badge} ${r.name}</span>
         <b>${escapeHtml(sel.name)}${sel.enhance ? " +" + sel.enhance : ""}${sel.refine ? ` [精${sel.refine}]` : ""}</b> ${diffStr}
         <small>${sel.slot === "weapon" ? "剑光 · " + weaponStyle(sel).label + " ｜ " : ""}${fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
+        ${sel.slot === "weapon" ? `<small style="display:block;margin-top:4px;color:#ffdca8"><b>${weaponStyle(sel).passiveTitle}</b>：${weaponStyle(sel).passiveDesc}</small><small style="display:block;color:#a8d4ff">操作：${weaponStyle(sel).controlHint}</small>` : ""}
         <div class="chip-row">
           ${eq ? btn("gunequip:" + sel.slot, "卸下", false, false, "sm") : btn("gequip:" + sel.id, "穿戴", true, false, "sm")}
           ${btn("genh:" + sel.id, `强化(${ec.coins}金${ec.ore ? "/" + ec.ore + "矿" : ""})`, false, sel.enhance >= 15, "sm")}
@@ -507,6 +510,7 @@ function renderSettingsPanel() {
     `<div class="row"><div><b>转向灵敏度 (${Math.round(settings.sensitivity * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.7" max="1.4" step="0.05" value="${settings.sensitivity}" data-setting="sensitivity"></div>` +
     `<div class="row"><div><b>技能按键大小 (${Math.round(settings.btnSize * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.85" max="1.25" step="0.05" value="${settings.btnSize}" data-setting="btnSize"></div>` +
     `<div class="row"><div><b>震屏强度 (${Math.round(settings.shake * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.1" value="${settings.shake}" data-setting="shake"></div>` +
+    `<div class="row"><div><b>攻击输入缓冲 (${settings.attackBufferMs}ms)</b></div><input class="ctrl-range" type="range" min="100" max="150" step="5" value="${settings.attackBufferMs}" data-setting="attackBufferMs"></div>` +
     options(btn("resetSettings", "恢复默认操作设置")) +
     `<div class="section-h">本地存档位</div>` +
     [1, 2, 3]
@@ -884,10 +888,11 @@ function panel(id, key) {
         options(btn("spar", "再战", true), btn("leave", "返回冒险"));
       break;
     }
-    case "practice":
+    case "practice": {
+      const curW = weaponStyle(game.arena.preview);
       title = "星庭试剑";
       body =
-        '<div class="section-h">试剑外观 · 不影响存档和属性</div>' +
+        '<div class="section-h">试剑武器 · 即时切换实战机制（不写入正式存档）</div>' +
         options(
           ...styles.map((w) =>
             btn(
@@ -910,7 +915,8 @@ function panel(id, key) {
             ),
           ),
         ) +
-        "<p>U 护盾反震 · I 霜环打断 · O 定向突袭。点左上武器随时换剑。</p>" +
+        `<div class="row" style="border:1px solid ${curW.hue};border-radius:10px;padding:8px 10px;margin:6px 0;background:#132138cc"><div><b style="color:${curW.hue}">${curW.name} · ${curW.passiveTitle}</b><small style="display:block;margin-top:3px">${curW.passiveDesc}</small><small style="display:block;color:#a8d4ff;margin-top:2px">操作：${curW.controlHint}</small></div></div>` +
+        "<p>U 护盾反震 · I 霜环打断 · O 定向突袭 · L 龙刃蓄力。点左上武器随时换剑。</p>" +
         "<p>击败三波梦魇。按住剑连续五段攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
         options(
           btn("close", "继续战斗", true),
@@ -920,6 +926,7 @@ function panel(id, key) {
           btn("leave", "返回冒险"),
         );
       break;
+    }
     case "ko":
       title = "梦醒时分";
       body =
@@ -1006,6 +1013,7 @@ function act(id) {
     close();
     game = new Game(JSON.parse(JSON.stringify(s)), events);
     game.s.potions = 3;
+    game.setAttackBufferMs(settings.attackBufferMs);
     game.spar();
     const item = findGear(s, s.gear.equipped.weapon);
     game.arena.preview = {
@@ -1030,8 +1038,13 @@ function act(id) {
   if (storyGame && id === "close" && active === "score") return act("leave");
   if (storyGame && (id.startsWith("style:") || id.startsWith("rank:"))) {
     const w = game.arena.preview;
-    if (id.startsWith("style:")) w.vfxStyle = id.slice(6);
-    else w.rarity = Number(id.slice(5));
+    if (id.startsWith("style:")) {
+      w.vfxStyle = id.slice(6);
+      game.onWeaponChange();
+    } else {
+      w.rarity = Number(id.slice(5));
+      game.syncWeaponStyle();
+    }
     hud(true);
     return panel("practice");
   }
@@ -1058,6 +1071,7 @@ function act(id) {
   if (id.startsWith("gequip:")) {
     if (equipItem(s, id.slice(7))) {
       s.hp = Math.min(s.hp, stats(s).max);
+      game?.onWeaponChange?.();
       save();
       note("已穿戴装备");
     }
@@ -1066,6 +1080,7 @@ function act(id) {
   if (id.startsWith("gunequip:")) {
     unequipSlot(s, id.slice(9));
     s.hp = Math.min(s.hp, stats(s).max);
+    game?.onWeaponChange?.();
     save();
     return panel("gear");
   }
@@ -1105,6 +1120,7 @@ function act(id) {
   if (id.startsWith("gload:")) {
     applyLoadout(s, Number(id.slice(6)));
     s.hp = Math.min(s.hp, stats(s).max);
+    game?.onWeaponChange?.();
     save();
     note("已切换配装方案");
     return panel("gear");
@@ -1305,8 +1321,15 @@ document.addEventListener("input", (e) => {
   applySettingsToRuntime(true);
   const label = e.target.previousElementSibling?.querySelector("b");
   if (label) {
-    const pct = Math.round(settings[keyName] * 100);
-    label.textContent = label.textContent.replace(/\(\d+%\)/, `(${pct}%)`);
+    if (keyName === "attackBufferMs") {
+      label.textContent = label.textContent.replace(
+        /\(\d+ms\)/,
+        `(${Math.round(settings[keyName])}ms)`,
+      );
+    } else {
+      const pct = Math.round(settings[keyName] * 100);
+      label.textContent = label.textContent.replace(/\(\d+%\)/, `(${pct}%)`);
+    }
   }
 });
 
@@ -1343,6 +1366,7 @@ const inputCtrl = new MultiTouchController({
   buttons: [...document.querySelectorAll("[data-game]")],
   getSettings: () => settings,
   isBlocked: () => !ready || !!active,
+  canCharge: () => !scene.running && game?.activeWeaponStyle?.().id === "flame",
   onCommand: (cmd, dir) => {
     if (!scene.running) game?.command(cmd, dir || direction());
   },
@@ -1383,7 +1407,12 @@ window.onkeydown = (e) => {
       }[k],
     );
 };
-window.onkeyup = (e) => (keys[e.code] = false);
+window.onkeyup = (e) => {
+  keys[e.code] = false;
+  if (e.code === "KeyL" && !active && ready && !scene.running) {
+    game?.command("chargeRelease", direction());
+  }
+};
 window.onblur = resetInput;
 window.onresize = () => {
   view.resize();
@@ -1433,8 +1462,13 @@ function hud(force = false) {
   text("mana", full ? "断夜" : player.energy + "%");
   el("attack").classList.toggle(
     "recover",
-    !!(player.attack && player.attack < 0.145 && !player.hit),
+    !!(
+      player.attack &&
+      player.attack < 0.145 / (player.atkSpeed || 1) &&
+      !player.hit
+    ),
   );
+  el("attack").classList.toggle("charging", !!player.charging);
   for (const [id, value] of [
     ["dash", player.cool],
     ["skill", full ? 0 : player.skill],
@@ -1495,7 +1529,9 @@ function hud(force = false) {
     sCur.kills,
     mailCnt,
     o?.id || "",
-    boss ? Math.round((boss.hp / boss.max) * 100) : -1,
+    boss
+      ? `${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
+      : -1,
     a1?.wave || 0,
   ].join("|");
 
@@ -1577,7 +1613,19 @@ function hud(force = false) {
     document.body.classList.toggle("duelling", !!boss);
     el("king").hidden = !boss;
     el("location").hidden = !!boss;
-    if (boss) el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
+    if (boss) {
+      el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
+      const phaseLabel = boss.finisherReady
+        ? "噬音星龙 · ✦ 终结之机"
+        : boss.phase === 3
+          ? "噬音星龙 · 三阶 暗夜"
+          : boss.phase === 2
+            ? boss.coreShield
+              ? "噬音星龙 · 二阶 星核护盾"
+              : "噬音星龙 · 二阶 破核"
+            : "噬音星龙 · 一阶";
+      if (el("king").firstChild) el("king").firstChild.textContent = phaseLabel;
+    }
   }
 
   // Throttled minimap repaint (~10 Hz)

@@ -14,6 +14,9 @@ export const strikes = [
     lift: 0,
     pierce: false,
     finisher: false,
+    weight: 1,
+    hitStun: 0.14,
+    knockMult: 0.9,
   },
   // 2: 紫色月牙反向上挑 + 轻浮空
   {
@@ -29,6 +32,9 @@ export const strikes = [
     lift: 18,
     pierce: false,
     finisher: false,
+    weight: 1,
+    hitStun: 0.16,
+    knockMult: 1.0,
   },
   // 3: 细长贯穿突刺 + 速度线
   {
@@ -44,6 +50,9 @@ export const strikes = [
     lift: 0,
     pierce: true,
     finisher: false,
+    weight: 2,
+    hitStun: 0.19,
+    knockMult: 1.15,
   },
   // 4: 双层环形回旋斩（群体）
   {
@@ -59,6 +68,9 @@ export const strikes = [
     lift: 6,
     pierce: false,
     finisher: false,
+    weight: 2,
+    hitStun: 0.23,
+    knockMult: 1.25,
   },
   // 5: 龙翼重斩 + 龙焰 + 地面裂纹 + 冲击波
   {
@@ -74,23 +86,104 @@ export const strikes = [
     lift: 14,
     pierce: false,
     finisher: true,
+    weight: 4,
+    hitStun: 0.36,
+    knockMult: 1.65,
   },
 ];
 
 export const waves = [
   [
-    [0, -176, -94],
+    [4, -176, -94],
     [0, 152, -100],
     [1, 190, 84],
   ],
   [
-    [1, 162, -82],
+    [6, 162, -82],
     [2, -194, 12],
-    [0, 76, 155],
+    [4, 76, 155],
     [1, -75, -170],
   ],
   [[3, 0, -166]],
 ];
+
+export const BOSS_PHASE2_HP = 0.7;
+export const BOSS_PHASE3_HP = 0.35;
+export const BOSS_FINISHER_HP = 0.16;
+
+// Module A: Weapon-specific combat constants and pure helpers.
+export const FROST_MAX_STACKS = 5;
+export const FROST_DURATION = 4.0;
+export const FROST_FREEZE_SEC = 1.5;
+export const FROST_BOSS_IMMUNE_SEC = 2.5;
+export const FROST_SHATTER_RADIUS = 152;
+
+export const BELL_SPEED_MULT = 1.2;
+export const BELL_DANCE_SPEED_MULT = 1.38;
+export const BELL_DANCE_SEC = 5.0;
+export const BELL_STREAK_NEED = 3;
+
+export const CHARGE_STAGES = Object.freeze([0.35, 0.75, 1.2]);
+export const CHARGE_MULT = Object.freeze([0, 1.85, 2.85, 4.25]);
+export const CHARGE_REACH = Object.freeze([0, 212, 254, 302]);
+
+export const STAR_SWORD_MAX = 6;
+
+export function chargeTierFor(sec) {
+  if (sec >= CHARGE_STAGES[2]) return 3;
+  if (sec >= CHARGE_STAGES[1]) return 2;
+  if (sec >= CHARGE_STAGES[0]) return 1;
+  return 0;
+}
+
+export function weaponSpeedScale(styleId, bellDance = 0) {
+  if (styleId !== "bell") return 1;
+  return bellDance > 0 ? BELL_DANCE_SPEED_MULT : BELL_SPEED_MULT;
+}
+
+// Dynamic hit-stop (seconds) scaled by attack weight:
+// normal: 20~35ms, crit: 35~55ms, 5th finisher: 60~85ms, full charge: 75~100ms.
+export function computeHitStop({
+  source = "sword",
+  crit = false,
+  finisher = false,
+  chargeTier = 0,
+  weight = 1,
+  heavyBlade = false,
+} = {}) {
+  if (
+    source === "pet" ||
+    source === "burn" ||
+    source === "starsword" ||
+    source === "nova" ||
+    source === "spell"
+  )
+    return 0;
+  if (source === "charge") {
+    if (chargeTier >= 3) return 0.088;
+    if (chargeTier === 2) return 0.054;
+    return 0.034;
+  }
+  if (source === "shatter") return 0.044;
+  if (source === "parry") return 0.048;
+  if (source === "echo") return 0.02;
+  if (finisher) return 0.072;
+  if (crit) return heavyBlade ? 0.05 : 0.044;
+  const base = 0.022 + Math.min(3, Math.max(0, weight - 1)) * 0.005;
+  return Math.min(0.035, base + (heavyBlade ? 0.004 : 0));
+}
+
+export function resetWeaponState(p) {
+  if (!p) return;
+  p.bellDance = 0;
+  p.bellStreak = 0;
+  p.bellGrace = false;
+  p.charging = false;
+  p.charge = 0;
+  p.chargeTier = 0;
+  p.starSwords = 0;
+  p.starSwordSwingSerial = 0;
+}
 
 export function initFighter(p) {
   Object.assign(p, {
@@ -117,6 +210,18 @@ export function initFighter(p) {
     counterWarp: 0,
     victory: 0,
     brake: 0,
+    weaponId: null,
+    atkSpeed: 1,
+    bellDance: 0,
+    bellStreak: 0,
+    bellGrace: false,
+    charging: false,
+    charge: 0,
+    chargeTier: 0,
+    starSwords: 0,
+    starAngle: 0,
+    starSwordSwingSerial: 0,
+    attackBufferSec: 0.13,
   });
 }
 
@@ -127,17 +232,24 @@ export function markHit(p, amount) {
   p.energy = Math.min(100, p.energy + amount);
 }
 
-export function selectTarget(p, mobs, dir) {
+export function selectTarget(p, mobs, dir, manualInput = false) {
   let best = null,
     score = Infinity;
+  const dirLen = dir ? Math.hypot(dir.x, dir.y) : 0;
+  const hasDir = dirLen > 0.15;
+  const dx = hasDir ? dir.x / dirLen : 0;
+  const dy = hasDir ? dir.y / dirLen : 0;
   for (const o of mobs) {
     if (o.hp <= 0) continue;
     const x = o.x - p.x,
       y = o.y - p.y,
       d = Math.hypot(x, y);
     if (d > 268 + o.size * 0.16) continue;
-    const bias = dir ? (x * dir.x + y * dir.y) / (d || 1) : 0;
-    const q = d - 52 * bias - (o === p.focus ? 42 : 0);
+    const bias = hasDir ? (x * dx + y * dy) / (d || 1) : 0;
+    // Prevent auto-lock from snapping backward against explicit player movement input.
+    if (manualInput && hasDir && bias < -0.25) continue;
+    const dirWeight = manualInput ? 118 : 64;
+    const q = d - dirWeight * bias - (o === p.focus ? 38 : 0);
     if (q < score) {
       score = q;
       best = o;
@@ -179,7 +291,9 @@ export function attackFrame(p) {
     return p.artTime < arts.pierce.wind ? 0 : p.artTime < 0.225 ? 13 : 3;
   if (p.art) return p.artTime < arts[p.art].wind || p.art === "guard" ? 14 : 15;
   if (p.cast) return p.pulse ? 14 : 15;
-  const t = p.total - p.attack;
+  if (p.charging) return 14;
+  const spd = p.atkSpeed || 1;
+  const t = (p.total - p.attack) * spd;
   const idx = Math.min(strikes.length - 1, Math.max(0, p.combo || 0));
   const r = strikes[idx];
   const row = COMBO_ROW[idx];
@@ -248,6 +362,6 @@ export function canUseArt(p, name) {
     p.energy >= art.cost &&
     (!p.attack ||
       name === "guard" ||
-      p.total - p.attack >= strikes[p.combo].cancel)
+      (p.total - p.attack) * (p.atkSpeed || 1) >= strikes[p.combo].cancel)
   );
 }

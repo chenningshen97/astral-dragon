@@ -188,13 +188,16 @@ export class MultiTouchController {
     this.resetStickVisual();
     this.scenePointer = null;
     this.holdingAttack = false;
-    for (const { el } of this.buttonPointers.values()) {
-      el?.classList?.remove("pressed");
+    let wasCharging = false;
+    for (const rec of this.buttonPointers.values()) {
+      rec.el?.classList?.remove("pressed", "charging");
+      if (rec.charging) wasCharging = true;
     }
     this.buttonPointers.clear();
     for (const b of this.opts.buttons || []) {
-      b?.classList?.remove("pressed");
+      b?.classList?.remove("pressed", "charging");
     }
+    if (wasCharging) this.opts.onCommand?.("chargeCancel");
   }
 
   // Handle pointer down on joystick base or floating zone.
@@ -338,19 +341,41 @@ export class MultiTouchController {
     if (e.pointerId === this.stickPointer) return;
     btn.setPointerCapture?.(e.pointerId);
     btn.classList?.add("pressed");
-    this.buttonPointers.set(e.pointerId, { el: btn, id: btn.id });
+    this.buttonPointers.set(e.pointerId, {
+      el: btn,
+      id: btn.id,
+      startY: e.clientY ?? 0,
+      charging: false,
+    });
     if (btn.id === "attack") this.holdingAttack = true;
     this.opts.onCommand?.(btn.id);
   }
 
-  onButtonUp(btn, e) {
+  onButtonMove(btn, e) {
+    const rec = this.buttonPointers.get(e.pointerId);
+    if (!rec || rec.el !== btn || rec.id !== "attack" || rec.charging) return;
+    if (this.opts.isBlocked?.()) return;
+    const dy = rec.startY - (e.clientY ?? rec.startY);
+    if (dy >= 26 && this.opts.canCharge?.()) {
+      rec.charging = true;
+      this.holdingAttack = false;
+      btn.classList?.add("charging");
+      this.opts.onCommand?.("chargeStart");
+    }
+  }
+
+  onButtonUp(btn, e, cancelled = false) {
     const rec = this.buttonPointers.get(e.pointerId);
     if (!rec || rec.el !== btn) return;
     this.buttonPointers.delete(e.pointerId);
+    if (rec.charging) {
+      btn.classList?.remove("charging");
+      this.opts.onCommand?.(cancelled ? "chargeCancel" : "chargeRelease");
+    }
     // Keep pressed state only if another finger is still holding the same button.
     let stillHeld = false;
     for (const v of this.buttonPointers.values()) {
-      if (v.id === btn.id) stillHeld = true;
+      if (v.id === btn.id && !v.charging) stillHeld = true;
     }
     if (!stillHeld) {
       btn.classList?.remove("pressed");
@@ -402,9 +427,12 @@ export class MultiTouchController {
         e.stopPropagation();
         this.onButtonDown(b, e);
       });
-      b.addEventListener("pointerup", (e) => this.onButtonUp(b, e));
-      b.addEventListener("pointercancel", (e) => this.onButtonUp(b, e));
-      b.addEventListener("lostpointercapture", (e) => this.onButtonUp(b, e));
+      b.addEventListener("pointermove", (e) => this.onButtonMove(b, e));
+      b.addEventListener("pointerup", (e) => this.onButtonUp(b, e, false));
+      b.addEventListener("pointercancel", (e) => this.onButtonUp(b, e, true));
+      b.addEventListener("lostpointercapture", (e) =>
+        this.onButtonUp(b, e, true),
+      );
     }
     this.refreshLayoutCache();
   }
@@ -413,6 +441,7 @@ export class MultiTouchController {
 export const combatKeys = Object.freeze({
   KeyJ: "attack",
   KeyK: "skill",
+  KeyL: "chargeStart",
   Space: "dash",
   KeyH: "heal",
   KeyR: "ultimate",
