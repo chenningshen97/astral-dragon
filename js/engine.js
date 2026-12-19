@@ -46,6 +46,11 @@ import {
 } from "./dragon.js";
 import { syncSoundscape } from "./soundscape.js";
 import {
+  allocateTalent as allocateTalentState,
+  resetTalents as resetTalentsState,
+  switchTalentPreset as switchTalentPresetState,
+} from "./talents.js";
+import {
   stats,
   gain,
   improve,
@@ -596,6 +601,97 @@ export class Game {
     if (!st.dragon?.dragonAvatar) return;
     const gainAmt = amount * (st.talents?.avatarChargeMult || 1);
     p.avatarCharge = Math.min(AVATAR_MAX_CHARGE, (p.avatarCharge || 0) + gainAmt);
+  }
+
+  // ===== Stage 4: Talent Tree Gameplay & Preset Wrappers =====
+  allocateTalent(nodeId) {
+    const prevMax = stats(this.s).max;
+    const res = allocateTalentState(this.s, nodeId);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    const nextMax = stats(this.s).max;
+    if (nextMax > prevMax) this.s.hp += nextMax - prevMax;
+    this.emit("fx", "loot", this.p);
+    this.save();
+    return res;
+  }
+
+  resetTalents() {
+    const res = resetTalentsState(this.s);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    this.s.hp = Math.min(this.s.hp, stats(this.s).max);
+    this.note(`天赋已重置 · 返还 ${res.refunded} 点天赋`);
+    this.save();
+    return res;
+  }
+
+  switchTalentPreset(idx) {
+    const res = switchTalentPresetState(this.s, idx);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    this.s.hp = Math.min(this.s.hp, stats(this.s).max);
+    this.note(`已切换至天赋方案 ${idx + 1}`);
+    this.save();
+    return res;
+  }
+
+  triggerStarburst(origin, st) {
+    const rank = st.talents?.starburstRank || 0;
+    if (rank <= 0) return;
+    const r = 110 + rank * 20;
+    const dmg = Math.max(6, Math.round(st.atk * 0.28 * rank * st.power * (st.talents?.elementMult || 1)));
+    this.emit("fx", "coreDestroy", origin);
+    for (const m of this.mobs) {
+      if (m.hp > 0 && dist(origin, m) <= r + m.size * 0.2) {
+        this.damage(m, dmg, false, "starburst");
+      }
+    }
+  }
+
+  summonMyriadSwords(st) {
+    const p = this.p;
+    const live = this.mobs.filter((m) => m.hp > 0);
+    if (!live.length) return 0;
+    const dmg = Math.max(8, Math.round(st.atk * 0.95 * st.power));
+    for (let i = 0; i < 3; i++) {
+      const ang = p.starAngle + (i * Math.PI * 2) / 3;
+      this.shots.push({
+        kind: "starsword",
+        myriad: true,
+        x: p.x + Math.cos(ang) * 58,
+        y: p.y - 36 + Math.sin(ang) * 34,
+        target: live[i % live.length],
+        life: 2.2,
+        speed: 680,
+        d: dmg,
+      });
+    }
+    this.emit("fx", "myriad", p);
+    return 3;
+  }
+
+  deployAstralDescent(cx, cy, st) {
+    const r = Math.round(225 * (st.talents?.domainRangeMult || 1));
+    this.domains.push({
+      kind: "astralDescent",
+      x: cx,
+      y: cy,
+      r,
+      life: 5.0,
+      maxLife: 5.0,
+      tick: 0.35,
+      interval: 0.75,
+      crit: true,
+      dmg: Math.max(12, Math.round(st.atk * 1.15 * st.power * (1 + (st.talents?.harmonyDmgBonus || 0)))),
+    });
+    this.emit("fx", "astralDescent", { x: cx, y: cy });
   }
 
   refresh() {
@@ -1203,13 +1299,24 @@ export class Game {
     p.attack = this.buf = p.bufferSkill = 0;
     p.timed = p.hit = false;
     p.energy -= a.cost;
-    p.cooldowns[name] = a.cd;
+    const stArt = stats(this.s);
+    const tbArt = stArt.talents || {};
+    p.cooldowns[name] = Number((a.cd * stArt.artCoolMult).toFixed(3));
+    if (tbArt.reflowEnergy > 0) {
+      p.energy = Math.min(100, p.energy + tbArt.reflowEnergy);
+    }
+    if (tbArt.enchantMult > 0) {
+      p.enchantTimer = 6.0;
+    }
     p.queuedArt = null;
     p.art = name;
     p.artTime = 0;
     this.artSerial++;
     if (name === "guard") {
-      p.shield = a.duration;
+      p.shield = a.duration + (tbArt.shieldDurBonus || 0);
+      if (tbArt.shieldAbsorbPct > 0) {
+        p.absorbShield = Math.round(stArt.max * tbArt.shieldAbsorbPct);
+      }
       this.emit("fx", "guard", p);
     } else if (name === "pierce") {
       const manual = dir && Math.hypot(dir.x, dir.y) > 0.2;
@@ -1293,6 +1400,7 @@ export class Game {
           continue;
         m.frozenBy = this.waveSerial;
         this.damage(m, Math.round(st.atk * a.power * st.power), false, "frost");
+        this.triggerStarburst(m, st);
         m.wind = 0;
         m.stun = Math.max(m.stun, m.type === 3 ? 0.32 : 0.7);
         m.slow = 2.2;
@@ -1351,6 +1459,10 @@ export class Game {
       this.stop();
       p.energy -= 20;
       p.breathCool = 10 * stNow.artCoolMult;
+      if (stNow.talents?.reflowEnergy > 0) {
+        p.energy = Math.min(100, p.energy + stNow.talents.reflowEnergy);
+      }
+      if (stNow.talents?.enchantMult > 0) p.enchantTimer = 6.0;
       p.inv = Math.max(p.inv, 0.35);
       p.cast = 0.36;
       const manual = dir && Math.hypot(dir.x, dir.y) > 0.2;
@@ -1378,6 +1490,7 @@ export class Game {
             hitStun: 0.28,
             knockMult: 1.2,
           });
+          this.triggerStarburst(o, stNow);
         }
       }
       // Deploy Star Domain at breath focus
@@ -1394,6 +1507,13 @@ export class Game {
         tick: 0.35,
         dmg: Math.max(8, Math.round(stNow.atk * 0.85 * stNow.power * dmgMult)),
       });
+      if (stNow.talents?.astralDescent) {
+        this.deployAstralDescent(
+          canFlyAt(this.s.zone, domX, domY) ? domX : p.x,
+          canFlyAt(this.s.zone, domX, domY) ? domY : p.y,
+          stNow,
+        );
+      }
       this.addAvatarCharge(12);
       this.emit("fx", "dragonBreath", p);
       return true;
@@ -1485,7 +1605,8 @@ export class Game {
     if (name === "attack") {
       if (p.charging) return;
       const baseBuf = Math.min(0.15, Math.max(0.1, p.attackBufferSec || 0.13));
-      const bufWin = strikes[p.combo].buffer / (p.atkSpeed || 1);
+      const swiftBonus = stNow.talents?.preciseWinBonus || 0;
+      const bufWin = (strikes[p.combo].buffer + swiftBonus) / (p.atkSpeed || 1);
       if (p.attack && p.attack <= bufWin && !p.hit) p.timed = true;
       this.buf = p.art
         ? Math.max(baseBuf, 0.2)
@@ -1546,6 +1667,10 @@ export class Game {
       p.chargeTier = 0;
       p.enhanced = p.energy >= 100;
       if (p.enhanced) p.energy = 0;
+      else if (stNow.talents?.reflowEnergy > 0) {
+        p.energy = Math.min(100, p.energy + stNow.talents.reflowEnergy);
+      }
+      if (stNow.talents?.enchantMult > 0) p.enchantTimer = 6.0;
       p.skill = stats(this.s).cool;
       p.inv = Math.max(p.inv, p.enhanced ? 0.85 : 0.48);
       p.cast = p.enhanced ? 0.84 : 0.415;
@@ -1637,21 +1762,29 @@ export class Game {
       st = stats(this.s);
     this.emit("fx", full ? "nova" : "spell", p);
     let hitAny = false;
+    let firstHit = null;
+    const harmMult = full ? 1 + (st.talents?.harmonyDmgBonus || 0) : 1;
     for (const o of this.mobs)
       if (dist(p, o) < (full ? 370 : 268)) {
         hitAny = true;
+        if (!firstHit) firstHit = o;
         this.damage(
           o,
-          Math.round(st.atk * (full ? 8.4 : 4.8) * st.power),
+          Math.round(st.atk * (full ? 8.4 : 4.8) * st.power * harmMult),
           true,
           full ? "nova" : "spell",
         );
       }
+    if (firstHit) this.triggerStarburst(firstHit, st);
+    if (st.talents?.astralDescent) {
+      const anchor = firstHit || p;
+      this.deployAstralDescent(anchor.x, anchor.y, st);
+    }
     if (hitAny && st.bellheart4) {
       const prevHp = this.s.hp;
       this.s.hp = Math.min(
         st.max,
-        this.s.hp + Math.max(4, Math.round(st.max * 0.03)),
+        this.s.hp + Math.max(4, Math.round(st.max * 0.03 * st.healMult)),
       );
       this.emit("fx", "heal", p, Math.max(0, this.s.hp - prevHp));
     }
@@ -1701,8 +1834,9 @@ export class Game {
           st.atk *
             CHARGE_MULT[tier] *
             st.power *
+            (1 + (tier === 3 ? st.talents?.finisherDmgBonus || 0 : 0)) *
             (p.buff > 0 ? 1.5 : 1) *
-            (tier === 1 && gearCrit ? 1.35 : 1),
+            (tier === 1 && gearCrit ? st.critMult || 1.35 : 1),
         );
         this.damage(o, dmg, critical, "charge", tier === 3 ? 16 : 6, {
           swingSerial: this.swingSerial,
@@ -1711,10 +1845,15 @@ export class Game {
           weight: tier + 1,
           hitStun: tier === 3 ? 0.45 : tier === 2 ? 0.28 : 0.18,
         });
+        if (tier === 3 && st.talents?.finisherEnergy > 0) {
+          p.energy = Math.min(100, p.energy + st.talents.finisherEnergy);
+        }
         if (o.hp > 0) {
           o.burnTimer = 4.0;
           o.burnTick = 0.5;
-          const enhMult = st.dragon?.enhancedWeaponPassive ? 1.35 : 1;
+          const enhMult =
+            (st.dragon?.enhancedWeaponPassive ? 1.35 : 1) *
+            (st.talents?.elementMult || 1);
           o.burnDps = Math.max(4, Math.round(st.atk * (0.28 + tier * 0.14) * enhMult));
         }
       }
@@ -1828,8 +1967,9 @@ export class Game {
           d = Math.round(d * 1.55);
           crit = true;
         } else if (facingDot > 0.2) {
-          // Frontal block
-          d = Math.max(1, Math.round(d * 0.25));
+          // Frontal block (reduced penalty with Sunder Blade talent)
+          const blockFactor = Math.min(0.65, 0.25 + (stats(this.s).talents?.sunderBonus || 0) * 1.5);
+          d = Math.max(1, Math.round(d * blockFactor));
           crit = false;
           blockedFront = true;
           this.emit("fx", "block", o);
@@ -1837,6 +1977,11 @@ export class Game {
       } else if (o.guardBroken > 0) {
         d = Math.round(d * 1.45);
       }
+    }
+
+    // Sunder Blade talent debuff amplification
+    if (o.sunder > 0 && o.sunderAmp > 0 && !passiveDot) {
+      d = Math.round(d * (1 + o.sunderAmp));
     }
 
     // Boss modifiers: Star Core damage reduction shield, stun punish, low-HP finisher bonus
@@ -2064,12 +2209,15 @@ export class Game {
     }
     if (p.shield > 0) {
       const a = arts.guard;
-      if (p.shield > a.duration - a.parry + 1e-9) {
+      const stG = stats(s);
+      const totalDur = a.duration + (stG.talents?.shieldDurBonus || 0);
+      if (p.shield > totalDur - a.parry + 1e-9) {
         p.shield = 0;
+        p.absorbShield = 0;
         p.inv = 0.35;
         p.counterAnim = 0.35;
         p.energy = Math.min(100, p.energy + 24);
-        const st = stats(s);
+        const st = stG;
         const maxSwords = STAR_SWORD_MAX + (st.dragon?.enhancedWeaponPassive ? 2 : 0);
         if (this.activeWeaponStyle().id === "night") {
           p.starSwords = Math.min(maxSwords, (p.starSwords || 0) + 2);
@@ -2088,6 +2236,12 @@ export class Game {
         if (st.dragon?.dragonCounter) {
           this.emit("fx", "dragonCounter", p);
         }
+        if (st.talents?.parryHealPct > 0) {
+          const prevHp = s.hp;
+          const healAmt = Math.max(4, Math.round(st.max * st.talents.parryHealPct * st.healMult));
+          s.hp = Math.min(st.max, s.hp + healAmt);
+          if (s.hp > prevHp) this.emit("fx", "heal", p, s.hp - prevHp);
+        }
         for (const m of this.mobs) {
           if (m.hp <= 0 || dist(m, p) > parryRange) continue;
           this.damage(m, Math.round(st.atk * parryMult), true, "parry");
@@ -2100,11 +2254,65 @@ export class Game {
       d = Math.max(1, Math.round(d * 0.25));
       this.emit("fx", "block", p);
     }
+    const stHurt = stats(s);
+    const tbHurt = stHurt.talents || {};
+    if (tbHurt.damageReducePct > 0) {
+      d = Math.max(1, Math.round(d * (1 - tbHurt.damageReducePct)));
+    }
+    if (p.aegisBuff > 0) {
+      d = Math.max(1, Math.round(d * 0.6));
+    }
     if (p.dragonForm > 0) {
       d = Math.max(1, Math.round(d * 0.65));
     }
+    // Guard Shield absorb barrier (gd_shield)
+    if (p.absorbShield > 0) {
+      const absorbed = Math.min(p.absorbShield, d);
+      p.absorbShield -= absorbed;
+      d -= absorbed;
+      if (d <= 0) {
+        this.emit("fx", "block", p);
+        return;
+      }
+    }
+    // Guard Capstone: Immortal Dragon Heart (gd_immortal) — prevents lethal hit once per 90s
+    if (s.hp - d <= 0 && tbHurt.immortalHeart && !(p.immortalCool > 0)) {
+      p.immortalCool = 90;
+      p.inv = 1.5;
+      p.energy = Math.min(100, p.energy + 50);
+      const healAmt = Math.max(10, Math.round(stHurt.max * 0.4 * stHurt.healMult));
+      s.hp = Math.min(stHurt.max, healAmt);
+      this.emit("fx", "immortal", p);
+      this.emit("fx", "heal", p, healAmt);
+      this.note("✦ 不灭龙心触发 · 龙心复苏！");
+      for (const m of this.mobs) {
+        if (m.hp > 0 && dist(p, m) <= 230) {
+          this.damage(m, Math.round(stHurt.atk * 2.2 * stHurt.power), true, "immortal");
+          m.wind = m.rush = 0;
+          m.stun = Math.max(m.stun || 0, 1.4);
+          if (m.type !== 3) {
+            m.knock = 620;
+            m.force = toward(p, m);
+          }
+        }
+      }
+      this.save();
+      return;
+    }
     p.streak = 0;
     s.hp = Math.max(0, s.hp - d);
+    // Near-death Aegis Shield (gd_aegis)
+    if (s.hp > 0 && s.hp < stHurt.max * 0.25 && tbHurt.aegisRank > 0 && !(p.aegisCool > 0)) {
+      p.aegisCool = 45;
+      p.aegisBuff = 2.5;
+      const pct = (15 + tbHurt.aegisRank * 8) / 100;
+      const healAmt = Math.max(8, Math.round(stHurt.max * pct * stHurt.healMult));
+      const prevHp = s.hp;
+      s.hp = Math.min(stHurt.max, s.hp + healAmt);
+      this.emit("fx", "aegis", p);
+      this.emit("fx", "heal", p, Math.max(0, s.hp - prevHp));
+      this.note("濒死守护触发 · 不屈星盾！");
+    }
     p.inv = 0.67;
     p.flash = 0.22;
     p.hitTimer = 0.24;
@@ -2170,7 +2378,8 @@ export class Game {
         p.bellStreak = 0;
       }
     }
-    p.atkSpeed = weaponSpeedScale(p.style.id, p.bellDance);
+    const stSw = stats(this.s);
+    p.atkSpeed = weaponSpeedScale(p.style.id, p.bellDance) * (1 + (stSw.talents?.atkSpeedBonus || 0));
     p.attack = p.total = r.span / p.atkSpeed;
     p.chain = p.total + 0.46;
     p.focus = m;
@@ -2189,7 +2398,7 @@ export class Game {
       boss = o.type === 3,
       d = dist(p, o),
       u = toward(o, p);
-    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool"]) {
+    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool", "sunder"]) {
       if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
     }
     if (o.type === 7) {
@@ -2861,6 +3070,7 @@ export class Game {
               (bellPiercing ? 1.15 : 1) *
               (p.precise ? 1.35 : 1) *
               (p.buff > 0 ? 2 : 1) *
+              (1 + (strike.finisher ? st.talents?.finisherDmgBonus || 0 : 0)) *
               (gearCrit && !strike.finisher && !p.precise && p.buff <= 0
                 ? st.critMult || 1.4
                 : 1),
@@ -2873,6 +3083,30 @@ export class Game {
             hitStun: strike.hitStun || 0.14,
             knockMult: strike.knockMult || 1,
           });
+          // Sword Talent: Sunder Blade (sw_sunder)
+          if (st.talents?.sunderBonus > 0 && o.hp > 0) {
+            o.sunder = 4.5;
+            o.sunderAmp = st.talents.sunderBonus;
+          }
+          // Sword Talent: Finisher Energy (sw_finisher)
+          if (strike.finisher && st.talents?.finisherEnergy > 0) {
+            p.energy = Math.min(100, p.energy + st.talents.finisherEnergy);
+          }
+          // Sword Talent: Afterimage Follow-Up on Precise Strike (sw_afterimage)
+          if (p.precise && st.talents?.afterimageMult > 0 && o.hp > 0) {
+            const aiDmg = Math.max(4, Math.round(st.atk * st.talents.afterimageMult));
+            this.damage(o, aiDmg, false, "afterimage");
+          }
+          // Dragon Soul Talent: Dragon Flame Enchantment (dr_enchant)
+          if (p.enchantTimer > 0 && st.talents?.enchantMult > 0 && o.hp > 0) {
+            const flDmg = Math.max(4, Math.round(st.atk * st.talents.enchantMult * (st.talents?.elementMult || 1)));
+            this.damage(o, flDmg, false, "enchant");
+            if (o.hp > 0) {
+              o.burnTimer = Math.max(o.burnTimer || 0, 3.0);
+              o.burnTick = o.burnTick || 0.5;
+              o.burnDps = Math.max(o.burnDps || 0, Math.max(4, Math.round(st.atk * 0.22 * (st.talents?.elementMult || 1))));
+            }
+          }
           // Module A weapon passives (strictly non-recursive, independent damage sources)
           if (wId === "frost" && o.hp > 0 && !wasFrozen) {
             this.applyFrost(o, st);
@@ -2900,6 +3134,23 @@ export class Game {
       }
       if (wId === "night" && strike.finisher && p.starSwords > 0) {
         this.launchStarSwords(st);
+      }
+      // Sword Talent: Sword Wave Diffusion (sw_wave) on combo 3/4/5
+      if (p.combo >= 2 && st.talents?.swordWaveMult > 0) {
+        this.shots.push({
+          kind: "swordwave",
+          x: p.x + p.aim.x * 26,
+          y: p.y + p.aim.y * 26,
+          vx: p.aim.x * 460,
+          vy: p.aim.y * 460,
+          life: 0.72,
+          d: Math.max(6, Math.round(st.atk * st.talents.swordWaveMult * st.power)),
+          hitIds: new Set(),
+        });
+      }
+      // Sword Capstone: Myriad Swords Return to Stars (sw_myriad)
+      if (st.talents?.myriadSwords && (strike.finisher || (p.precise && p.combo >= 3))) {
+        this.summonMyriadSwords(st);
       }
       if (connected) p.buff = 0;
       }
@@ -2999,13 +3250,14 @@ export class Game {
         this.mobs.filter((m) => m.hp > 0),
       );
       if (o && dist(o, p) < 265) {
-        pet.cool = s.pet
+        const basePetCool = s.pet
           ? s.bonds[1] >= 10
             ? 1.7
             : 3
           : s.bonds[0] >= 10
             ? 0.85
             : 1.5;
+        pet.cool = basePetCool / (st.talents?.petRateMult || 1);
         if (s.pet) {
           const prevHp = s.hp;
           const healAmt = Math.round((7 + s.bonds[1] * 2) * st.healMult);
@@ -3053,7 +3305,24 @@ export class Game {
           b.life = 0;
           if (b.target.hp > 0) {
             this.emit("fx", "starHit", b.target);
-            this.damage(b.target, b.d, false, "starsword");
+            this.damage(b.target, b.d, !!b.myriad, "starsword");
+            if (b.myriad) {
+              for (const m of this.mobs) {
+                if (m !== b.target && m.hp > 0 && dist(b.target, m) <= 105) {
+                  this.damage(m, Math.round(b.d * 0.6), false, "starsword");
+                }
+              }
+            }
+          }
+        }
+      } else if (b.kind === "swordwave") {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        for (const m of this.mobs) {
+          if (m.hp <= 0 || b.hitIds.has(m)) continue;
+          if (dist(b, m) < 42 + m.size * 0.22) {
+            b.hitIds.add(m);
+            this.damage(m, b.d, false, "swordwave");
           }
         }
       } else if (b.target) {

@@ -883,6 +883,25 @@ export class View {
 
     for (const b of game.shots) {
       if (!this.inView(b.x, b.y, 80)) continue;
+      if (b.kind === "swordwave") {
+        const ang = Math.atan2(b.vy, b.vx);
+        c.save();
+        c.translate(b.x, b.y - 28);
+        c.rotate(ang);
+        c.strokeStyle = "#94f4ff";
+        c.lineWidth = 4.5;
+        c.beginPath();
+        c.arc(-8, 0, 26, -0.85, 0.85);
+        c.stroke();
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(-4, 0, 24, -0.7, 0.7);
+        c.stroke();
+        c.restore();
+        this.glow(b.x, b.y - 28, 28, "#8cf6ff55");
+        continue;
+      }
       if (b.kind === "starsword") {
         const ang = b.target
           ? Math.atan2(b.target.y - b.y, b.target.x - b.x)
