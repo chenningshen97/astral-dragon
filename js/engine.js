@@ -34,7 +34,17 @@ import {
   tales,
   taleKeys,
   activeTale,
+  postGameSide,
 } from "./story.js";
+import {
+  findBountyDef,
+  acceptBounty as acceptBountyState,
+  cancelBounty as cancelBountyState,
+  recordBountyProgress,
+  tickBountyTimer,
+  claimBounty as claimBountyState,
+  refreshBounties as refreshBountiesState,
+} from "./bounty.js";
 import { newGait, advanceGait } from "./motion.js";
 import {
   findGear,
@@ -528,27 +538,45 @@ export class Game {
   goal() {
     const s = this.s,
       n = s.stage,
-      z = s.zone,
-      side = activeTale(s),
-      step = side && tales[side].steps[s.side[side].step],
-      where = step ? step[0] : n <= 3 || n === 10 ? 0 : n <= 7 ? 1 : 2;
-    let id = [
-      "mira",
-      "flower",
-      "fox",
-      "forest",
-      "mob",
-      "gate",
-      "gate",
-      "gate",
-      "mob",
-      "dragon",
-      "mira",
-      "dragon",
-    ][n];
-    if (step) id = step[1];
+      z = s.zone;
+    if (this.trial || this.arena) return nearest(this.p, this.mobs);
+    const activeBounty = s.bounties?.active;
+    let where, id;
+    if (activeBounty && activeBounty.status === "active") {
+      const def = findBountyDef(activeBounty.id);
+      if (def) {
+        where = def.zone;
+        id = def.targetId;
+      }
+    }
+    if (!id) {
+      const side = activeTale(s) || (n >= 11 && z !== 2 ? postGameSide(s) : null);
+      const step = side && tales[side].steps[s.side[side].step];
+      if (step) {
+        where = step[0];
+        id = step[1];
+      } else if (n >= 11 && z !== 2) {
+        where = 0;
+        id = "board";
+      } else {
+        where = n <= 3 || n === 10 ? 0 : n <= 7 ? 1 : 2;
+        id = [
+          "mira",
+          "flower",
+          "fox",
+          "forest",
+          "mob",
+          "gate",
+          "gate",
+          "gate",
+          "mob",
+          "dragon",
+          "mira",
+          "dragon",
+        ][n];
+      }
+    }
     if (z !== where) id = exitToward(z, where);
-    if (this.trial || this.arena) id = "mob";
     if (id === "mob") return nearest(this.p, this.mobs);
     let best = null;
     for (const o of this.objects) {
@@ -630,6 +658,16 @@ export class Game {
       return id !== "mira" || n !== 10 || activeTale(s) === key;
     });
     if (quest && !explorationDefs[id]) return this.tell(quest);
+    if (id === "board") return this.emit("panel", "bounty");
+    if (id === "bounty_lost") {
+      if (recordBountyProgress(s, "lost", 1)) {
+        this.refresh();
+        this.emit("fx", "loot", o);
+        this.note("寻回遗失的星钟乐谱 · 可前往委托板领奖");
+        this.save();
+      }
+      return;
+    }
     if (id === "watch")
       return talk([["d", "早上好。今天，我梦见自己在海边晒太阳。"]]);
 
@@ -657,6 +695,9 @@ export class Game {
           s.hp = stats(s).max;
           this.emit("fx", "heal", this.p);
           if (!first) this.note("月林古泉的泉水抚平了疲惫 · 生命已恢复");
+        }
+        if (id === "landmark1" && recordBountyProgress(s, "explore", 1)) {
+          this.note("区域探索委托完成 · 可前往委托板领奖");
         }
         if (quest) this.tell(quest, first ? def.lore : null);
         else if (
@@ -789,6 +830,7 @@ export class Game {
       if (s.garden) {
         s.flowers += 5;
         s.garden = 0;
+        recordBountyProgress(s, "gather", 3);
         this.note("丰收！铃光花 ×5");
       } else {
         s.garden = Date.now() + 90000;
@@ -798,6 +840,9 @@ export class Game {
     if (id.startsWith("flower") && !(s.harvest[id] > Date.now())) {
       s.harvest[id] = Date.now() + 45000;
       s.flowers++;
+      if (recordBountyProgress(s, "gather", 1) && s.bounties?.active?.status === "done") {
+        this.note("采集委托完成 · 可前往委托板领奖");
+      }
       this.reward(6, 3);
       this.note("铃光花 +1   ·   经验 +6");
     }
@@ -896,6 +941,62 @@ export class Game {
     s.hp = stats(s).max;
     this.save();
     this.emit("fx", "level", this.p);
+  }
+
+  acceptBounty(id) {
+    const res = acceptBountyState(this.s, id);
+    if (!res.ok) return res;
+    this.refresh();
+    this.note("已接取委托 · " + res.def.title);
+    this.save();
+    return res;
+  }
+
+  cancelBounty() {
+    if (!cancelBountyState(this.s)) return false;
+    this.refresh();
+    this.note("已取消当前委托");
+    this.save();
+    return true;
+  }
+
+  claimBounty(id) {
+    const res = claimBountyState(this.s, id);
+    if (!res) return null;
+    const s = this.s,
+      r = res.reward;
+    if (r.ore) s.ore += r.ore;
+    if (r.bond && s.stage >= 3) {
+      s.bonds[s.pet] = Math.min(10, (s.bonds[s.pet] || 0) + r.bond);
+    }
+    this.reward(r.xp || 50, r.coins || 100);
+    if (r.gear) this.grantGear(r.gear, this.p);
+    this.refresh();
+    this.emit("fx", "loot", this.p);
+    this.note(
+      `委托完成 · 星矿 +${r.ore || 0}  金币 +${r.coins || 0}  羁绊 +${r.bond || 0}`,
+    );
+    this.save();
+    return res;
+  }
+
+  refreshBounties() {
+    if (!refreshBountiesState(this.s)) return false;
+    this.refresh();
+    this.note("冒险委托板已刷新");
+    this.save();
+    return true;
+  }
+
+  onFishCatch(result) {
+    if (!result || result.i < 2) return false;
+    if (recordBountyProgress(this.s, "fish", 1)) {
+      const st = this.s.bounties?.active;
+      if (st?.status === "done") this.note("钓鱼委托完成 · 可前往委托板领奖");
+      this.save();
+      return true;
+    }
+    return false;
   }
 
   use(id) {
@@ -1504,6 +1605,17 @@ export class Game {
       this.queue.push({ at: this.time + 14, type: o.type, ...o.home });
       s.ore++;
       s.kills++;
+      if (o.type === 4 || o.type === 5 || o.type === 6) {
+        if (recordBountyProgress(s, "elite", 1) && s.bounties?.active?.status === "done") {
+          this.note("精英讨伐委托完成 · 可前往委托板领奖");
+        }
+      }
+      if (recordBountyProgress(s, "timed", 1) && s.bounties?.active?.status === "done") {
+        this.note("限时战斗委托完成 · 可前往委托板领奖");
+      }
+      if (recordBountyProgress(s, "gather", 1) && s.bounties?.active?.status === "done") {
+        this.note("采集委托完成 · 可前往委托板领奖");
+      }
       if (s.stage === 4 && s.kills >= 4) {
         s.stage = 5;
         this.note("梦魇消散 · 前往北方的星门");
@@ -1992,6 +2104,10 @@ export class Game {
 
     s.clock += dt;
     this.time += dt;
+    if (!this.arena && tickBountyTimer(s, dt)) {
+      this.note("限时战斗委托已超时 · 可在委托板重新接取");
+      this.save();
+    }
     if ((this.scan += dt) > 0.65) this.refresh();
     for (const k of [
       "inv",

@@ -1,5 +1,6 @@
 import { fullNet } from "./fishing.js";
 import { createGearState, sanitizeGearState, gearBonuses } from "./gear.js";
+import { createBountyState, sanitizeBountyState } from "./bounty.js";
 
 export const zones = ["铃兰小镇", "萤火月林", "沉星王庭", "风铃海湾"];
 export const chapters = [
@@ -20,7 +21,7 @@ export const objectives = [
   "击败噬音星龙",
   "决定最后一声钟鸣",
   "回镇告诉米菈",
-  "再次挑战星龙",
+  "自由探索",
 ];
 export function chapter(n) {
   return n < 4 ? 0 : n < 7 ? 1 : n < 10 ? 2 : 3;
@@ -159,6 +160,7 @@ export function fresh() {
     gear: createGearState(),
     explored: {},
     events: {},
+    bounties: createBountyState(),
   };
 }
 
@@ -250,7 +252,7 @@ export function needsMigration(raw) {
     return !!(
       x &&
       x.version === 1 &&
-      (!x.side || !x.gear || !x.explored || !x.events)
+      (!x.side || !x.gear || !x.explored || !x.events || !x.bounties)
     );
   } catch {
     return false;
@@ -322,6 +324,7 @@ export function parseSave(raw) {
     x.events && typeof x.events === "object" && !Array.isArray(x.events)
       ? x.events
       : {};
+  x.bounties = sanitizeBountyState(x.bounties);
   return x;
 }
 
@@ -513,4 +516,14 @@ export function sideState(raw) {
 export function activeTale(s) {
   const key = s.side.track;
   return key !== "main" && s.stage >= tales[key].unlock ? key : null;
+}
+
+export function postGameSide(s) {
+  if (s.stage < 11) return null;
+  for (const key of taleKeys) {
+    if (s.stage >= tales[key].unlock && s.side[key].step < tales[key].steps.length) {
+      return key;
+    }
+  }
+  return null;
 }

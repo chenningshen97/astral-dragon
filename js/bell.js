@@ -1,4 +1,5 @@
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
+import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
 import { arts, artIds } from "./combat.js";
 import { Game } from "./engine.js";
 import {
@@ -6,6 +7,7 @@ import {
   tales,
   taleKeys,
   activeTale,
+  postGameSide,
   gain,
   stats,
   key,
@@ -779,14 +781,82 @@ function panel(id, key) {
         );
       break;
     }
+    case "bounty": {
+      title = "冒险委托板";
+      if (n < 11) {
+        body = "<p>完成主线剧情后将开放冒险委托板，提供六类自由委托与丰厚奖励。</p>";
+        break;
+      }
+      const bState = s.bounties;
+      const actB = bState?.active;
+      const refInfo = canRefreshBounties(s);
+      body =
+        `<p>自由接取或取消委托，不强制重复挑战星龙。已完成委托：<b>${bState?.completedCount || 0}</b> 次。</p>` +
+        BOUNTY_DEFS.map((def) => {
+          const claimed = isBountyClaimed(s, def.id);
+          const isAct = actB && actB.id === def.id;
+          const r = def.reward;
+          const rewTxt = `星矿+${r.ore} · 金币+${r.coins} · 装备 · 羁绊+${r.bond}`;
+          let statusTxt = def.desc;
+          let actionBtn = "";
+          if (claimed) {
+            statusTxt = "本轮已完成并领取奖励";
+          } else if (isAct) {
+            if (actB.status === "done") {
+              statusTxt = `已完成 (${actB.progress}/${def.goal}) · 点击领取奖励`;
+              actionBtn = btn("bounty:claim:" + def.id, "领奖", true);
+            } else if (actB.status === "failed") {
+              statusTxt = "限时挑战超时 · 可重新接取或取消";
+              actionBtn =
+                btn("bounty:accept:" + def.id, "重试", true) +
+                " " +
+                btn("bounty:cancel", "取消");
+            } else {
+              const tStr = def.timeLimit
+                ? ` · 剩余 ${Math.ceil(actB.timeLeft)}s`
+                : "";
+              statusTxt = `${def.desc}<br>进度 ${actB.progress}/${def.goal}${tStr}`;
+              actionBtn =
+                btn("bounty:go", "寻路", true) +
+                " " +
+                btn("bounty:cancel", "取消");
+            }
+          } else {
+            actionBtn = btn("bounty:accept:" + def.id, "接取", !actB);
+          }
+          return row(
+            def.kind === "fish" ? 13 : def.kind === "gather" ? 3 : 15,
+            def.title + (claimed ? " · 已完成" : isAct ? " · 进行中" : ""),
+            statusTxt + "<br>奖励 · " + rewTxt,
+            actionBtn,
+          );
+        }).join("") +
+        options(
+          btn(
+            "bounty:refresh",
+            refInfo.ok
+              ? "刷新新一轮委托"
+              : refInfo.reason === "active"
+                ? "请先完成或取消当前委托"
+                : `刷新冷却（游玩 ${refInfo.waitSec}s 后）`,
+            refInfo.ok,
+            !refInfo.ok,
+          ),
+        );
+      break;
+    }
     case "log":
       title = "冒险手记";
       body =
         row(
           15,
-          (n === 11 ? "已通关" : "主线") + " · " + chapters[chapter(n)],
-          target,
-          btn("track:main", "寻路", true),
+          (n === 11 ? "自由探索" : "主线") + " · " + chapters[chapter(n)],
+          n === 11
+            ? "主线已完成 · 星龙试炼为自选挑战，优先探索支线与冒险委托"
+            : target,
+          n === 11
+            ? btn("bounty", "委托板", true)
+            : btn("track:main", "寻路", true),
         ) +
         journal() +
         "<p>" +
@@ -1058,6 +1128,31 @@ function act(id) {
     game.advanceTale(key, +step, +answer);
     return;
   }
+  if (id === "bounty") return panel("bounty");
+  if (id.startsWith("bounty:")) {
+    const [, verb, bid] = id.split(":");
+    if (verb === "accept") {
+      game.acceptBounty(bid);
+      return panel("bounty");
+    }
+    if (verb === "cancel") {
+      game.cancelBounty();
+      return panel("bounty");
+    }
+    if (verb === "claim") {
+      game.claimBounty(bid);
+      return panel("bounty");
+    }
+    if (verb === "refresh") {
+      game.refreshBounties();
+      return panel("bounty");
+    }
+    if (verb === "go") {
+      close();
+      game.guide();
+      return;
+    }
+  }
   if (id.startsWith("track:") || id === "guide") {
     close();
     return game.guide(id.split(":")[1]);
@@ -1199,6 +1294,7 @@ function act(id) {
     if (result) {
       if (result.first && fullNet(s)) s.hp += 30;
       game.reward(result.xp, result.gold);
+      game.onFishCatch(result);
       fxAudio("loot");
     }
     show(
@@ -1533,6 +1629,9 @@ function hud(force = false) {
       ? `${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
       : -1,
     a1?.wave || 0,
+    sCur.bounties?.active
+      ? `${sCur.bounties.active.id}:${sCur.bounties.active.progress}:${sCur.bounties.active.status}:${Math.ceil(sCur.bounties.active.timeLeft || 0)}`
+      : "",
   ].join("|");
 
   if (force || sig !== lastHudKey) {
@@ -1568,12 +1667,30 @@ function hud(force = false) {
                 ? " " + sCur.kills + "/4"
                 : ""),
     );
-    const side = activeTale(sCur);
-    if (side && !game.trial) {
+    const actBounty = sCur.bounties?.active;
+    const side = activeTale(sCur) || (n >= 11 ? postGameSide(sCur) : null);
+    if (actBounty && !game.trial) {
+      const def = findBountyDef(actBounty.id);
+      if (def) {
+        text("chapter", "委托 · " + def.title);
+        text(
+          "objective",
+          actBounty.status === "done"
+            ? "委托已完成 · 回委托板领奖"
+            : actBounty.status === "failed"
+              ? "限时已超时 · 回委托板重试"
+              : `${def.title} ${actBounty.progress}/${def.goal}` +
+                (def.timeLimit ? ` · ${Math.ceil(actBounty.timeLeft)}s` : ""),
+        );
+      }
+    } else if (side && !game.trial) {
       const q = tales[side],
         i = sCur.side[side].step;
       text("chapter", "支线 · " + q.title + " " + i + "/" + q.steps.length);
       text("objective", q.steps[i][2]);
+    } else if (n === 11 && !game.trial) {
+      text("chapter", "自由探索 · " + chapters[chapter(n)]);
+      text("objective", "自由探索 · 委托板已开放");
     }
     el("blade").hidden = !a1;
     if (a1) {
@@ -1595,6 +1712,8 @@ function hud(force = false) {
           blue: "与青羽交谈",
           shell: "拾取回音螺",
           lantern: "提起守夜灯",
+          board: "打开冒险委托板",
+          bounty_lost: "拾取遗失乐谱",
           watch: "查看灯火",
           chest: "打开宝箱",
           bed: "休息",
