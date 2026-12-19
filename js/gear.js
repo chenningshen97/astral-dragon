@@ -823,139 +823,65 @@ export function weaponTier(rank) {
   return tiers[rank] || tiers[0];
 }
 
-const SET_ACCENTS = {
-  starfrost: "#7ee8ff",
-  moonwing: "#76f6d4",
-  bellheart: "#ffd878",
+// 1.5.0 equipment art: each gear slot maps to a generated 160×160 transparent
+// icon (note the neck slot uses eq_necklace.webp). Empty slots reuse the same
+// art at low opacity; weapon styles are distinguished via data-style + CSS.
+const SLOT_ART_FILE = {
+  weapon: "weapon",
+  head: "head",
+  body: "body",
+  boots: "boots",
+  neck: "necklace",
+  ring: "ring",
+  wings: "wings",
+  soul: "soul",
 };
 
-function slotGlyph(slot, primary, secondary, weaponId = "frost") {
-  if (slot === "weapon") {
-    if (weaponId === "bell") {
-      return `
-        <path d="M16 48 L49 15 L52 12 L48 16" stroke="${secondary}" stroke-width="2.6" stroke-linecap="round"/>
-        <path d="M19 45 L51 13 L47 21 L23 45 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.2"/>
-        <path d="M14 42 C18 37, 26 45, 22 50 C18 53, 12 47, 14 42 Z" fill="none" stroke="${secondary}" stroke-width="2"/>
-        <circle cx="15" cy="49" r="3" fill="${primary}" stroke="#fff6df" stroke-width="1.2"/>
-        <path d="M29 36 C33 34, 36 37, 34 41" fill="none" stroke="#ffdcf1" stroke-width="1.5" stroke-linecap="round"/>
-      `;
-    }
-    if (weaponId === "flame") {
-      return `
-        <path d="M16 49 C24 39, 36 22, 51 11 C49 23, 41 34, 26 46 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.5"/>
-        <path d="M26 39 C35 30, 42 22, 47 16" stroke="#fff4cc" stroke-width="2" stroke-linecap="round" fill="none"/>
-        <path d="M15 39 L26 49 L22 52 L12 43 Z" fill="${secondary}" stroke="#fff0c4" stroke-width="1"/>
-        <path d="M14 49 L9 54" stroke="#f7cf86" stroke-width="3.2" stroke-linecap="round"/>
-        <circle cx="19" cy="44" r="2.6" fill="#fff2b2"/>
-      `;
-    }
-    if (weaponId === "night") {
-      return `
-        <path d="M18 47 L49 12 L52 15 L22 50 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.5"/>
-        <path d="M24 41 L46 17" stroke="#eef4ff" stroke-width="1.8" stroke-linecap="round"/>
-        <path d="M13 40 L25 52 L22 54 L11 43 Z" fill="#2c3e78" stroke="${secondary}" stroke-width="1.3"/>
-        <path d="M15 49 L10 54" stroke="${secondary}" stroke-width="3" stroke-linecap="round"/>
-        <path d="M40 16 L42 12 L44 16 L48 18 L44 20 L42 24 L40 20 L36 18 Z" fill="#fff5cc"/>
-      `;
-    }
-    // frost dagger
-    return `
-      <path d="M21 44 L48 13 L51 16 L26 48 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.4"/>
-      <path d="M26 39 L46 17" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"/>
-      <path d="M16 38 L28 49 L25 52 L13 41 Z" fill="#1e4469" stroke="${secondary}" stroke-width="1.3"/>
-      <path d="M17 47 L11 53" stroke="#d8f6ff" stroke-width="3" stroke-linecap="round"/>
-      <polygon points="36,15 39,19 36,23 33,19" fill="#e6fbff" opacity="0.9"/>
-    `;
-  }
-  if (slot === "head") {
-    return `
-      <path d="M12 40 C15 26, 24 22, 32 28 C40 22, 49 26, 52 40 C44 45, 20 45, 12 40 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.6"/>
-      <path d="M18 28 L14 15 L25 24 M46 28 L50 15 L39 24" fill="${secondary}" stroke="#fff5d8" stroke-width="1.2"/>
-      <polygon points="32,20 37,29 32,37 27,29" fill="#fff7dc" stroke="${primary}" stroke-width="1.2"/>
-    `;
-  }
-  if (slot === "body") {
-    return `
-      <path d="M21 14 L27 19 L37 19 L43 14 L51 22 L45 30 L47 50 L17 50 L19 30 L13 22 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M27 19 L32 32 L37 19" fill="none" stroke="#fff6db" stroke-width="1.6"/>
-      <path d="M23 36 L41 36" stroke="${secondary}" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="32" cy="27" r="3" fill="#fff4c8"/>
-    `;
-  }
-  if (slot === "boots") {
-    return `
-      <path d="M22 16 L36 16 L37 36 L49 41 C52 43, 52 48, 47 49 L19 49 L21 36 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="M19 44 L49 44" stroke="#fff4d0" stroke-width="1.5"/>
-      <path d="M20 22 L12 18 L17 26 L11 26 L19 30" fill="${secondary}" stroke="#fff7df" stroke-width="1"/>
-    `;
-  }
-  if (slot === "neck") {
-    return `
-      <path d="M15 17 C17 31, 24 37, 32 37 C40 37, 47 31, 49 17" fill="none" stroke="${secondary}" stroke-width="2.2" stroke-linecap="round"/>
-      <circle cx="32" cy="38" r="3" fill="#fff4cc"/>
-      <polygon points="32,39 40,48 32,55 24,48" fill="${primary}" stroke="${secondary}" stroke-width="1.5"/>
-      <polygon points="32,42 35,48 32,52 29,48" fill="#ffffff" opacity="0.85"/>
-    `;
-  }
-  if (slot === "ring") {
-    return `
-      <ellipse cx="32" cy="36" rx="15" ry="13" fill="none" stroke="${secondary}" stroke-width="4.2"/>
-      <ellipse cx="32" cy="36" rx="15" ry="13" fill="none" stroke="#fff6db" stroke-width="1.2" opacity="0.8"/>
-      <polygon points="32,12 40,21 32,29 24,21" fill="${primary}" stroke="#fff7de" stroke-width="1.4"/>
-      <polygon points="32,15 36,21 32,25 28,21" fill="#ffffff" opacity="0.8"/>
-    `;
-  }
-  if (slot === "wings") {
-    return `
-      <path d="M31 37 C23 22, 13 15, 9 18 C11 27, 13 33, 18 39 C14 40, 12 44, 15 47 C22 47, 27 43, 31 39 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.4"/>
-      <path d="M33 37 C41 22, 51 15, 55 18 C53 27, 51 33, 46 39 C50 40, 52 44, 49 47 C42 47, 37 43, 33 39 Z" fill="${primary}" stroke="${secondary}" stroke-width="1.4"/>
-      <circle cx="32" cy="37" r="4" fill="#fff4cf" stroke="${secondary}" stroke-width="1.3"/>
-    `;
-  }
-  // soul
-  return `
-    <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(-28 32 32)" fill="none" stroke="${secondary}" stroke-width="1.7" opacity="0.9"/>
-    <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(28 32 32)" fill="none" stroke="${primary}" stroke-width="1.7" opacity="0.9"/>
-    <circle cx="32" cy="32" r="10.5" fill="${primary}" stroke="#fff7de" stroke-width="1.6"/>
-    <path d="M32 23 L34.5 29.5 L41 32 L34.5 34.5 L32 41 L29.5 34.5 L23 32 L29.5 29.5 Z" fill="#fff9e6"/>
-  `;
+export function gearArtUrl(slotId) {
+  return `art/eq_${SLOT_ART_FILE[slotId] || "weapon"}.webp`;
+}
+
+function artSize(size, fallback) {
+  const n = Number(size);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+}
+
+function hexA(hex, alpha) {
+  const raw = String(hex || "").replace("#", "").trim();
+  const full =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : raw;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return `rgba(212, 188, 142, ${alpha})`;
+  const n = parseInt(full, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
 export function gearModelSvg(item, size = 44) {
   if (!item) return emptySlotSvg("weapon", size);
-  const rDef = RARITIES[item.rarity] || RARITIES[0];
-  const st = item.slot === "weapon" ? weaponStyle(item) : null;
-  const primary = st ? st.hue : rDef.color;
-  const secondary = st
-    ? st.edge
-    : item.set && SET_ACCENTS[item.set]
-      ? SET_ACCENTS[item.set]
-      : "#fff0c8";
-  const aura =
-    item.rarity >= 4
-      ? `<circle cx="32" cy="32" r="27" fill="none" stroke="${rDef.color}" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.72"/>`
-      : "";
-  const sparkles =
-    item.rarity >= 3
-      ? `<circle cx="13" cy="14" r="1.8" fill="#fff7d6"/><circle cx="51" cy="50" r="1.6" fill="${secondary}"/>`
-      : "";
-  const mythCrown =
-    item.rarity >= 5
-      ? `<path d="M24 9 L28 5 L32 8 L36 5 L40 9" fill="none" stroke="#ffe58f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
-      : "";
-  return `<svg class="gear-svg" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-    <rect x="3" y="3" width="58" height="58" rx="13" fill="#0f1c33" stroke="${rDef.color}" stroke-width="${item.rarity >= 4 ? 2.2 : 1.5}"/>
-    <circle cx="32" cy="32" r="22" fill="${rDef.color}" opacity="${0.1 + item.rarity * 0.035}"/>
-    ${aura}
-    ${slotGlyph(item.slot, primary, secondary, st ? st.id : "frost")}
-    ${sparkles}
-    ${mythCrown}
-  </svg>`;
+  const px = artSize(size, 44);
+  const slot = SLOT_MAP[item.slot] ? item.slot : "weapon";
+  const rarity = Number.isInteger(item.rarity)
+    ? Math.min(5, Math.max(0, item.rarity))
+    : 0;
+  const rDef = RARITIES[rarity] || RARITIES[0];
+  const st = slot === "weapon" ? weaponStyle(item) : null;
+  const styleKey = st ? st.id : `slot-${slot}`;
+  const ring = st ? st.hue : rDef.color;
+  const ringSoft = hexA(ring, 0.45);
+  const gem = st ? `<i class="gear-style-gem" aria-hidden="true"></i>` : "";
+  return `<span class="gear-art-wrap${st ? ` gear-style-${st.id}` : ""}" data-slot="${slot}" data-style="${styleKey}"${st ? ` data-style-label="${st.label}"` : ""} data-rarity="${rarity}" style="width:${px}px;height:${px}px;--gear-ring:${ring};--gear-ring-soft:${ringSoft}" aria-hidden="true">
+    <img class="gear-svg gear-art" src="${gearArtUrl(slot)}" width="${px}" height="${px}" alt="" draggable="false" data-slot="${slot}" />${gem ? `\n    ${gem}` : ""}
+  </span>`;
 }
 
 export function emptySlotSvg(slotId, size = 38) {
-  return `<svg class="gear-svg gear-svg-empty" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
-    <rect x="3" y="3" width="58" height="58" rx="13" fill="#0d172b" stroke="#6f85a6" stroke-width="1.3" stroke-dasharray="4 3"/>
-    <g opacity="0.34">${slotGlyph(slotId, "#8da2c2", "#c8d7ee", "frost")}</g>
-  </svg>`;
+  const slot = SLOT_MAP[slotId] ? slotId : "weapon";
+  const px = artSize(size, 38);
+  return `<span class="gear-art-wrap gear-art-empty gear-style-empty" data-slot="${slot}" data-style="empty" style="width:${px}px;height:${px}px" aria-hidden="true">
+    <img class="gear-svg gear-art gear-svg-empty" src="${gearArtUrl(slot)}" width="${px}" height="${px}" alt="" draggable="false" data-slot="${slot}" />
+  </span>`;
 }

@@ -1,23 +1,40 @@
 # 《铃谷纪行 · 失声的星钟》1.5.0 原创美术素材清单与替换规范
 
-本文档记录 1.5.0「龙魂觉醒」所需的 16 项原创二次元幻想美术素材的当前完成状态、安全回退机制、直接替换接口，以及每张待补充素材的独立中文生图提示词。
+本文档记录 1.5.0「龙魂觉醒」原创二次元幻想美术素材的当前完成状态、安全回退机制、直接替换接口与历史生图提示词。**2026-12-19 晚已接入用户用豆包生成的 31 张新美术 + 3 张 HUD 头像脸裁切**，此前所有素材缺口、程序化简笔回退（星龙化身平片翅膀、Canvas 法阵、镜阵 Boss、SVG 材料/天赋、线框装备、SVG HUD 技能图标）均已替换为正式图片素材。
 
-> **状态说明**：1.5.0 角色美术重构阶段已接入 **6 张**素材：原已生成的 `lumi_stage2.webp`、`combo_icons.webp`、`bg_hero.webp`，以及本次新增的 3–5 阶透明立绘 `lumi_stage3.webp`、`lumi_stage4.webp`、`lumi_stage5.webp`。3–5 阶立绘以 `art/portrait.webp` 为同一角色底图，在人物周围叠加月轮/晶辉、金色星环、银河翼辉与神圣光环等局部光效，保持人物位置、比例、透明通道与 1 阶一致；战斗内五阶外观由 `js/rig.js` 使用同一动作图集叠加对应光效，不重复绘制头发/翅膀/四肢/尾巴。其余 **10 张**保留零 404 安全回退与一键热替换接口。
+> **状态说明（2026-12-19 21:46 更新）**：`js/assets150.js` 中原有的 16 项素材槽全部 `available: true`；另新增 `lumi_aura_stage3/4/5`（动态翼光氛围层）、`lumi_face3/4/5`（HUD 头像脸裁切）、`icon_fly/breath/avatar/combo/guard/frost/pierce`（HUD 技能图标）、`eq_weapon/head/body/boots/necklace/ring/wings/soul`（装备图标）等登记项。新图用绿幕生成后已做绿色溢色清理与去底；三/四/五阶立绘与动态翼光为豆包生成的完整重绘稿，不再使用“原图 + 几何光效”衍生方式。星龙化身、Boss、法阵、材料、天赋、进化背景、HUD 与装备图标均切换为图片；旧程序化/Canvas/SVG 回退仅作为缺图降级保留。
 >
-> **2026-12-19 追加 · 重绘提示词包**：收到“星龙化身平片翅膀、3–5 阶光效/翅膀过于简单、部分素材仍是简单几何图形”的反馈后，已新增 [ART_GENERATION_PROMPTS.md](ART_GENERATION_PROMPTS.md)：含星龙化身、三/四/五阶透明立绘、动态翼光氛围层、镜渊星影 Boss、龙魂法阵、材料/天赋/装备/HUD 图标的可直接复制中文提示词、负面词、尺寸与交付规范。本文档以下旧提示词保留备查，重绘以新提示词包为准。
+> **2026-12-19 追加 · 重绘提示词包**：[ART_GENERATION_PROMPTS.md](ART_GENERATION_PROMPTS.md) 与 `doubao_art_pack/`（工作区）保留本次豆包生图的全部提示词、参考图与交付规范，供后续迭代使用；本文档以下旧提示词仅作历史参考。
 
 ---
 
-## 一、已完成并正式接入的素材（6 / 16）
+## 一、已接入素材总览
+
+### 1.1 2026-12-19 豆包重绘批次（31 张 + 3 张头像特写）
+
+| 类别 | 文件 | 尺寸 | 说明 |
+| --- | --- | --- | --- |
+| 星龙化身 | `art/lumi_dragon.webp` | 560×440 RGBA | 真龙形态立绘；替换程序化平片龙翼；`drawDragonAvatar` 优先使用 |
+| 三/四/五阶立绘 | `art/lumi_stage3.webp`、`lumi_stage4.webp`、`lumi_stage5.webp` | 700×700 RGBA | 月华翼龙 / 星穹龙姬 / 永夜星神 完整重绘；清绿边；stage5 右上/右下为翼与裙摆自然铺边 |
+| HUD 头像特写 | `art/lumi_face3.webp`、`lumi_face4.webp`、`lumi_face5.webp` | 256×256 RGBA | 3–5 阶顶部头像专用脸裁切；眼距/头像直径 0.324 / 0.301 / 0.288 |
+| 动态翼光氛围层 | `art/lumi_aura_stage3.webp`、`lumi_aura_stage4.webp`、`lumi_aura_stage5.webp` | 900×700 RGBA | 月华晶翼 / 星穹翼光 / 银河翼光；绿色溢色已转蓝紫；替代程序化月轮/星环/银河光带 |
+| Boss | `art/boss_mirror.webp` | 480×480 RGBA | 镜渊星影完整立绘；替换镜阵 + 通用怪 |
+| 法阵 | `art/magic_circle.webp` | 512×512 RGBA | 星界龙魂法阵；替换 Canvas 实时法阵 |
+| 进化材料 | `art/mat_starlight.webp`、`mat_moonscale.webp`、`mat_soulcore.webp` | 256×256 RGBA | 替换 SVG 回退 |
+| 天赋徽章 | `art/talent_sword.webp`、`talent_dragon.webp`、`talent_guard.webp` | 256×256 RGBA | 替换 SVG 回退 |
+| 进化背景 | `art/bg_evolve.webp` | 1280×720 RGB | 星夜观星露台；用于进化页卡片 |
+| HUD 技能图标 | `art/icon_fly/breath/avatar/combo/guard/frost/pierce.webp` | 160×160 RGBA | 替换 7 个 inline SVG 技能按钮 |
+| 装备图标 | `art/eq_weapon/head/body/boots/necklace/ring/wings/soul.webp` | 160×160 RGBA | 替换 `gearModelSvg`/`emptySlotSvg` 线框 SVG；空槽同图低透明度 |
+
+### 1.2 既有素材（保留）
 
 | 序号 | 文件名 | 实际尺寸 | 透明背景 | 用途 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `art/lumi_stage2.webp` | 510×512 | 是（RGBA 真透明，四角 alpha=0，残留绿边 0） | 露弥二阶「星辉觉醒」立绘、HUD 头像与对话头像 | 已接入 |
-| 2 | `art/combo_icons.webp` | 255×256 | 是（RGBA 真透明，四角 alpha=0，残留绿边 0） | 伙伴双人合击「星火狐鸣 / 月羽圣域」徽章 | 已接入 |
-| 3 | `art/bg_hero.webp` | 1280×720 | 否（全画幅场景背景） | 角色养成主展示台与龙族进化预览背景 | 已接入 |
-| 4 | `art/lumi_stage3.webp` | 700×700 | 是（RGBA 透明衍生，月轮/晶簇局部光效） | 露弥三阶「月华翼龙」立绘、HUD 头像与进化页 | 已接入 |
-| 5 | `art/lumi_stage4.webp` | 700×700 | 是（RGBA 透明衍生，金色星环/星尘局部光效） | 露弥四阶「星穹龙姬」立绘、HUD 头像与进化页 | 已接入 |
-| 6 | `art/lumi_stage5.webp` | 700×700 | 是（RGBA 透明衍生，银河翼辉/神圣光环局部光效） | 露弥五阶「永夜星神」立绘、HUD 头像、终极觉醒展示 | 已接入 |
+| 1 | `art/lumi_stage2.webp` | 510×512 | 是（RGBA 真透明，四角 alpha=0） | 露弥二阶「星辉觉醒」立绘、HUD 头像与对话头像 | 已接入 |
+| 2 | `art/combo_icons.webp` | 255×256 | 是（RGBA 真透明，四角 alpha=0） | 伙伴双人合击「星火狐鸣 / 月羽圣域」徽章 | 已接入 |
+| 3 | `art/bg_hero.webp` | 1280×720 | 否（全画幅场景背景） | 角色养成总览/舞台背景与进化对比兜底 | 已接入 |
+| 4 | `art/portrait.webp` | 700×700 | 是（RGBA 透明） | 露弥 1 阶基准立绘 / 加载图 / 对话 | 已接入（保留） |
+| 5 | `art/lumi.webp` / `art/combat.webp` | 1254×1254 | 是（4×4 动作图集） | 战斗/探索/养成动态展示角色动作 | 已接入（保留） |
 
 ---
 
@@ -32,9 +49,9 @@
 
 ---
 
-## 三、可替代高精度稿与待补充素材清单（10 / 16）
+## 三、历史生图提示词与素材替换记录（已全部完成）
 
-> 说明：以下第 1–3 项（3–5 阶立绘）当前已接入透明衍生版，如需更华丽的高精度重绘，可用本节提示词生成**真正透明去背**的新稿后覆盖；其余第 4–13 项为待补充的 10 项素材。替换前请确认透明区 alpha 干净、无整块浅色底/方框光雾。
+> 说明：本节是 18:xx 第一轮素材替换时保留的历史提示词与记录；**本晚（21:46）豆包重绘批次已把 3–5 阶立绘、星龙化身、Boss、法阵、材料、天赋、背景、HUD/装备图标全部替换为正式生成图**，本节不再代表当前缺口。当前素材状态以「一、已接入素材总览」为准；新提示词包见 [ART_GENERATION_PROMPTS.md](ART_GENERATION_PROMPTS.md)。
 
 > **角色一致性铁律**：所有露弥立绘必须严格以 `art/portrait.webp` 与 `art/lumi_stage2.webp` 为参考图，保持银白色蓬松卷长发、紫色星眸、带玫瑰花饰的淡紫卷曲龙角、紫白色幻想礼服体系、龙翼与龙尾身份完全一致。
 > **透明背景制作建议**：所有需透明背景素材建议生成于纯平 `#00FF00` 绿幕或真实透明 PNG，再用去背脚本输出 RGBA 透明 WebP，禁止白底、黑底、棋盘格伪透明。

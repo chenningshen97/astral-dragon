@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { fresh } from "../js/story.js";
 import {
   BAG_LIMIT,
@@ -21,7 +24,22 @@ import {
   filterGear,
   gearModelSvg,
   emptySlotSvg,
+  gearArtUrl,
 } from "../js/gear.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// Slot id -> generated equipment icon file (neck uses eq_necklace.webp).
+const EXPECTED_SLOT_ART = {
+  weapon: "art/eq_weapon.webp",
+  head: "art/eq_head.webp",
+  body: "art/eq_body.webp",
+  boots: "art/eq_boots.webp",
+  neck: "art/eq_necklace.webp",
+  ring: "art/eq_ring.webp",
+  wings: "art/eq_wings.webp",
+  soul: "art/eq_soul.webp",
+};
 
 function seededRng(seed = 42) {
   let x = seed >>> 0;
@@ -50,31 +68,70 @@ test("1.4.0 Gear: BAG_LIMIT raised to 200 and overflow routes to mailbox with dy
   assert.match(failClaim.reason, /200\/200/);
 });
 
-test("1.4.0 Gear: every equipment slot and all 4 weapon styles generate distinct valid SVG models", () => {
+test("1.5.0 Gear: every slot and all 4 weapon styles render distinct eq_*.webp <img> models with empty-slot fallback", () => {
   const s = fresh();
   const rng = seededRng(202);
 
-  // Check all 4 weapon styles produce distinct SVGs
-  const weaponSvgs = new Set();
+  // All 4 weapon styles share eq_weapon.webp, so they must stay distinguishable
+  // through the wrapper's data-style, style class, style label and colour ring.
+  const weaponModels = new Set();
+  const weaponMarkers = new Set();
   for (const st of styles) {
     const w = rollGear(s, { slot: "weapon", rarity: 4, name: st.name, rng });
-    const svg = gearModelSvg(w, 48);
-    assert.ok(svg.startsWith("<svg") && svg.includes("</svg>"));
-    weaponSvgs.add(svg);
+    const html = gearModelSvg(w, 48);
+    assert.ok(html.includes("<img"), "weapon model is rendered as an <img>");
+    assert.ok(html.includes('class="gear-svg gear-art"'), "keeps gear-svg and adds gear-art");
+    assert.ok(html.includes('src="art/eq_weapon.webp"'), "weapon uses art/eq_weapon.webp");
+    assert.ok(html.includes(`data-style="${st.id}"`), `weapon style ${st.id} exposes data-style`);
+    assert.ok(html.includes(`gear-style-${st.id}`), `weapon style ${st.id} exposes a style class`);
+    assert.ok(html.includes(`data-style-label="${st.label}"`), `weapon style ${st.id} exposes its label`);
+    assert.ok(html.includes("gear-style-gem"), "weapon style has a coloured gem marker");
+    assert.ok(html.includes(`--gear-ring:${st.hue}`), "weapon style colour ring is injected");
+    assert.ok(!html.includes("<svg"), "no legacy inline SVG glyph remains");
+    assert.ok(
+      fs.existsSync(path.join(ROOT, "art", "eq_weapon.webp")),
+      "art/eq_weapon.webp exists on disk",
+    );
+    weaponModels.add(html);
+    weaponMarkers.add(st.id);
   }
-  assert.equal(weaponSvgs.size, 4, "all 4 weapon styles should render distinct SVG models");
+  assert.equal(weaponModels.size, 4, "all 4 weapon styles render distinct models");
+  assert.equal(weaponMarkers.size, 4, "4 weapon styles expose 4 distinct data-style markers");
 
-  // Check all 8 slots produce distinct SVGs
-  const slotSvgs = new Set();
+  // All 8 slots use their own eq_*.webp art (neck -> eq_necklace.webp); empty
+  // slots reuse the same art at low opacity and keep the gear-svg-empty marker.
+  const slotModels = new Set();
   for (const slot of SLOT_IDS) {
     const item = rollGear(s, { slot, rarity: 3, rng });
-    const svg = gearModelSvg(item, 44);
-    assert.ok(svg.includes("viewBox=\"0 0 64 64\""));
-    slotSvgs.add(svg);
+    const html = gearModelSvg(item, 44);
+    const expected = EXPECTED_SLOT_ART[slot];
+    assert.ok(expected, `expected art mapping for slot ${slot}`);
+    assert.ok(html.includes(`src="${expected}"`), `${slot} uses ${expected}`);
+    assert.ok(html.includes('width="44"') && html.includes('height="44"'), "size is carried on the <img>");
+    assert.ok(html.includes(`data-slot="${slot}"`), `${slot} exposes its slot`);
+    assert.equal(gearArtUrl(slot), expected, `gearArtUrl(${slot}) resolves to ${expected}`);
+    assert.ok(fs.existsSync(path.join(ROOT, expected)), `${expected} exists on disk`);
+    assert.ok(!html.includes("<svg"), "no legacy inline SVG glyph remains");
+    slotModels.add(html);
+
     const empty = emptySlotSvg(slot, 38);
-    assert.ok(empty.includes("gear-svg-empty"));
+    assert.ok(empty.includes("gear-svg-empty"), "empty slot keeps the gear-svg-empty marker");
+    assert.ok(empty.includes("gear-art-empty"), "empty slot wrapper is marked empty");
+    assert.ok(empty.includes(`src="${expected}"`), "empty slot reuses the same eq_*.webp art");
+    assert.ok(empty.includes('width="38"') && empty.includes('height="38"'), "empty size is carried on the <img>");
   }
-  assert.equal(slotSvgs.size, GEAR_SLOTS.length);
+  assert.equal(slotModels.size, GEAR_SLOTS.length, "all 8 slots render distinct models");
+  assert.equal(
+    new Set(SLOT_IDS.map((id) => gearArtUrl(id))).size,
+    8,
+    "8 distinct eq_*.webp files are referenced",
+  );
+
+  // Defensive fallbacks: null item and unknown slot still render a valid empty model.
+  const nullFallback = gearModelSvg(null, 30);
+  assert.ok(nullFallback.includes("gear-svg-empty") && nullFallback.includes("art/eq_weapon.webp"));
+  const unknownEmpty = emptySlotSvg("unknown", 20);
+  assert.ok(unknownEmpty.includes("gear-svg-empty") && unknownEmpty.includes("art/eq_weapon.webp"));
 });
 
 test("1.4.0 Gear: itemBaseStatDetails and itemAffixDetails accurately reflect enhance/refine scaling", () => {

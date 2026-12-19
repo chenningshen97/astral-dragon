@@ -97,6 +97,7 @@ import {
   renderAwakeningPuzzle,
   renderAwakeningChoice,
   stagePortraitSrc,
+  stageAvatarSrc,
 } from "./ui150.js";
 import { checkEvolutionStatus, dragonAbilities } from "./dragon.js";
 import { isComboUnlocked, isCompanionUnlocked, COMPANION_PROFILES } from "./companions.js";
@@ -277,6 +278,9 @@ const heroDrawOpts = {
   scale: 1,
   appearance: 1,
   weaponStyle: null,
+  // Stage 3-5 generated wing-light aura (art/lumi_aura_stage3/4/5.webp); 1-2 keep
+  // the procedural backdrop in rig.js. Set per-frame in drawHeroStage().
+  stageAura: null,
   drawShadow: true,
   preview: true,
 };
@@ -363,6 +367,8 @@ function drawHeroStage(dt) {
   heroDrawOpts.scale = scale;
   heroDrawOpts.appearance = appearance;
   heroDrawOpts.weaponStyle = game?.activeWeaponStyle?.() || null;
+  // 3-5 阶展示画布改用生成翼光图（1-2 阶为 null，保持 rig.js 程序化月轮/星环）。
+  heroDrawOpts.stageAura = assets["lumi_aura_stage" + appearance] || null;
   previewRig.draw(ctx, cssW * 0.5, cssH * 0.89, heroDrawOpts);
 }
 
@@ -2422,13 +2428,35 @@ function hud(force = false) {
     el("mail-dot").hidden = !mailCnt;
     const avatarImg = $(".avatar img");
     if (avatarImg) {
-      const wantSrc = stagePortraitSrc(sCur.dragon?.appearance || 1);
+      const avAppearance = sCur.dragon?.appearance || 1;
+      const faceCrop = avAppearance >= 3;
+      const wantSrc = stageAvatarSrc(avAppearance);
       if (avatarImg.dataset.stageSrc !== wantSrc) {
         avatarImg.dataset.stageSrc = wantSrc;
-        avatarImg.onerror = () => {
+        // Preload/decode the new art off-DOM, then swap src + data-face together in
+        // one task: the previous image keeps its old crop while loading (no flash),
+        // and the 3-5 face crops never inherit the legacy 230% zoom. Missing art
+        // still falls back to art/portrait.webp exactly like the old onerror path.
+        const fallback = () => {
+          if (avatarImg.dataset.stageSrc !== wantSrc) return;
+          avatarImg.dataset.face = "0";
+          avatarImg.onerror = null;
           avatarImg.src = "art/portrait.webp";
         };
-        avatarImg.src = wantSrc;
+        const reveal = () => {
+          if (avatarImg.dataset.stageSrc !== wantSrc) return;
+          avatarImg.dataset.face = faceCrop ? "1" : "0";
+          avatarImg.src = wantSrc;
+        };
+        avatarImg.onerror = fallback;
+        const loader = new Image();
+        loader.onerror = fallback;
+        loader.src = wantSrc;
+        if (typeof loader.decode === "function") {
+          loader.decode().then(reveal, fallback);
+        } else {
+          loader.onload = reveal;
+        }
       }
     }
     el("health").style.width = (sCur.hp / a.max) * 100 + "%";

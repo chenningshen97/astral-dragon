@@ -1,5 +1,7 @@
 # 《铃谷纪行》1.5.0 美术重绘提示词包（外部 AI 生图专用）
 
+> **交付状态（2026-12-19 21:46）**：本提示词包已用于豆包生图；用户交付的 31 张新美术 + 3 张 HUD 头像特写已完成绿幕清洗/去底并接入项目，实机 QA 333/333 通过。素材清单与验收见 [ASSET_REQUIREMENTS.md](ASSET_REQUIREMENTS.md)、[DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md)；原始成图存档于工作区 `new_chat_assets/`，参考图/整合发送包在 `doubao_art_pack/` 与 `D:\astral-dragon-doubao-pack\`。本文件继续作为后续迭代提示词与参考图规范保留。
+>
 > 这份文件专门解决当前版本里“丑、平、像简笔画/几何图形拼的”美术。  
 > 你拿去别的 AI 生图后，把图片按本文的**文件名与尺寸**放回 `art/`（或直接发我），我负责裁切、去底、接入、缓存、测试和发布。
 >

@@ -74,6 +74,7 @@ class FakeCtx {
     this.lineCap = "butt";
     this.globalAlpha = 1;
     this.globalCompositeOperation = "source-over";
+    this._stateStack = [];
   }
   _op(name, args) {
     for (const a of args) {
@@ -83,8 +84,18 @@ class FakeCtx {
     }
     this.ops.push([name, args]);
   }
-  save() { this._op("save", []); }
-  restore() { this._op("restore", []); }
+  save() {
+    this._op("save", []);
+    this._stateStack.push({ alpha: this.globalAlpha, comp: this.globalCompositeOperation });
+  }
+  restore() {
+    this._op("restore", []);
+    const prev = this._stateStack.pop();
+    if (prev) {
+      this.globalAlpha = prev.alpha;
+      this.globalCompositeOperation = prev.comp;
+    }
+  }
   translate(x, y) { this._op("translate", [x, y]); }
   rotate(a) { this._op("rotate", [a]); }
   scale(x, y) { this._op("scale", [x, y]); }
@@ -105,7 +116,14 @@ class FakeCtx {
     for (const a of args) {
       if (typeof a === "number" && !Number.isFinite(a)) throw new Error("Non-finite drawImage coordinate");
     }
-    this.draws.push({ img, args });
+    // Record the blend state at draw time so tests can prove the generated stage aura
+    // uses normal compositing at the intended opacity without touching the atlas.
+    this.draws.push({
+      img,
+      args,
+      alpha: this.globalAlpha,
+      comp: this.globalCompositeOperation,
+    });
   }
 }
 
@@ -458,6 +476,138 @@ test("Art 160: rig draw composes exactly one atlas character for all states and 
   rig.update(makePlayer(), FIXED_DT, 1, true, -1);
   rig.draw(empty, 0, 0, { atlas: null });
   assert.equal(empty.draws.length, 0);
+});
+
+test("Art 160: loaded stage-3/4/5 wing aura replaces procedural backdrop; stages 1-2 and missing images keep fallbacks", () => {
+  const rig = new LumiRig();
+  const atlas = { lumi: { width: 1254, height: 1254 }, combat: { width: 1254, height: 1254 } };
+  const aura = { width: 900, height: 700 }; // art/lumi_aura_stageN.webp (loaded)
+  const scale = 1.08;
+
+  // Stage 3-5: generated aura is painted behind the character, the atlas is still drawn
+  // exactly once, and the procedural moon/crystal, star-ring and galaxy/halo blocks are
+  // skipped (they are the only setLineDash users in the rig draw path).
+  for (const appearance of [3, 4, 5]) {
+    rig.reset();
+    rig.update(makePlayer(), FIXED_DT, appearance, true, -1);
+    const ctx = new FakeCtx();
+    rig.draw(ctx, 200, 300, { atlas, scale, appearance, stageAura: aura });
+    const auraDraws = ctx.draws.filter((d) => d.img === aura);
+    assert.equal(auraDraws.length, 1, `stage${appearance} draws the wing aura exactly once`);
+    assert.equal(ctx.draws.length, 2, `stage${appearance} draws aura + one baked atlas character`);
+    assert.equal(ctx.draws[0].img, aura, `stage${appearance} aura sits behind the character`);
+    assert.equal(ctx.draws[1].img, atlas.lumi, `stage${appearance} atlas character is drawn exactly once`);
+    const [dx, dy, dw, dh] = auraDraws[0].args;
+    assert.ok(Math.abs(dx - -94 * scale) < 1e-9, "aura left edge");
+    assert.ok(Math.abs(dy - -150 * scale) < 1e-9, "aura top edge");
+    assert.ok(Math.abs(dw - 188 * scale) < 1e-9, "aura width");
+    assert.ok(Math.abs(dh - 146.2 * scale) < 1e-9, "aura height");
+    assert.equal(auraDraws[0].alpha, 0.9, "battle aura opacity");
+    assert.equal(auraDraws[0].comp, "source-over", "aura keeps true colours over bright maps");
+    assert.equal(
+      ctx.ops.some(([name]) => name === "setLineDash"),
+      false,
+      `stage${appearance} procedural moon/crystal/star-ring/galaxy blocks are skipped`,
+    );
+    assert.ok(
+      ctx.ops.filter(([name]) => name === "arc").length >= 2,
+      `stage${appearance} drawStageFront star motes are still painted in front`,
+    );
+    // Preview (hero showcase) uses the slightly stronger opacity on the same rect.
+    rig.reset();
+    rig.update(makePlayer(), FIXED_DT, appearance, true, -1);
+    const preview = new FakeCtx();
+    rig.draw(preview, 200, 300, { atlas, scale, appearance, stageAura: aura, preview: true });
+    const previewAura = preview.draws.filter((d) => d.img === aura);
+    assert.equal(previewAura.length, 1, `stage${appearance} preview draws the aura once`);
+    assert.equal(previewAura[0].alpha, 0.96, "preview aura opacity");
+    assert.equal(previewAura[0].comp, "source-over");
+    assert.equal(preview.draws.length, 2);
+  }
+
+  // Stage 1-2: supplying a stageAura image must not change the existing look at all.
+  for (const appearance of [1, 2]) {
+    for (const withAura of [false, true]) {
+      rig.reset();
+      rig.update(makePlayer(), FIXED_DT, appearance, true, -1);
+      const ctx = new FakeCtx();
+      rig.draw(ctx, 200, 300, {
+        atlas,
+        scale,
+        appearance,
+        stageAura: withAura ? aura : null,
+      });
+      assert.equal(ctx.draws.length, 1, `stage${appearance} draws only the atlas character`);
+      assert.equal(ctx.draws[0].img, atlas.lumi);
+      assert.equal(ctx.draws.some((d) => d.img === aura), false, `stage${appearance} never draws the wing aura`);
+      assert.equal(ctx.ops.some(([name]) => name === "setLineDash"), false, `stage${appearance} uses no procedural backdrop`);
+    }
+  }
+
+  // Missing / still-loading / zero-width images fall back to the procedural stage 3-5 art.
+  for (const appearance of [3, 4, 5]) {
+    for (const badAura of [null, { width: 0, height: 0 }]) {
+      rig.reset();
+      rig.update(makePlayer(), FIXED_DT, appearance, true, -1);
+      const ctx = new FakeCtx();
+      rig.draw(ctx, 200, 300, { atlas, scale, appearance, stageAura: badAura });
+      assert.equal(ctx.draws.length, 1, `stage${appearance} fallback draws only the atlas character`);
+      assert.equal(ctx.draws[0].img, atlas.lumi);
+      assert.ok(
+        ctx.ops.some(([name]) => name === "setLineDash"),
+        `stage${appearance} procedural backdrop remains when no aura image is loaded`,
+      );
+    }
+  }
+});
+
+test("Art 160: stage-5 astral dragon avatar uses the 560×440 true-dragon art and keeps the procedural fallback", () => {
+  const dragonImg = { complete: true, naturalWidth: 560, naturalHeight: 440, width: 560, height: 440 };
+  const player = { face: 1, attack: 0, total: 0.35 };
+
+  // Loaded image: exactly one dragon draw, grounded rect and finite coordinates.
+  const ctx = new FakeCtx();
+  drawDragonAvatar(ctx, 100, 200, 1.2, player, dragonImg);
+  assert.equal(ctx.draws.length, 1, "True-dragon avatar is the only image drawn");
+  assert.equal(ctx.draws[0].img, dragonImg, "Uses art/lumi_dragon.webp, never an atlas human sprite");
+  const [dx, dy, dw, dh] = ctx.draws[0].args;
+  assert.equal(dx, -116, "dragon rect left");
+  assert.equal(dy, -176, "dragon rect top");
+  assert.equal(dw, 232, "dragon rect width");
+  assert.equal(dh, 182, "dragon rect height");
+  assert.ok(Math.abs(dw / dh - 560 / 440) < 0.005, "dragon draw rect preserves the 560:440 art ratio");
+  assert.ok(dy + dh > 0 && dy + dh <= 12, "image feet/tail anchor remains near the ground line y");
+  for (const a of ctx.draws[0].args) assert.ok(Number.isFinite(a), "dragon draw coordinates are finite");
+  // Domain ring, ground shadow, hover lift and blend state stay layered around the image.
+  assert.ok(ctx.ops.some(([name, args]) => name === "ellipse" && args[2] === 145), "Dragon Soul Domain Ring kept");
+  assert.ok(ctx.ops.some(([name, args]) => name === "ellipse" && args[2] === 56), "Ground shadow kept");
+  assert.ok(
+    ctx.ops.some(([name, args]) => name === "translate" && args[0] === 0 && Math.abs(args[1] - -(22 + Math.sin(1.2 * 4.5) * 6)) < 1e-9),
+    "Hover lift still applied before the dragon draw",
+  );
+
+  // Face flip + attack pulse are applied as transforms around the same art rect.
+  const flipped = new FakeCtx();
+  drawDragonAvatar(flipped, 100, 200, 1.2, { face: -1, attack: 0.2, total: 0.4 }, dragonImg);
+  assert.equal(flipped.draws.length, 1);
+  assert.equal(flipped.draws[0].img, dragonImg);
+  assert.ok(
+    flipped.ops.some(([name, args]) => name === "scale" && args[0] < -1 && args[1] > 1),
+    "Facing flip and attack pulse are still applied to the dragon art",
+  );
+
+  // No image / not yet decoded: full procedural dragon fallback, zero image draws.
+  for (const fallbackImg of [
+    null,
+    { complete: false, naturalWidth: 0, width: 560, height: 440 },
+    { complete: true, naturalWidth: 0, width: 560, height: 440 },
+    { width: 560, height: 440 },
+  ]) {
+    const fb = new FakeCtx();
+    drawDragonAvatar(fb, 100, 200, 1.2, player, fallbackImg);
+    assert.equal(fb.draws.length, 0, "Procedural dragon fallback draws no image");
+    assert.ok(fb.ops.length > 20, "Procedural dragon fallback still renders its full form");
+  }
 });
 
 test("Art 160: engine wires aerial raid, charged release and death into the new animation states without touching combat numbers", () => {

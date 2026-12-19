@@ -37,7 +37,7 @@ export const ASSET_REGISTRY = Object.freeze({
     purpose: "角色养成页面日系幻想星穹露台背景",
   },
 
-  // === Five-stage showcase portraits (3-5 derived from the same transparent art) ===
+  // === Five-stage showcase portraits (3-5 are the 2026-12-19 Doubao-generated full illustrations) ===
   lumi_stage3: {
     key: "lumi_stage3",
     file: "art/lumi_stage3.webp",
@@ -46,7 +46,7 @@ export const ASSET_REGISTRY = Object.freeze({
     canvasPreload: true,
     transparent: true,
     size: "700×700",
-    purpose: "露弥三阶「月华翼龙」角色立绘（冷蓝月华、水晶翼辉与月轮）",
+    purpose: "露弥三阶「月华翼龙」角色立绘（冷蓝月华水晶龙翼、弯月与水晶星屑；豆包生成成稿）",
   },
   lumi_stage4: {
     key: "lumi_stage4",
@@ -56,7 +56,7 @@ export const ASSET_REGISTRY = Object.freeze({
     canvasPreload: true,
     transparent: true,
     size: "700×700",
-    purpose: "露弥四阶「星穹龙姬」角色立绘（金色星环、紫金星辉与星尘）",
+    purpose: "露弥四阶「星穹龙姬」角色立绘（紫金星穹龙翼、星盘金环与星尘；豆包生成成稿）",
   },
   lumi_stage5: {
     key: "lumi_stage5",
@@ -66,43 +66,105 @@ export const ASSET_REGISTRY = Object.freeze({
     canvasPreload: true,
     transparent: true,
     size: "700×700",
-    purpose: "露弥五阶「永夜星神」角色立绘（银河翼辉、神圣光环与永夜星海）",
+    purpose: "露弥五阶「永夜星神」角色立绘（银河龙翼、神圣光环与永夜星海；豆包生成成稿）",
+  },
+  // === Stage 3-5 dynamic wing aura overlays (generated art; drawn behind the atlas character) ===
+  lumi_aura_stage3: {
+    key: "lumi_aura_stage3",
+    file: "art/lumi_aura_stage3.webp",
+    available: true,
+    fallback: null,
+    canvasPreload: true,
+    transparent: true,
+    size: "900×700",
+    purpose: "三阶「月华翼龙」动态展示/战场背后的月华晶翼氛围层",
+  },
+  lumi_aura_stage4: {
+    key: "lumi_aura_stage4",
+    file: "art/lumi_aura_stage4.webp",
+    available: true,
+    fallback: null,
+    canvasPreload: true,
+    transparent: true,
+    size: "900×700",
+    purpose: "四阶「星穹龙姬」动态展示/战场背后的星穹翼光氛围层",
+  },
+  lumi_aura_stage5: {
+    key: "lumi_aura_stage5",
+    file: "art/lumi_aura_stage5.webp",
+    available: true,
+    fallback: null,
+    canvasPreload: true,
+    transparent: true,
+    size: "900×700",
+    purpose: "五阶「永夜星神」动态展示/战场背后的银河翼光氛围层",
+  },
+  // === Dedicated HUD avatar face crops for stages 3-5 ===
+  lumi_face3: {
+    key: "lumi_face3",
+    file: "art/lumi_face3.webp",
+    available: true,
+    fallback: "art/lumi_stage3.webp",
+    canvasPreload: false,
+    transparent: true,
+    size: "256×256",
+    purpose: "三阶「月华翼龙」顶部头像脸部特写裁切",
+  },
+  lumi_face4: {
+    key: "lumi_face4",
+    file: "art/lumi_face4.webp",
+    available: true,
+    fallback: "art/lumi_stage4.webp",
+    canvasPreload: false,
+    transparent: true,
+    size: "256×256",
+    purpose: "四阶「星穹龙姬」顶部头像脸部特写裁切",
+  },
+  lumi_face5: {
+    key: "lumi_face5",
+    file: "art/lumi_face5.webp",
+    available: true,
+    fallback: "art/lumi_stage5.webp",
+    canvasPreload: false,
+    transparent: true,
+    size: "256×256",
+    purpose: "五阶「永夜星神」顶部头像脸部特写裁切",
   },
   // === Drop-in Ready Slots (Safe Fallback Active — See ASSET_REQUIREMENTS.md) ===
   lumi_dragon: {
     key: "lumi_dragon",
     file: "art/lumi_dragon.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: true,
     transparent: true,
     size: "560×440",
-    purpose: "五阶限时「星龙化身」星界巨龙形态（当前由 rig.js 原创多部件真龙动画渲染）",
+    purpose: "五阶限时「星龙化身」星界巨龙形态（独立透明真龙立绘；缺失时回退 rig.js 程序化真龙）",
   },
   boss_mirror: {
     key: "boss_mirror",
     file: "art/boss_mirror.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: true,
     transparent: true,
     size: "480×480",
-    purpose: "觉醒试炼 Boss「镜渊星影」立绘与战场精灵（当前由专属镜渊星阵+精灵回退渲染）",
+    purpose: "觉醒试炼 Boss「镜渊星影」立绘与战场精灵（独立透明 Boss 立绘；缺失时回退镜渊星阵）",
   },
   magic_circle: {
     key: "magic_circle",
     file: "art/magic_circle.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: true,
     transparent: true,
     size: "512×512",
-    purpose: "龙魂觉醒进化演出旋转星辰法阵（当前由 Canvas 实时星辰法阵渲染）",
+    purpose: "龙魂觉醒进化演出旋转星辰法阵（独立透明星界法阵贴图；缺失时回退 Canvas 法阵）",
   },
   mat_starlight: {
     key: "mat_starlight",
     file: "art/mat_starlight.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: false,
     transparent: true,
@@ -112,7 +174,7 @@ export const ASSET_REGISTRY = Object.freeze({
   mat_moonscale: {
     key: "mat_moonscale",
     file: "art/mat_moonscale.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: false,
     transparent: true,
@@ -122,7 +184,7 @@ export const ASSET_REGISTRY = Object.freeze({
   mat_soulcore: {
     key: "mat_soulcore",
     file: "art/mat_soulcore.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: false,
     transparent: true,
@@ -132,7 +194,7 @@ export const ASSET_REGISTRY = Object.freeze({
   talent_sword: {
     key: "talent_sword",
     file: "art/talent_sword.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: false,
     transparent: true,
@@ -142,7 +204,7 @@ export const ASSET_REGISTRY = Object.freeze({
   talent_dragon: {
     key: "talent_dragon",
     file: "art/talent_dragon.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: false,
     transparent: true,
@@ -152,7 +214,7 @@ export const ASSET_REGISTRY = Object.freeze({
   talent_guard: {
     key: "talent_guard",
     file: "art/talent_guard.webp",
-    available: false,
+    available: true,
     fallback: null,
     canvasPreload: false,
     transparent: true,
@@ -162,13 +224,32 @@ export const ASSET_REGISTRY = Object.freeze({
   bg_evolve: {
     key: "bg_evolve",
     file: "art/bg_evolve.webp",
-    available: false,
+    available: true,
     fallback: "art/bg_hero.webp",
     canvasPreload: false,
     transparent: false,
     size: "1280×720",
     purpose: "进化页面与进化演出星空背景",
   },
+
+  // === HUD skill icons (P2-1) ===
+  icon_fly: { key: "icon_fly", file: "art/icon_fly.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 低空飞行技能图标" },
+  icon_breath: { key: "icon_breath", file: "art/icon_breath.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 龙息吐息技能图标" },
+  icon_avatar: { key: "icon_avatar", file: "art/icon_avatar.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 星龙化身技能图标" },
+  icon_combo: { key: "icon_combo", file: "art/icon_combo.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 伙伴合击技能图标" },
+  icon_guard: { key: "icon_guard", file: "art/icon_guard.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 星辉护盾技能图标" },
+  icon_frost: { key: "icon_frost", file: "art/icon_frost.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 寒霜新星技能图标" },
+  icon_pierce: { key: "icon_pierce", file: "art/icon_pierce.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "HUD 龙影突袭技能图标" },
+
+  // === Equipment item icons (P2-2) ===
+  eq_weapon: { key: "eq_weapon", file: "art/eq_weapon.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 武器" },
+  eq_head: { key: "eq_head", file: "art/eq_head.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 头冠" },
+  eq_body: { key: "eq_body", file: "art/eq_body.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 礼服轻甲" },
+  eq_boots: { key: "eq_boots", file: "art/eq_boots.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 长靴" },
+  eq_necklace: { key: "eq_necklace", file: "art/eq_necklace.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 项链" },
+  eq_ring: { key: "eq_ring", file: "art/eq_ring.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 戒指" },
+  eq_wings: { key: "eq_wings", file: "art/eq_wings.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 龙翼徽记" },
+  eq_soul: { key: "eq_soul", file: "art/eq_soul.webp", available: true, fallback: null, canvasPreload: false, transparent: true, size: "160×160", purpose: "装备图标 · 龙魂星核" },
 });
 
 export function resolveAssetUrl(key) {
@@ -185,6 +266,17 @@ export function stagePortraitUrl(stageId) {
   const n = Math.max(1, Math.min(5, Number(stageId) || 1));
   if (n === 1) return "art/portrait.webp";
   return resolveAssetUrl(`lumi_stage${n}`) || "art/portrait.webp";
+}
+
+// HUD avatar source: stages 3-5 use dedicated face crops so the eyes stay large,
+// centred and fully inside the circular frame; stages 1-2 keep the original
+// portrait/stage-2 art with the legacy CSS face-focused crop.
+export function stageAvatarUrl(stageId) {
+  const n = Math.max(1, Math.min(5, Number(stageId) || 1));
+  if (n >= 3) {
+    return resolveAssetUrl(`lumi_face${n}`) || stagePortraitUrl(n);
+  }
+  return stagePortraitUrl(n);
 }
 
 const FALLBACK_SVGS = {

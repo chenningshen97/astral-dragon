@@ -232,6 +232,25 @@ h2,
   object-position: 50% 44%;
   filter: saturate(1.06) contrast(1.03);
 }
+/* Stage 3-5 dedicated face crops (art/lumi_face3/4/5.webp, 256x256) already frame
+   the eyes tightly, so fill the circular HUD frame instead of the legacy 230% crop.
+   The face image is sized 6px larger than the 80px content box (left/top -3px) so
+   it bleeds past the 2px gold rim and scales the face ~7.5% larger; overflow:hidden
+   still clips at the inner padding edge, so the golden rim stays intact while the
+   eye separation measured across the avatar is not diluted by the border. With the
+   +4px border-box bleed, 360×800 (0.63 HUD zoom) measured 0.288 < the 0.29 target;
+   this +6px bleed measures ~0.30 at 360×800 and keeps the eyes well inside the rim.
+   bell.js sets data-face="1" only once the face image has loaded, so the old portrait
+   never flashes at 100% cover while switching appearances. */
+.avatar img[data-face="1"] {
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  left: -3px;
+  top: -3px;
+  transform: none;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
 #status {
   flex: 1;
   margin: 0 16px 0 10px;
@@ -875,7 +894,13 @@ kbd {
 .dialog .folk {
   font-size: 100px;
 }
-.dialog img {
+/* Legacy story/dialog artwork only. Generated icons inside the popup (equipment
+   art, talent tab badges, evolution thumbs, material icons, combo crests) carry
+   their own sizing and must not be stretched to 100px — that previously made the
+   18×18 talent badges 100×18 and pushed gear/hero-chip image boxes out of the dialog.
+   :where() keeps this rule at the original `.dialog img` specificity (0,1,1) so the
+   later `.places img { width:100% }` and `#say img { width:160px }` overrides still win. */
+.dialog img:where(:not(.gear-art):not(.talent-tab-icon):not(.mat-img):not(.evo-thumb):not(.evo-step-thumb):not(.combo-crest-img)) {
   width: 100px;
 }
 .places {
@@ -1329,18 +1354,38 @@ kbd {
 #mana {
   top: -10px;
 }
+/* v1.5.0 HUD skill badges: the 7 art buttons use generated 160x160 circular
+   icon webp files (art/icon_*.webp) that already carry a golden rim. Strip the old
+   gradient fill, border and ring so the badge fills the exact same circular hit
+   area; the cooldown <strong>, kbd caps and .lit/.hungry/active/.ready states stay
+   intact. Button size/position/hit area is intentionally unchanged (QA overlap). */
 #pad .art {
   font-size: 60px;
+  background: none;
+  border: 0;
 }
-#pad .art svg {
-  width: 71%;
-  height: 71%;
-  fill: none;
-  stroke: #fffce1;
-  stroke-width: 2.4;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  filter: drop-shadow(0 2px 2px #19234c);
+#pad .art:not(.lit):not(.active):not(.ready) {
+  box-shadow: none;
+}
+#pad .art > .evo-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: block;
+  object-fit: cover;
+  object-position: 50% 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px #0a132bcc);
+  z-index: 0;
+}
+#pad .art strong {
+  z-index: 2;
+}
+#pad .art kbd {
+  z-index: 3;
 }
 #guard {
   right: 4px;
@@ -1360,7 +1405,9 @@ kbd {
   --light: #ff9156;
   --dark: #842965;
 }
-.art.hungry svg {
+.art.hungry svg,
+.art.hungry .evo-art,
+.art.hungry img {
   opacity: 0.53;
 }
 .art.lit {
@@ -1469,6 +1516,131 @@ kbd {
   display: block;
   flex-shrink: 0;
   filter: drop-shadow(0 2px 6px #070e1c99);
+}
+/* 1.5.0 Equipment icons: art/eq_*.webp (160x160 transparent) in a rounded rarity
+   tile. The wrapper carries data-style so the 4 weapon styles stay visibly
+   distinct (border hue + glow + gem + icon filter) even though all four share the
+   single eq_weapon.webp base art. */
+.gear-art-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 26%;
+  border: 1.5px solid var(--gear-ring, #c8b891);
+  background:
+    radial-gradient(circle at 50% 34%, rgba(42, 60, 104, 0.92), rgba(9, 15, 32, 0.96) 74%);
+  box-shadow:
+    inset 0 0 12px rgba(5, 9, 22, 0.86),
+    0 2px 8px rgba(4, 8, 20, 0.55);
+  overflow: hidden;
+  isolation: isolate;
+  vertical-align: middle;
+}
+.gear-art-wrap[data-rarity="4"],
+.gear-art-wrap[data-rarity="5"] {
+  box-shadow:
+    inset 0 0 12px rgba(5, 9, 22, 0.86),
+    0 0 10px var(--gear-ring-soft, rgba(255, 216, 107, 0.45)),
+    0 2px 8px rgba(4, 8, 20, 0.55);
+}
+.gear-art {
+  width: 100%;
+  height: 100%;
+  padding: 5%;
+  object-fit: contain;
+  object-position: 50% 50%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+/* Keep the <img> DOM box exactly inside its sized wrapper (so overflow checks see no
+   stray 100px image box from any inherited dialog img rule). */
+.gear-art-wrap .gear-art {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  flex: none;
+}
+/* Weapon style 1/4: 碎冰菱光 — cool cyan rim, frosty glow, unrotated blade. */
+.gear-art-wrap[data-style="frost"] {
+  --style-hue: #6cdfff;
+  --style-glow: rgba(108, 223, 255, 0.62);
+  border-color: var(--style-hue);
+  box-shadow:
+    inset 0 0 12px rgba(5, 14, 30, 0.86),
+    0 0 10px var(--style-glow),
+    0 2px 8px rgba(4, 8, 20, 0.55);
+}
+.gear-art-wrap[data-style="frost"] .gear-art {
+  filter: drop-shadow(0 0 5px rgba(108, 223, 255, 0.82)) saturate(1.08);
+}
+/* Weapon style 2/4: 铃音飞花 — mint/gold hue, bell-like jade glow. */
+.gear-art-wrap[data-style="bell"] {
+  --style-hue: #60f5cf;
+  --style-glow: rgba(96, 245, 207, 0.62);
+  border-color: var(--style-hue);
+  box-shadow:
+    inset 0 0 12px rgba(4, 16, 26, 0.86),
+    0 0 10px var(--style-glow),
+    0 2px 8px rgba(4, 8, 20, 0.55);
+}
+.gear-art-wrap[data-style="bell"] .gear-art {
+  filter: hue-rotate(72deg) saturate(1.18) drop-shadow(0 0 5px rgba(96, 245, 207, 0.84));
+}
+/* Weapon style 3/4: 龙焰双月 — warm amber/rose hue, flame glow. */
+.gear-art-wrap[data-style="flame"] {
+  --style-hue: #ffb443;
+  --style-glow: rgba(255, 180, 67, 0.62);
+  border-color: var(--style-hue);
+  box-shadow:
+    inset 0 0 12px rgba(24, 12, 8, 0.86),
+    0 0 10px var(--style-glow),
+    0 2px 8px rgba(4, 8, 20, 0.55);
+}
+.gear-art-wrap[data-style="flame"] .gear-art {
+  filter: hue-rotate(-78deg) saturate(1.32) brightness(1.05) drop-shadow(0 0 5px rgba(255, 180, 67, 0.86));
+}
+/* Weapon style 4/4: 星轨雷隙 — indigo/blue hue, starlit glow. */
+.gear-art-wrap[data-style="night"] {
+  --style-hue: #6086ff;
+  --style-glow: rgba(96, 134, 255, 0.64);
+  border-color: var(--style-hue);
+  box-shadow:
+    inset 0 0 12px rgba(7, 10, 32, 0.86),
+    0 0 10px var(--style-glow),
+    0 2px 8px rgba(4, 8, 20, 0.55);
+}
+.gear-art-wrap[data-style="night"] .gear-art {
+  filter: hue-rotate(38deg) brightness(1.06) drop-shadow(0 0 5px rgba(96, 134, 255, 0.88));
+}
+.gear-style-gem {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 18%;
+  height: 18%;
+  min-width: 5px;
+  min-height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--style-hue, #ffe4a4) 62%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 0 6px var(--style-glow, rgba(255, 228, 164, 0.6));
+  z-index: 2;
+  pointer-events: none;
+}
+/* Empty slots reuse the same eq_*.webp at low opacity inside a dashed tile. */
+.gear-art-wrap.gear-art-empty {
+  border-style: dashed;
+  border-color: rgba(163, 181, 214, 0.55);
+  background: radial-gradient(circle at 50% 38%, rgba(22, 34, 62, 0.88), rgba(9, 15, 32, 0.94));
+  box-shadow: inset 0 0 10px rgba(4, 8, 20, 0.82);
+}
+.gear-art-wrap.gear-art-empty .gear-art,
+.gear-svg-empty {
+  opacity: 0.34;
+  filter: grayscale(0.72) brightness(0.92) drop-shadow(0 2px 5px #070e1c99);
 }
 .slot-model {
   display: flex;
@@ -2002,8 +2174,11 @@ kbd {
   margin-bottom: 8px;
   padding: 8px;
   border-radius: 15px;
+  /* v1.5.0 进化页背景：art/bg_evolve.webp 星空祭坛主图 + 深色线性遮罩保证文字可读；
+     art/bg_hero.webp 保留为兜底层，bg_evolve 缺失时仍不空白。 */
   background:
-    linear-gradient(135deg, rgba(28, 18, 66, 0.72), rgba(14, 20, 48, 0.84)),
+    linear-gradient(135deg, rgba(9, 11, 34, 0.88), rgba(12, 18, 46, 0.8) 52%, rgba(8, 11, 30, 0.9)),
+    url(art/bg_evolve.webp) center/cover no-repeat,
     url(art/bg_hero.webp) center/cover no-repeat;
   border: 1px solid rgba(212, 178, 255, 0.35);
 }
@@ -2093,6 +2268,20 @@ kbd {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+/* v1.5.0 evolution finale card: generated starry altar backdrop (bg_evolve) behind a
+   dark readability gradient, with bg_hero kept as a fallback layer. Backgrounds do
+   not touch the flex layout; existing flex-wrap + min-width:0 keep portrait and
+   landscape content inside the card without overflow or clipping. */
+.rpg-card.evo-max {
+  background:
+    linear-gradient(100deg, rgba(7, 10, 28, 0.92) 0%, rgba(10, 14, 38, 0.8) 48%, rgba(8, 11, 30, 0.84) 100%),
+    url(art/bg_evolve.webp) center/cover no-repeat,
+    url(art/bg_hero.webp) center/cover no-repeat;
+  border-color: rgba(255, 224, 132, 0.55);
+  box-shadow:
+    inset 0 0 28px rgba(6, 9, 26, 0.62),
+    0 6px 20px rgba(4, 8, 22, 0.5);
 }
 .evo-portrait-wrap img {
   width: 110px !important;
@@ -2306,6 +2495,10 @@ kbd {
 }
 .talent-tab-icon {
   vertical-align: middle;
+  width: 18px !important;
+  height: 18px !important;
+  object-fit: contain;
+  flex: none;
 }
 .combo-preview-row {
   display: flex;

@@ -615,6 +615,8 @@ export class View {
             face: p.face || 1,
             scale: 1.08,
             appearance,
+            // 3-5 stage generated wing-light aura (1-2 stay null -> procedural only).
+            stageAura: assets["lumi_aura_stage" + appearance] || null,
             weaponStyle: p.style,
             flash: p.flash,
             buff: p.buff > 0,
@@ -770,10 +772,13 @@ export class View {
         const liftY = o.lift || 0;
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
         if (o.type === 8 && assets.boss_mirror) {
+          // Awakening boss 480×480 illustration: feet stay on the ground anchor at y and
+          // the figure is centred on x, flipped by face, with lift/bob preserved. 192px
+          // keeps the wings readable without crowding the HUD or leaving the arena.
           c.save();
           c.translate(x, y - liftY + bob * 1.4);
           c.scale(o.face, 1);
-          c.drawImage(assets.boss_mirror, -76, -152, 152, 152);
+          c.drawImage(assets.boss_mirror, -96, -192, 192, 192);
           c.restore();
         } else {
           this.sprite(

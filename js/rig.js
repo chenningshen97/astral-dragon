@@ -705,7 +705,7 @@ function drawCrescent(c, x, y, r, rot, fill, alpha) {
   c.restore();
 }
 
-function drawStageBackdrop(c, stg, s, t, preview) {
+function drawStageBackdrop(c, stg, s, t, preview, stageAura = null) {
   const aura = getAura(stg);
   // Soft additive aura + drifting stardust. Kept moderate so bright maps (town at
   // noon, golden plaza) do not white-out; the stage-defining shapes below use
@@ -732,7 +732,19 @@ function drawStageBackdrop(c, stg, s, t, preview) {
   }
   c.restore();
 
-  if (stg === 3) {
+  // Stage 3-5 generated wing-light art (art/lumi_aura_stageN.webp) sits directly behind
+  // the atlas character. It uses normal compositing so the illustration keeps its own
+  // colours on both dark and bright maps. When a loaded image is available it replaces
+  // the procedural moon/crystal, star-ring and galaxy+halo shapes below; a missing,
+  // still-loading or zero-width image falls back to those procedural shapes.
+  const stageAuraImg = stg >= 3 && stageAura && stageAura.width > 0 ? stageAura : null;
+  if (stageAuraImg) {
+    c.save();
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha *= preview ? 0.96 : 0.9;
+    c.drawImage(stageAuraImg, -94 * s, -150 * s, 188 * s, 146.2 * s);
+    c.restore();
+  } else if (stg === 3) {
     // Cold blue moon halo + crescent + crystal glints along the existing wings.
     c.save();
     c.strokeStyle = "rgba(76,74,164,0.38)";
@@ -1480,6 +1492,7 @@ export class LumiRig {
       drawShadow = true,
       preview = false,
       atlas = null,
+      stageAura = null,
     } = opts;
     const sp = this.sprite;
     const image = atlas && atlas[sp.sheet];
@@ -1510,7 +1523,7 @@ export class LumiRig {
     c.save();
     c.translate(0, -sp.lift);
 
-    drawStageBackdrop(c, stg, s, t, preview);
+    drawStageBackdrop(c, stg, s, t, preview, stageAura);
 
     c.save();
     c.rotate(sp.tilt);
@@ -1607,9 +1620,12 @@ export function drawDragonAvatar(c, x, y, t, p, dragonImg = null) {
   c.scale(face * atkPulse, atkPulse);
 
   if (dragonImg && dragonImg.complete && dragonImg.naturalWidth > 0) {
-    // Dedicated true Astral Dragon art asset with gentle wingbeat/breathing tilt
+    // Dedicated true Astral Dragon art (art/lumi_dragon.webp, 560×440): the 232×182 rect
+    // preserves the art's 560:440 ratio, keeps the feet/tail anchor near the ground line y
+    // and faces right. The domain ring, ground shadow, hover, wingbeat sway and atk pulse
+    // stay layered exactly as before; only the drawn image rect changes.
     c.rotate(wing * 0.045);
-    c.drawImage(dragonImg, -108, -162, 216, 180);
+    c.drawImage(dragonImg, -116, -176, 232, 182);
   } else {
     // High-detail procedural Celestial Astral Dragon fallback (distinct winged dragon anatomy)
     // Back Wing

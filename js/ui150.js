@@ -46,7 +46,7 @@ import {
   soundscapeProgress,
 } from "./soundscape.js";
 import { GEAR_SLOTS, RARITIES, findGear, gearModelSvg, emptySlotSvg } from "./gear.js";
-import { stagePortraitUrl, assetIconHtml } from "./assets150.js";
+import { stagePortraitUrl, stageAvatarUrl, assetIconHtml } from "./assets150.js";
 
 const esc = (v) =>
   String(v ?? "")
@@ -60,6 +60,13 @@ const btn = (act, label, primary = false, disabled = false, cls = "") =>
 
 export function stagePortraitSrc(stageId) {
   return stagePortraitUrl(stageId);
+}
+
+// HUD avatar source. Stages 3-5 use dedicated face crops (art/lumi_face3/4/5.webp,
+// 256×256) so the face fills the circular frame; stages 1-2 keep the legacy
+// portrait/stage-2 art + CSS crop in the HUD.
+export function stageAvatarSrc(stageId) {
+  return stageAvatarUrl(stageId);
 }
 
 const ROMAN = ["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"];
