@@ -83,6 +83,7 @@ export function defaultSettings() {
     btnSize: 1.0,
     shake: 1.0,
     attackBufferMs: 130,
+    masterVolume: 0.85,
     reducedFx: prefersReducedMotion(),
   };
 }
@@ -119,6 +120,7 @@ export function sanitizeSettings(raw) {
     attackBufferMs: Math.round(
       clampNum(Number(raw.attackBufferMs), 100, 150, base.attackBufferMs),
     ),
+    masterVolume: clampNum(Number(raw.masterVolume), 0, 1.0, base.masterVolume),
     reducedFx:
       typeof raw.reducedFx === "boolean" ? raw.reducedFx : base.reducedFx,
   };

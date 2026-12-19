@@ -330,8 +330,28 @@ export class View {
     c.restore();
   }
 
-  drawEnvironment(z, t, clock) {
+  drawEnvironment(z, t, clock, soundUnlocked = null) {
     const c = this.c;
+    // World Sound Restoration visual resonance (floating musical notes & warm shimmer)
+    const sc = soundUnlocked || {};
+    const zoneSoundOn =
+      (z === 0 && sc.chimes) ||
+      (z === 1 && (sc.birds || sc.cicadas)) ||
+      (z === 2 && sc.anthem) ||
+      (z === 3 && sc.waves);
+    if (zoneSoundOn && !this.vfx.lite && this.preset.id !== "low") {
+      c.save();
+      c.font = "bold 15px system-ui, sans-serif";
+      c.fillStyle = z === 3 ? "rgba(155, 245, 255, 0.55)" : z === 2 ? "rgba(220, 185, 255, 0.55)" : "rgba(255, 232, 150, 0.55)";
+      const noteCount = sc.anthem ? 7 : 4;
+      for (let i = 0; i < noteCount; i++) {
+        const nx = (140 + i * 241 + t * 22) % W;
+        const ny = (190 + i * 167 - t * 18 + H * 10) % H;
+        if (!this.inView(nx, ny, 40)) continue;
+        c.fillText(i % 2 ? "♪" : "♫", nx, ny + Math.sin(t * 3 + i) * 8);
+      }
+      c.restore();
+    }
     // Animated water / bay waves / waterfall shimmer
     if (z === 3) {
       for (let j = 0; j < 32; j++) {
@@ -437,7 +457,7 @@ export class View {
     }
     c.drawImage(assets[maps[z]], 0, 0, W, H);
 
-    this.drawEnvironment(z, t, s.clock || 0);
+    this.drawEnvironment(z, t, s.clock || 0, s.soundscape?.unlocked);
     fx.ground(this, assets.flare, game);
 
     const goal = game.goal(),

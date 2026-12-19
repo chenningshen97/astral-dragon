@@ -5,10 +5,21 @@ let ctx,
   on = true,
   n = 0,
   activeVoices = 0,
-  musicSilentUntil = 0;
+  musicSilentUntil = 0,
+  volumeLevel = 0.85;
 
 export function silenceMusic(sec = 2.4) {
   musicSilentUntil = Math.max(musicSilentUntil, Date.now() + sec * 1000);
+}
+
+export function setMasterVolume(v) {
+  volumeLevel = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.85));
+  if (master) master.gain.value = 0.88 * volumeLevel;
+  return volumeLevel;
+}
+
+export function getMasterVolume() {
+  return volumeLevel;
 }
 
 const MAX_VOICES = 18;
@@ -25,7 +36,7 @@ function ensureGraph() {
     compressor.attack.value = 0.004;
     compressor.release.value = 0.14;
     master = ctx.createGain();
-    master.gain.value = 0.88;
+    master.gain.value = 0.88 * volumeLevel;
     master.connect(compressor);
     compressor.connect(ctx.destination);
   }
@@ -365,11 +376,13 @@ export function fxAudio(type, o, d, crit) {
   }
 }
 
-export function music(zone) {
+export function music(zone, getSounds = null) {
   setInterval(() => {
     if (!on || !ctx || document.hidden || ctx.state !== "running") return;
     if (Date.now() < musicSilentUntil) return;
+    if (activeVoices >= MAX_VOICES - 4) return; // Leave strict headroom so ambient layers never clip
     const z = zone(),
+      unlocked = (typeof getSounds === "function" ? getSounds() : null) || {},
       root = [196, 164.81, 146.83, 220][z];
     const chords = [
       [0, 4, 7, 11],
@@ -379,17 +392,53 @@ export function music(zone) {
     ];
     const chord = chords[(n >> 3) % 4];
     const note = chord[[0, 1, 2, 3, 2, 1, 3, 1][n % 8]];
-    sound(root * 2 ** (note / 12), 1.3, 0.021);
+    const restoredCount = Object.keys(unlocked).filter((k) => unlocked[k]).length;
+    // Dynamic gain normalization: prevents multi-track clipping as layers restore
+    const mixScale = 1 / Math.sqrt(1 + restoredCount * 0.25);
+
+    // Base hushed pulse (richer once Starbell Anthem is restored)
+    const baseVol = (unlocked.anthem ? 0.022 : 0.015) * mixScale;
+    sound(root * 2 ** (note / 12), 1.3, baseVol);
     if (n % 4 === 0)
-      sound(root * 0.5 * 2 ** (chord[0] / 12), 2.4, 0.027, 1, 0, "triangle");
-    if (n % 4 === 2)
-      sound(root * 2 ** (1 + chord[(n >> 2) % 4] / 12), 1.5, 0.013);
+      sound(root * 0.5 * 2 ** (chord[0] / 12), 2.4, 0.025 * mixScale, 1, 0, "triangle");
+    if (n % 4 === 2 && (unlocked.anthem || restoredCount >= 2))
+      sound(root * 2 ** (1 + chord[(n >> 2) % 4] / 12), 1.5, 0.013 * mixScale);
+
+    // Layer 1: 小镇的风铃声 (Town wind chimes)
+    if (z === 0 && unlocked.chimes && n % 6 === 1) {
+      const chimeFreq = [1318, 1568, 1760, 2093][n % 4];
+      sound(chimeFreq, 0.9, 0.014 * mixScale, 1.003);
+    }
+    // Layer 2: 森林的鸟鸣 (Moon Grove birdsong)
+    if (z === 1 && unlocked.birds && n % 8 === 3) {
+      sound(1860, 0.14, 0.013 * mixScale, 1.24);
+      sound(2180, 0.16, 0.011 * mixScale, 0.88, 0.14);
+    }
+    // Layer 3: 海湾的浪潮 (Bell Bay gentle surf)
+    if (z === 3 && unlocked.waves && n % 7 === 0) {
+      sweep(340, 180, 1.35, 0.032 * mixScale, 0, 0.55);
+    }
+    // Layer 4: 月林的虫鸣 (Moon Grove night crickets)
+    if (z === 1 && unlocked.cicadas && n % 5 === 2) {
+      sound(3420, 0.12, 0.008 * mixScale, 1.02);
+      sound(3560, 0.11, 0.007 * mixScale, 0.99, 0.09);
+    }
+    // Layer 5: 伙伴的特殊旋律 (Companion counter-melody ornament)
+    if (unlocked.melody && n % 8 === 5) {
+      sound(root * 2 ** (1 + chord[2] / 12), 0.72, 0.014 * mixScale, 1.004);
+      sound(root * 2 ** (1 + chord[3] / 12), 0.8, 0.012 * mixScale, 1, 0.16);
+    }
+    // Layer 6: 星钟的完整主题曲 (Full Starbell Anthem harmonic bells)
+    if (unlocked.anthem && n % 8 === 0) {
+      sound(root * 4, 1.6, 0.013 * mixScale, 1.002);
+    }
+
     if (z === 1 || z === 2) {
-      if (n % 4 === 0) sound(116, 0.26, 0.075, 0.36);
-      if (n % 4 === 2) sweep(1800, 240, 0.23, 0.044);
+      if (n % 4 === 0) sound(116, 0.26, 0.068 * mixScale, 0.36);
+      if (n % 4 === 2) sweep(1800, 240, 0.23, 0.04 * mixScale);
       if (z === 2) {
-        sweep(5100, 2400, 0.065, 0.022, 0.174);
-        sound(root * 0.5 * 2 ** (chord[0] / 12), 0.24, 0.048, 1, 0, "triangle");
+        sweep(5100, 2400, 0.065, 0.02 * mixScale, 0.174);
+        sound(root * 0.5 * 2 ** (chord[0] / 12), 0.24, 0.044 * mixScale, 1, 0, "triangle");
       }
     }
     n++;

@@ -44,7 +44,11 @@ import {
   completeEvolutionTrial,
   ensureDragon,
 } from "./dragon.js";
-import { syncSoundscape } from "./soundscape.js";
+import {
+  WORLD_SOUNDS,
+  syncSoundscape,
+  claimSoundReward as claimSoundRewardState,
+} from "./soundscape.js";
 import {
   allocateTalent as allocateTalentState,
   resetTalents as resetTalentsState,
@@ -623,6 +627,25 @@ export class Game {
       this.note(`世界声音恢复 ·「${def.name}」已重现！`);
     }
     return unlocked;
+  }
+
+  claimSoundReward(id) {
+    const res = claimSoundRewardState(this.s, id);
+    if (!res) return null;
+    const r = res.reward;
+    if (r.ore) this.s.ore += r.ore;
+    if (r.starlight) grantMaterial(this.s, "starlight", r.starlight);
+    if (r.moonscale) grantMaterial(this.s, "moonscale", r.moonscale);
+    if (r.soulcore) grantMaterial(this.s, "soulcore", r.soulcore);
+    if (r.coins) this.s.coins += r.coins;
+    this.emit("fx", "soundRestore", this.p, id);
+    this.note(
+      res.kind === "grand"
+        ? `✦ 集齐全部铃谷回响 · 获得称号「${r.title}」与丰厚奖励！`
+        : `领取回响奖励「${res.def.name}」· 金币 +${r.coins || 0}`,
+    );
+    this.save();
+    return res;
   }
 
   addAvatarCharge(amount) {
@@ -1365,6 +1388,14 @@ export class Game {
         if (state.step === tales[key].steps.length)
           return talk([["m", tales[key].feedback[state.choice]]]);
       }
+      if (s.soundscape?.unlocked?.chimes && n >= 3) {
+        const echoLines = [["m", WORLD_SOUNDS[0].npcLine]];
+        if (s.soundscape.unlocked.anthem) echoLines.push(["m", "星钟完整的主题曲又在风里回荡，每个人脸上都带着笑意。"]);
+        return talk([
+          ...echoLines,
+          ["m", "米菈指了指镇西。她画了一座旧灯塔，旁边是三朵浪花。"],
+        ]);
+      }
       if (n >= 3)
         return talk([
           ["m", "米菈指了指镇西。她画了一座旧灯塔，旁边是三朵浪花。"],
@@ -1393,6 +1424,7 @@ export class Game {
       return talk(scenes.fox, () => {
         s.flowers -= 2;
         done(3, 40, 30);
+        this.checkSoundscape();
         this.note("小满加入队伍 · 自动发射狐火");
       });
     }
@@ -1547,6 +1579,7 @@ export class Game {
       this.s.stage = 7;
       this.refresh();
       this.reward(25, 30);
+      this.checkSoundscape();
       this.note("星门开启 · 青羽加入队伍");
     }
     return true;
@@ -1609,7 +1642,9 @@ export class Game {
   }
 
   onFishCatch(result) {
-    if (!result || result.i < 2) return false;
+    if (!result) return false;
+    this.checkSoundscape();
+    if (result.i < 2) return false;
     if (recordBountyProgress(this.s, "fish", 1)) {
       const st = this.s.bounties?.active;
       if (st?.status === "done") this.note("钓鱼委托完成 · 可前往委托板领奖");
