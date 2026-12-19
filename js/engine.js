@@ -51,6 +51,16 @@ import {
   switchTalentPreset as switchTalentPresetState,
 } from "./talents.js";
 import {
+  BOND_MAX,
+  COMBO_COOLDOWN,
+  COMPANION_PROFILES,
+  giveCompanionGift,
+  buyGift as buyGiftState,
+  isComboUnlocked,
+  createBanterState,
+  triggerBanter,
+} from "./companions.js";
+import {
   stats,
   gain,
   improve,
@@ -166,7 +176,9 @@ export class Game {
     if (this.attackBufferSec) this.p.attackBufferSec = this.attackBufferSec;
     this.arena = null;
     this.evoTrial = null;
-    this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0 };
+    this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0, shieldCool: 0, scanCool: 0 };
+    this.petHint = null;
+    if (!this.banter) this.banter = createBanterState();
     this.mobs = [];
     this.shots = [];
     this.hazards = [];
@@ -694,6 +706,128 @@ export class Game {
     this.emit("fx", "astralDescent", { x: cx, y: cy });
   }
 
+  // ===== Stage 5: Companion Bond, Gifts, Banter & Dual Combos =====
+  sayBanter(category) {
+    if (this.arena || this.s.stage < 3) return null;
+    return triggerBanter(this.banter, this.s.pet || 0, category, this.time);
+  }
+
+  addComboCharge(amount) {
+    const p = this.p;
+    if (!p || !isComboUnlocked(this.s)) return;
+    const mult = stats(this.s).talents?.comboChargeMult || 1;
+    p.comboCharge = Math.min(100, (p.comboCharge || 0) + amount * mult);
+  }
+
+  giveGift(petIdx, giftId) {
+    const res = giveCompanionGift(this.s, petIdx, giftId);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    this.emit("fx", "loot", this.p);
+    if (res.newlyUnlockedCombo) {
+      const cname = COMPANION_PROFILES[petIdx].combo.name;
+      this.note(`✦ 羁绊突破！解锁双人合击「${cname}」（N 键）`);
+    } else {
+      this.note(res.reaction);
+    }
+    this.checkSoundscape();
+    this.save();
+    return res;
+  }
+
+  buyGift(giftId) {
+    const res = buyGiftState(this.s, giftId);
+    if (!res.ok) {
+      this.note(res.reason);
+      return res;
+    }
+    this.note(`购买「${res.gift.name}」×1`);
+    this.save();
+    return res;
+  }
+
+  triggerPartnerCombo() {
+    const s = this.s,
+      p = this.p;
+    const petIdx = s.pet || 0;
+    if (!isComboUnlocked(s, petIdx)) {
+      this.note(`需将${COMPANION_PROFILES[petIdx].name}羁绊提升至 8 级解锁双人合击`);
+      return false;
+    }
+    if (p.comboCool > 0) {
+      this.note(`伙伴合击冷却中 (${p.comboCool.toFixed(1)}s)`);
+      return false;
+    }
+    if ((p.comboCharge || 0) < 100) {
+      this.note(`合击默契值不足 (${Math.floor(p.comboCharge || 0)}/100)`);
+      return false;
+    }
+    const st = stats(s);
+    const prof = COMPANION_PROFILES[petIdx];
+    const harmMult = 1 + (st.talents?.harmonyDmgBonus || 0);
+    const domScale = st.talents?.domainRangeMult || 1;
+
+    this.stop();
+    p.comboCharge = 0;
+    p.comboCool = COMBO_COOLDOWN * st.artCoolMult;
+    p.inv = Math.max(p.inv, 0.55);
+    p.cast = 0.42;
+
+    if (petIdx === 0) {
+      // 小满合击：星火狐鸣（大范围星火风暴 + 全体强力点燃）
+      const radius = Math.round(prof.combo.radius * domScale);
+      const dmg = Math.round(st.atk * prof.combo.power * st.power * harmMult);
+      for (const o of this.mobs) {
+        if (o.hp > 0 && dist(p, o) <= radius + o.size * 0.25) {
+          this.damage(o, dmg, true, "foxCombo", 18, {
+            weight: 4,
+            finisher: true,
+            hitStun: 0.42,
+            knockMult: 1.4,
+          });
+          if (o.hp > 0) {
+            o.burnTimer = prof.combo.burnSec;
+            o.burnTick = 0.5;
+            o.burnDps = Math.max(
+              10,
+              Math.round(st.atk * 0.55 * (st.talents?.elementMult || 1)),
+            );
+          }
+        }
+      }
+      this.emit("fx", "foxCombo", p);
+      this.note("✦ 双人合击 · 星火狐鸣！");
+    } else {
+      // 青羽合击：月羽圣域（6 秒治疗 + 35% 减伤 + 持续星羽攻击）
+      const radius = Math.round(prof.combo.radius * domScale);
+      const tickDmg = Math.round(st.atk * prof.combo.tickPower * st.power * harmMult);
+      this.domains.push({
+        kind: "featherSanctuary",
+        x: p.x,
+        y: p.y,
+        r: radius,
+        life: prof.combo.duration,
+        maxLife: prof.combo.duration,
+        tick: 0.25,
+        interval: 0.75,
+        crit: true,
+        dmg: tickDmg,
+        healPct: prof.combo.healPct,
+        drPct: prof.combo.drPct,
+      });
+      // Immediate heal burst
+      const prevHp = s.hp;
+      const burstHeal = Math.max(12, Math.round(st.max * 0.14 * st.healMult));
+      s.hp = Math.min(st.max, s.hp + burstHeal);
+      if (s.hp > prevHp) this.emit("fx", "heal", p, s.hp - prevHp);
+      this.emit("fx", "featherCombo", p);
+      this.note("✦ 双人合击 · 月羽圣域！");
+    }
+    return true;
+  }
+
   refresh() {
     if (this.arena) {
       this.scan = 0;
@@ -751,6 +885,7 @@ export class Game {
     } else if (item.rarity >= 2) {
       this.note(`获得${r.badge}${r.name}装备「${item.name}」`);
     }
+    if (item.rarity >= 3) this.sayBanter("rareGear");
     this.save();
     return item;
   }
@@ -767,7 +902,9 @@ export class Game {
       this.emit("talk", scenes.king);
     }
     const follow = this.guiding;
+    const prevZone = s.zone;
     this.load(z, s.zone);
+    if (prevZone !== z) this.sayBanter("newZone");
     if (follow && !intro) this.guide();
     this.save();
   }
@@ -1552,6 +1689,10 @@ export class Game {
       return true;
     }
 
+    if (name === "partnerCombo") {
+      return this.triggerPartnerCombo();
+    }
+
     // Stage 3: Aerial Raid when pressing attack while flying
     if (name === "attack" && p.flying) {
       return this.performAirRaid(dir);
@@ -2011,6 +2152,7 @@ export class Game {
       markHit(this.p, Math.round(eGain * mult));
       if (source === "sword" || source === "charge" || source === "pierce") {
         this.addAvatarCharge(crit ? 9 : 6);
+        this.addComboCharge(crit ? 10 : 7);
       }
     }
     o.source = source;
@@ -2143,6 +2285,7 @@ export class Game {
       }
       s.ore += 5;
       this.shots = [];
+      this.sayBanter("bossKill");
       this.checkSoundscape();
       this.refresh();
       this.reward(130, 180);
@@ -2265,6 +2408,14 @@ export class Game {
     if (p.dragonForm > 0) {
       d = Math.max(1, Math.round(d * 0.65));
     }
+    // Companion Combo: Feather Sanctuary 35% DR while inside domain
+    if (
+      this.domains?.some(
+        (dom) => dom.kind === "featherSanctuary" && dom.drPct && dist(dom, p) <= dom.r + 24,
+      )
+    ) {
+      d = Math.max(1, Math.round(d * 0.65));
+    }
     // Guard Shield absorb barrier (gd_shield)
     if (p.absorbShield > 0) {
       const absorbed = Math.min(p.absorbShield, d);
@@ -2301,6 +2452,22 @@ export class Game {
     }
     p.streak = 0;
     s.hp = Math.max(0, s.hp - d);
+    // Bluebird danger auto-shield when HP drops below 40%
+    if (
+      s.stage >= 7 &&
+      s.pet === 1 &&
+      s.hp > 0 &&
+      s.hp < stHurt.max * 0.4 &&
+      !(this.pet.shieldCool > 0)
+    ) {
+      this.pet.shieldCool = 16;
+      const bar = Math.max(12, Math.round(stHurt.max * (0.16 + Math.min(20, s.bonds[1] || 0) * 0.008)));
+      p.absorbShield = Math.max(p.absorbShield || 0, bar);
+      this.emit("fx", "guard", p);
+      this.sayBanter("lowHp");
+    } else if (s.hp > 0 && s.hp < stHurt.max * 0.3) {
+      this.sayBanter("lowHp");
+    }
     // Near-death Aegis Shield (gd_aegis)
     if (s.hp > 0 && s.hp < stHurt.max * 0.25 && tbHurt.aegisRank > 0 && !(p.aegisCool > 0)) {
       p.aegisCool = 45;
@@ -3241,41 +3408,113 @@ export class Game {
     }
 
     const pet = this.pet;
+    if (pet.shieldCool > 0) pet.shieldCool = Math.max(0, pet.shieldCool - dt);
+    if (this.banter?.activeTimer > 0) {
+      this.banter.activeTimer = Math.max(0, this.banter.activeTimer - dt);
+      if (this.banter.activeTimer <= 0) this.banter.activeText = "";
+    }
     const t = pos(p.x - p.face * 65, p.y + 20);
     pet.x += (t.x - pet.x) * dt * 5;
     pet.y += (t.y - pet.y) * dt * 5;
+
+    // Companion Exploration Assist & Contextual Banter checks (throttled ~1 Hz)
+    if (s.stage >= 3 && !this.arena) {
+      pet.scanCool = (pet.scanCool || 0) - dt;
+      if (pet.scanCool <= 0) {
+        pet.scanCool = 0.9;
+        // Exploration radar: Fox finds hidden chests/rare gatherables; Bluebird senses secret paths/landmarks/sky chests
+        let bestHint = null;
+        let bestD = Infinity;
+        for (const obj of this.objects) {
+          const isChest =
+            obj.id === "chest" ||
+            obj.id.startsWith("secret") ||
+            obj.id.startsWith("sky");
+          const isRareGather = obj.sprite === 8 && dist(p, obj) < 260;
+          const isSecretPath =
+            obj.id.startsWith("shrine") ||
+            obj.id.startsWith("landmark") ||
+            obj.id.startsWith("sky");
+          const match =
+            s.pet === 0 ? isChest || isRareGather : isSecretPath;
+          if (!match) continue;
+          const dd = dist(p, obj);
+          if (dd < 360 && dd < bestD) {
+            bestD = dd;
+            bestHint = {
+              x: obj.x,
+              y: obj.y,
+              label: obj.label || (isChest ? "隐藏宝箱" : "稀有采集"),
+              isChest,
+            };
+          }
+        }
+        this.petHint = bestHint;
+        if (bestHint?.isChest && bestD < 250) this.sayBanter("chest");
+
+        // Contextual banter: elite encounter / weather rain / starry night / long idle
+        if (this.mobs.some((m) => (m.type === 4 || m.type === 5 || m.type === 6 || m.type === 3) && dist(p, m) < 290)) {
+          this.sayBanter("elite");
+        } else if ((p.idleSec || 0) > 14) {
+          this.sayBanter("idleLong");
+        } else {
+          const wSlot = Math.floor((s.clock || 0) / 90) % 3;
+          const dayPhase = ((s.clock || 0) % 240) / 240;
+          if (wSlot === 1 && (s.zone === 1 || s.zone === 3)) this.sayBanter("rain");
+          else if (dayPhase >= 0.55 && dayPhase < 0.85) this.sayBanter("night");
+        }
+      }
+    } else {
+      this.petHint = null;
+    }
+
     if (s.stage >= 3 && (pet.cool -= dt) <= 0) {
       const o = nearest(
         p,
         this.mobs.filter((m) => m.hp > 0),
       );
       if (o && dist(o, p) < 265) {
+        const bondLvl = s.bonds[s.pet] || 0;
         const basePetCool = s.pet
-          ? s.bonds[1] >= 10
-            ? 1.7
-            : 3
-          : s.bonds[0] >= 10
-            ? 0.85
-            : 1.5;
+          ? bondLvl >= 15
+            ? 1.35
+            : bondLvl >= 10
+              ? 1.7
+              : 3
+          : bondLvl >= 15
+            ? 0.72
+            : bondLvl >= 10
+              ? 0.85
+              : 1.5;
         pet.cool = basePetCool / (st.talents?.petRateMult || 1);
+        this.addComboCharge(10);
         if (s.pet) {
           const prevHp = s.hp;
-          const healAmt = Math.round((7 + s.bonds[1] * 2) * st.healMult);
+          const healAmt = Math.round((7 + bondLvl * 2) * st.healMult);
           s.hp = Math.min(st.max, s.hp + healAmt);
-          if (s.bonds[1] >= 5) {
+          if (bondLvl >= 5) {
             p.cool = 0;
             p.dashCharges = st.dragon?.maxDashCharges || 1;
             p.dashRecharge = 0;
           }
+          // Bluebird auxiliary crowd control (star-feather slow/bind)
+          if (o.hp > 0) {
+            o.slow = Math.max(o.slow || 0, 2.0);
+            if (o.type !== 3 && o.type !== 8 && bondLvl >= 3) {
+              o.stun = Math.max(o.stun || 0, 0.45);
+            }
+          }
           this.emit("fx", "heal", p, Math.max(0, s.hp - prevHp));
         } else {
-          for (let j = 0; j < (s.bonds[0] >= 5 ? 2 : 1); j++)
+          const shotsN = bondLvl >= 12 ? 3 : bondLvl >= 5 ? 2 : 1;
+          for (let j = 0; j < shotsN; j++)
             this.shots.push({
               x: pet.x,
-              y: pet.y - 35 * j,
+              y: pet.y - 26 * j,
               target: o,
               life: 1.6,
-              d: 9 + s.bonds[0] * 4 + s.level,
+              ignite: bondLvl >= 3,
+              d: 9 + bondLvl * 4 + s.level,
             });
         }
       }
@@ -3336,6 +3575,14 @@ export class Game {
         if (dist(b, b.target) < 18) {
           b.life = 0;
           this.damage(b.target, b.d, false, "pet");
+          if (b.ignite && b.target.hp > 0) {
+            b.target.burnTimer = Math.max(b.target.burnTimer || 0, 3.0);
+            b.target.burnTick = b.target.burnTick || 0.5;
+            b.target.burnDps = Math.max(
+              b.target.burnDps || 0,
+              Math.max(4, Math.round((6 + (s.bonds[0] || 0) * 1.5) * (st.talents?.elementMult || 1))),
+            );
+          }
         }
       } else if (b.kind === "homing") {
         const curAng = Math.atan2(b.vy, b.vx);

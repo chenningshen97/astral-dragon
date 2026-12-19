@@ -603,16 +603,50 @@ export class View {
         const bond = s.bonds[s.pet];
         if (bond >= 5)
           this.glow(x, y - 39, 58, s.pet ? "#68f5ffc5" : "#ffc754ce");
+        if (game.petHint) {
+          const h = game.petHint;
+          c.save();
+          c.strokeStyle = s.pet ? "rgba(126,243,255,0.52)" : "rgba(255,208,108,0.58)";
+          c.lineWidth = 2;
+          c.setLineDash([5, 7]);
+          c.beginPath();
+          c.moveTo(x, y - 24);
+          c.lineTo(h.x, h.y - 24);
+          c.stroke();
+          c.setLineDash([]);
+          c.restore();
+          this.circle(h.x, h.y - 24, 18 + Math.sin(t * 6) * 4, null, s.pet ? "#7ef3ff" : "#ffd670", 2);
+        }
         this.sprite(
           "folk",
           1 + s.pet,
           x,
           y + bob * 1.5 - (s.pet ? 17 : 0),
-          64 + bond * 1.7,
+          64 + Math.min(12, bond) * 1.7,
           pet.x < p.x ? -1 : 1,
           bob * 0.018,
         );
         if (bond >= 10) this.text("✦", x, y - 89 + bob, 18, "#ffec74");
+        if (game.banter?.activeTimer > 0 && game.banter.activeText) {
+          const txt = game.banter.activeText;
+          c.save();
+          c.font = "600 12.5px system-ui, sans-serif";
+          const tw = Math.min(240, c.measureText(txt).width + 20);
+          const bx = clamp(x - tw / 2, this.x + 8, this.x + this.w - tw - 8);
+          const by = y - 118 + bob;
+          c.fillStyle = "rgba(16, 22, 46, 0.86)";
+          c.strokeStyle = s.pet ? "#7ef3ffaa" : "#ffd27aaa";
+          c.lineWidth = 1.4;
+          c.beginPath();
+          if (c.roundRect) c.roundRect(bx, by, tw, 26, 11);
+          else c.rect(bx, by, tw, 26);
+          c.fill();
+          c.stroke();
+          c.fillStyle = "#fff8e8";
+          c.textAlign = "center";
+          c.fillText(txt, bx + tw / 2, by + 17, tw - 12);
+          c.restore();
+        }
       } else if (o.type !== undefined) {
         if (o.type === 7) {
           const bossRef = o.bossRef;
