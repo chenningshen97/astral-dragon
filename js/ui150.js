@@ -46,6 +46,7 @@ import {
   soundscapeProgress,
 } from "./soundscape.js";
 import { GEAR_SLOTS, RARITIES, findGear, gearModelSvg, emptySlotSvg } from "./gear.js";
+import { stagePortraitUrl, assetIconHtml } from "./assets150.js";
 
 const esc = (v) =>
   String(v ?? "")
@@ -58,8 +59,7 @@ const btn = (act, label, primary = false, disabled = false, cls = "") =>
   `<button class="btn ${primary ? "primary" : ""} ${cls}" data-action="${esc(act)}" ${disabled ? "disabled" : ""}>${label}</button>`;
 
 export function stagePortraitSrc(stageId) {
-  const def = getDragonStageDef(stageId);
-  return def.portrait || "art/portrait.webp";
+  return stagePortraitUrl(stageId);
 }
 
 export function renderHeroHub(s, uiState) {
@@ -216,7 +216,7 @@ function renderEvolutionTab(s, st, d, evoCheck) {
       const need = nextDef.cost[id];
       const ok = have >= need;
       return `<div class="mat-card${ok ? " ok" : " lack"}">
-        <img class="mat-img" src="${mDef.art}" onerror="this.style.display='none'" alt="" draggable="false">
+        ${assetIconHtml(mDef.artKey || "mat_" + id, 36, "mat-img")}
         <div>
           <b>${mDef.name} <span class="${ok ? "diff-up" : "diff-dn"}">${have}/${need}</span></b>
           <small>${mDef.sources}</small>
@@ -287,7 +287,7 @@ function renderTalentTab(s, uiState) {
 
   const routeTabs = `<div class="rpg-pill-row" style="margin:8px 0">${TALENT_TREES.map(
     (tr) =>
-      `<button class="rpg-pill${tr.id === treeId ? " active" : ""}" style="border-color:${tr.color}99" data-action="ttree:${tr.id}"><b style="color:${tr.color}">${tr.name}</b> · ${tr.subtitle}</button>`,
+      `<button class="rpg-pill rpg-talent-tab${tr.id === treeId ? " active" : ""}" style="border-color:${tr.color}99" data-action="ttree:${tr.id}">${assetIconHtml("talent_" + tr.id, 18, "talent-tab-icon")}<b style="color:${tr.color}">${tr.name}</b> · ${tr.subtitle}</button>`,
   ).join("")}</div>`;
 
   // Compute SVG connector lines between parent & child nodes in 3-col × 6-row grid
@@ -469,11 +469,16 @@ export function renderCompanionHub(s, uiState) {
       </div>
     </div>
     <div class="rpg-card combo-preview" style="border-color:${prof.hue}99">
-      <div class="echo-head">
-        <b style="color:${prof.hue}">✦ 双人合击 · ${prof.combo.name}</b>
-        <span class="rpg-crest ${comboReady ? "gold" : ""}">${comboReady ? "已解锁 · N 键释放" : `羁绊 Lv.${prof.combo.unlockBond} 解锁`}</span>
+      <div class="combo-preview-row">
+        ${assetIconHtml("combo_icons", 48, "combo-crest-img")}
+        <div style="flex:1;min-width:0">
+          <div class="echo-head">
+            <b style="color:${prof.hue}">✦ 双人合击 · ${prof.combo.name}</b>
+            <span class="rpg-crest ${comboReady ? "gold" : ""}">${comboReady ? "已解锁 · N 键释放" : `羁绊 Lv.${prof.combo.unlockBond} 解锁`}</span>
+          </div>
+          <small>${prof.combo.desc}</small>
+        </div>
       </div>
-      <small>${prof.combo.desc}</small>
     </div>
     <div class="rpg-sec-title">赠送礼物（金币 ${s.coins} · 鲜鱼餐 ${s.meals} · 铃光花 ${s.flowers}）</div>
     <div class="gift-grid">${giftsHtml}</div>

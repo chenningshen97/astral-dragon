@@ -1721,9 +1721,10 @@ kbd {
   padding: 10px 8px 10px;
   border-radius: 16px;
   background:
-    radial-gradient(circle at 50% 42%, rgba(164, 118, 255, 0.32), rgba(20, 25, 58, 0.92) 72%);
-  border: 1px solid rgba(232, 198, 130, 0.52);
-  box-shadow: inset 0 0 24px rgba(132, 88, 232, 0.22);
+    linear-gradient(180deg, rgba(16, 20, 48, 0.56), rgba(14, 18, 44, 0.86)),
+    url(art/bg_hero.webp) center/cover no-repeat;
+  border: 1px solid rgba(232, 198, 130, 0.58);
+  box-shadow: inset 0 0 26px rgba(132, 88, 232, 0.26);
   cursor: pointer;
   text-align: center;
 }
@@ -1985,6 +1986,12 @@ kbd {
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 15px;
+  background:
+    linear-gradient(135deg, rgba(28, 18, 66, 0.72), rgba(14, 20, 48, 0.84)),
+    url(art/bg_hero.webp) center/cover no-repeat;
+  border: 1px solid rgba(212, 178, 255, 0.35);
 }
 .evo-col {
   padding: 10px;
@@ -2276,6 +2283,27 @@ kbd {
   justify-content: center;
   gap: 7px;
   margin: 10px 0;
+}
+
+.rpg-talent-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.talent-tab-icon {
+  vertical-align: middle;
+}
+.combo-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.combo-crest-img {
+  width: 48px !important;
+  height: 48px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 3px 10px rgba(255, 208, 118, 0.45));
 }
 
 /* Contextual Stage 3-5 & Partner Combo HUD Buttons (hidden until unlocked) */

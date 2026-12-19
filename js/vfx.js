@@ -1479,7 +1479,7 @@ export class StageFX {
       }
       o.x += o.vx * dt;
       o.y += o.vy * dt;
-      if (covered) continue;
+      if (covered || !v.inView(o.x, o.y, 32)) continue;
       c.globalAlpha = clamp(o.left * 3, 0, 1);
       v.circle(o.x, o.y, 4.5, o.hue, "#ffffff", 1.2);
     }
@@ -1529,7 +1529,7 @@ export class StageFX {
 
     // Damage popups
     for (const e of this.items) {
-      if (covered || e.kind !== "number" || e.left <= 0) continue;
+      if (covered || e.kind !== "number" || e.left <= 0 || !v.inView(e.x, e.y, 120)) continue;
       const t = 1 - e.left / e.life;
       c.save();
       c.translate(e.x, e.y - 54 * Math.sqrt(t));

@@ -5,18 +5,10 @@ import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
 import { LumiRig, drawDragonAvatar } from "./rig.js";
+import { readyCanvasAssetEntries } from "./assets150.js";
 
 export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
-const optionalAssets = [
-  "lumi_stage2",
-  "lumi_stage3",
-  "lumi_stage4",
-  "lumi_stage5",
-  "lumi_dragon",
-  "boss_mirror",
-  "magic_circle",
-];
 
 export async function preload() {
   bakeEffects();
@@ -40,6 +32,8 @@ export async function preload() {
     "#862dffd3",
     "#6b24fe91",
     "#c27dffaa",
+    "#6086ff",
+    "#c78affaa",
   ])
     getPrebakedGlow(hex);
   await Promise.all(
@@ -69,16 +63,16 @@ export async function preload() {
         : img;
     }),
   );
-  // Load 1.5.0 optional/generated assets safely with graceful fallback if not yet on disk.
+  // Load ready 1.5.0 art assets cleanly via manifest (never requests non-existent files).
   await Promise.allSettled(
-    optionalAssets.map(async (key) => {
+    readyCanvasAssetEntries().map(async (entry) => {
       try {
         const img = new Image();
-        img.src = "./art/" + key + ".webp";
+        img.src = "./" + entry.file;
         await img.decode();
-        assets[key] = img;
+        assets[entry.key] = img;
       } catch {
-        assets[key] = null;
+        assets[entry.key] = null;
       }
     }),
   );
@@ -136,6 +130,9 @@ export class View {
     this.freeze = 0;
     this.ghost = 0;
     this.people = [];
+    this._hpCacheKey = "";
+    this._hpCacheVal = 100;
+    this._hpCacheT = -1;
   }
 
   resize() {
@@ -239,6 +236,7 @@ export class View {
   // Always render enemy warnings at all quality presets (readability invariant).
   warning(o) {
     if (!(o.wind > 0)) return;
+    if (!this.inView(o.x, o.y, Math.max(240, o.radius || 180))) return;
     const c = this.c,
       k = 1 - o.wind / o.duration;
     c.save();
@@ -455,7 +453,19 @@ export class View {
       fx.overlay(this, assets);
       return;
     }
-    c.drawImage(assets[maps[z]], 0, 0, W, H);
+    const mapImg = assets[maps[z]];
+    const pad = 28;
+    const dx0 = clamp(Math.floor(this.x - pad), 0, W);
+    const dy0 = clamp(Math.floor(this.y - pad), 0, H);
+    const dx1 = clamp(Math.ceil(this.x + this.w + pad), 0, W);
+    const dy1 = clamp(Math.ceil(this.y + this.h + pad), 0, H);
+    const dw = dx1 - dx0;
+    const dh = dy1 - dy0;
+    if (dw > 0 && dh > 0) {
+      const rx = mapImg.width / W;
+      const ry = mapImg.height / H;
+      c.drawImage(mapImg, dx0 * rx, dy0 * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
+    }
 
     this.drawEnvironment(z, t, s.clock || 0, s.soundscape?.unlocked);
     fx.ground(this, assets.flare, game);
@@ -521,7 +531,13 @@ export class View {
     for (const o of game.mobs) people.push(o);
     people.push(p);
     if (s.stage >= 3) people.push(pet);
-    const maxHp = stats(s).max;
+    const hpKey = `${s.level}|${s.sword}|${s.dragon?.stage || 1}|${s.talentTree?.activePreset || 0}`;
+    if (hpKey !== this._hpCacheKey || t - this._hpCacheT > 0.25) {
+      this._hpCacheKey = hpKey;
+      this._hpCacheT = t;
+      this._hpCacheVal = stats(s).max;
+    }
+    const maxHp = this._hpCacheVal;
     const lowHp = s.hp > 0 && s.hp / maxHp < 0.25;
 
     for (const o of people.sort((a, b) => a.y - b.y)) {
@@ -1056,6 +1072,31 @@ export class View {
         const ms = Math.min(this.w, this.h) * 0.52;
         c.globalAlpha = alpha * 0.55;
         c.drawImage(assets.magic_circle, -ms * 0.5, -ms * 0.5, ms, ms);
+        c.restore();
+      } else {
+        // Procedural rotating 8-point astral rune magic circle fallback
+        c.save();
+        c.translate(this.w * 0.5, this.h * 0.45);
+        c.rotate(t * 0.65);
+        const r = Math.min(this.w, this.h) * 0.22;
+        c.globalAlpha = alpha * 0.55;
+        c.strokeStyle = "#ffe28a";
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.arc(0, 0, r, 0, tau);
+        c.stroke();
+        c.strokeStyle = "#c98eff";
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(0, 0, r * 0.78, 0, tau);
+        c.stroke();
+        for (let k = 0; k < 2; k++) {
+          c.save();
+          c.rotate((k * Math.PI) / 4);
+          c.strokeStyle = k ? "#ffe494" : "#c796ff";
+          c.strokeRect(-r * 0.68, -r * 0.68, r * 1.36, r * 1.36);
+          c.restore();
+        }
         c.restore();
       }
       c.fillStyle = "rgba(18, 12, 46, 0.72)";

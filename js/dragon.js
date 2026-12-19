@@ -1,12 +1,14 @@
 // Five-stage Dragon Evolution System: progression, materials, appearance separation,
 // double dash, flight stamina, dragon breath/domain, and timed Astral Dragon Avatar.
+import { resolveAssetUrl, stagePortraitUrl } from "./assets150.js";
 
 export const DRAGON_MATERIALS = Object.freeze({
   starlight: {
     id: "starlight",
     name: "星辉结晶",
     rarity: 3,
-    art: "art/mat_starlight.webp",
+    artKey: "mat_starlight",
+    art: resolveAssetUrl("mat_starlight"),
     desc: "凝结了月林星辉的紫金晶石，用于激活龙角共鸣。",
     sources: "萤火月林精英怪（月影狼/晶甲守卫/星蚀法师）、隐藏宝箱、觉醒任务、委托板",
     trackZone: 1,
@@ -16,7 +18,8 @@ export const DRAGON_MATERIALS = Object.freeze({
     id: "moonscale",
     name: "月华龙鳞",
     rarity: 4,
-    art: "art/mat_moonscale.webp",
+    artKey: "mat_moonscale",
+    art: resolveAssetUrl("mat_moonscale"),
     desc: "流淌着潮汐与月光的古龙鳞片，蕴含御风滑翔之力。",
     sources: "风铃海湾探索与宝箱、星龙试炼、觉醒剧情第四章、天空秘境",
     trackZone: 3,
@@ -26,7 +29,8 @@ export const DRAGON_MATERIALS = Object.freeze({
     id: "soulcore",
     name: "龙魂核心",
     rarity: 5,
-    art: "art/mat_soulcore.webp",
+    artKey: "mat_soulcore",
+    art: resolveAssetUrl("mat_soulcore"),
     desc: "沉星王庭深处诞生的星界龙魂结晶，可唤醒永夜星神真身。",
     sources: "沉星王庭觉醒试炼 Boss「镜渊星影」、星龙试炼、世界声音恢复奖励",
     trackZone: 2,
@@ -43,7 +47,7 @@ export const DRAGON_STAGES = Object.freeze([
     name: "初生幼龙",
     title: "铃兰白龙",
     reqLevel: 1,
-    portrait: "art/portrait.webp",
+    portrait: stagePortraitUrl(1),
     desc: "刚苏醒于铃兰小镇的幼年龙娘，紫瞳柔和，小巧龙翼随呼吸轻颤。",
     visualDesc: "小巧紫翼 · 柔和紫瞳 · 轻柔呼吸与自然摆尾",
     abilitiesDesc: ["基础五段剑术", "轻羽闪避", "星落与星龙·断夜"],
@@ -61,7 +65,7 @@ export const DRAGON_STAGES = Object.freeze([
     name: "星辉觉醒",
     title: "星辉龙裔",
     reqLevel: 10,
-    portrait: "art/lumi_stage2.webp",
+    portrait: stagePortraitUrl(2),
     desc: "龙角绽放微弱星光，紫色瞳孔点亮星芒高光，龙翼浮现璀璨星尘纹理。",
     visualDesc: "星光龙角 · 星形紫瞳 · 星尘龙翼 · 金饰幻想服",
     abilitiesDesc: [
@@ -83,7 +87,7 @@ export const DRAGON_STAGES = Object.freeze([
     name: "月华翼龙",
     title: "月华翼姬",
     reqLevel: 20,
-    portrait: "art/lumi_stage3.webp",
+    portrait: stagePortraitUrl(3),
     desc: "银发梢晕染淡紫月华，晶莹星空羽翼舒展，龙尾缀以月晶，可御风滑翔。",
     visualDesc: "淡紫渐变发梢 · 成熟幻想战服 · 晶莹星空翼 · 晶体龙尾",
     abilitiesDesc: [
@@ -105,7 +109,7 @@ export const DRAGON_STAGES = Object.freeze([
     name: "星穹龙姬",
     title: "星穹龙姬",
     reqLevel: 35,
-    portrait: "art/lumi_stage4.webp",
+    portrait: stagePortraitUrl(4),
     desc: "紫晶龙角与星穹战甲加身，背后悬浮流转星环，星辰羽翼华丽盛放。",
     visualDesc: "紫晶龙角 · 星穹战甲 · 悬浮星环 · 星辰羽翼与动态长摆",
     abilitiesDesc: [
@@ -127,7 +131,7 @@ export const DRAGON_STAGES = Object.freeze([
     name: "永夜星神",
     title: "永夜星神",
     reqLevel: 50,
-    portrait: "art/lumi_stage5.webp",
+    portrait: stagePortraitUrl(5),
     desc: "星河龙翼铺展天幕，神圣光环与星辰深瞳辉映，可化为星界神龙降临战场。",
     visualDesc: "原创星河龙翼 · 神圣光环 · 星辰瞳孔 · 多层神装与悬浮待机",
     abilitiesDesc: [

@@ -126,6 +126,51 @@ import {
 export const nearest = (a, arr) =>
   arr.reduce((b, o) => (!b || dist(a, o) < dist(a, b) ? o : b), null);
 
+const nearestAlive = (a, arr) => {
+  let best = null;
+  let bestD = Infinity;
+  for (let i = 0; i < arr.length; i++) {
+    const o = arr[i];
+    if (!(o.hp > 0)) continue;
+    const d = dist(a, o);
+    if (d < bestD) {
+      bestD = d;
+      best = o;
+    }
+  }
+  return best;
+};
+
+const PLAYER_TIMERS = Object.freeze([
+  "inv",
+  "buff",
+  "dash",
+  "skill",
+  "attack",
+  "cast",
+  "flash",
+  "chain",
+  "streak",
+  "perfect",
+  "bufferDash",
+  "bufferSkill",
+  "counterWarp",
+  "victory",
+  "brake",
+  "bellDance",
+  "landTimer",
+  "breathCool",
+  "enchantTimer",
+  "aegisCool",
+  "aegisBuff",
+  "immortalCool",
+  "comboCool",
+  "hitTimer",
+  "knockbackTimer",
+  "counterAnim",
+  "restTimer",
+]);
+
 export const mobDefs = [
   [58, 89, 9, 72], // 0: 梦魇史莱姆
   [80, 130, 12, 88], // 1: 梦魇幽灵
@@ -3335,36 +3380,10 @@ export class Game {
       this.save();
     }
     if ((this.scan += dt) > 0.65) this.refresh();
-    for (const k of [
-      "inv",
-      "buff",
-      "dash",
-      "skill",
-      "attack",
-      "cast",
-      "flash",
-      "chain",
-      "streak",
-      "perfect",
-      "bufferDash",
-      "bufferSkill",
-      "counterWarp",
-      "victory",
-      "brake",
-      "bellDance",
-      "landTimer",
-      "breathCool",
-      "enchantTimer",
-      "aegisCool",
-      "aegisBuff",
-      "immortalCool",
-      "comboCool",
-      "hitTimer",
-      "knockbackTimer",
-      "counterAnim",
-      "restTimer",
-    ])
+    for (let i = 0; i < PLAYER_TIMERS.length; i++) {
+      const k = PLAYER_TIMERS[i];
       p[k] = Math.max(0, (p[k] || 0) - dt);
+    }
 
     const stTick = stats(s);
     const dAbTick = stTick.dragon || dragonAbilities(s);
@@ -3501,7 +3520,7 @@ export class Game {
       } else ({ x, y } = toward(p, a));
     }
 
-    const st = stats(s);
+    const st = stTick;
     if (p.queuedArt && canUseArt(p, p.queuedArt))
       this.beginArt(p.queuedArt, p.queuedDir);
     const thrust = p.art === "pierce";
@@ -3881,10 +3900,7 @@ export class Game {
     }
 
     if (s.stage >= 3 && (pet.cool -= dt) <= 0) {
-      const o = nearest(
-        p,
-        this.mobs.filter((m) => m.hp > 0),
-      );
+      const o = nearestAlive(p, this.mobs);
       if (o && dist(o, p) < 265) {
         const bondLvl = s.bonds[s.pet] || 0;
         const basePetCool = s.pet
@@ -3941,8 +3957,7 @@ export class Game {
           b.target.hp <= 0 ||
           !this.mobs.includes(b.target)
         ) {
-          const live = this.mobs.filter((m) => m.hp > 0);
-          b.target = live.length ? nearest(b, live) : null;
+          b.target = nearestAlive(b, this.mobs);
           if (!b.target) {
             b.life = 0;
             continue;

@@ -386,7 +386,7 @@ function advance() {
   const [id, line] = dialog.shift();
   show(
     "talk",
-    `<button id="say" class="dialog" data-action="next">${id === "h" ? '<img src="art/portrait.webp" alt="" draggable="false">' : id === "n" ? icon(15) : folk({ m: 0, b: 2, f: 1, d: 6 }[id])}<div><h2>${names[id]}</h2><p>${line}</p><small>${dialog.length ? "轻触继续" : "结束对话"}　◆</small></div></button>`,
+    `<button id="say" class="dialog" data-action="next">${id === "h" ? `<img src="${stagePortraitSrc(s?.dragon?.appearance || 1)}" alt="" draggable="false">` : id === "n" ? icon(15) : folk({ m: 0, b: 2, f: 1, d: 6 }[id])}<div><h2>${names[id]}</h2><p>${line}</p><small>${dialog.length ? "轻触继续" : "结束对话"}　◆</small></div></button>`,
   );
 }
 

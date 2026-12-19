@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':ebfcc48fba34f8';
+const name = 'bellvale:' + self.registration.scope + ':1f4f0d19985aab';
 const files = [
   "./battle.html",
   "./index.html",
@@ -9,9 +9,11 @@ const files = [
   "./art/awaken.webp",
   "./art/bay.webp",
   "./art/bell.png",
+  "./art/bg_hero.webp",
   "./art/blades.webp",
   "./art/cleave.webp",
   "./art/combat.webp",
+  "./art/combo_icons.webp",
   "./art/duanye.mp4",
   "./art/flare.webp",
   "./art/folk.webp",
@@ -19,11 +21,13 @@ const files = [
   "./art/impacts.webp",
   "./art/items.webp",
   "./art/lumi.webp",
+  "./art/lumi_stage2.webp",
   "./art/oath.webp",
   "./art/palace.webp",
   "./art/portrait.webp",
   "./art/thrust.webp",
   "./art/village.webp",
+  "./js/assets150.js",
   "./js/audio.js",
   "./js/awakening.js",
   "./js/bell.js",
