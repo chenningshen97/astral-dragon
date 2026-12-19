@@ -846,109 +846,127 @@ export class LumiRig {
     c.fill();
     c.stroke();
 
-    // 15. Face (脸部)
-    c.fillStyle = "#fff1ec";
-    c.strokeStyle = "#7e5e87";
-    c.lineWidth = 1.5;
+    // 15. Face (脸部 — soft luminous anime skin gradient)
+    const faceGrad = c.createRadialGradient(0, -17, 2, 0, -14, 19);
+    faceGrad.addColorStop(0, "#fff8f5");
+    faceGrad.addColorStop(0.78, "#ffefe9");
+    faceGrad.addColorStop(1, "#f6d8d4");
+    c.fillStyle = faceGrad;
+    c.strokeStyle = "#8a6696";
+    c.lineWidth = 1.25;
     c.beginPath();
-    c.ellipse(0, -16, 18.5, 17, 0, 0, Math.PI * 2);
+    c.ellipse(0, -15.5, 18.8, 16.8, 0, 0, Math.PI * 2);
     c.fill();
     c.stroke();
 
-    // Soft blush
-    c.fillStyle = "rgba(255, 150, 175, 0.34)";
+    // Soft warm anime cheek blush
+    c.fillStyle = "rgba(255, 138, 172, 0.36)";
     c.beginPath();
-    c.ellipse(-10, -10, 4.2, 2.2, 0, 0, Math.PI * 2);
-    c.ellipse(10, -10, 4.2, 2.2, 0, 0, Math.PI * 2);
+    c.ellipse(-10.5, -9.5, 4.5, 2.2, -0.08, 0, Math.PI * 2);
+    c.ellipse(10.5, -9.5, 4.5, 2.2, 0.08, 0, Math.PI * 2);
     c.fill();
 
-    // 16. Eyes & Eyelids (眼睛与眼皮)
+    // 16. Eyes & Eyelids (精致大眼紫眸 + 星芒高光 + 柔美睫毛)
     const drawEye = (ex) => {
       c.save();
-      c.translate(ex + P.lookX * 1.8, -14.5);
+      c.translate(ex + P.lookX * 1.8, -13.2);
       if (P.eyeOpen < 0.28) {
         c.strokeStyle = "#4b2c68";
-        c.lineWidth = 2;
+        c.lineWidth = 1.9;
+        c.lineCap = "round";
         c.beginPath();
-        c.arc(0, 1, 4.2, 0.15, Math.PI - 0.15);
+        c.arc(0, 1, 4.4, 0.15, Math.PI - 0.15);
         c.stroke();
       } else {
-        const eyH = 5.4 * P.eyeOpen;
-        // Iris
-        const eg = c.createRadialGradient(0, -1, 1, 0, 0, 5.5);
-        eg.addColorStop(0, stg >= 5 ? "#fff0a6" : "#c78dff");
-        eg.addColorStop(0.55, "#783cd4");
-        eg.addColorStop(1, "#3b176b");
-        c.fillStyle = eg;
-        c.beginPath();
-        c.ellipse(0, 0, 4.4, eyH, 0, 0, Math.PI * 2);
-        c.fill();
-        // Highlight & Stage 2+ star pupil sparkle
+        const eyH = 5.6 * P.eyeOpen;
+        // Sclera softness
         c.fillStyle = "#ffffff";
         c.beginPath();
-        c.arc(-1.4, -1.6 * P.eyeOpen, 1.5, 0, Math.PI * 2);
-        c.arc(1.5, 1.4 * P.eyeOpen, 0.85, 0, Math.PI * 2);
+        c.ellipse(0, 0.2, 5.1, eyH + 0.4, 0, 0, Math.PI * 2);
+        c.fill();
+        // Rich amethyst-violet iris gradient
+        const eg = c.createLinearGradient(0, -eyH, 0, eyH);
+        eg.addColorStop(0, "#3b156e");
+        eg.addColorStop(0.45, "#7e3fe0");
+        eg.addColorStop(0.82, stg >= 5 ? "#ffe99a" : "#d99dff");
+        eg.addColorStop(1, "#f7e0ff");
+        c.fillStyle = eg;
+        c.beginPath();
+        c.ellipse(0, 0.2, 4.6, eyH, 0, 0, Math.PI * 2);
+        c.fill();
+        // Deep pupil
+        c.fillStyle = "#31105c";
+        c.beginPath();
+        c.ellipse(0, 0, 2.0, 2.5 * P.eyeOpen, 0, 0, Math.PI * 2);
+        c.fill();
+        // Bright anime highlights & Stage 2+ star sparkle
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.arc(-1.7, -1.9 * P.eyeOpen, 1.75, 0, Math.PI * 2);
+        c.arc(1.7, 1.7 * P.eyeOpen, 0.95, 0, Math.PI * 2);
         c.fill();
         if (stg >= 2) {
-          c.fillStyle = stg >= 5 ? "#ffe98a" : "#f7dcff";
+          c.fillStyle = stg >= 5 ? "#fff199" : "#ffeaff";
           c.beginPath();
-          c.moveTo(0, -2.4);
-          c.lineTo(0.8, 0);
-          c.lineTo(0, 2.4);
-          c.lineTo(-0.8, 0);
+          c.moveTo(0, -2.6);
+          c.lineTo(0.85, 0);
+          c.lineTo(0, 2.6);
+          c.lineTo(-0.85, 0);
           c.closePath();
           c.fill();
         }
-        // Upper Eyelid / Lashes
-        c.strokeStyle = "#3d1e5a";
-        c.lineWidth = 2;
+        // Graceful curved upper lashes
+        c.strokeStyle = "#3b1c5a";
+        c.lineWidth = 2.1;
+        c.lineCap = "round";
         c.beginPath();
-        c.arc(0, 0.6, 4.7, Math.PI + 0.2, -0.2);
+        c.arc(0, 0.7, 5.1, Math.PI + 0.16, -0.16);
         c.stroke();
       }
       c.restore();
     };
-    drawEye(-7.2);
+    drawEye(-7.4);
     drawEye(7.8);
 
-    // Mouth (嘴部)
-    c.strokeStyle = "#914f6c";
-    c.lineWidth = 1.4;
+    // Mouth (嘴部 — gentle cute smile)
+    c.strokeStyle = "#a25574";
+    c.lineWidth = 1.35;
+    c.lineCap = "round";
     if (P.mouthMode === "open" || P.mouthMode === "yawn") {
-      c.fillStyle = "#f28da4";
+      c.fillStyle = "#f48ea6";
       c.beginPath();
-      c.ellipse(0.5, -7.2, P.mouthMode === "yawn" ? 3.5 : 3.2, P.mouthMode === "yawn" ? 4.2 : 2.8, 0, 0, Math.PI * 2);
+      c.ellipse(0.3, -5.8, P.mouthMode === "yawn" ? 3.2 : 3.0, P.mouthMode === "yawn" ? 3.8 : 2.6, 0, 0, Math.PI * 2);
       c.fill();
       c.stroke();
     } else if (P.mouthMode === "o") {
-      c.fillStyle = "#f28da4";
+      c.fillStyle = "#f48ea6";
       c.beginPath();
-      c.arc(0.5, -7.4, 2.4, 0, Math.PI * 2);
+      c.arc(0.3, -6.0, 2.2, 0, Math.PI * 2);
       c.fill();
     } else if (P.mouthMode === "grit") {
       c.beginPath();
-      c.moveTo(-2.5, -7.5);
-      c.lineTo(3.5, -7.5);
+      c.moveTo(-2.4, -6.2);
+      c.lineTo(3.0, -6.2);
       c.stroke();
     } else {
       c.beginPath();
-      c.arc(0.5, -8.5, 2.8, 0.2, Math.PI - 0.2);
+      c.arc(0.3, -7.2, 2.6, 0.25, Math.PI - 0.25);
       c.stroke();
     }
 
-    // 17. Dragon Horns (龙角 + 编织花饰 + 二阶微光 + 四阶紫晶)
+    // 17. Dragon Horns (柔和卷曲龙角 + 编织玫瑰花饰 + 二阶微光 + 四阶紫晶)
     const drawHorn = (side) => {
       c.save();
-      c.translate(side * 12, -29);
+      c.translate(side * 12, -28);
       const hgrad = c.createLinearGradient(0, 2, side * 10, -18);
       hgrad.addColorStop(0, hornBase);
       hgrad.addColorStop(1, hornTip);
       c.fillStyle = hgrad;
-      c.strokeStyle = stg >= 2 ? goldTrim : "#6b479e";
-      c.lineWidth = 1.4;
+      c.strokeStyle = stg >= 2 ? goldTrim : "#7b58b0";
+      c.lineWidth = 1.25;
       c.beginPath();
       c.moveTo(-side * 4, 2);
-      c.quadraticCurveTo(side * 12, -4, side * 7, -18);
+      c.quadraticCurveTo(side * 13, -4, side * 7.5, -18);
       c.quadraticCurveTo(side * 1, -10, side * 2, 2);
       c.closePath();
       c.fill();
@@ -957,7 +975,7 @@ export class LumiRig {
       if (stg >= 2) {
         c.fillStyle = stg >= 4 ? "#fff4a8" : "#f1d6ff";
         c.beginPath();
-        c.arc(side * 7, -17, stg >= 4 ? 2.6 : 1.8, 0, Math.PI * 2);
+        c.arc(side * 7.5, -17, stg >= 4 ? 2.6 : 1.9, 0, Math.PI * 2);
         c.fill();
       }
       c.restore();
@@ -965,50 +983,66 @@ export class LumiRig {
     drawHorn(-1);
     drawHorn(1);
 
-    // 18. Side Hair & Front Bangs + Signature Top Ahoge Curl (左右侧发 + 前发)
-    c.fillStyle = hairMain;
-    c.strokeStyle = "#7a5ca8";
-    c.lineWidth = 1.4;
-    // Left & Right side locks with spring sway
+    // 18. Side Hair & Soft Curved Front Bangs + Signature Top Ahoge Curl (左右侧发 + 柔美齐碎刘海)
+    const hairGrad = c.createLinearGradient(0, -37, 0, 8);
+    hairGrad.addColorStop(0, "#ffffff");
+    hairGrad.addColorStop(0.6, hairMain);
+    hairGrad.addColorStop(1, hairTip);
+    c.fillStyle = hairGrad;
+    c.strokeStyle = "#8a6cb8";
+    c.lineWidth = 1.2;
+    // Left & Right fluffy side locks with spring sway
     for (const side of [-1, 1]) {
       c.save();
-      c.translate(side * 16, -20);
+      c.translate(side * 16.5, -20);
       c.rotate(S.hair.value * 0.65);
       c.beginPath();
       c.moveTo(0, 0);
-      c.quadraticCurveTo(side * 7, 14, side * 2, 27);
-      c.quadraticCurveTo(-side * 3, 16, -side * 3, 2);
+      c.quadraticCurveTo(side * 8.5, 13, side * 3, 27);
+      c.quadraticCurveTo(-side * 2.5, 16, -side * 3, 2);
       c.closePath();
       c.fill();
       c.stroke();
       c.restore();
     }
-    // Front crown & bangs
+    // Front crown & delicate wispy curved bangs (staying softly above the eyes!)
     c.beginPath();
-    c.moveTo(-18, -18);
-    c.quadraticCurveTo(-18, -36, 0, -35);
-    c.quadraticCurveTo(18, -36, 18, -18);
-    c.lineTo(12, -22);
-    c.lineTo(6, -15);
-    c.lineTo(0, -23);
-    c.lineTo(-6, -15);
-    c.lineTo(-12, -22);
+    c.moveTo(-19, -18);
+    c.quadraticCurveTo(-19, -36.5, 0, -36);
+    c.quadraticCurveTo(19, -36.5, 19, -18);
+    c.quadraticCurveTo(14, -22, 11, -18.5);
+    c.quadraticCurveTo(7.5, -23.5, 4.5, -18);
+    c.quadraticCurveTo(0, -24, -4.5, -18);
+    c.quadraticCurveTo(-7.5, -23.5, -11, -18.5);
+    c.quadraticCurveTo(-14, -22, -19, -18);
     c.closePath();
     c.fill();
     c.stroke();
-    // Signature top ahoge curl
+    // Silky silver hair sheen highlight arc
+    c.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    c.lineWidth = 2.0;
     c.beginPath();
-    c.moveTo(-1, -34);
-    c.bezierCurveTo(-9, -45, 7, -48, 3, -38);
+    c.arc(0, -26, 11, Math.PI + 0.5, -0.5);
     c.stroke();
-    // Canonical braided flower ornament on right-side horn base
-    c.fillStyle = "#efe6ff";
-    c.strokeStyle = goldTrim;
-    c.lineWidth = 1.2;
+    // Signature top ahoge curl
+    c.strokeStyle = "#8a6cb8";
+    c.lineWidth = 1.3;
     c.beginPath();
-    c.arc(12, -26, 4.2, 0, Math.PI * 2);
+    c.moveTo(-1, -35);
+    c.bezierCurveTo(-10, -47, 8, -49, 3, -38.5);
+    c.stroke();
+    // Canonical braided lilac rose ornament on right-side horn base
+    c.fillStyle = "#eadcff";
+    c.strokeStyle = goldTrim;
+    c.lineWidth = 1.25;
+    c.beginPath();
+    c.arc(12, -26, 4.5, 0, Math.PI * 2);
     c.fill();
     c.stroke();
+    c.fillStyle = "#c89eff";
+    c.beginPath();
+    c.arc(12, -26, 2.0, 0, Math.PI * 2);
+    c.fill();
 
     c.restore(); // end head
 

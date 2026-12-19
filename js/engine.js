@@ -2313,34 +2313,7 @@ export class Game {
     o.frostStacks = Math.min(FROST_MAX_STACKS, (o.frostStacks || 0) + 1);
     o.frostTimer = FROST_DURATION;
     if (o.frostStacks >= FROST_MAX_STACKS) {
-      if (o.type === 8) {
-      // Dedicated Awakening Boss 「镜渊星影」 defeated
-      for (const m of this.mobs) if (m.isMirrorClone) m.hp = 0;
-      this.hazards = [];
-      this.shots = [];
-      this.p.victory = 1.8;
-      const aw = ensureAwakening(s);
-      aw.bossDefeated = true;
-      aw.bossKills = (aw.bossKills || 0) + 1;
-      completeEvolutionTrial(s, "trial_astral");
-      if (aw.step === 18) {
-        const node = AWAKENING_NODES[18];
-        this.emit("talk", node.lines, () => this.advanceAwakening(18));
-      } else {
-        grantMaterial(s, "soulcore", 2);
-        grantMaterial(s, "moonscale", 1);
-        grantMaterial(s, "starlight", 1);
-        this.reward(220, 280);
-        this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
-        this.note("击败镜渊星影 · 龙魂核心 +2  月华龙鳞 +1");
-      }
-      this.sayBanter("bossKill");
-      this.checkSoundscape();
-      this.refresh();
-      this.save();
-      return;
-    }
-    if (o.type === 3) {
+      if (o.type === 3 || o.type === 8) {
         // Boss frost poise break instead of infinite freeze
         o.frostStacks = 0;
         o.frostTimer = 0;
