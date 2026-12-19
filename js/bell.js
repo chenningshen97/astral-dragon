@@ -80,7 +80,27 @@ import {
 } from "./input.js";
 import { explorationDefs } from "./world.js";
 import { View, assets, maps, preload } from "./view.js";
-import { sound, awaken, suspendAudio, fxAudio, music, mute } from "./audio.js";
+import {
+  sound,
+  awaken,
+  suspendAudio,
+  fxAudio,
+  music,
+  mute,
+  setMasterVolume,
+} from "./audio.js";
+import { LumiRig } from "./rig.js";
+import {
+  renderHeroHub,
+  renderCompanionHub,
+  renderAwakeningJournal,
+  renderAwakeningPuzzle,
+  renderAwakeningChoice,
+  stagePortraitSrc,
+} from "./ui150.js";
+import { checkEvolutionStatus, dragonAbilities } from "./dragon.js";
+import { isComboUnlocked, COMPANION_PROFILES } from "./companions.js";
+import { AWAKENING_NODES, AWAKENING_SIDES, currentAwakeningNode, isAwakeningUnlocked } from "./awakening.js";
 
 const $ = (s) => document.querySelector(s),
   el = (id) => $("#" + id);
@@ -113,6 +133,21 @@ const defaultGearFilter = () => ({
 let gearFilter = defaultGearFilter();
 let gearTipEl = null;
 let gearTipId = null;
+const uiState = {
+  heroTab: "overview",
+  talentTreeTab: "sword",
+  selectedTalent: "sw_mastery",
+  petTab: 0,
+  pokeLine: "",
+};
+const previewRig = new LumiRig();
+const POKE_LINES = [
+  "露弥轻轻晃了晃龙翼，细碎星光洒满肩头~",
+  "「角上的小铃铛，今天也为你响得很开心哦！」",
+  "露弥歪了歪头，紫眸里倒映着星辰微光。",
+  "「下次飞上云端的时候，要一起看铃兰小镇的屋顶吗？」",
+  "露弥把玩着掌心浮现的一缕星辉，露出温柔的笑容。",
+];
 
 let settings = loadSettings();
 const pacer = new FramePacer(settings.fpsMode, settings.quality);
@@ -125,6 +160,7 @@ function applySettingsToRuntime(persist = true) {
   if (persist) settings = saveSettings(settings);
   pacer.configure(settings.fpsMode, settings.quality);
   view.applyQuality(settings.quality, settings.reducedFx, settings.shake);
+  setMasterVolume(settings.masterVolume);
   document.documentElement.style.setProperty(
     "--btn-scale",
     String(settings.btnSize),
@@ -726,10 +762,11 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.4.0",
+      "失声的星钟　1.5.0 · 龙魂觉醒",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
+    `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
     `<div class="section-h">帧率与画质</div>` +
     `<div class="row"><div><b>目标帧率</b>${statusHint}<div class="chip-row">${fpsChips}</div></div></div>` +
     `<div class="row"><div><b>画质预设</b><small>低/中/高/极致独立控制分辨率、粒子与光影；敌人预警始终保留</small><div class="chip-row">${qualChips}</div></div></div>` +
@@ -880,35 +917,8 @@ function panel(id, key) {
         options(...pier.map((v, i) => btn("pier" + i, "去" + v, true)));
       break;
     case "hero":
-      title = "露弥  ·  Lv." + s.level;
-      body =
-        row(
-          '<img src="art/portrait.webp" alt="" draggable="false">',
-          "白铃龙裔　" + (s.ending == null ? "旅人" : choices[s.ending]),
-          `生命 ${s.hp}/${a.max}　攻击 ${a.atk}　暴击 ${Math.round(a.critRate * 100)}%<br>经验 ${s.xp}/${a.next}　天赋点 ${s.points}`,
-        ) +
-        cardNames
-          .map((v, i) =>
-            row(
-              [8, 6, 9][i],
-              v + "　" + s.talents[i] + "/5",
-              ["每级攻击 +4", "每级生命 +25", "每级星落冷却 −0.6 秒"][i],
-              btn(
-                "t" + i,
-                "加点",
-                s.points > 0,
-                !s.points || s.talents[i] >= 5,
-              ),
-            ),
-          )
-          .join("") +
-        row(
-          8,
-          "星霜剑　+" + (s.sword - 1),
-          "每次锻造提升 6 攻击（与装备栏叠加）",
-          btn("bag", "去锻造"),
-        ) +
-        options(btn("gear", "打开装备栏", true));
+      title = "露弥养成 · Lv." + s.level;
+      body = renderHeroHub(s, uiState);
       break;
     case "bag":
       title = "旅人行囊";
@@ -942,47 +952,8 @@ function panel(id, key) {
         "<p>星矿来自梦魇与宝箱。野花每 45 秒再生，镇南的花田也可以播种。</p>";
       break;
     case "pet":
-      title = "旅途伙伴";
-      body =
-        wallet +
-        petNames
-          .map((v, i) => {
-            const lock = n < (i ? 7 : 3);
-            return row(
-              folk(i + 1),
-              v + "　羁绊 " + s.bonds[i] + "/10",
-              lock
-                ? i
-                  ? "重奏星门旋律后加入"
-                  : "主线救助小满后加入"
-                : i
-                  ? `战斗中每 ${s.bonds[1] >= 10 ? 1.7 : 3} 秒回复 ${7 + 2 * s.bonds[1]} 生命`
-                  : `每 ${s.bonds[0] >= 10 ? 0.85 : 1.5} 秒发射${s.bonds[0] >= 5 ? "双重" : ""}狐火，伤害 ${9 + s.level + 4 * s.bonds[0]}`,
-              lock
-                ? ""
-                : btn(
-                    "pet" + i,
-                    i === s.pet ? "同行中" : "出战",
-                    false,
-                    i === s.pet,
-                  ),
-            );
-          })
-          .join("") +
-        row(
-          3,
-          "喂食同行伙伴",
-          "羁绊 +1 · 花 ×1 和 15 金币",
-          btn("feed", "喂食", true, n < 3 || s.bonds[s.pet] >= 10),
-        ) +
-        row(
-          fishArt(3),
-          "鲜鱼餐 ×" + s.meals,
-          "海湾钓鱼获得 · 羁绊 +2",
-          btn("meal", "喂食", true, n < 3 || s.bonds[s.pet] >= 10 || !s.meals),
-        ) +
-        "<p>羁绊五级时，小满发射双重狐火，青羽治疗时重置闪避。十级时缩短伙伴技能间隔。</p>" +
-        options(btn("album", "鱼类图鉴"));
+      title = "旅途伙伴 · 羁绊与合击";
+      body = renderCompanionHub(s, uiState);
       break;
     case "map": {
       const exploredCnt = Object.keys(s.explored || {}).length;
@@ -1092,39 +1063,16 @@ function panel(id, key) {
       break;
     }
     case "log":
-      title = "冒险手记";
-      body =
-        row(
-          15,
-          (n === 11 ? "自由探索" : "主线") + " · " + chapters[chapter(n)],
-          n === 11
-            ? "主线已完成 · 星龙试炼为自选挑战，优先探索支线与冒险委托"
-            : target,
-          n === 11
-            ? btn("bounty", "委托板", true)
-            : btn("track:main", "寻路", true),
-        ) +
-        journal() +
-        "<p>" +
-        [
-          "清晨，镇子失去了所有声音。米菈正在广场西北边等我。",
-          "小满闻到了噩梦的味道。我们沿月光寻找那只偷走钟声的龙。",
-          "守了一百年夜的龙，连自己的名字也忘了。",
-          "小镇的声音回来了。星龙愿意陪我继续修行。",
-        ][chapter(n)] +
-        "</p>" +
-        row(5, "失落的乐谱　" + pages + "/3", "收齐三份手稿可唤醒星坠") +
-        s.pages
-          .map(
-            (p, i) =>
-              "<p>" +
-              zones[i] +
-              " · " +
-              (p ? scenes.pages[i][1] : "尚未找到") +
-              "</p>",
-          )
-          .join("") +
-        options(btn("help", "操作指南"));
+      title = "冒险手记 · 龙角下的星光";
+      body = renderAwakeningJournal(s, journal());
+      break;
+    case "awPuzzle":
+      title = "月林遗迹 · 四方星盘解谜";
+      body = renderAwakeningPuzzle(game);
+      break;
+    case "awChoice":
+      title = "星界龙魂 · 抉择";
+      body = renderAwakeningChoice(s, key);
       break;
     case "settings":
       title = "铃谷纪行　·　设置";
@@ -1142,6 +1090,7 @@ function panel(id, key) {
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
+        "1.5.0「龙魂觉醒」：五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
       ]
         .map((x) => "<p>" + x + "</p>")
         .join("");
@@ -1402,6 +1351,123 @@ function act(id) {
   if (id.startsWith("track:") || id === "guide") {
     close();
     return game.guide(id.split(":")[1]);
+  }
+
+  // ===== 1.5.0 Hero Hub, Evolution, Talents, Companions, Awakening & Soundscape Actions =====
+  if (id.startsWith("htab:")) {
+    uiState.heroTab = id.slice(5);
+    return panel("hero");
+  }
+  if (id === "heroPoke") {
+    previewRig.triggerGesture();
+    uiState.pokeLine = POKE_LINES[Math.floor(Math.random() * POKE_LINES.length)];
+    const sub = popup.querySelector(".rpg-stage-sub");
+    if (sub) sub.textContent = uiState.pokeLine;
+    sound(988, 0.16, 0.025);
+    return;
+  }
+  if (id.startsWith("app:")) {
+    game.switchAppearance(Number(id.slice(4)));
+    hud(true);
+    return panel("hero");
+  }
+  if (id === "doEvolve") {
+    const res = game.evolve();
+    if (res.ok) {
+      close();
+      hud(true);
+    } else {
+      panel("hero");
+    }
+    return;
+  }
+  if (id.startsWith("evoTrial:")) {
+    close();
+    game.startEvolutionTrial(Number(id.slice(9)));
+    hud(true);
+    return;
+  }
+  if (id.startsWith("trackMat:")) {
+    close();
+    game.trackMaterial(id.slice(9));
+    return;
+  }
+  if (id.startsWith("ttree:")) {
+    uiState.talentTreeTab = id.slice(6);
+    uiState.selectedTalent =
+      uiState.talentTreeTab === "dragon"
+        ? "dr_breath"
+        : uiState.talentTreeTab === "guard"
+          ? "gd_vitality"
+          : "sw_mastery";
+    return panel("hero");
+  }
+  if (id.startsWith("tselect:")) {
+    uiState.selectedTalent = id.slice(8);
+    return panel("hero");
+  }
+  if (id.startsWith("talloc:")) {
+    game.allocateTalent(id.slice(7));
+    hud(true);
+    return panel("hero");
+  }
+  if (id === "treset") {
+    game.resetTalents();
+    hud(true);
+    return panel("hero");
+  }
+  if (id.startsWith("tpreset:")) {
+    game.switchTalentPreset(Number(id.slice(8)));
+    hud(true);
+    return panel("hero");
+  }
+  if (id.startsWith("soundClaim:")) {
+    game.claimSoundReward(id.slice(11));
+    hud(true);
+    return panel("hero");
+  }
+  if (id.startsWith("ptab:")) {
+    uiState.petTab = Number(id.slice(5));
+    return panel("pet");
+  }
+  if (id.startsWith("gift:")) {
+    const [, pIdx, gid] = id.split(":");
+    game.giveGift(Number(pIdx), gid);
+    hud(true);
+    return panel("pet");
+  }
+  if (id === "awTrack") {
+    close();
+    game.trackAwakening(true);
+    return;
+  }
+  if (id.startsWith("awSide:")) {
+    close();
+    game.trackAwakeningSide(id.slice(7));
+    return;
+  }
+  if (id.startsWith("awPuz:")) {
+    const idx = Number(id.slice(6));
+    sound([440, 523, 659, 880][idx] || 523, 0.35, 0.06);
+    if (!game.solvePuzzleStep(idx)) {
+      note("星盘顺序有误，请按星轨重新点亮");
+      return panel("awPuzzle");
+    }
+    if (s.awakening?.puzzleDone) return;
+    return panel("awPuzzle");
+  }
+  if (id.startsWith("awAns:")) {
+    const [, stepStr, chStr] = id.split(":");
+    const step = Number(stepStr);
+    const ch = Number(chStr);
+    const node = AWAKENING_NODES[step];
+    close();
+    if (game.advanceAwakening(step, ch) && node) {
+      const lines = typeof node.lines === "function" ? node.lines(s.awakening) : node.lines;
+      if (lines) talk(lines);
+    }
+    hud(true);
+    return;
   }
 
   // Gear panel actions
@@ -1936,11 +2002,75 @@ function hud(force = false) {
   );
   document.body.classList.toggle("in-combat", inCombat);
 
+  // Stage 3-5 & Companion Combo contextual HUD buttons (only visible once unlocked)
+  const dAbHud = dragonAbilities(sCur);
+  const flyBtn = el("fly");
+  if (flyBtn) {
+    flyBtn.hidden = !dAbHud.canFly;
+    if (dAbHud.canFly) {
+      flyBtn.classList.toggle("active", !!player.flying);
+      const fs = flyBtn.querySelector("strong");
+      const txt = player.flying ? Math.round(player.flyStamina || 0) + "" : "";
+      if (fs && fs.textContent !== txt) fs.textContent = txt;
+    }
+  }
+  const breathBtn = el("breath");
+  if (breathBtn) {
+    breathBtn.hidden = !dAbHud.dragonBreath;
+    if (dAbHud.dragonBreath) {
+      const left = player.breathCool || 0;
+      const str = left > 0 ? (Math.ceil(left * 10) / 10).toFixed(1) : "";
+      const bs = breathBtn.querySelector("strong");
+      if (bs && bs.textContent !== str) {
+        bs.textContent = str;
+        bs.style.setProperty("--cd", ((360 * left) / 10).toFixed(1) + "deg");
+      }
+      breathBtn.classList.toggle("hungry", !left && player.energy < 20);
+    }
+  }
+  const avBtn = el("avatar");
+  if (avBtn) {
+    avBtn.hidden = !dAbHud.dragonAvatar;
+    if (dAbHud.dragonAvatar) {
+      const readyAv = (player.avatarCharge || 0) >= 100 && !(player.dragonForm > 0);
+      avBtn.classList.toggle("ready", readyAv);
+      const as = avBtn.querySelector("strong");
+      const txt =
+        player.dragonForm > 0
+          ? player.dragonForm.toFixed(1)
+          : readyAv
+            ? ""
+            : Math.floor(player.avatarCharge || 0) + "%";
+      if (as && as.textContent !== txt) as.textContent = txt;
+    }
+  }
+  const cbBtn = el("combo");
+  if (cbBtn) {
+    const comboOn = isComboUnlocked(sCur, sCur.pet);
+    cbBtn.hidden = !comboOn;
+    if (comboOn) {
+      const left = player.comboCool || 0;
+      const readyCb = !left && (player.comboCharge || 0) >= 100;
+      cbBtn.classList.toggle("ready", readyCb);
+      const cs = cbBtn.querySelector("strong");
+      const txt =
+        left > 0
+          ? (Math.ceil(left * 10) / 10).toFixed(1)
+          : readyCb
+            ? ""
+            : Math.floor(player.comboCharge || 0) + "%";
+      if (cs && cs.textContent !== txt) {
+        cs.textContent = txt;
+        cs.style.setProperty("--cd", ((360 * left) / 18).toFixed(1) + "deg");
+      }
+    }
+  }
+
   // Dirty-checked non-critical HUD fields
   const a = stats(sCur),
     o = game.nearby(),
     n = sCur.stage,
-    boss = game.mobs.find((m) => m.type === 3),
+    boss = game.mobs.find((m) => m.type === 3 || m.type === 8),
     mailCnt = sCur.gear?.mailbox?.length || 0;
 
   const sig = [
@@ -1964,8 +2094,13 @@ function hud(force = false) {
     sCur.kills,
     mailCnt,
     o?.id || "",
+    sCur.dragon?.stage || 1,
+    sCur.dragon?.appearance || 1,
+    sCur.awakening?.step || 0,
+    sCur.awakening?.tracked ? 1 : 0,
+    sCur.awakening?.trackedSide || "",
     boss
-      ? `${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
+      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
       : -1,
     a1?.wave || 0,
     sCur.bounties?.active
@@ -1985,8 +2120,19 @@ function hud(force = false) {
     text("gold", sCur.coins);
     text("ore", sCur.ore);
     text("count", sCur.potions);
-    el("point").hidden = !sCur.points;
+    el("point").hidden = !sCur.points && !checkEvolutionStatus(sCur).ok;
     el("mail-dot").hidden = !mailCnt;
+    const avatarImg = $(".avatar img");
+    if (avatarImg) {
+      const wantSrc = stagePortraitSrc(sCur.dragon?.appearance || 1);
+      if (avatarImg.dataset.stageSrc !== wantSrc) {
+        avatarImg.dataset.stageSrc = wantSrc;
+        avatarImg.onerror = () => {
+          avatarImg.src = "art/portrait.webp";
+        };
+        avatarImg.src = wantSrc;
+      }
+    }
     el("health").style.width = (sCur.hp / a.max) * 100 + "%";
     el("xp").style.width = (sCur.xp / a.next) * 100 + "%";
     text(
@@ -2007,6 +2153,10 @@ function hud(force = false) {
                 : ""),
     );
     const actBounty = sCur.bounties?.active;
+    const aw = sCur.awakening;
+    const awNode = aw?.tracked && isAwakeningUnlocked(sCur) ? currentAwakeningNode(sCur) : null;
+    const awSideDef = aw?.trackedSide ? AWAKENING_SIDES[aw.trackedSide] : null;
+    const awSideStep = awSideDef ? awSideDef.steps[aw.sides?.[aw.trackedSide] || 0] : null;
     const side = activeTale(sCur) || (n >= 11 ? postGameSide(sCur) : null);
     if (actBounty && !game.trial) {
       const def = findBountyDef(actBounty.id);
@@ -2022,6 +2172,12 @@ function hud(force = false) {
                 (def.timeLimit ? ` · ${Math.ceil(actBounty.timeLeft)}s` : ""),
         );
       }
+    } else if (awSideStep && !game.trial) {
+      text("chapter", "伙伴支线 · " + awSideDef.title);
+      text("objective", awSideStep.title);
+    } else if (awNode && !game.trial) {
+      text("chapter", `龙角下的星光 · ${aw.step + 1}/${AWAKENING_NODES.length}`);
+      text("objective", awNode.title);
     } else if (side && !game.trial) {
       const q = tales[side],
         i = sCur.side[side].step;
@@ -2059,8 +2215,17 @@ function hud(force = false) {
           garden: o.label,
           dragon: o.label,
           gate: n < 7 ? "调查星门" : "进入王庭",
+          aw_foxmark: "调查狐火星痕",
+          aw_puzzle: "共鸣四方星盘",
+          aw_ruin: "解读星界遗碑",
+          aw_scale_shore: "查探月华星痕",
+          aw_feather_tree: "调查月林古树",
+          aw_altar: "激活龙魂法阵",
+          aw_starsand: "收集星砂",
         }[o.id] ||
-          (explorationDefs[o.id]
+          (o.id.startsWith("sky")
+            ? "御风开启 · " + o.label
+            : explorationDefs[o.id]
             ? "探索 · " + explorationDefs[o.id].label
             : o.id.startsWith("fish")
               ? "钓鱼 · " + o.label
@@ -2073,15 +2238,20 @@ function hud(force = false) {
     el("location").hidden = !!boss;
     if (boss) {
       el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
-      const phaseLabel = boss.finisherReady
-        ? "噬音星龙 · ✦ 终结之机"
-        : boss.phase === 3
-          ? "噬音星龙 · 三阶 暗夜"
-          : boss.phase === 2
-            ? boss.coreShield
-              ? "噬音星龙 · 二阶 星核护盾"
-              : "噬音星龙 · 二阶 破核"
-            : "噬音星龙 · 一阶";
+      const phaseLabel =
+        boss.type === 8
+          ? boss.phase >= 2
+            ? "镜渊星影 · 二阶 镜渊共鸣"
+            : "镜渊星影 · 觉醒试炼"
+          : boss.finisherReady
+            ? "噬音星龙 · ✦ 终结之机"
+            : boss.phase === 3
+              ? "噬音星龙 · 三阶 暗夜"
+              : boss.phase === 2
+                ? boss.coreShield
+                  ? "噬音星龙 · 二阶 星核护盾"
+                  : "噬音星龙 · 二阶 破核"
+                : "噬音星龙 · 一阶";
       if (el("king").firstChild) el("king").firstChild.textContent = phaseLabel;
     }
   }
@@ -2195,6 +2365,27 @@ function frame(now) {
   }
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
+  if (active === "hero" && uiState.heroTab === "overview") {
+    const hc = el("hero-stage");
+    if (hc) {
+      const ctx = hc.getContext("2d");
+      ctx.clearRect(0, 0, hc.width, hc.height);
+      previewRig.update(
+        { vx: 0, vy: 0, face: 1, gait: { speed: 0, phase: 0, amplitude: 0, bob: 0, stretch: 1, rebound: 0, turn: 0 }, idleSec: 5 },
+        dt,
+        s.dragon?.appearance || 1,
+        s.stage >= 3,
+        -1,
+      );
+      previewRig.draw(ctx, hc.width * 0.5, hc.height - 26, {
+        face: 1,
+        scale: 1.55,
+        appearance: s.dragon?.appearance || 1,
+        weaponStyle: game?.activeWeaponStyle?.(),
+        drawShadow: true,
+      });
+    }
+  }
   if (scene.running && !active) {
     const cue = scene.sync(game.p, stepInfo.alpha * FIXED_DT);
     if (cue) fxAudio(cue);
@@ -2234,7 +2425,7 @@ async function run() {
   }
   ready = true;
   if (location.pathname.endsWith("/battle.html") && !active) act("spar");
-  music(() => s.zone);
+  music(() => s.zone, () => s.soundscape?.unlocked);
   hud(true);
   if (!loopRunning) {
     loopRunning = true;

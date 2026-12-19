@@ -1,0 +1,614 @@
+// Commercial Japanese-Fantasy RPG UI renderers for v1.5.0 "龙魂觉醒"
+// Covers: Hero Showcase Hub, 5-Stage Evolution Preview, Visual SVG 3-Route Talent Tree,
+// Companion Bond/Gifts/Stories/Combos, Awakening Story Journal + Puzzle/Choices, Bellvale Echoes.
+
+import { stats, zones, chapters, chapter, objectives, scenes, tales, taleKeys } from "./story.js";
+import {
+  DRAGON_STAGES,
+  DRAGON_MATERIALS,
+  MATERIAL_IDS,
+  getDragonStageDef,
+  checkEvolutionStatus,
+  ensureDragon,
+} from "./dragon.js";
+import {
+  TALENT_TREES,
+  TALENT_NODES,
+  TALENT_MAP,
+  canAllocateTalent,
+  talentRank,
+  talentPointSummary,
+  ensureTalentTree,
+} from "./talents.js";
+import {
+  BOND_MAX,
+  COMPANION_PROFILES,
+  GIFT_DEFS,
+  ensureCompanion,
+  isCompanionUnlocked,
+  isComboUnlocked,
+} from "./companions.js";
+import {
+  AWAKENING_CHAPTERS,
+  AWAKENING_NODES,
+  AWAKENING_SIDES,
+  AWAKENING_SIDE_KEYS,
+  PUZZLE_SEQUENCE,
+  ensureAwakening,
+  isAwakeningUnlocked,
+  currentAwakeningNode,
+  awakeningChapterOf,
+} from "./awakening.js";
+import {
+  WORLD_SOUNDS,
+  GRAND_ECHO_REWARD,
+  ensureSoundscape,
+  soundscapeProgress,
+} from "./soundscape.js";
+import { GEAR_SLOTS, RARITIES, findGear, gearModelSvg, emptySlotSvg } from "./gear.js";
+
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const btn = (act, label, primary = false, disabled = false, cls = "") =>
+  `<button class="btn ${primary ? "primary" : ""} ${cls}" data-action="${esc(act)}" ${disabled ? "disabled" : ""}>${label}</button>`;
+
+export function stagePortraitSrc(stageId) {
+  const def = getDragonStageDef(stageId);
+  return def.portrait || "art/portrait.webp";
+}
+
+export function renderHeroHub(s, uiState) {
+  const tab = uiState.heroTab || "overview";
+  const st = stats(s);
+  const d = ensureDragon(s);
+  const stageDef = getDragonStageDef(d.stage);
+  const appDef = getDragonStageDef(d.appearance);
+  const evoCheck = checkEvolutionStatus(s);
+  const soundProg = soundscapeProgress(s);
+  const ptSum = talentPointSummary(s);
+
+  const tabs = [
+    ["overview", "角色总览"],
+    ["evolve", `龙族进化${evoCheck.ok ? " ✦" : ""}`],
+    ["talents", `三系天赋${ptSum.available ? ` (${ptSum.available})` : ""}`],
+    ["echoes", `铃谷回响 ${soundProg.count}/6`],
+  ];
+
+  const tabBar = `<div class="rpg-tabs">${tabs
+    .map(
+      ([id, label]) =>
+        `<button class="rpg-tab${tab === id ? " active" : ""}" data-action="htab:${id}">${label}</button>`,
+    )
+    .join("")}</div>`;
+
+  if (tab === "evolve") return tabBar + renderEvolutionTab(s, st, d, evoCheck);
+  if (tab === "talents") return tabBar + renderTalentTab(s, uiState);
+  if (tab === "echoes") return tabBar + renderEchoesTab(s);
+
+  // ========== Overview Tab ==========
+  const choices = ["一千零一个守夜人", "晚安，好梦"];
+  const titleTag = s.soundscape?.grandClaimed
+    ? "星钟共鸣者"
+    : s.ending != null
+      ? choices[s.ending]
+      : "白铃旅人";
+  const xpPct = Math.min(100, Math.round((s.xp / st.next) * 100));
+  const hpPct = Math.min(100, Math.round((s.hp / st.max) * 100));
+
+  const appearancePills = DRAGON_STAGES.map((stDef) => {
+    const unlocked = d.unlockedAppearances.includes(stDef.id);
+    const active = d.appearance === stDef.id;
+    return `<button class="rpg-pill${active ? " active" : ""}${unlocked ? "" : " locked"}" data-action="${unlocked ? "app:" + stDef.id : ""}" ${unlocked ? "" : "disabled"}>${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][stDef.id - 1]} ${stDef.name}</button>`;
+  }).join("");
+
+  const eqMini = GEAR_SLOTS.slice(0, 4)
+    .map((sl) => {
+      const it = findGear(s, s.gear?.equipped?.[sl.id]);
+      const r = it ? RARITIES[it.rarity] : null;
+      return `<div class="hero-gear-chip" style="${r ? `border-color:${r.color}88` : ""}" data-action="gear">
+        ${it ? gearModelSvg(it, 28) : emptySlotSvg(sl.id, 24)}
+        <span><small>${sl.label}</small><b style="color:${r ? r.color : "#8ea4c4"}">${it ? esc(it.name) : "未穿戴"}</b></span>
+      </div>`;
+    })
+    .join("");
+
+  return (
+    tabBar +
+    `<div class="rpg-hero-layout">
+      <div class="rpg-stage-card" data-action="heroPoke" title="轻触露弥触发互动动作">
+        <div class="rpg-stage-badge">${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][d.stage - 1]} 阶 · ${stageDef.name}</div>
+        <canvas id="hero-stage" width="220" height="210" aria-label="露弥动态展示"></canvas>
+        <div class="rpg-stage-sub">${esc(uiState.pokeLine || appDef.storyLine)}</div>
+        <small class="rpg-stage-tip">✦ 点击露弥可触发随机互动姿态</small>
+      </div>
+      <div class="rpg-hero-info">
+        <div class="rpg-name-head">
+          <div>
+            <h3>露弥 · ${stageDef.title}</h3>
+            <span class="rpg-crest">${titleTag}</span>
+          </div>
+          <div class="rpg-lv-badge">Lv.${s.level}</div>
+        </div>
+        <div class="rpg-meter">
+          <div class="rpg-meter-label"><span>生命</span><b>${s.hp} / ${st.max}</b></div>
+          <div class="rpg-bar hp"><i style="width:${hpPct}%"></i></div>
+        </div>
+        <div class="rpg-meter">
+          <div class="rpg-meter-label"><span>经验</span><b>${s.xp} / ${st.next}</b></div>
+          <div class="rpg-bar xp"><i style="width:${xpPct}%"></i></div>
+        </div>
+        <div class="rpg-stat-grid">
+          <div class="stat-box"><small>攻击</small><b>${st.atk}</b></div>
+          <div class="stat-box"><small>暴击率</small><b>${Math.round(st.critRate * 100)}%</b></div>
+          <div class="stat-box"><small>暴击伤害</small><b>${Math.round((st.critMult || 1.4) * 100)}%</b></div>
+          <div class="stat-box"><small>移速</small><b>${Math.round(st.speedMult * 100)}%</b></div>
+          <div class="stat-box"><small>技能倍率</small><b>${Math.round(st.power * 100)}%</b></div>
+          <div class="stat-box"><small>伤害减免</small><b>${Math.round((st.damageReducePct || 0) * 100)}%</b></div>
+        </div>
+        <div class="rpg-sec-title">已解锁外观切换（切换外观不失去能力）</div>
+        <div class="rpg-pill-row">${appearancePills}</div>
+      </div>
+    </div>
+    <div class="rpg-sec-title">核心装备速览 · 星霜剑 +${s.sword - 1}</div>
+    <div class="hero-gear-row">${eqMini}</div>
+    <div class="rpg-quick-entries">
+      ${btn("htab:evolve", evoCheck.ok ? "✦ 立即进化" : "龙族进化", evoCheck.ok)}
+      ${btn("htab:talents", `三系天赋${ptSum.available ? ` (+${ptSum.available})` : ""}`, ptSum.available > 0)}
+      ${btn("gear", "龙裔装备")}
+      ${btn("pet", "旅途伙伴")}
+      ${btn("bag", "锻造行囊")}
+    </div>`
+  );
+}
+
+function renderEvolutionTab(s, st, d, evoCheck) {
+  const curDef = getDragonStageDef(d.stage);
+  const nextDef = d.stage < 5 ? getDragonStageDef(d.stage + 1) : null;
+
+  const trackHtml = `<div class="evo-track">${DRAGON_STAGES.map((stDef) => {
+    const cls =
+      stDef.id < d.stage
+        ? "done"
+        : stDef.id === d.stage
+          ? "current"
+          : stDef.id === d.stage + 1
+            ? "next"
+            : "locked";
+    return `<div class="evo-step ${cls}">
+      <span class="evo-num">${["Ⅰ", "Ⅱ", "Ⅲ", "Ⅳ", "Ⅴ"][stDef.id - 1]}</span>
+      <b>${stDef.name}</b>
+      <small>Lv.${stDef.reqLevel}</small>
+    </div>`;
+  }).join("")}</div>`;
+
+  if (!nextDef) {
+    return (
+      trackHtml +
+      `<div class="rpg-card evo-max">
+        <div class="evo-portrait-wrap"><img src="${stagePortraitSrc(5)}" onerror="this.src='art/portrait.webp'" alt="" draggable="false"></div>
+        <div>
+          <h3>✦ 永夜星神 · 终极觉醒达成</h3>
+          <p>${curDef.desc}</p>
+          <p class="evo-story">「${curDef.storyLine}」</p>
+          <div class="evo-ability-list">${curDef.abilitiesDesc.map((a) => `<span>✦ ${a}</span>`).join("")}</div>
+        </div>
+      </div>`
+    );
+  }
+
+  const statDiff = [
+    ["攻击", `+${nextDef.bonus.atkFlat - curDef.bonus.atkFlat} / +${Math.round((nextDef.bonus.atkPct - curDef.bonus.atkPct) * 100)}%`],
+    ["生命", `+${nextDef.bonus.hpFlat - curDef.bonus.hpFlat} / +${Math.round((nextDef.bonus.hpPct - curDef.bonus.hpPct) * 100)}%`],
+    ["暴击", `+${Math.round((nextDef.bonus.critRate - curDef.bonus.critRate) * 100)}%`],
+    ["移速", `+${Math.round((nextDef.bonus.speedPct - curDef.bonus.speedPct) * 100)}%`],
+    ["赠予天赋点", `+${nextDef.rewardPoints}`],
+  ];
+
+  const matsHtml = MATERIAL_IDS.filter((id) => (nextDef.cost[id] || 0) > 0)
+    .map((id) => {
+      const mDef = DRAGON_MATERIALS[id];
+      const have = d.materials[id] || 0;
+      const need = nextDef.cost[id];
+      const ok = have >= need;
+      return `<div class="mat-card${ok ? " ok" : " lack"}">
+        <img class="mat-img" src="${mDef.art}" onerror="this.style.display='none'" alt="" draggable="false">
+        <div>
+          <b>${mDef.name} <span class="${ok ? "diff-up" : "diff-dn"}">${have}/${need}</span></b>
+          <small>${mDef.sources}</small>
+        </div>
+        ${btn("trackMat:" + id, "追踪", !ok, false, "sm")}
+      </div>`;
+    })
+    .join("");
+
+  const trialMissing = evoCheck.missing?.find((m) => m.kind === "trial");
+
+  return (
+    trackHtml +
+    `<div class="evo-compare">
+      <div class="evo-col">
+        <span class="rpg-crest">当前阶段</span>
+        <img class="evo-thumb" src="${stagePortraitSrc(curDef.id)}" onerror="this.src='art/portrait.webp'" alt="" draggable="false">
+        <h4>${curDef.name}</h4>
+        <small>${curDef.visualDesc}</small>
+      </div>
+      <div class="evo-arrow">✦ ➜</div>
+      <div class="evo-col highlight">
+        <span class="rpg-crest gold">下一阶预览</span>
+        <img class="evo-thumb" src="${stagePortraitSrc(nextDef.id)}" onerror="this.src='art/portrait.webp'" alt="" draggable="false">
+        <h4>${nextDef.name}</h4>
+        <small>${nextDef.visualDesc}</small>
+      </div>
+    </div>
+    <div class="rpg-card">
+      <div class="rpg-sec-title">进化属性飞跃与解锁能力</div>
+      <div class="rpg-pill-row">${statDiff.map(([k, v]) => `<span class="affix-pill">${k} ${v}</span>`).join("")}</div>
+      <div class="evo-ability-list">${nextDef.abilitiesDesc.map((a) => `<span>✦ ${a}</span>`).join("")}</div>
+    </div>
+    <div class="rpg-card">
+      <div class="rpg-sec-title">进化条件与材料（点击材料可追踪地点）</div>
+      <div class="evo-req-row">
+        <span class="evo-req ${(s.level || 1) >= nextDef.reqLevel ? "ok" : "lack"}">等级 Lv.${s.level}/${nextDef.reqLevel}</span>
+        <span class="evo-req ${(s.ore || 0) >= nextDef.cost.ore ? "ok" : "lack"}">星矿 ${s.ore}/${nextDef.cost.ore}</span>
+        <span class="evo-req ${(s.coins || 0) >= nextDef.cost.coins ? "ok" : "lack"}">金币 ${s.coins}/${nextDef.cost.coins}</span>
+        <span class="evo-req ${!trialMissing ? "ok" : "lack"}">${!trialMissing ? "✓ 觉醒试炼已达成" : `需完成觉醒剧情或${nextDef.name}试炼`}</span>
+      </div>
+      <div class="mat-list">${matsHtml}</div>
+    </div>
+    <div class="options">
+      ${trialMissing ? btn("evoTrial:" + nextDef.id, `挑战「${nextDef.name}试炼」`, true) : ""}
+      ${btn("doEvolve", evoCheck.ok ? `✦ 进化为「${nextDef.name}」` : evoCheck.reason || "条件未满", evoCheck.ok, !evoCheck.ok)}
+    </div>`
+  );
+}
+
+function renderTalentTab(s, uiState) {
+  const treeId = uiState.talentTreeTab || "sword";
+  const tt = ensureTalentTree(s);
+  const sum = talentPointSummary(s);
+  const treeMeta = TALENT_TREES.find((t) => t.id === treeId) || TALENT_TREES[0];
+  const nodes = TALENT_NODES.filter((n) => n.tree === treeId);
+  const unlockedTier2 = (s.dragon?.stage || 1) >= 2;
+
+  const presetRow = `<div class="talent-bar">
+    <div class="chip-row">
+      ${tt.presets
+        .map((pr, i) => btn("tpreset:" + i, `${i + 1}. ${esc(pr.name)}`, tt.activePreset === i, false, "sm"))
+        .join("")}
+      ${btn("treset", "重置天赋", false, sum.spent <= 0, "sm")}
+    </div>
+    <small>可用天赋点 <b style="color:#ffe58c">${sum.available}</b>（已用 ${sum.spent} / 总计 ${sum.total}：等级+${sum.fromLevel} 进化+${sum.fromDragon} 觉醒+${sum.fromAwakening} 回响+${sum.fromSoundscape}）</small>
+  </div>`;
+
+  const routeTabs = `<div class="rpg-pill-row" style="margin:8px 0">${TALENT_TREES.map(
+    (tr) =>
+      `<button class="rpg-pill${tr.id === treeId ? " active" : ""}" style="border-color:${tr.color}99" data-action="ttree:${tr.id}"><b style="color:${tr.color}">${tr.name}</b> · ${tr.subtitle}</button>`,
+  ).join("")}</div>`;
+
+  // Compute SVG connector lines between parent & child nodes in 3-col × 6-row grid
+  const nodePos = (n) => ({
+    x: n.col === 0 ? 18 : n.col === 1 ? 50 : 82,
+    y: (n.tier - 0.5) * (100 / 6),
+  });
+  const linesSvg = nodes
+    .filter((n) => n.parent && TALENT_MAP[n.parent])
+    .map((n) => {
+      const p = nodePos(TALENT_MAP[n.parent]);
+      const c = nodePos(n);
+      const active = talentRank(s, n.parent) > 0;
+      return `<line x1="${p.x}%" y1="${p.y}%" x2="${c.x}%" y2="${c.y}%" stroke="${active ? treeMeta.color : "#475a7d"}" stroke-width="${active ? 2.6 : 1.5}" stroke-dasharray="${active ? "" : "4 4"}" opacity="${active ? 0.9 : 0.45}"/>`;
+    })
+    .join("");
+
+  const selId = uiState.selectedTalent || nodes[0]?.id;
+  const selNode = TALENT_MAP[selId] || nodes[0];
+  const selRank = talentRank(s, selNode.id);
+  const selCheck = canAllocateTalent(s, selNode.id);
+
+  const cellsHtml = nodes
+    .map((n) => {
+      const rk = talentRank(s, n.id);
+      const ck = canAllocateTalent(s, n.id);
+      const cls =
+        rk >= n.maxRank
+          ? "maxed"
+          : rk > 0
+            ? "lit"
+            : ck.ok
+              ? "avail"
+              : "locked";
+      return `<button class="tnode ${cls}${n.isCapstone ? " capstone" : ""}${selNode.id === n.id ? " selected" : ""}"
+        style="grid-column:${n.col + 1};grid-row:${n.tier};--tc:${treeMeta.color}"
+        data-action="tselect:${n.id}">
+        <span class="tnode-name">${n.isCapstone ? "✦ " : ""}${n.name}</span>
+        <span class="tnode-rank">${rk}/${n.maxRank}</span>
+      </button>`;
+    })
+    .join("");
+
+  const detailCard = `<div class="rpg-card talent-detail" style="border-color:${treeMeta.color}88">
+    <div class="talent-detail-head">
+      <div>
+        <b style="color:${treeMeta.color}">${selNode.isCapstone ? "✦ 终极天赋 · " : ""}${selNode.name}</b>
+        <span class="rpg-crest">等级 ${selRank}/${selNode.maxRank}</span>
+      </div>
+      ${btn("talloc:" + selNode.id, selRank >= selNode.maxRank ? "已满级" : "加点 +1", selCheck.ok, !selCheck.ok, "sm")}
+    </div>
+    <small style="color:#eaf2ff"><b>当前效果：</b>${selRank > 0 ? selNode.desc(selRank) : "未激活"}</small>
+    ${selRank < selNode.maxRank ? `<small style="color:#9ef2ff"><b>下一级：</b>${selNode.nextDesc(selRank)}</small>` : ""}
+    ${!selCheck.ok && selRank < selNode.maxRank ? `<small style="color:#ffbc9c">${selCheck.reason}</small>` : ""}
+  </div>`;
+
+  return (
+    presetRow +
+    routeTabs +
+    (!unlockedTier2
+      ? `<div class="rpg-notice">提示：第 1 层基础天赋可立即学习；进化至二阶「星辉觉醒」后全面解锁全部 24 个高阶天赋节点！</div>`
+      : "") +
+    `<div class="talent-tree-stage">
+      <svg class="talent-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${linesSvg}</svg>
+      <div class="talent-grid">${cellsHtml}</div>
+    </div>` +
+    detailCard
+  );
+}
+
+function renderEchoesTab(s) {
+  const sc = ensureSoundscape(s);
+  const prog = soundscapeProgress(s);
+  const cards = WORLD_SOUNDS.map((w) => {
+    const on = !!sc.unlocked[w.id];
+    const claimed = !!sc.claimed[w.id];
+    const r = w.reward;
+    const rewTxt = [
+      r.coins ? `金币+${r.coins}` : "",
+      r.ore ? `星矿+${r.ore}` : "",
+      r.starlight ? `星辉结晶+${r.starlight}` : "",
+      r.moonscale ? `月华龙鳞+${r.moonscale}` : "",
+      r.soulcore ? `龙魂核心+${r.soulcore}` : "",
+      r.points ? `天赋点+${r.points}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return `<div class="rpg-card echo-card${on ? " unlocked" : " locked"}">
+      <div class="echo-head">
+        <b>${on ? "♫" : "♪"} ${w.name}</b>
+        <span class="rpg-crest">${w.zoneName} · ${on ? "已恢复" : "沉寂中"}</span>
+      </div>
+      <small>${on ? w.desc : "解锁条件：" + w.unlockHint}</small>
+      ${on ? `<small style="color:#ffe4a6">场景变化：${w.visualEffect}</small><small style="color:#b8dcff">${w.npcLine}</small>` : ""}
+      <div class="echo-foot">
+        <small>收藏奖励：${rewTxt}</small>
+        ${on ? (claimed ? `<span class="rpg-crest">已领取</span>` : btn("soundClaim:" + w.id, "领取奖励", true, false, "sm")) : ""}
+      </div>
+    </div>`;
+  }).join("");
+
+  const grandReady = prog.complete && !sc.grandClaimed;
+  return `<div class="rpg-card">
+      <div class="rpg-meter-label"><span>铃谷世界声音恢复进度</span><b>${prog.count} / ${prog.total}（${prog.pct}%）</b></div>
+      <div class="rpg-bar xp"><i style="width:${prog.pct}%"></i></div>
+      <small>每次恢复都会永久为对应区域增添环境音律、场景微光音符与新的 NPC 对白。</small>
+    </div>
+    ${cards}
+    <div class="rpg-card echo-grand">
+      <div>
+        <b>✦ 终极收藏 · 称号「${GRAND_ECHO_REWARD.title}」</b>
+        <small>集齐全部 6 处铃谷回响：金币+${GRAND_ECHO_REWARD.coins} · 星矿+${GRAND_ECHO_REWARD.ore} · 全进化材料×2 · 天赋点+1</small>
+      </div>
+      ${sc.grandClaimed ? `<span class="rpg-crest gold">已达成</span>` : btn("soundClaim:grand", grandReady ? "领取终极奖励" : "尚未集齐", grandReady, !grandReady, "sm")}
+    </div>`;
+}
+
+export function renderCompanionHub(s, uiState) {
+  const comp = ensureCompanion(s);
+  const viewIdx = uiState.petTab ?? s.pet ?? 0;
+  const prof = COMPANION_PROFILES[viewIdx] || COMPANION_PROFILES[0];
+  const unlocked = isCompanionUnlocked(s, viewIdx);
+  const bond = s.bonds[viewIdx] || 0;
+  const bondPct = Math.round((bond / BOND_MAX) * 100);
+  const comboReady = isComboUnlocked(s, viewIdx);
+
+  const switcher = `<div class="rpg-tabs">${COMPANION_PROFILES.map((p) => {
+    const lk = !isCompanionUnlocked(s, p.id);
+    return `<button class="rpg-tab${viewIdx === p.id ? " active" : ""}" data-action="ptab:${p.id}">${p.name} ${lk ? "🔒" : `Lv.${s.bonds[p.id] || 0}`}</button>`;
+  }).join("")}</div>`;
+
+  const sideId = viewIdx === 0 ? "star_pastry" : "nameless_song";
+  const sideDef = AWAKENING_SIDES[sideId];
+  const sideStep = s.awakening?.sides?.[sideId] || 0;
+  const sideDone = sideStep >= sideDef.steps.length;
+
+  const giftsHtml = GIFT_DEFS.map((g) => {
+    const isFav = g.favPet === -1 || g.favPet === viewIdx;
+    const owned = g.useMeal ? s.meals || 0 : comp.gifts[g.id] || 0;
+    const label = owned > 0 ? `赠送 (${owned})` : g.useMeal ? "需海钓" : `${g.price}金赠礼`;
+    const dis = !unlocked || bond >= BOND_MAX || (g.useMeal && owned <= 0);
+    return `<div class="gift-card${isFav ? " fav" : ""}">
+      <div>
+        <b>${g.name}${isFav ? ` <span class="fav-tag">♥ 最爱 +${g.bondGain + g.favBonus}</span>` : ` <small>+${g.bondGain}</small>`}</b>
+        <small>${g.desc}</small>
+      </div>
+      ${btn(`gift:${viewIdx}:${g.id}`, label, isFav && !dis, dis, "sm")}
+    </div>`;
+  }).join("");
+
+  const storiesHtml = prof.stories
+    .map((st) => {
+      const open = unlocked && bond >= st.bond;
+      return `<div class="story-card${open ? "" : " locked"}">
+        <b>${open ? "✦" : "🔒"} ${st.title} <small>羁绊 Lv.${st.bond}</small></b>
+        <small>${open ? st.text : `将${prof.name}羁绊提升至 ${st.bond} 级解锁回忆`}</small>
+      </div>`;
+    })
+    .join("");
+
+  return (
+    switcher +
+    `<div class="rpg-card pet-hero" style="border-color:${prof.hue}88">
+      <div class="pet-portrait"><i class="folk" style="background-position:${(prof.sprite % 3) * 50}% ${Math.floor(prof.sprite / 3) * 50}%"></i></div>
+      <div style="flex:1;min-width:0">
+        <div class="rpg-name-head">
+          <div>
+            <h3 style="color:${prof.hue}">${prof.name} · ${prof.title}</h3>
+            <small>${prof.role}</small>
+          </div>
+          ${unlocked ? btn("pet" + viewIdx, s.pet === viewIdx ? "同行出战中" : "切换出战", s.pet !== viewIdx, s.pet === viewIdx, "sm") : `<span class="rpg-crest">未入队</span>`}
+        </div>
+        <div class="rpg-meter" style="margin-top:8px">
+          <div class="rpg-meter-label"><span>羁绊等级</span><b>Lv.${bond} / ${BOND_MAX}</b></div>
+          <div class="rpg-bar hp"><i style="width:${bondPct}%;background:linear-gradient(90deg,${prof.hue},#ffe894)"></i></div>
+        </div>
+        <small><b>探索能力：</b>${prof.exploreSkill}</small>
+        <small><b>战斗能力：</b>${prof.combatSkill}</small>
+      </div>
+    </div>
+    <div class="rpg-card combo-preview" style="border-color:${prof.hue}99">
+      <div class="echo-head">
+        <b style="color:${prof.hue}">✦ 双人合击 · ${prof.combo.name}</b>
+        <span class="rpg-crest ${comboReady ? "gold" : ""}">${comboReady ? "已解锁 · N 键释放" : `羁绊 Lv.${prof.combo.unlockBond} 解锁`}</span>
+      </div>
+      <small>${prof.combo.desc}</small>
+    </div>
+    <div class="rpg-sec-title">赠送礼物（金币 ${s.coins} · 鲜鱼餐 ${s.meals} · 铃光花 ${s.flowers}）</div>
+    <div class="gift-grid">${giftsHtml}</div>
+    <div class="rpg-sec-title">专属伙伴任务 · ${sideDef.title}</div>
+    <div class="rpg-card echo-foot">
+      <div>
+        <b>${sideDef.title} · ${sideDone ? "已完成" : `${sideStep}/${sideDef.steps.length}`}</b>
+        <small>${sideDone ? "已圆满完成并获得专属奖励" : sideDef.unlockCheck(s) ? sideDef.steps[sideStep].title : sideDef.hint}</small>
+      </div>
+      ${!sideDone && sideDef.unlockCheck(s) ? btn("awSide:" + sideId, "追踪任务", true, false, "sm") : ""}
+    </div>
+    <div class="rpg-sec-title">${prof.name}的羁绊故事（上限 20 级）</div>
+    <div class="story-list">${storiesHtml}</div>
+    <div class="options">
+      ${btn("feed", "铃光花喂食 (+1)", false, !unlocked || bond >= BOND_MAX, "sm")}
+      ${btn("album", "海湾鱼类图鉴", false, false, "sm")}
+    </div>`
+  );
+}
+
+export function renderAwakeningJournal(s, mainJournalHtml) {
+  const aw = ensureAwakening(s);
+  const unlocked = isAwakeningUnlocked(s);
+  const node = currentAwakeningNode(s);
+  const chap = awakeningChapterOf(aw.step);
+  const pct = Math.round((aw.step / AWAKENING_NODES.length) * 100);
+
+  let awCard = "";
+  if (!unlocked) {
+    awCard = `<div class="rpg-card">
+      <div class="echo-head"><b>✦ 觉醒篇章 ·《龙角下的星光》</b><span class="rpg-crest">主线结局后解锁</span></div>
+      <small>包含 8 章 22 个剧情节点、3 次抉择、四方星盘解谜与专属觉醒 Boss「镜渊星影」。完成主线任一结局即可无缝开启！</small>
+    </div>`;
+  } else if (!node) {
+    awCard = `<div class="rpg-card echo-grand">
+      <div>
+        <b>✦《龙角下的星光》全 8 章已圆满完成（22/22）</b>
+        <small>你已在沉星王庭击败镜渊星影 ${aw.bossKills || 1} 次。可随时前往沉星王庭龙魂法阵再战镜渊星影获取龙魂核心！</small>
+      </div>
+      ${btn("warp2", "再战镜渊", true, false, "sm")}
+    </div>`;
+  } else {
+    const rew = node.reward || {};
+    const rewParts = [
+      rew.xp ? `经验+${rew.xp}` : "",
+      rew.coins ? `金币+${rew.coins}` : "",
+      rew.starlight ? `星辉结晶+${rew.starlight}` : "",
+      rew.moonscale ? `月华龙鳞+${rew.moonscale}` : "",
+      rew.soulcore ? `龙魂核心+${rew.soulcore}` : "",
+      rew.points ? `天赋点+${rew.points}` : "",
+      rew.gear ? `神话装备` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    awCard = `<div class="rpg-card" style="border-color:#d49cffaa">
+      <div class="echo-head">
+        <b style="color:#ebd2ff">✦《龙角下的星光》· ${chap.title}</b>
+        <span class="rpg-crest gold">推荐 Lv.${node.recLevel} · ${aw.step}/${AWAKENING_NODES.length}</span>
+      </div>
+      <div class="rpg-bar xp" style="margin:6px 0"><i style="width:${pct}%"></i></div>
+      <p style="margin:6px 0"><b>当前目标：</b>${zones[node.zone]} · ${node.title}</p>
+      <small style="color:#ffe4a6">奖励预览：${rewParts || "剧情推进"}</small>
+      <div class="options" style="justify-content:flex-start;margin-top:8px">
+        ${btn("awTrack", aw.tracked ? "✦ 自动寻路中" : "追踪并寻路", true, false, "sm")}
+        ${btn("htab:evolve", "查看龙族进化", false, false, "sm")}
+      </div>
+    </div>`;
+  }
+
+  const sidesHtml = AWAKENING_SIDE_KEYS.map((id) => {
+    const def = AWAKENING_SIDES[id];
+    const step = aw.sides?.[id] || 0;
+    const open = def.unlockCheck(s);
+    const done = step >= def.steps.length;
+    return `<div class="rpg-card echo-foot">
+      <div>
+        <b>伙伴支线 · ${def.title}（${done ? "已完成" : `${step}/${def.steps.length}`}）</b>
+        <small>${done ? "已领取伙伴羁绊与进化材料奖励" : open ? `${zones[def.steps[step].zone]} · ${def.steps[step].title}` : def.hint}</small>
+      </div>
+      ${open && !done ? btn("awSide:" + id, aw.trackedSide === id ? "寻路" : "追踪", true, false, "sm") : ""}
+    </div>`;
+  }).join("");
+
+  const doneNodes = AWAKENING_NODES.slice(0, aw.step);
+  const historyHtml = doneNodes.length
+    ? `<details class="rpg-details"><summary>已完成觉醒节点回顾（${doneNodes.length}/22）</summary><div class="done-list">${doneNodes
+        .map((n) => `<small>✓ [${AWAKENING_CHAPTERS[n.chapter].title}] ${n.title}</small>`)
+        .join("")}</div></details>`
+    : "";
+
+  const n = s.stage;
+  const target =
+    objectives[n] +
+    (n === 4 ? " " + s.kills + "/4" : n === 1 ? " " + s.flowers + "/2" : "");
+  const pages = s.pages.filter(Boolean).length;
+
+  return (
+    awCard +
+    sidesHtml +
+    historyHtml +
+    `<div class="rpg-sec-title">铃谷主线与经典支线</div>` +
+    `<div class="rpg-card echo-foot">
+      <div>
+        <b>${n === 11 ? "自由探索" : "主线"} · ${chapters[chapter(n)]}</b>
+        <small>${n === 11 ? "主线已完成 · 星龙试炼为自选挑战，优先探索觉醒篇章与委托板" : target}</small>
+      </div>
+      ${n === 11 ? btn("bounty", "委托板", true, false, "sm") : btn("track:main", "寻路", true, false, "sm")}
+    </div>` +
+    mainJournalHtml +
+    `<div class="rpg-sec-title">失落的乐谱（${pages}/3）</div>` +
+    s.pages
+      .map((p, i) => `<small style="display:block;margin:4px 0">${zones[i]} · ${p ? scenes.pages[i][1] : "尚未找到"}</small>`)
+      .join("") +
+    `<div class="options">${btn("help", "操作指南")}${btn("htab:echoes", "铃谷回响")}</div>`
+  );
+}
+
+export function renderAwakeningPuzzle(game) {
+  const seq = game.puzzleSeq || 0;
+  return `<p>按月林古泉映出的星界顺序，依次共鸣四座星盘石：</p>
+    <div class="puzzle-progress">${PUZZLE_SEQUENCE.map(
+      (name, i) => `<span class="rpg-crest ${i < seq ? "gold" : ""}">${i < seq ? "✦ " + name : `星位 ${i + 1}`}</span>`,
+    ).join("")}</div>
+    <p><small>提示：北极星指引方向 → 晨曦铃唤醒林间 → 月林泉映照星轨 → 潮汐星连接海湾。</small></p>
+    <div class="options">${PUZZLE_SEQUENCE.map((name, i) =>
+      btn("awPuz:" + i, `✦ ${name}`, i === seq, i < seq),
+    ).join("")}</div>`;
+}
+
+export function renderAwakeningChoice(s, stepIdx) {
+  const node = AWAKENING_NODES[stepIdx];
+  if (!node || !node.choices) return "<p>剧情抉择已结束。</p>";
+  return `<p><b>${node.title}</b></p>
+    <p>露弥的心意将铭刻于星界龙魂之中，请选择你的回应：</p>
+    <div class="options" style="flex-direction:column;align-items:stretch">
+      ${node.choices.map((c, j) => btn(`awAns:${stepIdx}:${j}`, `✦ ${c}`, true)).join("")}
+    </div>`;
+}
