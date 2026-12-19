@@ -509,6 +509,7 @@ export class StageFX {
       y = o.y - (o.size || 116) * 0.45;
     switch (type) {
       case "step": {
+        const surface = crit || (d === 3 ? "water" : d === 2 ? "snow" : d === 1 ? "grass" : "stone");
         const foot = this.add(
           "foot",
           x + (Math.floor(o.gait.phase) % 2 ? 8 : -8),
@@ -516,17 +517,25 @@ export class StageFX {
           0.38,
         );
         foot.zone = d;
+        foot.surface = surface;
         foot.size = o.gait.amplitude;
-        if (this.detail >= 0.5 && d !== 3)
-          this.scatter(
-            foot.x,
-            foot.y,
-            3,
-            d === 0 ? "#ffcedf" : d === 1 ? "#93ffc4" : "#efe2be",
-            -1.55,
-            86,
-            d === 0 ? "bell" : "dust",
-          );
+        if (this.detail >= 0.5) {
+          const col =
+            surface === "water"
+              ? "#a4f5ff"
+              : surface === "grass"
+                ? "#93ffc4"
+                : surface === "snow"
+                  ? "#e6e2ff"
+                  : "#efe2be";
+          const shape =
+            surface === "water"
+              ? "frost"
+              : surface === "grass"
+                ? "bell"
+                : "dust";
+          this.scatter(foot.x, foot.y, surface === "water" ? 4 : 3, col, -1.55, 86, shape);
+        }
         break;
       }
       case "guard":
@@ -1071,9 +1080,13 @@ export class StageFX {
           r = (4 + (1 - u) * 17) * (0.6 + 0.4 * e.size);
         c.save();
         c.globalAlpha = u * Math.min(1, this.detail);
-        if (e.zone === 3) {
+        if (e.surface === "water" || e.zone === 3) {
           v.circle(e.x, e.y, r, null, "#d5fcff", 1.8, r * 0.42);
           v.circle(e.x, e.y, r * 0.6, null, "#84eaff", 1, r * 0.25);
+        } else if (e.surface === "snow") {
+          v.circle(e.x, e.y, r * 0.9, "#e8ecff66", "#ffffff99", 1.1, r * 0.36);
+        } else if (e.surface === "grass") {
+          v.circle(e.x, e.y, r * 0.88, "#93f8b852", "", 0, r * 0.34);
         } else {
           v.circle(
             e.x,

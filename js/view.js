@@ -4,9 +4,19 @@ import { StageFX, bake, bakeEffects } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
+import { LumiRig, drawDragonAvatar } from "./rig.js";
 
 export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
+const optionalAssets = [
+  "lumi_stage2",
+  "lumi_stage3",
+  "lumi_stage4",
+  "lumi_stage5",
+  "lumi_dragon",
+  "boss_mirror",
+  "magic_circle",
+];
 
 export async function preload() {
   bakeEffects();
@@ -59,6 +69,19 @@ export async function preload() {
         : img;
     }),
   );
+  // Load 1.5.0 optional/generated assets safely with graceful fallback if not yet on disk.
+  await Promise.allSettled(
+    optionalAssets.map(async (key) => {
+      try {
+        const img = new Image();
+        img.src = "./art/" + key + ".webp";
+        await img.decode();
+        assets[key] = img;
+      } catch {
+        assets[key] = null;
+      }
+    }),
+  );
 }
 
 const tau = Math.PI * 2;
@@ -85,6 +108,7 @@ export class View {
     this.c = canvas.getContext("2d", { alpha: false });
     this.t = 0;
     this.vfx = new StageFX();
+    this.rig = new LumiRig();
     this.preset = qualityPreset("high");
     this.reset();
     this.resize();
@@ -107,6 +131,7 @@ export class View {
   reset() {
     this.center = null;
     this.vfx.reset();
+    this.rig?.reset();
     this.shake = 0;
     this.freeze = 0;
     this.ghost = 0;
@@ -445,6 +470,20 @@ export class View {
       c.fillStyle = "rgba(10, 8, 28, 0.36)";
       c.fillRect(this.x, this.y, this.w, this.h);
     }
+    if (game.domains?.length) {
+      for (const dom of game.domains) {
+        if (!this.inView(dom.x, dom.y, dom.r + 40)) continue;
+        const col =
+          dom.kind === "featherSanctuary"
+            ? "#7ef3ff"
+            : dom.kind === "astralDescent"
+              ? "#ffe184"
+              : "#c78aff";
+        const pulse = 0.88 + 0.12 * Math.sin(t * 5);
+        this.circle(dom.x, dom.y, dom.r, col + "22", col + "cc", 3, dom.r * 0.56);
+        this.circle(dom.x, dom.y, dom.r * 0.65 * pulse, null, "#fff6c888", 1.8, dom.r * 0.36 * pulse);
+      }
+    }
     if (game.hazards?.length) {
       for (const h of game.hazards) {
         if (!this.inView(h.x, h.y, h.r + 40)) continue;
@@ -469,7 +508,7 @@ export class View {
       const { x, y } = o;
       if (o !== p && !this.inView(x, y, 160)) continue;
       const bob = Math.sin(t * 3 + x * 0.02) * 3;
-      if (this.preset.shadows && (o.sprite >= 0 || o === p || o === pet))
+      if (this.preset.shadows && (o.sprite >= 0 || o === pet))
         this.circle(
           x,
           y,
@@ -480,38 +519,13 @@ export class View {
           10,
         );
       if (o === p) {
-        let frame = 4,
-          flip = 1,
-          jump = 0,
-          angle = 0,
-          scaleY = 1 + Math.sin(t * (lowHp ? 4.8 : 2.6)) * 0.018;
+        const appearance = s.dragon?.appearance || 1;
+        const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
+        this.rig.update(p, dt, appearance, s.stage >= 3, petSide);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
-        if (combat) {
-          frame = attackFrame(p);
-          flip = p.face;
-          if (p.dash) {
-            jump = 11;
-            angle = flip * 0.12;
-          } else if (p.art) {
-            if (p.art === "pierce") angle = flip * 0.14;
-            if (p.art === "frost") jump = Math.sin(p.artTime * 8.48) * 17;
-          } else if (p.cast)
-            jump =
-              Math.sin((p.cast / (p.enhanced ? 0.84 : 0.415)) * Math.PI) * 34;
-          else if (p.charging) {
-            jump = 4 + Math.sin(t * 18) * 1.5;
-            angle = -flip * 0.08;
-          } else {
-            const u = 1 - p.attack / p.total;
-            const k = Math.min(4, Math.max(0, p.combo || 0));
-            jump = Math.sin(u * Math.PI) * [4, 15, 8, 22, 32][k];
-            angle =
-              flip *
-              Math.sin(u * Math.PI * 2) *
-              [0.05, 0.07, 0.09, 0.12, 0.14][k];
-          }
+        if (combat && p.dragonForm <= 0) {
           const rushing = p.dash || p.art === "pierce";
-          const ghosts = rushing ? 3 : p.attack ? p.tier.ghosts : 0;
+          const ghosts = rushing ? 3 : p.attack ? p.tier?.ghosts || 0 : 0;
           if (
             ghosts &&
             !fx.lite &&
@@ -519,31 +533,16 @@ export class View {
             t >= this.ghost &&
             dt > 0
           ) {
-            const echo = fx.add("ghost", x, y - jump, 0.096 + ghosts * 0.016);
-            echo.face = flip;
-            echo.id = frame;
+            const echo = fx.add("ghost", x, y - Math.max(0, -this.rig.pose.bodyY), 0.096 + ghosts * 0.016);
+            echo.face = p.face;
+            echo.id = attackFrame(p);
             echo.hue = p.style?.hue;
             echo.violet = p.buff > 0 || p.perfect > 0;
             this.ghost =
-              t + (rushing ? 0.038 : p.total / ghosts) / Math.min(1, fx.detail);
+              t + (rushing ? 0.038 : (p.total || 0.25) / ghosts) / Math.min(1, fx.detail);
           }
-        } else {
-          const g = p.gait;
-          const base = Math.abs(p.dir.x) > 0.55 ? 0 : p.dir.y > 0 ? 4 : 8;
-          flip = base === 0 ? p.face : 1;
-          frame = base + (p.run ? Math.floor(g.phase * 2) % 4 : 0);
-          const idle = 1 - Math.min(g.amplitude, 1);
-          jump = g.bob + idle * Math.sin(t * 2.9) * 1.2;
-          angle =
-            g.lean +
-            g.face * g.rebound * 0.115 +
-            g.turn * 0.05 +
-            Math.sin(g.phase * Math.PI) * 0.027 * g.amplitude +
-            idle * Math.sin(t * 1.7) * 0.012;
-          scaleY = g.stretch + (scaleY - 1) * idle;
-          if (p.victory > 0) jump = Math.abs(Math.sin(t * 9)) * 12;
         }
-        if (s.sword >= 3) {
+        if (s.sword >= 3 && p.dragonForm <= 0) {
           this.circle(
             x,
             y,
@@ -562,17 +561,37 @@ export class View {
             );
         }
         if (p.buff) this.glow(x, y - 57, 100, "#fff075bf");
-        if (p.flash > 0.04) c.globalAlpha = 0.55;
-        this.sprite(
-          combat ? "combat" : "lumi",
-          frame,
-          x,
-          y - jump,
-          combat ? 136 : 122,
-          flip,
-          angle,
-          scaleY,
-        );
+        if (p.dragonForm > 0) {
+          // Stage 5 True Playable Astral Dragon Avatar (never a scaled-up human sprite)
+          drawDragonAvatar(c, x, y, t, p, assets.lumi_dragon);
+          this.text(
+            `✦ 星龙化身 ${p.dragonForm.toFixed(1)}s`,
+            x,
+            y - 168,
+            15,
+            "#ffe694",
+          );
+        } else {
+          // 20-part Articulated Layered Lumi Rig (zero duplicate wings/tail)
+          this.rig.draw(c, x, y, {
+            face: p.face || 1,
+            scale: 1.06,
+            appearance,
+            weaponStyle: p.style,
+            flash: p.flash,
+            buff: p.buff > 0,
+            lowHp,
+            drawShadow: this.preset.shadows,
+          });
+          if (p.flying) {
+            // Subtle flight stamina arc above Lumi
+            const frac = clamp((p.flyStamina || 0) / 100, 0, 1);
+            c.fillStyle = "#16213ccc";
+            c.fillRect(x - 24, y - 134 - (p.flyHeight || 0), 48, 6);
+            c.fillStyle = frac < 0.25 ? "#ff7e8f" : "#89f0ff";
+            c.fillRect(x - 23, y - 133 - (p.flyHeight || 0), 46 * frac, 4);
+          }
+        }
         c.globalAlpha = 1;
         if (lowHp && Math.sin(t * 4) > 0.4) {
           this.text("…", x + p.face * 26, y - 108, 16, "#ffd2d8");
@@ -767,19 +786,22 @@ export class View {
             c.fill();
             this.circle(x + 3, y - 29, 10, "#fff8db", "", 0, 6);
             this.circle(x + 7, y - 30, 1.8, "#2f5464");
-          } else if (o.sprite === -4 || o.sprite === -5 || o.sprite === -6) {
-            // Shrine / Landmark / Random World Event markers
+          } else if (o.sprite === -4 || o.sprite === -5 || o.sprite === -6 || o.sprite === -7) {
+            // Shrine / Landmark / Random World Event / Stage 3 Sky Secret Chest markers
             const col =
-              o.sprite === -6
-                ? "#d89eff"
-                : o.sprite === -5
-                  ? "#7ce8ff"
-                  : "#ffe184";
-            this.circle(x, y - 28 + bob, 16, "#1a2844cc", col, 2.2);
+              o.sprite === -7
+                ? "#9ef0ff"
+                : o.sprite === -6
+                  ? "#d89eff"
+                  : o.sprite === -5
+                    ? "#7ce8ff"
+                    : "#ffe184";
+            const skyLift = o.sprite === -7 ? 20 + Math.sin(t * 4) * 5 : 0;
+            this.circle(x, y - 28 + bob - skyLift, 16, "#1a2844cc", col, 2.2);
             this.text(
-              o.sprite === -6 ? "★" : o.sprite === -5 ? "❖" : "✦",
+              o.sprite === -7 ? "✧" : o.sprite === -6 ? "★" : o.sprite === -5 ? "❖" : "✦",
               x,
-              y - 22 + bob,
+              y - 22 + bob - skyLift,
               18,
               col,
             );
@@ -925,6 +947,29 @@ export class View {
       }
     }
     c.globalAlpha = 1;
+    // Evolution Ceremony Banner Overlay (screen-space)
+    if (fx.evolutionBanner) {
+      const eb = fx.evolutionBanner;
+      const prog = 1 - eb.timer / eb.max;
+      const alpha = Math.min(1, prog * 5, eb.timer * 2.5);
+      c.save();
+      c.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, 0, 0);
+      c.globalAlpha = alpha;
+      if (assets.magic_circle) {
+        c.save();
+        c.translate(this.w * 0.5, this.h * 0.45);
+        c.rotate(t * 0.8);
+        const ms = Math.min(this.w, this.h) * 0.52;
+        c.globalAlpha = alpha * 0.55;
+        c.drawImage(assets.magic_circle, -ms * 0.5, -ms * 0.5, ms, ms);
+        c.restore();
+      }
+      c.fillStyle = "rgba(18, 12, 46, 0.72)";
+      c.fillRect(0, this.h * 0.38, this.w, 92);
+      this.text("✦ 龙魂进化 · 血脉觉醒 ✦", this.w * 0.5, this.h * 0.38 + 34, 18, "#ffe596");
+      this.text(eb.title, this.w * 0.5, this.h * 0.38 + 68, 28, "#ffffff");
+      c.restore();
+    }
     fx.overlay(this, assets);
   }
 }
