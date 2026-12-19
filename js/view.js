@@ -401,7 +401,7 @@ export class View {
     this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
-    const bossCam = game.mobs.find((m) => m.type === 3);
+    const bossCam = game.mobs.find((m) => m.type === 3 || m.type === 8);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
     const camGoalX =
       fx.bossFinishCam > 0 && fx.bossFinishTarget
@@ -721,22 +721,35 @@ export class View {
           );
         } else if (o.type === 3 && o.coreShield) {
           this.circle(x, y - o.size * 0.46, o.size * 0.56, "#6ae6ff22", "#8ef4ff", 3);
+        } else if (o.type === 8) {
+          // Dedicated Awakening Boss 「镜渊星影」 mirror aura & rotating star sigil
+          this.glow(x, y - 62, 92, "#862dffd3");
+          this.circle(x, y, 56, "#2c115e44", "#d69bff", 2.6, 18);
+          this.circle(x, y - 66, 52 + Math.sin(t * 5) * 4, null, o.phase >= 2 ? "#ffe384cc" : "#b87cffaa", 2.2);
         }
         const recoil = (o.recoil || 0) * 0.96;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
-        this.sprite(
-          "folk",
-          o.sprite,
-          x,
-          y - liftY + (flying ? bob * 2 - 10 : bob),
-          o.size * (1 + 0.064 * wind),
-          o.face,
-          o.rush || o.pounce
-            ? 0.19 * o.face
-            : (recoil - 0.091 * wind) * o.face + bob * 0.009,
-        );
+        if (o.type === 8 && assets.boss_mirror) {
+          c.save();
+          c.translate(x, y - liftY + bob * 1.4);
+          c.scale(o.face, 1);
+          c.drawImage(assets.boss_mirror, -76, -152, 152, 152);
+          c.restore();
+        } else {
+          this.sprite(
+            "folk",
+            o.sprite,
+            x,
+            y - liftY + (flying ? bob * 2 - 10 : bob),
+            o.size * (1 + 0.064 * wind),
+            o.face,
+            o.rush || o.pounce
+              ? 0.19 * o.face
+              : (recoil - 0.091 * wind) * o.face + bob * 0.009,
+          );
+        }
         if (o.flash && this.preset.id === "ultra") c.filter = "none";
         else if (o.flash) {
           c.save();
@@ -785,11 +798,19 @@ export class View {
             "#ffb443",
           );
         }
-        if (o.type !== 3) {
+        if (o.type !== 3 && o.type !== 8) {
           c.fillStyle = "#301d32";
           c.fillRect(x - 28, y - o.size - 13 - liftY, 56, 8);
           c.fillStyle = "#fa5971";
           c.fillRect(x - 26, y - o.size - 11 - liftY, (52 * o.hp) / o.max, 4);
+        } else if (o.type === 8) {
+          this.text(
+            o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
+            x,
+            y - o.size - 12,
+            18,
+            "#e4b8ff",
+          );
         } else {
           if (o.finisherReady)
             this.text("✦ 终结之机 · 释放断夜 / 重击", x, y - o.size - 26, 17, "#ffe97a");

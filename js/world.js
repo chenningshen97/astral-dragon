@@ -540,7 +540,7 @@ export function places(s, now = Date.now()) {
     }
   }
   if (z === 3 && aw?.sides?.star_pastry === 1) {
-    add("aw_starsand", 760, 560, "星砂海滩", -4, 66);
+    add("aw_starsand", 560, 620, "星砂海滩", -4, 66);
   }
 
   const nodes = [

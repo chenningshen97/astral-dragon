@@ -54,12 +54,23 @@ import {
   BOND_MAX,
   COMBO_COOLDOWN,
   COMPANION_PROFILES,
+  addBond,
   giveCompanionGift,
   buyGift as buyGiftState,
   isComboUnlocked,
   createBanterState,
   triggerBanter,
 } from "./companions.js";
+import {
+  AWAKENING_CHAPTERS,
+  AWAKENING_NODES,
+  AWAKENING_SIDES,
+  AWAKENING_SIDE_KEYS,
+  PUZZLE_SEQUENCE,
+  ensureAwakening,
+  isAwakeningUnlocked,
+  currentAwakeningNode,
+} from "./awakening.js";
 import {
   stats,
   gain,
@@ -120,10 +131,11 @@ export const mobDefs = [
   [152, 74, 18, 96], // 5: 晶甲守卫
   [86, 98, 15, 86], // 6: 星蚀法师
   [115, 0, 0, 56], // 7: 噬音星核
+  [1480, 128, 28, 138], // 8: 镜渊星影 (专属觉醒试炼 Boss)
 ];
-const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1];
-const mobXp = [18, 24, 36, 130, 32, 42, 38, 0];
-const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0];
+const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1, 5];
+const mobXp = [18, 24, 36, 130, 32, 42, 38, 0, 220];
+const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0, 280];
 
 export class Game {
   constructor(s, emit = () => {}) {
@@ -190,6 +202,7 @@ export class Game {
     this.target = null;
     this.buf = 0;
     this.seq = 0;
+    this.puzzleSeq = 0;
     this.trial = false;
     this.ko = false;
     this.refresh();
@@ -323,6 +336,12 @@ export class Game {
       m.isCore = true;
       m.bossRef = extra?.bossRef || null;
       m.orbitAngle = extra?.orbitAngle || 0;
+    } else if (type === 8) {
+      // 镜渊星影 (Dedicated 1.5.0 Awakening Boss)
+      m.phase = 1;
+      m.mirrorPhase2 = false;
+      m.phaseInv = 0;
+      m.isAwakeningBoss = true;
     }
     this.mobs.push(m);
     return m;
@@ -828,6 +847,139 @@ export class Game {
     return true;
   }
 
+  // ===== Stage 6: 《龙角下的星光》 Awakening Storyline, Puzzle & Awakening Boss =====
+  trackAwakening(enable = true) {
+    if (!isAwakeningUnlocked(this.s)) {
+      this.note("完成主线任一结局后解锁《龙角下的星光》");
+      return false;
+    }
+    const aw = ensureAwakening(this.s);
+    if (aw.step >= AWAKENING_NODES.length) {
+      this.note("《龙角下的星光》已全章完成");
+      return false;
+    }
+    aw.tracked = !!enable;
+    if (enable) aw.trackedSide = null;
+    this.save();
+    if (enable) this.guide();
+    return true;
+  }
+
+  trackAwakeningSide(sideId) {
+    const def = AWAKENING_SIDES[sideId];
+    if (!def) return false;
+    if (!def.unlockCheck(this.s)) {
+      this.note(def.hint);
+      return false;
+    }
+    const aw = ensureAwakening(this.s);
+    if ((aw.sides[sideId] || 0) >= def.steps.length) {
+      this.note(`支线「${def.title}」已完成`);
+      return false;
+    }
+    aw.trackedSide = sideId;
+    aw.tracked = false;
+    this.save();
+    this.guide();
+    return true;
+  }
+
+  grantAwakeningReward(r) {
+    if (!r) return;
+    const s = this.s;
+    if (r.ore) s.ore += r.ore;
+    if (r.starlight) grantMaterial(s, "starlight", r.starlight);
+    if (r.moonscale) grantMaterial(s, "moonscale", r.moonscale);
+    if (r.soulcore) grantMaterial(s, "soulcore", r.soulcore);
+    if (r.points) {
+      const aw = ensureAwakening(s);
+      aw.bonusPoints = (aw.bonusPoints || 0) + r.points;
+      s.points = (s.points || 0) + r.points;
+    }
+    if (r.bond) addBond(s, r.bond[0], r.bond[1]);
+    if (r.gift) {
+      const [gid, cnt] = r.gift;
+      s.companion.gifts[gid] = (s.companion.gifts[gid] || 0) + cnt;
+    }
+    if (r.xp || r.coins) this.reward(r.xp || 0, r.coins || 0);
+    if (r.gear) this.grantGear(r.gear, this.p);
+  }
+
+  spawnMirrorBoss() {
+    if (this.mobs.some((m) => m.type === 8 && m.hp > 0)) return false;
+    const boss = this.spawn(8, 754, 465);
+    boss.cool = 1.4;
+    this.emit("fx", "bossPhase3", boss);
+    this.note("✦ 专属觉醒 Boss「镜渊星影」现身！");
+    return true;
+  }
+
+  advanceAwakening(stepIdx, choice = null) {
+    const s = this.s;
+    const aw = ensureAwakening(s);
+    if (!isAwakeningUnlocked(s) || aw.step !== stepIdx) return false;
+    const node = AWAKENING_NODES[stepIdx];
+    if (!node) return false;
+    if (node.choiceKey) {
+      if (choice !== 0 && choice !== 1) return false;
+      aw.choices[node.choiceKey] = choice;
+    }
+    if (node.unlockTrial) completeEvolutionTrial(s, node.unlockTrial);
+    if (!aw.claimedNodes[stepIdx]) {
+      aw.claimedNodes[stepIdx] = true;
+      this.grantAwakeningReward(node.reward);
+    }
+    aw.step = stepIdx + 1;
+    if (node.spawnBoss) {
+      this.spawnMirrorBoss();
+    }
+    if (aw.step >= AWAKENING_NODES.length) {
+      aw.tracked = false;
+      this.p.victory = 2.0;
+    }
+    this.checkSoundscape();
+    this.refresh();
+    this.save();
+    return true;
+  }
+
+  solvePuzzleStep(idx) {
+    const aw = ensureAwakening(this.s);
+    if (aw.step !== 7 || aw.puzzleDone) return false;
+    if (idx !== this.puzzleSeq) {
+      this.puzzleSeq = 0;
+      return false;
+    }
+    this.puzzleSeq++;
+    if (this.puzzleSeq >= PUZZLE_SEQUENCE.length) {
+      aw.puzzleDone = true;
+      this.puzzleSeq = 0;
+      const node = AWAKENING_NODES[7];
+      this.emit("talk", node.lines, () => this.advanceAwakening(7));
+    }
+    return true;
+  }
+
+  advanceAwakeningSide(sideId) {
+    const def = AWAKENING_SIDES[sideId];
+    if (!def || !def.unlockCheck(this.s)) return false;
+    const aw = ensureAwakening(this.s);
+    const step = aw.sides[sideId] || 0;
+    if (step >= def.steps.length) return false;
+    aw.sides[sideId] = step + 1;
+    if (aw.sides[sideId] >= def.steps.length) {
+      if (aw.trackedSide === sideId) aw.trackedSide = null;
+      if (!aw.claimedSides[sideId]) {
+        aw.claimedSides[sideId] = true;
+        this.grantAwakeningReward(def.reward);
+      }
+      this.checkSoundscape();
+    }
+    this.refresh();
+    this.save();
+    return true;
+  }
+
   refresh() {
     if (this.arena) {
       this.scan = 0;
@@ -921,6 +1073,26 @@ export class Game {
       if (def) {
         where = def.zone;
         id = def.targetId;
+      }
+    }
+    if (!id) {
+      const aw = s.awakening;
+      if (aw?.trackedSide && AWAKENING_SIDES[aw.trackedSide]) {
+        const sDef = AWAKENING_SIDES[aw.trackedSide];
+        const sIdx = aw.sides?.[aw.trackedSide] || 0;
+        const sStep = sDef.steps[sIdx];
+        if (sStep) {
+          where = sStep.zone;
+          id = sStep.targetId;
+        }
+      } else if (aw?.tracked && isAwakeningUnlocked(s)) {
+        const node = currentAwakeningNode(s);
+        if (node) {
+          where = node.zone;
+          id = node.targetId === "boss_mirror"
+            ? (this.mobs.some((m) => m.type === 8 && m.hp > 0) ? "mob" : "aw_altar")
+            : node.targetId;
+        }
       }
     }
     if (!id) {
@@ -1032,6 +1204,55 @@ export class Game {
       return id !== "mira" || n !== 10 || activeTale(s) === key;
     });
     if (quest && !explorationDefs[id]) return this.tell(quest);
+
+    // Stage 6: Awakening Side Quests (prioritized when tracked or dedicated marker)
+    const aw = ensureAwakening(s);
+    for (const sideId of AWAKENING_SIDE_KEYS) {
+      const sDef = AWAKENING_SIDES[sideId];
+      const sIdx = aw.sides?.[sideId] || 0;
+      const sStep = sDef.steps[sIdx];
+      if (
+        sStep &&
+        sDef.unlockCheck(s) &&
+        sStep.zone === s.zone &&
+        sStep.targetId === id &&
+        (aw.trackedSide === sideId || id === "aw_starsand")
+      ) {
+        return talk(sStep.lines, () => this.advanceAwakeningSide(sideId));
+      }
+    }
+
+    // Stage 6: Awakening Main Storyline 《龙角下的星光》
+    if (isAwakeningUnlocked(s) && !this.trial && !this.evoTrial) {
+      const awNode = currentAwakeningNode(s);
+      if (
+        awNode &&
+        !awNode.needKills &&
+        !awNode.needBoss &&
+        awNode.zone === s.zone &&
+        awNode.targetId === id &&
+        (aw.tracked || id.startsWith("aw_"))
+      ) {
+        if (awNode.puzzle) {
+          this.puzzleSeq = 0;
+          return this.emit("panel", "awPuzzle");
+        }
+        if (awNode.choiceKey) {
+          return this.emit("panel", "awChoice", awNode.index);
+        }
+        const lines = typeof awNode.lines === "function" ? awNode.lines(aw) : awNode.lines;
+        return talk(lines, () => this.advanceAwakening(awNode.index));
+      }
+      if (id === "aw_altar" && aw.step === 18 && !this.mobs.some((m) => m.type === 8 && m.hp > 0)) {
+        this.spawnMirrorBoss();
+        return;
+      }
+      if (id === "aw_altar" && aw.step >= AWAKENING_NODES.length) {
+        this.spawnMirrorBoss();
+        return;
+      }
+    }
+
     if (id === "board") return this.emit("panel", "bounty");
     if (id === "bounty_lost") {
       if (recordBountyProgress(s, "lost", 1)) {
@@ -2012,7 +2233,34 @@ export class Game {
     o.frostStacks = Math.min(FROST_MAX_STACKS, (o.frostStacks || 0) + 1);
     o.frostTimer = FROST_DURATION;
     if (o.frostStacks >= FROST_MAX_STACKS) {
-      if (o.type === 3) {
+      if (o.type === 8) {
+      // Dedicated Awakening Boss 「镜渊星影」 defeated
+      for (const m of this.mobs) if (m.isMirrorClone) m.hp = 0;
+      this.hazards = [];
+      this.shots = [];
+      this.p.victory = 1.8;
+      const aw = ensureAwakening(s);
+      aw.bossDefeated = true;
+      aw.bossKills = (aw.bossKills || 0) + 1;
+      completeEvolutionTrial(s, "trial_astral");
+      if (aw.step === 18) {
+        const node = AWAKENING_NODES[18];
+        this.emit("talk", node.lines, () => this.advanceAwakening(18));
+      } else {
+        grantMaterial(s, "soulcore", 2);
+        grantMaterial(s, "moonscale", 1);
+        grantMaterial(s, "starlight", 1);
+        this.reward(220, 280);
+        this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
+        this.note("击败镜渊星影 · 龙魂核心 +2  月华龙鳞 +1");
+      }
+      this.sayBanter("bossKill");
+      this.checkSoundscape();
+      this.refresh();
+      this.save();
+      return;
+    }
+    if (o.type === 3) {
         // Boss frost poise break instead of infinite freeze
         o.frostStacks = 0;
         o.frostTimer = 0;
@@ -2079,6 +2327,7 @@ export class Game {
   damage(o, d, crit = false, source = "sword", lift = 0, hitMeta = null) {
     if (o.hp <= 0) return;
     if (o.type === 3 && o.phaseInv > 0) return;
+    if (o.type === 8 && o.phaseInv > 0) return;
     const passiveDot = source === "burn";
     const heavySource =
       source === "parry" ||
@@ -2224,6 +2473,22 @@ export class Game {
     if (o.type === 3 && o.hp > 0) {
       this.checkBossPhase(o);
     }
+    if (o.type === 8 && o.hp > 0 && !o.mirrorPhase2 && o.hp / o.max <= 0.55) {
+      o.mirrorPhase2 = true;
+      o.phase = 2;
+      o.phaseInv = 0.5;
+      o.wind = 0;
+      o.rush = 0;
+      o.cool = 0.7;
+      // Summon 2 Mirror Reflections
+      const c1 = this.spawn(1, Math.max(220, o.x - 130), o.y + 40);
+      const c2 = this.spawn(1, Math.min(1300, o.x + 130), o.y + 40);
+      c1.isMirrorClone = c2.isMirrorClone = true;
+      c1.hp = c1.max = Math.max(80, Math.round(o.max * 0.1));
+      c2.hp = c2.max = Math.max(80, Math.round(o.max * 0.1));
+      this.emit("fx", "bossPhase2", o);
+      this.note("镜渊星影进入二阶「镜渊共鸣」· 击破镜面分身！");
+    }
 
     if (o.hp > 0) return;
 
@@ -2270,6 +2535,33 @@ export class Game {
       }
       return;
     }
+    if (o.type === 8) {
+      // Dedicated Awakening Boss 「镜渊星影」 defeated
+      for (const m of this.mobs) if (m.isMirrorClone) m.hp = 0;
+      this.hazards = [];
+      this.shots = [];
+      this.p.victory = 1.8;
+      const aw = ensureAwakening(s);
+      aw.bossDefeated = true;
+      aw.bossKills = (aw.bossKills || 0) + 1;
+      completeEvolutionTrial(s, "trial_astral");
+      if (aw.step === 18) {
+        const node = AWAKENING_NODES[18];
+        this.emit("talk", node.lines, () => this.advanceAwakening(18));
+      } else {
+        grantMaterial(s, "soulcore", 2);
+        grantMaterial(s, "moonscale", 1);
+        grantMaterial(s, "starlight", 1);
+        this.reward(220, 280);
+        this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
+        this.note("击败镜渊星影 · 龙魂核心 +2  月华龙鳞 +1");
+      }
+      this.sayBanter("bossKill");
+      this.checkSoundscape();
+      this.refresh();
+      this.save();
+      return;
+    }
     if (o.type === 3) {
       this.p.victory = 1.6;
       if (this.trial) {
@@ -2291,9 +2583,22 @@ export class Game {
       this.reward(130, 180);
       this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
     } else {
-      this.queue.push({ at: this.time + 14, type: o.type, ...o.home });
+      if (!o.isMirrorClone) {
+        this.queue.push({ at: this.time + 14, type: o.type, ...o.home });
+      }
       s.ore++;
       s.kills++;
+      // Stage 6 Step 4: Partner Co-op defeat 2 enemies in Moon Grove
+      const awKill = ensureAwakening(s);
+      if (isAwakeningUnlocked(s) && awKill.step === 4 && s.zone === 1) {
+        awKill.kills = (awKill.kills || 0) + 1;
+        if (awKill.kills >= 2) {
+          const node4 = AWAKENING_NODES[4];
+          this.emit("talk", node4.lines, () => this.advanceAwakening(4));
+        } else {
+          this.note(`狐火协力驱散暗影 ${awKill.kills}/2`);
+        }
+      }
       if (o.type === 4 || o.type === 5 || o.type === 6) {
         if (Math.random() < 0.45) {
           grantMaterial(s, "starlight", 1);
@@ -2610,8 +2915,80 @@ export class Game {
       if (o.frozen <= 0) o.frostStacks = 0;
       return;
     }
-    if (boss && o.phaseInv > 0) return;
+    if ((boss || o.type === 8) && o.phaseInv > 0) return;
     if (o.stun > 0) return;
+
+    // Dedicated Awakening Boss 「镜渊星影」 (type 8) AI
+    if (o.type === 8) {
+      if (o.rush > 0) {
+        o.rush -= dt;
+        move(z, o, o.aim.x * 780 * dt, o.aim.y * 780 * dt);
+        if (d < 78) this.hurt(o.dmg);
+        if (o.rush <= 0) {
+          this.hazards.push({
+            kind: "sigil",
+            x: o.x,
+            y: o.y,
+            r: 86,
+            delay: 0.95,
+            maxDelay: 0.95,
+            dmg: Math.round(o.dmg * 1.1),
+          });
+          o.stun = 0.75;
+        }
+        return;
+      }
+      if (o.wind > 0) {
+        o.wind -= dt;
+        if (o.wind <= 0) {
+          if (o.mode === "rush") {
+            o.rush = 0.38;
+            this.emit("fx", "rush", o);
+          } else if (o.mode === "claw") {
+            const toP = toward(o, p);
+            const dot = toP.x * o.aim.x + toP.y * o.aim.y;
+            if (d < o.radius + 12 && dot > 0.1) this.hurt(o.dmg);
+            this.emit("fx", "strike", { x: o.x + o.aim.x * 85, y: o.y + o.aim.y * 85 });
+          } else if (o.mode === "bolt") {
+            const count = o.phase >= 2 ? 4 : 2;
+            for (let j = 0; j < count; j++) {
+              const ang = Math.atan2(u.y, u.x) + (j - (count - 1) / 2) * 0.34;
+              this.shots.push({
+                kind: "homing",
+                x: o.x,
+                y: o.y,
+                vx: Math.cos(ang) * 215,
+                vy: Math.sin(ang) * 215,
+                speed: 215,
+                turn: 1.65,
+                d: Math.round(o.dmg * 0.85),
+                life: 3.0,
+              });
+            }
+            this.emit("fx", "strike", o);
+          } else if (o.mode === "tail") {
+            if (d < o.radius + 10) this.hurt(Math.round(o.dmg * 1.15));
+            this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius });
+          }
+          o.cool = o.phase >= 2 ? 0.85 : 1.05;
+        }
+        return;
+      }
+      o.face = u.x > 0 ? -1 : 1;
+      if (o.cool <= 0 && d < 420) {
+        const seq = o.phase >= 2 ? ["claw", "tail", "bolt", "rush"] : ["claw", "bolt", "rush"];
+        const mode = seq[o.cycle++ % seq.length];
+        o.mode = mode;
+        o.aim = u;
+        o.mark = pos(p.x, p.y);
+        o.radius = mode === "tail" ? 185 : mode === "claw" ? 165 : 140;
+        o.duration = o.wind = mode === "tail" ? 0.82 : 0.7;
+      } else if (d > 110) {
+        const stepM = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
+        move(z, o, u.x * stepM, u.y * stepM);
+      }
+      return;
+    }
 
     // Boss Phase 2 periodic meteors (never overlapping active breath/rush)
     if (boss && o.phase === 2 && !(o.wind > 0) && !(o.rush > 0)) {
