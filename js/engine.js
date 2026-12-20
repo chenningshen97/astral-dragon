@@ -1,3 +1,4 @@
+import { dragonEncounter, dragonDamageLimit, breathShelter, echoRing } from "./starDragon.js";
 import {
   strikes,
   dragonStrikes,
@@ -319,21 +320,16 @@ export class Game {
   spawn(type, x, y, extra = null) {
     const [hp, speed, dmg, size] = mobDefs[type];
     const trialTier = type === 3 && this.trial ? (this.s.trial || 0) + 1 : 0;
-    // Mild stat scaling for repeat trials; difficulty primarily comes from extra mechanics.
-    const hpMult =
-      trialTier > 0 ? 1.2 + Math.min(trialTier, 6) * 0.18 : 1;
-    const dmgMult =
-      trialTier > 0 ? 1.06 + Math.min(trialTier, 6) * 0.08 : 1;
     const m = {
       x,
       y,
       type,
       size,
       home: pos(x, y),
-      hp: Math.round(hp * hpMult),
-      max: Math.round(hp * hpMult),
+      hp,
+      max: hp,
       speed,
-      dmg: Math.round(dmg * dmgMult),
+      dmg,
       sprite: mobSprites[type] ?? 3,
       face: 1,
       cool: type === 3 ? 1.1 : 0.65,
@@ -370,7 +366,10 @@ export class Game {
       m.retreat = 0;
       m.retreatCool = 0;
     } else if (type === 3) {
-      // 噬音星龙 3-phase state
+      Object.assign(m, dragonEncounter(stats(this.s), trialTier, !!this.evoTrial));
+      m.hp = m.max;
+      m.nightSeal = false;
+      m.remoteClaw = false;
       m.phase = 1;
       m.phase2Done = false;
       m.phase3Done = false;
@@ -382,6 +381,13 @@ export class Game {
       m.finisherReady = false;
       m.finisherNotified = false;
       m.trialTier = trialTier;
+      m.coresLeft = 0;
+      if (m.challenge) {
+        m.cycle = 1; // Open with a charge; sidestep and punish from the inside.
+        m.anchorX = this.p.x;
+        m.anchorY = this.p.y;
+        m.anchorTime = 0;
+      }
     } else if (type === 7) {
       // 噬音星核
       m.isCore = true;
@@ -400,8 +406,9 @@ export class Game {
 
   summonStarCores(boss) {
     const z = this.s.zone;
-    const baseHp = Math.max(85, Math.round(boss.max * 0.095));
+    const baseHp = Math.max(85, Math.round(boss.max * (boss.challenge ? 0.059 : 0.065)));
     boss.coreShield = true;
+    boss.coresLeft = 3;
     for (let i = 0; i < 3; i++) {
       const ang = (i * Math.PI * 2) / 3 - Math.PI / 2;
       let cx = boss.x + Math.cos(ang) * 168;
@@ -468,6 +475,9 @@ export class Game {
       o.phase2Done = true;
       o.phase3Done = true;
       o.phase = 3;
+      o.cycle = 0;
+      o.stun = 0;
+      o.nightSeal = o.challenge;
       o.phaseInv = 0.65;
       o.coreShield = false;
       for (const m of this.mobs) {
@@ -476,14 +486,17 @@ export class Game {
       o.wind = 0;
       o.rush = 0;
       o.safeZone = null;
-      this.hazards = this.hazards.filter((h) => h.kind !== "meteor");
-      o.cool = 0.85;
+      this.hazards = this.hazards.filter((h) => h.kind !== "meteor" && h.kind !== "echoRing" && h.kind !== "brand");
+      o.cool = 0.65;
       this.darkNight = true;
       this.emit("fx", "bossPhase3", o);
       this.note("噬音星龙进入暗夜形态 · 寻找安全区！");
     } else if (ratio <= BOSS_PHASE2_HP && !o.phase2Done) {
       o.phase2Done = true;
       o.phase = 2;
+      o.cycle = 0;
+      o.stun = 0;
+      this.hazards = this.hazards.filter(h => h.kind !== "echoRing");
       o.phaseInv = 0.65;
       o.wind = 0;
       o.rush = 0;
@@ -547,7 +560,7 @@ export class Game {
       m.cool = 1.2;
       const mult =
         type === 3
-          ? 40
+          ? 88
           : type === 5
             ? 11
             : type === 2
@@ -1135,6 +1148,11 @@ export class Game {
     const s = this.s,
       n = s.stage,
       z = s.zone;
+    let core = null;
+    for (const m of this.mobs) {
+      if (m.type === 7 && m.hp > 0 && (!core || dist(m,this.p) < dist(core,this.p))) core = m;
+    }
+    if (core) return core;
     if (this.trial || this.arena) return nearest(this.p, this.mobs);
     const activeBounty = s.bounties?.active;
     let where, id;
@@ -1497,7 +1515,7 @@ export class Game {
         this.trial = true;
         this.spawn(3, 751, 455);
         this.refresh();
-        this.note("星龙试炼 · 第 " + (s.trial + 1) + " 重");
+        this.note("星龙试炼 · 第 " + (s.trial + 1) + " 重 · 绕背或完美闪避破鳞");
         return;
       }
     }
@@ -1841,6 +1859,11 @@ export class Game {
         m.frozenBy = this.waveSerial;
         this.damage(m, Math.round(st.atk * a.power * st.power), false, "frost");
         this.triggerStarburst(m, st);
+        if (m.nightSeal && m.mode === "breath" && m.wind > 0) {
+          m.nightSeal = false;
+          m.safeZone = null;
+          this.note("霜环打断吐息 · 夜幕破碎");
+        }
         m.wind = 0;
         m.stun = Math.max(m.stun, m.type === 3 ? 0.32 : 0.7);
         m.slow = 2.2;
@@ -2321,10 +2344,14 @@ export class Game {
         // Boss frost poise break instead of infinite freeze
         o.frostStacks = 0;
         o.frostTimer = 0;
-        o.frostImmune = FROST_BOSS_IMMUNE_SEC;
-        o.wind = 0;
-        o.rush = 0;
-        o.stun = Math.max(o.stun || 0, 1.35);
+        o.frostImmune = o.challenge ? 4.25 : o.type === 3 ? 3.3 : FROST_BOSS_IMMUNE_SEC;
+        // A passive freeze can still shatter scales but cannot cancel a trial
+        // charge or its signature breath. Active frost remains a deliberate counter.
+        if (o.type !== 3 || (!o.rush && !(o.wind && (o.mode === "rush" || o.mode === "breath")))) {
+          o.wind = 0;
+          o.rush = 0;
+          o.stun = Math.max(o.stun || 0, o.challenge ? .55 : o.type === 3 ? 1.1 : 1.35);
+        }
         this.emit("fx", "shatter", o);
         this.damage(o, Math.round(st.atk * 1.9), true, "shatter");
       } else {
@@ -2433,12 +2460,24 @@ export class Game {
 
     // Boss modifiers: Star Core damage reduction shield, stun punish, low-HP finisher bonus
     if (o.type === 3) {
-      if (o.coreShield) d = Math.max(1, Math.round(d * 0.45));
+      if (o.challenge && !o.coreShield && !o.stun && !o.finisherReady) {
+        // Aim locks at telegraph start. Pass behind the telegraph, parry,
+        // or perfect dodge to bypass the frontal scales.
+        const flank = o.wind > 0 && o.aim &&
+          (this.p.x-o.x)*o.aim.x + (this.p.y-o.y)*o.aim.y < -10;
+        if (flank) d = Math.round(d * 1.35);
+        else if (source !== "parry" && source !== "afterimage" && !this.p.buff)
+          d = Math.max(1, Math.round(d * .56));
+      }
+      if (o.coreShield) d = Math.max(1, Math.round(d * (o.challenge ? 0.18 : 0.45)));
       if (o.stun > 0) d = Math.round(d * 1.6);
       if (o.finisherReady && heavySource) {
         d = Math.round(d * 1.35);
         crit = true;
       }
+      // The timed three-wave practice course still allows one-shot finishes.
+      if (!this.arena) d = Math.min(d, dragonDamageLimit(o));
+      if (d <= 0) return;
     }
 
     o.hp -= d;
@@ -2553,8 +2592,7 @@ export class Game {
     if (o.type === 7) {
       this.emit("fx", "coreDestroy", o);
       const boss = o.bossRef || this.mobs.find((m) => m.type === 3 && m.hp > 0);
-      const left = this.mobs.filter((m) => m.type === 7 && m.hp > 0).length;
-      if (boss && boss.hp > 0 && left === 0 && boss.coreShield) {
+      if (boss && boss.hp > 0 && boss.coreShield && --boss.coresLeft === 0) {
         boss.coreShield = false;
         boss.wind = 0;
         boss.rush = 0;
@@ -2752,7 +2790,10 @@ export class Game {
           this.damage(m, Math.round(st.atk * parryMult), true, "parry");
           m.wind = m.rush = 0;
           m.stun = Math.max(m.stun, st.dragon?.dragonCounter ? 0.9 : 0.5);
-          if (m.type !== 3) m.knock = 600;
+          if (m.type !== 3 && m.type !== 7) {
+            m.knock = 600;
+            m.force = toward(p, m);
+          }
         }
         return;
       }
@@ -3047,10 +3088,26 @@ export class Game {
       return;
     }
 
+    // A delayed mark pressures camping without tracking the player after lock.
+    if (boss && o.challenge) {
+      if (o.nightSeal || o.rush > 0 || (o.wind > 0 && (o.mode === "breath" || o.mode === "rush")) ||
+          Math.hypot(p.x-o.anchorX, p.y-o.anchorY) > 78) {
+        o.anchorTime = 0;
+        o.anchorX = p.x;
+        o.anchorY = p.y;
+      } else if ((o.anchorTime += dt) >= 1.65 && !this.hazards.length) {
+        this.hazards.push({
+          kind: "brand", x: p.x, y: p.y, r: 91, delay: .94, maxDelay: .94,
+          dmg: Math.round(o.dmg * 1.32),
+        });
+        o.anchorTime = -.7;
+      }
+    }
+
     // Boss Phase 2 periodic meteors (never overlapping active breath/rush)
     if (boss && o.phase === 2 && !(o.wind > 0) && !(o.rush > 0)) {
       o.meteorCool = (o.meteorCool || 0) - dt;
-      if (o.meteorCool <= 0) {
+      if (o.meteorCool <= 0 && !this.hazards.length) {
         this.spawnMeteors(o);
         o.meteorCool = o.trialTier >= 2 ? 3.2 : 4.1;
       }
@@ -3060,8 +3117,15 @@ export class Game {
     if (o.rush > 0) {
       o.rush -= dt;
       move(z, o, o.aim.x * 860 * dt, o.aim.y * 860 * dt);
-      if (d < 81) this.hurt(o.dmg);
-      if (o.rush <= 0) o.stun = boss ? 0.95 : 1.3;
+      if (d < 73) this.hurt(o.dmg);
+      if (o.rush <= 0 && o.hp > 0 && !o.phaseInv && !o.stun) {
+        o.stun = boss ? 0.95 : 1.3;
+        if (boss && o.challenge) {
+          this.hazards.push(echoRing(o));
+          o.cool = 1.24;
+          this.note("逆鳞回响 · 贴近龙身或撤出红环");
+        }
+      }
       return;
     }
     if (o.type === 4 && o.pounce > 0) {
@@ -3099,21 +3163,22 @@ export class Game {
           o.pounceHit = false;
           this.emit("fx", "rush", o);
         } else if (o.mode === "claw") {
-          const toP = toward(o, p);
-          const dot = toP.x * o.aim.x + toP.y * o.aim.y;
-          if (d < o.radius + 10 && dot > 0.25) this.hurt(o.dmg);
-          this.emit("fx", "strike", {
+          const dot = u.x * o.aim.x + u.y * o.aim.y;
+          if (o.remoteClaw ? dist(o.mark, p) < o.radius : d < o.radius && dot > Math.cos(1.05))
+            this.hurt(o.dmg);
+          this.emit("fx", "strike", o.remoteClaw ? o.mark : {
             x: o.x + o.aim.x * 90,
             y: o.y + o.aim.y * 90,
           });
         } else if (o.mode === "tail") {
-          if (d < o.radius + 10) this.hurt(o.dmg);
+          if (d < o.radius) this.hurt(o.dmg);
           this.emit("fx", "strike", o);
         } else if (o.mode === "breath") {
+          o.nightSeal = false;
           this.emit("fx", "breath", o);
-          const inSafe = o.safeZone && dist(p, o.safeZone) <= o.safeZone.r + 8;
+          const inSafe = o.safeZone && dist(p, o.safeZone) <= o.safeZone.r;
           const parried =
-            p.shield > arts.guard.duration - arts.guard.parry + 1e-9;
+            p.shield > arts.guard.duration + (stats(this.s).talents?.shieldDurBonus || 0) - arts.guard.parry + 1e-9;
           if (inSafe || parried) {
             if (parried) {
               p.shield = 0;
@@ -3125,8 +3190,8 @@ export class Game {
             o.breathPunish = 1.9;
             this.emit("fx", "bossPunish", o);
             this.note("看破吐息 · 抓住反击破绽！");
-          } else if (d < 460) {
-            this.hurt(Math.round(o.dmg * 1.25));
+          } else if (d < o.radius) {
+            this.hurt(Math.round(o.dmg * (o.challenge ? 1.8 : 1.25)));
           }
           o.safeZone = null;
         } else if (o.mode === "nova") {
@@ -3175,7 +3240,7 @@ export class Game {
           if (dist(p, o.mark) < o.radius + 8) this.hurt(o.dmg);
           this.emit("fx", "strike", o.mark);
         }
-        const cadence = boss && o.trialTier >= 2 ? 0.88 : 1;
+        const cadence = boss ? o.cadence : 1;
         o.cool =
           (boss ? (o.mode === "breath" ? 1.55 : 0.98) : 1.35) * cadence;
       }
@@ -3258,9 +3323,12 @@ export class Game {
 
     // Type 3: 噬音星龙 3-Phase AI
     if (boss) {
-      if (o.cool <= 0 && d < 460) {
+      if (o.cool <= 0 && (d < 460 || o.nightSeal)) {
         let mode;
-        if (o.phase === 1) {
+        if (o.nightSeal) {
+          mode = "breath";
+          o.cycle = 1;
+        } else if (o.phase === 1) {
           mode = ["claw", "rush", "tail"][o.cycle++ % 3];
         } else if (o.phase === 2) {
           const seq = o.trialTier >= 1 ? ["claw", "nova", "rush"] : ["claw", "rush", "tail"];
@@ -3273,40 +3341,26 @@ export class Game {
         o.mode = mode;
         o.aim = u;
         o.mark = pos(p.x, p.y);
+        o.remoteClaw = mode === "claw" && d > 174;
         if (mode === "claw") {
-          o.radius = 175;
-          o.duration = o.wind = 0.78;
+          o.radius = o.remoteClaw ? 101 : 175;
+          o.duration = o.wind = o.remoteClaw ? 0.82 : o.challenge ? 0.6 : 0.72;
         } else if (mode === "tail") {
-          o.radius = 158;
-          o.duration = o.wind = 0.76;
+          o.radius = Math.min(255, Math.max(168, d + 24));
+          o.duration = o.wind = 0.82;
         } else if (mode === "rush") {
-          o.radius = 146;
-          o.duration = o.wind = 0.86;
-        } else if (mode === "breath") {
-          o.radius = 440;
-          o.duration = o.wind = 1.45;
-          // Clear any active meteors so breath never overlaps with meteors
-          this.hazards = this.hazards.filter((h) => h.kind !== "meteor");
-          // Place a guaranteed walkable, reachable Safe Zone
-          const baseAng = Math.atan2(p.y - o.y, p.x - o.x);
-          const candidates = [
-            baseAng + 0.85,
-            baseAng - 0.85,
-            baseAng + 1.4,
-            baseAng - 1.4,
-          ];
-          let sx = p.x,
-            sy = p.y;
-          for (const a of candidates) {
-            const tx = o.x + Math.cos(a) * 165;
-            const ty = o.y + Math.sin(a) * 135;
-            if (walk(z, tx, ty)) {
-              sx = tx;
-              sy = ty;
-              break;
-            }
+          // The inner refuge must not be covered by a previous player mark.
+          if (o.challenge && this.hazards.length) {
+            this.hazards = this.hazards.filter(h => h.kind !== "brand" && h.kind !== "meteor");
           }
-          o.safeZone = { x: sx, y: sy, r: 96 };
+          o.radius = 146;
+          o.duration = o.wind = o.challenge ? 0.69 : 0.8;
+        } else if (mode === "breath") {
+          o.radius = o.challenge ? 1500 : 460;
+          o.duration = o.wind = o.challenge ? 1.32 : 1.45;
+          this.hazards = this.hazards.filter(h => h.kind !== "meteor" && h.kind !== "echoRing" && h.kind !== "brand");
+          o.safeZone = breathShelter(z, p, o);
+          this.note("暗夜吐息 · 进青圈，或在命中瞬间格挡");
         } else {
           o.radius = 164;
           o.duration = o.wind = 0.88;
@@ -4019,7 +4073,9 @@ export class Game {
       for (const h of this.hazards) {
         h.delay -= dt;
         if (h.delay <= 0) {
-          if (dist(p, h) <= h.r + 10) this.hurt(h.dmg);
+          const distance = dist(p, h);
+          if (h.kind === "echoRing" ? distance > h.inner && distance <= h.r : distance <= h.r + 10)
+            this.hurt(h.dmg);
           this.emit("fx", h.kind === "meteor" ? "meteorHit" : "sigilHit", h);
         } else {
           this.hazards[hAlive++] = h;

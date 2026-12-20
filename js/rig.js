@@ -1,10 +1,39 @@
+import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
 // Primary art: art/lumi.webp (locomotion / idle / action poses) and art/combat.webp
 // (five-hit combo, guard, dodge, charge, cast, aerial and victory poses), both 4×4
-// transparent sprite sheets. The rig never paints a second procedural body, hair,
-// wing, limb or tail on top of the atlas; only light, halo, star-dust and weapon-VFX
-// accents are layered around the baked character.
-//
+// transparent sprite sheets. Outer wings articulate around the shoulder roots.
+export function prepareLumi(assets) {
+  bakeWings(assets);
+  prepareSilhouettes();
+  for (let stage=1;stage<=5;stage++) getAura(stage);
+}
+
+// Follow the hair and blade contours in local atlas coordinates. The baked
+// outer wing tips must not appear a second time during a downstroke. Keep
+// these vector clip paths separate from the original atlas and its VFX echoes.
+const silhouettes = [];
+function prepareSilhouettes() {
+  if (silhouettes.length) return;
+  const cell = "M0 0H314V314H0Z ";
+  for (let i = 0; i < 4; i++) {
+    const brow = [142,144,153,145][i];
+    silhouettes.push(new Path2D(cell +
+      "M8 75H118Q130 102 151 115L" + brow + " 141Q107 153 82 136Q56 127 34 149H8Z"));
+  }
+  for (let i = 0; i < 4; i++) {
+    const sword = [75,74,76,75][i];
+    silhouettes.push(new Path2D(cell +
+      "M7 91L95 86L108 122L123 141L112 146L" + sword + " 114L74 141L7 143Z " +
+      "M223 114L238 96L305 91V146L274 145Q255 122 230 147L216 139Z"));
+  }
+  for (let i = 0; i < 4; i++) {
+    silhouettes.push(new Path2D(cell +
+      "M10 86L95 95L112 113L96 146Q76 148 47 162H10Z " +
+      "M218 102L214 120L193 144L224 151L270 135L291 135L298 95Z"));
+  }
+}
+
 // Preserved from the previous rig:
 //  - deterministic priority state machine, smoothed pose blending and six clamped
 //    spring-damper secondary joints;
@@ -579,12 +608,13 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     clip = "cast";
     row = "front";
   } else if (state === "Fly") {
-    const flap = Math.floor(t * 5) % 2;
-    if (flap === 0) pickFrame(o, "lumi", 15);
-    else pickFrame(o, "combat", 7);
-    useFace = face;
-    lift = 18 + (clamp(p.flyHeight || 0, 0, 40) * 1.15) + Math.sin(t * 3.6) * 3;
-    tilt = 0.1 * face + Math.sin(t * 3.6) * 0.04;
+    const dir = resolveMoveDirection(p);
+    row = Math.hypot(p.vx||0,p.vy||0) > 6 ? dir.row : "front";
+    if (row === "side") pickFrame(o, "lumi", 15);
+    else pickFrame(o, "lumi", row === "back" ? 10 : 6);
+    useFace = dir.face;
+    lift = 18 + clamp(p.flyHeight || 0, 0, 40) * 1.15 + Math.sin(t * 3.6) * 3;
+    tilt = (row === "side" ? .085*useFace : 0) + Math.sin(t*3.6)*.025;
     fx = "fly";
     clip = "fly";
   } else if (state === "Aerial") {
@@ -732,6 +762,8 @@ function drawStageBackdrop(c, stg, s, t, preview, stageAura = null) {
   }
   c.restore();
 
+  if (wingsReady(stg)) return;
+  // Fallback for renderers without a prepared material cache.
   // Stage 3-5 generated wing-light art (art/lumi_aura_stageN.webp) sits directly behind
   // the atlas character. It uses normal compositing so the illustration keeps its own
   // colours on both dark and bright maps. When a loaded image is available it replaces
@@ -1053,6 +1085,7 @@ export class LumiRig {
     this.manualGestureTimer = 0;
     this.dead = false;
     this.appearance = 1;
+    this.wings = new WingRig();
     this.sprite = {
       sheet: "lumi",
       index: 4,
@@ -1117,6 +1150,7 @@ export class LumiRig {
     this.manualGesture = null;
     this.manualGestureTimer = 0;
     this.dead = false;
+    this.wings.reset();
     for (const sp of Object.values(this.springs)) sp.reset();
   }
 
@@ -1473,6 +1507,7 @@ export class LumiRig {
     this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze, h);
     this.springs.tail.step(P.tailWag - vxNorm * 0.25, h);
     this.springs.wing.step(P.wingFlap - speedNorm * 0.14, h);
+    this.wings.update(p, this.sprite, this.state, h, this.springs.wing.value, this.appearance);
     this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6, h);
     this.springs.ribbon.step(-vxNorm * 0.46 + Math.sin(t * 3.8) * 0.14, h);
     this.springs.charm.step(-vxNorm * 0.5 - P.weaponAngle * 0.25, h);
@@ -1493,6 +1528,7 @@ export class LumiRig {
       preview = false,
       atlas = null,
       stageAura = null,
+      lite = false,
     } = opts;
     const sp = this.sprite;
     const image = atlas && atlas[sp.sheet];
@@ -1500,7 +1536,7 @@ export class LumiRig {
     const stg = clamp(Number(appearance) || 1, 1, 5);
     const s = Math.max(0.08, Number(scale) || 1);
     const desiredFace = face === -1 ? -1 : 1;
-    const flip = desiredFace * sp.base;
+    const flip = sp.fx === "run" || sp.fx === "fly" ? sp.flip : desiredFace * sp.base;
     const t = this.time;
 
     c.save();
@@ -1527,6 +1563,12 @@ export class LumiRig {
 
     c.save();
     c.rotate(sp.tilt);
+    c.scale(s, s);
+    c.globalAlpha *= sp.alpha;
+    this.wings.draw(c, stg, false, lite, t);
+    c.restore();
+    c.save();
+    c.rotate(sp.tilt);
     c.scale(flip * s * (RIG_BASE_CELL / CELL_REF), s * sp.squashY * (RIG_BASE_CELL / CELL_REF));
     c.translate(-sp.ax, -sp.ay);
     if (flash > 0.04) c.globalAlpha *= 0.72;
@@ -1535,6 +1577,9 @@ export class LumiRig {
     const sh = image.height / SHEET_CELLS;
     const sx = (sp.index % SHEET_CELLS) * sw;
     const sy = Math.floor(sp.index / SHEET_CELLS) * sh;
+    if (sp.sheet === "lumi" && silhouettes[sp.index]) {
+      c.clip(silhouettes[sp.index], "evenodd");
+    }
     c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
 
     // Eyelid accent for natural blinking on front idle frames only.
@@ -1543,6 +1588,12 @@ export class LumiRig {
     }
     c.restore();
 
+    c.save();
+    c.rotate(sp.tilt);
+    c.scale(s, s);
+    c.globalAlpha *= sp.alpha;
+    this.wings.draw(c, stg, true, lite, t);
+    c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, this.blinkAmount);
 
     if (buff) {

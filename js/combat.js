@@ -318,7 +318,8 @@ export function selectTarget(p, mobs, dir, manualInput = false) {
     // Prevent auto-lock from snapping backward against explicit player movement input.
     if (manualInput && hasDir && bias < -0.25) continue;
     const dirWeight = manualInput ? 118 : 64;
-    const q = d - dirWeight * bias - (o === p.focus ? 38 : 0);
+    const q = d - dirWeight * bias - (o === p.focus ? 38 : 0)
+      - (o.type === 7 && o.bossRef?.coreShield ? 148 : 0);
     if (q < score) {
       score = q;
       best = o;

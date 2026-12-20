@@ -360,10 +360,11 @@ function drawHeroStage(dt) {
   // galaxy aura + halo spans ~100.5 world units per side and ~145 upward incl. hover;
   // the shared envelope keeps all 1-5 grades inside the canvas at every aspect ratio
   // (pixel-bbox verified at 360×800, 390×844, 844×390 and 1920×1080).
-  const cell = Math.min(cssW * 0.6, cssH * 0.72);
+  const cell = Math.min(cssW * 0.54, cssH * 0.68);
   const scale = Math.max(0.2, cell / HERO_CELL);
   if (heroAtlas.lumi !== assets.lumi) heroAtlas.lumi = assets.lumi;
   if (heroAtlas.combat !== assets.combat) heroAtlas.combat = assets.combat;
+  heroDrawOpts.lite = settings.reducedFx || settings.quality === "low";
   heroDrawOpts.scale = scale;
   heroDrawOpts.appearance = appearance;
   heroDrawOpts.weaponStyle = game?.activeWeaponStyle?.() || null;
@@ -1030,7 +1031,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.0 · 龙魂觉醒",
+      "失声的星钟　1.5.1 · 逆鳞回响",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1358,7 +1359,7 @@ function panel(id, key) {
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
-        "1.5.0「龙魂觉醒」：五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
+        "1.5.1「逆鳞回响」：星龙冲锋后贴身避开红环，破坏三颗星核，进入青圈或精准格挡暗夜吐息。五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
       ]
         .map((x) => "<p>" + x + "</p>")
         .join("");
@@ -2404,7 +2405,7 @@ function hud(force = false) {
     sCur.awakening?.tracked ? 1 : 0,
     sCur.awakening?.trackedSide || "",
     boss
-      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
+      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
       : -1,
     a1?.wave || 0,
     sCur.bounties?.active
@@ -2569,6 +2570,10 @@ function hud(force = false) {
           ? boss.phase >= 2
             ? "镜渊星影 · 二阶 镜渊共鸣"
             : "镜渊星影 · 觉醒试炼"
+          : boss.nightSeal
+            ? "暗夜吐息 · 进青圈 / 格挡"
+          : boss.coreShield && boss.challenge
+            ? "击碎星核 · 剩 " + boss.coresLeft + " 颗"
           : boss.finisherReady
             ? "噬音星龙 · ✦ 终结之机"
             : boss.phase === 3

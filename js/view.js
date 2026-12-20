@@ -4,7 +4,7 @@ import { StageFX, bake, bakeEffects } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
-import { LumiRig, drawDragonAvatar } from "./rig.js";
+import { LumiRig, drawDragonAvatar, prepareLumi } from "./rig.js";
 import { readyCanvasAssetEntries } from "./assets150.js";
 
 export const assets = {};
@@ -76,6 +76,7 @@ export async function preload() {
       }
     }),
   );
+  prepareLumi(assets);
 }
 
 const tau = Math.PI * 2;
@@ -236,7 +237,9 @@ export class View {
   // Always render enemy warnings at all quality presets (readability invariant).
   warning(o) {
     if (!(o.wind > 0)) return;
-    if (!this.inView(o.x, o.y, Math.max(240, o.radius || 180))) return;
+    const origin = o.mode === "claw" && o.remoteClaw ? o.mark : o;
+    const pad = o.mode === "rush" ? 460 : Math.max(240, o.radius || 180);
+    if (!this.inView(origin.x, origin.y, pad)) return;
     const c = this.c,
       k = 1 - o.wind / o.duration;
     c.save();
@@ -262,6 +265,21 @@ export class View {
       c.strokeStyle = "#ffdcce";
       c.lineWidth = 3;
       c.strokeRect(0, -halfW, len, halfW * 2);
+    } else if (o.mode === "claw" && o.remoteClaw) {
+      const { x, y } = o.mark;
+      this.circle(x, y, o.radius, "#bc073c54", "#ff4667", 3);
+      this.circle(x, y, o.radius * k, "#fa194858", "#fff4c2", 2);
+      c.translate(x, y);
+      c.rotate(-0.55);
+      c.fillStyle = "#fff0b5";
+      for (let i = -1; i <= 1; i++) {
+        const u = i * 15;
+        c.beginPath();
+        c.moveTo(u, -45);
+        c.quadraticCurveTo(u + 4, 16, u - 18, 45);
+        c.quadraticCurveTo(u + 14, 20, u, -45);
+        c.fill();
+      }
     } else if (o.mode === "claw") {
       const ang = Math.atan2(o.aim.y, o.aim.x);
       const r = o.radius || 175;
@@ -290,7 +308,12 @@ export class View {
       this.circle(o.x, o.y, r * k, "#d80c4242", "#ffd2dc", 2);
       if (o.safeZone) {
         const sz = o.safeZone;
-        this.circle(sz.x, sz.y, sz.r, "#2ef2a448", "#80ffd0", 4);
+        this.circle(sz.x, sz.y, sz.r, "#066252b5", "#80ffd0", 4);
+        c.beginPath();
+        c.arc(sz.x, sz.y, sz.r + 6, -Math.PI / 2, Math.PI * (2 * k - 0.5));
+        c.lineWidth = 5;
+        c.strokeStyle = "#fff6bd";
+        c.stroke();
         this.circle(sz.x, sz.y, sz.r * (0.72 + 0.14 * Math.sin(this.t * 9)), null, "#fff8c7", 2);
         this.text("✦ 安全区", sz.x, sz.y - sz.r - 10, 18, "#9cffda");
       }
@@ -311,9 +334,9 @@ export class View {
       c.setLineDash([]);
       c.rotate(-k * 1.54);
       if (o.mode === "nova") {
-        const n = o.hp < o.max * 0.5 ? 18 : 12;
+        const n = o.phase >= 3 || o.trialTier >= 1 ? 16 : 12;
         for (let j = 0; j < n; j++)
-          if (j % 6 !== 0) {
+          if (j % 4 !== 0) {
             const a = (j * tau) / n + o.cycle;
             this.circle(
               Math.cos(a) * 143,
@@ -518,6 +541,29 @@ export class View {
       for (const h of game.hazards) {
         if (!this.inView(h.x, h.y, h.r + 40)) continue;
         const prog = 1 - Math.max(0, h.delay) / (h.maxDelay || 1);
+        if (h.kind === "echoRing") {
+          c.save();
+          c.beginPath();
+          c.arc(h.x, h.y, h.r, 0, tau);
+          c.moveTo(h.x + h.inner, h.y);
+          c.arc(h.x, h.y, h.inner, 0, tau);
+          c.fillStyle = "#cf124074";
+          c.fill("evenodd");
+          c.lineWidth = 3;
+          c.strokeStyle = "#ff5370";
+          c.stroke();
+          this.circle(h.x, h.y, h.inner, "#29e1be52", "#8affdc", 4);
+          this.circle(h.x, h.y, h.r - (h.r - h.inner) * prog, null, "#fff3bc", 3);
+          this.text("贴身安全", h.x, h.y + 48, 17, "#94ffdd");
+          c.restore();
+          continue;
+        }
+        if (h.kind === "brand") {
+          this.text("星蚀 · 离开印记", h.x, h.y + h.r + 18, 16, "#ffb4c4");
+          this.circle(h.x, h.y, h.r + 10, "#c40f495f", "#ff4368", 3);
+          this.circle(h.x, h.y, (h.r + 10)*(1-prog), null, "#fff1a9", 3);
+          continue;
+        }
         const col = h.kind === "meteor" ? "#ff683b" : "#be72ff";
         this.circle(h.x, h.y, h.r, col + "33", col, 3.5);
         this.circle(h.x, h.y, h.r * prog, col + "5a", "#fff3dc", 2);
@@ -611,7 +657,8 @@ export class View {
           // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
           // at the feet, with stage aura and zero duplicate procedural anatomy.
           this.rig.draw(c, x, y, {
-            atlas: { lumi: assets.lumi, combat: assets.combat },
+            atlas: assets,
+            lite: fx.lite || this.preset.id === "low",
             face: p.face || 1,
             scale: 1.08,
             appearance,
@@ -861,6 +908,10 @@ export class View {
             this.text("反击破绽", x, y - o.size, 22, "#9cffda");
           else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");
           else if (o.coreShield) this.text("星核护盾", x, y - o.size, 18, "#8ef4ff");
+          else if (o.challenge && !o.finisherReady && !o.nightSeal && o.wind > 0) {
+            const behind = (p.x-o.x)*o.aim.x + (p.y-o.y)*o.aim.y < -10;
+            this.text(behind || p.buff ? "逆鳞暴露" : "绕背破鳞", x, y-o.size, 16, behind || p.buff ? "#8bffdb" : "#ffeac7");
+          }
         }
       } else {
         if (o.sprite < 0) {
