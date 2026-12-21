@@ -3,6 +3,7 @@ import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
 import { arts, strikes, computeHitStop } from "./combat.js";
 import { RARITIES, styles, weaponTier } from "./gear.js";
+import { getBladeVisualConfig } from "./swordMotion.js";
 
 const tau = 2 * Math.PI;
 const fade = (t) => 1 - (1 - t) ** 3;
@@ -184,175 +185,161 @@ function element(c, sheet, w, size, aspect = 1) {
   );
 }
 
-// Rotate about the wielder, not the centre of the crescent texture.
-function sweep(c, sheet, w, radius, turn, alpha, aspect = 1) {
-  c.save();
-  c.globalAlpha *= alpha;
-  c.rotate(turn);
-  c.translate(radius * 0.38, 0);
-  c.scale(-1, 1);
-  element(c, sheet, w, radius * 1.93, aspect);
-  c.restore();
-}
-
-const thrustRows = { frost: 198, bell: 481, flame: 768, night: 1057 };
-function thrust(v, e, r, t, q, detail, art) {
-  const c = v.c,
-    w = e.style,
-    rank = e.tier.rank;
-  const tip = r * (0.65 + 0.51 * q),
-    length = tip * (1.08 - 0.23 * t * t);
-  const height = (36 + rank * 6) * (1.24 - 0.57 * t);
-  const sheet = art.thrust,
-    sy = sheet.height / 1254;
-  c.drawImage(
-    sheet,
-    0,
-    (thrustRows[w.id] - 142) * sy,
-    sheet.width,
-    284 * sy,
-    tip - length,
-    -height * 0.5,
-    length,
-    height,
-  );
-  if (detail < 0.46) return;
-  // A bright travelling point, then parallel, offset streaks. Preserve the
-  // centre line of the illustrated lance even when attacking on a diagonal.
-  const x = tip - length * (w.id === "night" || w.id === "flame" ? 0.16 : 0.07);
-  beam(c, x, 0, height * 0.72, 3, 1.18, w.edge);
-  if (w.id === "bell") {
-    for (let j = 0; j < 2; j++) {
-      const size = height * (0.55 - 0.12 * j) * (1 - t);
-      v.circle(
-        tip - length * (0.3 + 0.31 * j),
-        0,
-        size * 0.32,
-        null,
-        j ? w.edge : w.hue,
-        1.5,
-        size,
-      );
-    }
-  }
-  if (rank < 2) return;
-  const n = 2 + Math.floor(rank * detail * 0.72);
-  for (let j = 0; j < n; j++) {
-    const off = (j % 2 ? 1 : -1) * (12 + 2 * j + 14 * t);
-    beam(
-      c,
-      tip * (0.51 + 0.09 * (j % 3)),
-      off,
-      length * (0.78 - 0.05 * j),
-      1.9,
-      0,
-      j % 2 ? w.hue : w.edge,
-    );
-  }
-}
-
+// Sculpted directional blade-edge filament accents (v1.5.3「剑影交响」).
+// Replaces the legacy giant spinning art/blades.webp sticker (~60% lower coverage)
+// so Lumi's silhouette, face, animation and enemy telegraphs stay crystal-clear
+// while SteelTrace renders the true world-space Catmull-Rom sword ribbon.
 function drawBlade(v, e, t, q, detail, art) {
   const c = v.c,
     w = e.style,
     k = e.k,
     tier = e.tier,
-    rank = tier.rank;
-  const radius = strikes[k].reach * tier.scale * (0.84 + 0.19 * q);
+    rank = tier?.rank || 0;
+  const { weapon, rarity } = getBladeVisualConfig(w?.id || "frost", rank);
+  const chargeBoost = e.chargeTier ? 0.85 + e.chargeTier * 0.24 : 1.0;
+  const radius = strikes[k].reach * (0.62 + 0.03 * rank) * chargeBoost;
   c.rotate(e.a);
-  if (k === 2) return thrust(v, e, radius, t, q, detail, art);
-  const spin = k === 3,
-    heavy = k === 4;
-  // Give each strike a distinct trajectory: flat cut, rising return, straight
-  // thrust, horizontal spin and opposing downward wing cuts.
-  const turn = spin
-    ? -1.8 + q * 3.64
-    : heavy
-      ? -1.24 + q * 1.95
-      : -0.97 + q * 1.64;
-  c.scale(1, k === 1 ? -1 : spin ? 0.641 : heavy ? 0.91 : 0.762);
-  const opacity = 0.77 + 0.041 * rank;
-  if (detail >= 0.5 && tier.layers > 1) {
-    const blade = ribbons.get(w.id)[rank];
+
+  // Beat 2 (第三刀 · 流星贯穿): slender high-speed piercing lance + parallel air shear streaks
+  if (k === 2) {
+    const tip = radius * (0.78 + 0.52 * q);
+    const len = tip * (0.82 - 0.24 * t * t);
+    const halfW = (3.4 + rank * 0.55) * weapon.widthMult * (1.15 - 0.65 * t);
     c.save();
-    c.rotate(turn * 0.76 - 0.44);
-    const s = radius / 219;
-    c.scale(s, s);
-    for (let j = 1; j < tier.layers; j++) {
-      c.globalAlpha *= 0.76;
-      c.rotate(-0.19);
-      c.scale(0.92, 0.92);
-      c.drawImage(blade, -35, -230);
+    c.globalCompositeOperation = detail < 0.45 ? "source-over" : "lighter";
+    // Translucent elemental lance body
+    c.globalAlpha *= (1 - t * 0.55) * 0.68;
+    c.fillStyle = weapon.primary;
+    c.beginPath();
+    c.moveTo(tip, 0);
+    c.lineTo(tip - len * 0.35, -halfW);
+    c.lineTo(tip - len, 0);
+    c.lineTo(tip - len * 0.35, halfW);
+    c.closePath();
+    c.fill();
+    // Layer 1 razor core spine (1~3px)
+    c.globalAlpha = Math.min(1, (1 - t) * 1.4);
+    c.strokeStyle = weapon.core;
+    c.lineWidth = Math.max(1.0, Math.min(2.8, weapon.coreWidth * (1 - t * 0.4)));
+    c.beginPath();
+    c.moveTo(tip - len * 0.92, 0);
+    c.lineTo(tip, 0);
+    c.stroke();
+    // High-speed air shear lines + weapon signature
+    if (detail >= 0.45) {
+      c.strokeStyle = weapon.shear;
+      c.lineWidth = 1.1;
+      for (let j = -1; j <= 1; j += 2) {
+        const off = j * (8 + 8 * t);
+        c.globalAlpha = 0.52 * (1 - t);
+        c.beginPath();
+        c.moveTo(tip - len * 0.88, off);
+        c.lineTo(tip - len * 0.14, off);
+        c.stroke();
+      }
+      if (w.id === "bell") {
+        c.strokeStyle = weapon.secondary;
+        c.lineWidth = 1.25;
+        c.globalAlpha = 0.55 * (1 - t);
+        v.circle(tip - len * 0.36, 0, 7 * (1 + t), null, weapon.secondary, 1.3, 18 * (1 - t * 0.35));
+      }
+      if (rarity.mythicDualTone) {
+        c.strokeStyle = weapon.secondary;
+        c.lineWidth = 1.6 * (1 - t);
+        c.globalAlpha = 0.72 * (1 - t);
+        c.beginPath();
+        c.moveTo(tip - len * 0.65, -halfW * 0.65);
+        c.lineTo(tip, 0);
+        c.lineTo(tip - len * 0.65, halfW * 0.65);
+        c.stroke();
+      }
     }
     c.restore();
+    return;
   }
-  if (spin || heavy) {
-    sweep(
-      c,
-      art.blades,
-      w,
-      radius * (heavy ? 0.83 : 0.9),
-      spin ? turn + Math.PI : Math.PI - turn * 0.84,
-      opacity * 0.83,
-    );
+
+  // Beat 4 (第五刀 · 龙翼坠斩) & Charge Release: crisp vertical cleaving arc + energy scar
+  const spin = k === 3;
+  const heavy = k === 4;
+  const reverse = !!e.reverse;
+  const spanArc = spin ? 2.15 : heavy ? 1.55 : k === 1 ? 1.42 : 1.32;
+  const dirSign = reverse || k === 1 ? -1 : 1;
+  const headAng = (reverse ? 0.95 : -0.95) * dirSign + q * spanArc * dirSign;
+  const tailAng = headAng - spanArc * 0.68 * (1 - t * 0.35) * dirSign;
+  const aStart = Math.min(headAng, tailAng);
+  const aEnd = Math.max(headAng, tailAng);
+
+  // Perspective ellipse flattening for grounded top-down RPG readability
+  c.scale(1, spin ? 0.56 : heavy ? 0.86 : k === 1 ? -0.74 : 0.66);
+
+  const rimWidth =
+    (heavy ? 11.5 : spin ? 7.8 : 6.4) *
+    weapon.widthMult *
+    (e.chargeTier ? 0.9 + e.chargeTier * 0.25 : 1) *
+    (1 - t * 0.52);
+
+  c.save();
+  c.lineCap = "round";
+  // Layer 2: Translucent elemental swept crescent (thin & airy, never covers Lumi)
+  c.globalAlpha *= weapon.ribbonAlpha * (1 - t * 0.45);
+  c.strokeStyle = weapon.primary;
+  c.lineWidth = Math.max(2.2, rimWidth);
+  c.beginPath();
+  c.arc(0, 0, radius, aStart, aEnd);
+  c.stroke();
+
+  // Rarity 3+ Dual-layer refined secondary ribbon & Flame/Night dual-tone edge
+  if (detail >= 0.45 && (rarity.dualRibbon || w.id === "flame" || w.id === "night" || e.chargeTier >= 2)) {
+    c.globalAlpha *= 0.85;
+    c.strokeStyle = weapon.secondary;
+    c.lineWidth = Math.max(1.4, rimWidth * 0.48);
+    c.beginPath();
+    c.arc(0, 0, radius * (w.id === "night" ? 0.96 : 1.03), aStart + 0.08, aEnd - 0.04);
+    c.stroke();
   }
-  sweep(c, art.blades, w, radius, turn, opacity);
-  if (detail < 0.46) return;
-  // Moving edge light and loose fragments follow the arc, independently
-  // of the illustrated core. Avoid additive white-out over the hero.
-  c.rotate(turn);
-  const tip = 1.12,
-    x = Math.cos(tip) * radius,
-    y = Math.sin(tip) * radius;
-  v.localGlow(x, y, (18 + rank * 4) * (1 - 0.38 * t), w.hue);
-  beam(c, x, y, radius * 0.6, 1.9 + rank * 0.52, tip + Math.PI / 2, w.edge);
-  if (tier.aurora && detail > 0.7) {
-    c.save();
-    c.globalAlpha *= 0.59 * (1 - t);
-    c.rotate(-0.47);
-    c.scale(1.09, 1.05);
-    c.drawImage(
-      ribbons.get(w.id)[5],
-      (-radius * 35) / 219,
-      (-radius * 230) / 219,
-      (radius * 272) / 219,
-      (radius * 460) / 219,
-    );
-    c.restore();
-  }
-  const n = 2 + Math.floor((rank + 2) * detail);
-  for (let j = 0; j < n; j++) {
-    const angle = (j / n - 0.5) * 2.48 - t * 0.63,
-      r = radius * (0.9 + (j % 3) * 0.081 + t * 0.14),
-      ax = r * Math.cos(angle),
-      ay = r * Math.sin(angle),
-      width = (1 - t) * (6 + rank + 3 * (j % 2));
-    if (w.id === "frost") {
-      c.save();
-      c.translate(ax, ay);
-      c.rotate(angle + q * 1.8);
-      crystal(c, 0, 0, width * 1.38, w.hue);
-      c.restore();
-    } else if (w.id === "bell") {
-      c.save();
-      c.translate(ax, ay);
-      c.rotate(angle + q * 4);
-      v.circle(0, 0, width * 0.73, j % 2 ? w.edge : w.hue, "", 0, width * 0.29);
-      c.restore();
-    } else if (w.id === "flame") {
-      beam(
-        c,
-        ax,
-        ay,
-        width * 5,
-        width * 0.34,
-        angle + 1.18,
-        j % 2 ? w.hue : w.edge,
-      );
-    } else {
-      beam(c, ax, ay, width * 3, width * 0.21, angle, w.edge);
-      beam(c, ax, ay, width * 1.9, width * 0.15, angle + Math.PI / 2, w.hue);
+
+  // Layer 1: Razor-sharp white/silver leading edge spine (1~3px)
+  c.globalCompositeOperation = detail < 0.45 ? "source-over" : "lighter";
+  c.globalAlpha = Math.min(1, (1 - t * 0.55) * 0.92);
+  c.strokeStyle = weapon.core;
+  c.lineWidth = Math.max(1.0, Math.min(2.8, weapon.coreWidth * rarity.coreBoost * (1 - t * 0.35)));
+  c.beginPath();
+  c.arc(0, 0, radius * 1.015, aStart + 0.06, aEnd);
+  c.stroke();
+
+  // Layer 3 & 4: Leading tip pre-baked glow + high-speed air shear arc
+  if (detail >= 0.48) {
+    const tipX = Math.cos(headAng) * radius;
+    const tipY = Math.sin(headAng) * radius;
+    v.localGlow(tipX, tipY, (12 + rank * 2.2) * (1 - 0.35 * t), weapon.glow);
+
+    c.globalAlpha = 0.44 * (1 - t);
+    c.strokeStyle = weapon.shear;
+    c.lineWidth = 1.0;
+    c.beginPath();
+    c.arc(0, 0, radius * 1.11, aStart + 0.16, aEnd);
+    c.stroke();
+
+    // Bell weapon signature: delicate chime shimmer ring near tip
+    if (w.id === "bell" && rarity.rank >= 1) {
+      v.circle(tipX, tipY, (6 + 10 * t), null, weapon.secondary, 1.2);
+    }
+    // Night weapon signature: fine dark-indigo dimensional rift slit
+    if (w.id === "night" && (heavy || rarity.mythicDualTone)) {
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = 0.58 * (1 - t);
+      c.strokeStyle = "#170e42";
+      c.lineWidth = 2.2 * (1 - t * 0.4);
+      c.beginPath();
+      c.arc(0, 0, radius * 0.98, aStart + 0.12, aEnd - 0.08);
+      c.stroke();
+    }
+    // Heavy Beat 5 / Tier 3 Charge vertical ground-cleaving blade filament
+    if (heavy && (e.chargeTier >= 2 || rarity.rank >= 2)) {
+      beam(c, radius * 0.85, 0, radius * 0.95, 2.2 * (1 - t), 0, weapon.secondary);
     }
   }
+  c.restore();
 }
 
 export class StageFX {
@@ -385,9 +372,12 @@ export class StageFX {
     this.slow = 0;
     this.refract = 0;
     this.stopCount = this.stopHead = this.hitStopAccum = 0;
+    this.lastCamSwing = -1;
     this.clock = 0;
     this.bossFinishCam = 0;
     this.bossFinishTarget = null;
+    this.execCam = 0;
+    this.execTarget = null;
     for (const p of this.pool) p.left = 0;
     for (const o of this.orbs) o.left = 0;
   }
@@ -594,12 +584,16 @@ export class StageFX {
       case "reverse":
       case "followCut": {
         const a = Math.atan2(o.aim.y, o.aim.x);
-        const k = type === "reverse" ? 1 : type === "cut" ? o.combo
+        const k = type === "reverse" ? 3 : type === "cut" ? o.combo
           : o.follow === "execute" ? 2 : d === 3 ? 4 : d;
-        const dur = type === "cut" ? strikes[k].span * 0.74 / (o.atkSpeed || 1)
-          : k === 4 ? 0.29 : 0.145;
+        const dur = type === "cut" ? strikes[k].span * 0.64 / (o.atkSpeed || 1)
+          : k === 4 ? 0.25 : 0.13;
         this.add("slash", x, y, dur, {
-          a, k, style: o.style || styles[0], tier: o.tier || weaponTier(0),
+          a,
+          k,
+          reverse: type === "reverse",
+          style: o.style || styles[0],
+          tier: o.tier || weaponTier(0),
         });
         break;
       }
@@ -608,13 +602,19 @@ export class StageFX {
         break;
       case "wall":
       case "touchdown":
-        this.add("foot", x, o.y, 0.29, { zone: 0, size: 1.15 });
-        this.scatter(x, o.y - 4, type === "wall" ? 14 : 5, "#ffe0ab", -1.57, 166, "dust");
+        this.add("foot", x, o.y, 0.3, { zone: 0, size: type === "wall" ? 1.35 : 1.05 });
+        this.scatter(x, o.y - 4, type === "wall" ? 16 : 6, "#d7c3a2", -1.57, type === "wall" ? 245 : 140, type === "wall" ? "stone" : "dust");
+        if (type === "wall") {
+          if (this.detail > 0.45) this.add("crack", x, o.y, 0.38, { a: o.angle || 0, hue: "#e6cfa4" });
+          this.kick = Math.max(this.kick, 2.6 * this.shakeScale);
+        }
         break;
       case "rupture":
-        this.add("ring", x, y, 0.27, { r: 105, hue: "#ffe7a3" });
-        this.add("cross", x, y, 0.23, { a: -0.72, size: 146 });
-        this.scatter(x, y, 24, "#ffcf69", null, 380, "frost");
+        this.add("ring", x, y, 0.28, { r: 108, hue: "#ffe7a3" });
+        this.add("cross", x, y, 0.24, { a: -0.72, size: 152 });
+        this.scatter(x, y, 22, "#ffcf69", null, 410, "armor");
+        this.scatter(x, y, 10, "#fff5cc", null, 340, "frost");
+        this.kick = Math.max(this.kick, 4.4 * this.shakeScale);
         break;
       case "hurt":
       case "hit": {
@@ -623,36 +623,62 @@ export class StageFX {
             o.source === "echo" || o.source === "enchant"),
           dot = o.source === "burn" && !hurt;
         const meta = o.hitMeta || {};
+        const isExec = !hurt && o.source === "execute";
+        const isPlunge = !hurt && o.source === "plunge";
         const heavyHit =
           !hurt &&
           !pet &&
           !dot &&
-          (meta.finisher || meta.chargeTier >= 2 || crit);
+          (meta.finisher || meta.chargeTier >= 2 || isExec || isPlunge);
         if (!pet && !dot) {
-          const kickAmt = meta.blocked ? 0.8 : hurt
-            ? 8.5
-            : meta.chargeTier >= 3
-              ? 8.8
-              : meta.finisher
-                ? 7.2
-                : crit
-                  ? 3.6
-                  : 1.35;
-          this.kick = Math.max(this.kick, kickAmt * this.shakeScale);
-          if (o.angle != null) {
-            this.kickDir.x = Math.cos(o.angle);
-            this.kickDir.y = Math.sin(o.angle);
+          // Deduplicate primary camera kick/zoom when one swing hits multiple targets
+          const camSerial =
+            !hurt && meta.swingSerial != null
+              ? meta.swingSerial + (o.source === "return" ? 0.5 : 0)
+              : -1;
+          const camFresh = hurt || camSerial < 0 || camSerial !== this.lastCamSwing;
+          if (camFresh && !hurt && camSerial >= 0) this.lastCamSwing = camSerial;
+
+          if (camFresh) {
+            // Phase 7 camera restraint: zero shake on normal light hits; directional micro-kick on crit;
+            // crisp brief impulse on heavy finishers / charges / executes.
+            const kickAmt = meta.blocked
+              ? 0
+              : hurt
+                ? 6.8
+                : isExec
+                  ? 6.4
+                  : meta.chargeTier >= 3
+                    ? 7.2
+                    : meta.finisher || isPlunge
+                      ? 5.8
+                      : crit || meta.counter
+                        ? 2.6
+                        : 0;
+            if (kickAmt > 0) this.kick = Math.max(this.kick, kickAmt * this.shakeScale);
+            if (o.angle != null) {
+              this.kickDir.x = Math.cos(o.angle);
+              this.kickDir.y = Math.sin(o.angle);
+            }
+            const zoomAmt = meta.blocked
+              ? 0
+              : hurt
+                ? 0.018
+                : isExec
+                  ? 0.068
+                  : meta.chargeTier >= 3
+                    ? 0.058
+                    : meta.finisher || isPlunge
+                      ? 0.044
+                      : crit || meta.counter
+                        ? 0.016
+                        : 0;
+            if (zoomAmt > 0) this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt);
+            if (isExec && !this.lite) {
+              this.execCam = 0.24;
+              this.execTarget = { x: o.x, y: o.y - 36 };
+            }
           }
-          const zoomAmt = meta.blocked ? 0 : hurt
-            ? 0.025
-            : meta.chargeTier >= 3
-              ? 0.068
-              : meta.finisher
-                ? 0.052
-                : crit
-                  ? 0.023
-                  : 0.006;
-          this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt);
           if (hurt) {
             this.applyHitStop(view, 0.038, -1);
           } else {
@@ -674,57 +700,72 @@ export class StageFX {
             );
           }
         }
-        if (hurt) this.frost = 0.3;
+        if (hurt) this.frost = 0.28;
         const w = hurt ? null : o.blade;
-        if (meta.counter || o.source === "execute") {
-          this.add("cross", x, y, 0.28, { a: o.angle || 0, size: 210 });
+        // Armor / frontal block sparks (metallic orange-white shower)
+        if (meta.blocked && !hurt) {
+          this.scatter(x, y, 16, "#fff0b2", (o.angle || 0) + Math.PI, 440, "armor");
+          this.scatter(x, y, 8, "#ff9f43", (o.angle || 0) + Math.PI, 360, "");
+        }
+        if (meta.counter || isExec) {
+          this.add("cross", x, y, 0.28, { a: o.angle || 0, size: isExec ? 235 : 195 });
         }
         if (heavyHit && !meta.blocked) {
-          this.dark = Math.max(this.dark, 0.14 * this.detail);
-          if (meta.finisher || meta.chargeTier) {
-            this.add("ring", x, o.y, 0.32, {
-              r: 112 + 25 * (meta.chargeTier || 0), hue: w?.edge || "#ddbaff",
+          this.dark = Math.max(this.dark, 0.12 * this.detail);
+          if (meta.finisher || isPlunge || meta.chargeTier >= 2) {
+            this.add("ring", x, o.y, 0.3, {
+              r: 102 + 20 * (meta.chargeTier || 0),
+              hue: w?.edge || "#ddbaff",
             });
-            if (this.detail > 0.45)
-              this.add("crack", x, o.y, 0.48, { a: o.angle || 0, hue: w?.hue || "#ffb443" });
+            if (this.detail > 0.45) {
+              this.add("crack", x, o.y, 0.52, { a: o.angle || 0, hue: w?.hue || "#ffb443", vertical: meta.finisher || isPlunge });
+              this.scatter(o.x, o.y - 6, 12, "#d8c5a3", -1.57, 290, "stone");
+            }
           }
         }
-        if (w && o.tier) {
-          if ((o.tier.sigil || meta.chargeTier === 3) && this.detail > 0.45)
-            this.add("sigil", x, o.y, 0.44, { r: 106, hue: w.edge });
-          if (o.tier.aurora && this.detail > 0.6) {
-            this.add("plume", x, y, 0.51, { a: o.angle, hue: w.hue, style: w });
-            this.light = Math.max(this.light, 0.046);
+        // Weapon-specific local contact accents (clean & restrained, zero full-screen white-out on normal hits)
+        if (w && !meta.blocked && !dot && this.detail >= 0.45) {
+          if (w.id === "frost") {
+            this.add("iceCrack", x, y, 0.28, { a: o.angle || 0, r: crit || heavyHit ? 34 : 22 });
+          } else if (w.id === "bell") {
+            this.add("ring", x, y, 0.22, { r: crit ? 48 : 34, hue: "#ffdcf1" });
+          } else if (w.id === "night" && (crit || heavyHit || (o.tier?.rank || 0) >= 4)) {
+            this.add("cross", x, y, 0.2, { a: (o.angle || 0) + 0.35, size: heavyHit ? 115 : 74 });
           }
-          if (o.tier.shock) this.add("ring", x, y, 0.29, { r: 78, hue: w.hue });
-          if (o.tier.aurora && this.detail > 0.5)
-            this.add("sigil", x, y, 0.38, { r: 88, hue: w.edge });
+        }
+        if (w && o.tier && !meta.blocked) {
+          if ((o.tier.sigil || meta.chargeTier === 3) && this.detail > 0.45)
+            this.add("sigil", x, o.y, heavyHit ? 0.42 : 0.3, { r: heavyHit ? 94 : 62, hue: w.edge });
+          if (o.tier.aurora && heavyHit && this.detail > 0.6) {
+            this.add("plume", x, y, 0.46, { a: o.angle, hue: w.hue, style: w });
+          }
+          if (o.tier.shock && (crit || heavyHit)) this.add("ring", x, y, 0.26, { r: 68, hue: w.hue });
         }
         if (!dot) {
-          this.add("impact", x, y, 0.18, {
+          this.add("impact", x, y, 0.16, {
             crit,
             pet,
+            blocked: !!meta.blocked,
             angle: o.angle ?? Math.random() * 3,
             style: w,
           });
         }
-        // Heavy hits kick up ground dust & debris under the struck target.
-        if (heavyHit && this.detail >= 0.45) {
-          this.add("foot", o.x, o.y - 2, 0.36, { zone: 0, size: 1.35 });
+        if (heavyHit && !meta.blocked && this.detail >= 0.45) {
+          this.add("foot", o.x, o.y - 2, 0.34, { zone: 0, size: 1.3 });
           this.scatter(o.x, o.y - 6, 8, "#e6d2ad", -1.57, 220, "dust");
         }
         this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
-        if (!dot) {
+        if (!dot && !meta.blocked) {
           this.scatter(
             x,
             y,
-            w ? o.tier.sparks : pet ? 5 : crit ? 22 : 11,
+            w ? Math.max(4, Math.round(o.tier.sparks * 0.72)) : pet ? 4 : crit ? 18 : 9,
             w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
             o.angle,
-            crit ? 650 : 460,
-            w && o.tier.rank >= 2 ? w.id : "",
+            crit ? 560 : 410,
+            w && (o.tier.rank >= 2 || crit) ? w.id : "",
           );
-        } else if (this.detail >= 0.45) {
+        } else if (dot && this.detail >= 0.45) {
           this.scatter(x, y, 4, "#ff9c4a", -1.57, 150, "flame");
         }
         break;
@@ -739,8 +780,13 @@ export class StageFX {
           this.dark = this.lite ? 0.12 : 0.6;
           this.add("finish", x, y, 0.89, { size: o.size, face: o.face, mirror: o.type === 8 });
           this.scatter(x, y, 64, "#ffdd7a", null, 530);
-        } else this.scatter(x, y, 22, "#d4b1ff", null, 390);
-        this.add("death", x, y, 0.46, { size: o.size });
+        } else {
+          const elemCol = o.blade?.hue || "#d4b1ff";
+          const elemShape = o.blade?.id || "night";
+          this.scatter(x, y, 16, elemCol, o.angle, 360, elemShape, 0.12);
+          this.scatter(x, y, 8, "#fff2d0", -1.57, 220, "dust", 0.08);
+        }
+        this.add("death", x, y, 0.48, { size: o.size, sprite: o.sprite, face: o.face || 1, hue: o.blade?.hue || "#d4b1ff" });
         break;
       case "orb":
         this.spawnOrbs(o, d, o.type === 3 ? 12 : 5);
@@ -936,12 +982,14 @@ export class StageFX {
         const a = Math.atan2(o.aim?.y || 0, o.aim?.x || o.face || 1);
         const w = styles[2];
         const tObj = weaponTier(Math.max(o.tier?.rank || 0, tier + 2));
-        this.add("slash", x, y, 0.28 + tier * 0.05, {
+        this.add("slash", x, y, 0.25 + tier * 0.05, {
           a,
           k: 4,
+          chargeTier: tier,
           style: w,
           tier: tObj,
         });
+        this.scatter(x, y, 8 + tier * 5, tier === 3 ? "#e582ff" : "#ffb443", a, 310 + tier * 70, "flame");
         break;
       }
       case "starGain":
@@ -1055,6 +1103,10 @@ export class StageFX {
       this.bossFinishCam = Math.max(0, this.bossFinishCam - dt);
       if (this.bossFinishCam === 0) this.bossFinishTarget = null;
     }
+    if (this.execCam > 0) {
+      this.execCam = Math.max(0, this.execCam - dt);
+      if (this.execCam === 0) this.execTarget = null;
+    }
     if (this.evolutionBanner) {
       this.evolutionBanner.timer -= dt;
       if (this.evolutionBanner.timer <= 0) this.evolutionBanner = null;
@@ -1124,15 +1176,24 @@ export class StageFX {
         c.save();
         c.translate(e.x, e.y);
         c.rotate(e.a);
-        c.globalAlpha = clamp((1 - t) * 0.72, 0, 0.48);
+        c.globalAlpha = clamp((1 - t) * 0.78, 0, 0.62);
+        // Vertical plunge cleave gouge for Hit 5 / Plunge
+        if (e.vertical) {
+          c.strokeStyle = "#ffffff";
+          c.lineWidth = 2.4 * (1 - t * 0.4);
+          c.beginPath();
+          c.moveTo(-14, 0);
+          c.lineTo(68, 0);
+          c.stroke();
+        }
         c.strokeStyle = e.hue || "#ffbe73";
-        c.lineWidth = 3;
+        c.lineWidth = 2.8;
         for (let i = -2; i <= 2; i++) {
           const ang = i * 0.45;
           c.beginPath();
           c.moveTo(0, 0);
-          c.lineTo(Math.cos(ang) * 42, Math.sin(ang) * 26);
-          c.lineTo(Math.cos(ang + 0.14) * 86, Math.sin(ang + 0.14) * 48);
+          c.lineTo(Math.cos(ang) * 42, Math.sin(ang) * 24);
+          c.lineTo(Math.cos(ang + 0.14) * 84, Math.sin(ang + 0.14) * 44);
           c.stroke();
         }
         c.restore();
@@ -1279,29 +1340,47 @@ export class StageFX {
         const w = (16 + e.rar * 4) * (1 - t * 0.45);
         c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
         v.circle(0, 0, w * 1.3, e.hue + "55", e.hue, 2, w * 0.45);
+      } else if (e.kind === "iceCrack") {
+        // Local frost fracture lines on Frost sword impact
+        c.rotate(e.a);
+        c.globalAlpha *= (1 - t) * 0.9;
+        c.strokeStyle = "#dbfbff";
+        c.lineWidth = 1.8 * (1 - t * 0.5);
+        const rad = (e.r || 24) * (0.55 + 0.6 * q);
+        for (let i = 0; i < 6; i++) {
+          const ang = (i * tau) / 6 + 0.2;
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(Math.cos(ang) * rad * 0.55, Math.sin(ang) * rad * 0.55);
+          c.lineTo(Math.cos(ang + 0.18) * rad, Math.sin(ang + 0.18) * rad);
+          c.stroke();
+        }
       } else if (e.kind === "impact") {
-        const r = (e.pet ? 48 : e.crit ? 126 : 86) * (0.42 + 0.65 * q);
-        c.globalAlpha *= 1 - t * 0.48;
-        const size = r * Math.min(1, 0.4 + this.detail * 0.6);
-        if (e.style) {
+        const r = (e.pet ? 38 : e.blocked ? 56 : e.crit ? 96 : 62) * (0.42 + 0.62 * q);
+        c.globalAlpha *= 1 - t * 0.52;
+        const size = r * Math.min(1, 0.42 + this.detail * 0.58);
+        if (e.blocked) {
+          beam(c, 0, 0, size * 1.1, 3.6 * (1 - t), e.angle + 0.5, "#fff4be");
+          beam(c, 0, 0, size * 0.9, 2.8 * (1 - t), e.angle - 0.5, "#ffaa44");
+        } else if (e.style) {
           c.save();
           c.rotate(
             e.style.id === "flame"
               ? 0.12 * q - 0.15
               : e.angle * 0.38 + q * 0.42,
           );
-          element(c, art.impacts, e.style, size * (0.91 + 0.26 * q));
+          element(c, art.impacts, e.style, size * (0.82 + 0.22 * q));
           c.restore();
-          beam(c, 0, 0, size, 6 * (1 - t), e.angle, e.style.hue);
+          beam(c, 0, 0, size * 0.92, 4.2 * (1 - t), e.angle, e.style.hue);
         } else stamp(c, img, 3, 0, 0, size, size, e.angle);
         beam(
           c,
           0,
           0,
-          size * 1.3,
-          6 * (1 - t),
+          size * 1.05,
+          3.8 * (1 - t),
           -0.4,
-          e.style?.edge || "#ffbe36",
+          e.blocked ? "#ffe896" : e.style?.edge || "#ffbe36",
         );
       } else if (e.kind === "dragon") {
         const u = Math.min(1, t * 2.23);
@@ -1381,7 +1460,15 @@ export class StageFX {
           }
         }
       } else if (e.kind === "death") {
-        stamp(c, img, 3, 0, 0, e.size * (1 + q), e.size * (1 + q), q * 0.33);
+        // Brief staggered dissolution fade + crisp light burst
+        if (e.sprite != null && e.sprite >= 0 && t < 0.65) {
+          c.save();
+          c.globalAlpha = (1 - t / 0.65) * 0.72;
+          v.sprite("folk", e.sprite, 0, e.size * 0.45 + t * 8, e.size * (1 - t * 0.12), e.face || 1, -(e.face || 1) * t * 0.48);
+          c.restore();
+        }
+        c.globalAlpha *= 0.75;
+        stamp(c, img, 3, 0, 0, e.size * (0.85 + 0.75 * q), e.size * (0.85 + 0.75 * q), q * 0.33);
       }
       c.restore();
     }
@@ -1534,6 +1621,22 @@ export class StageFX {
           p.width * (p.shape === "night" ? 2 : 3) * t,
           p.hue,
         );
+        continue;
+      }
+      if (p.shape === "stone" || p.shape === "armor") {
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(t * 9 + p.width * 3);
+        const s = (p.shape === "armor" ? 2.6 : 2.9) * p.width * Math.max(0.35, t);
+        c.fillStyle = p.hue;
+        c.beginPath();
+        c.moveTo(-s, -s * 0.45);
+        c.lineTo(s * 0.65, -s * 0.8);
+        c.lineTo(s, s * 0.5);
+        c.lineTo(-s * 0.45, s * 0.75);
+        c.closePath();
+        c.fill();
+        c.restore();
         continue;
       }
       if (p.shape === "bell" || p.shape === "dust") {

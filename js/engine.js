@@ -2526,9 +2526,17 @@ export class Game {
     o.source = source;
     o.angle = Math.atan2(o.y - this.p.y, o.x - this.p.x);
     if (!support && !blockedFront) {
-      o.pushX=Math.cos(o.angle);
-      o.pushY=Math.sin(o.angle);
-      o.recoil = crit ? 0.16 : 0.095;
+      o.pushX = Math.cos(o.angle);
+      o.pushY = Math.sin(o.angle);
+      const wt = hitMeta?.weight ?? (crit ? 3 : 1);
+      o.recoilWeight = wt;
+      o.recoil = crit || wt >= 3 ? 0.17 : 0.095;
+      if (o.type === 0) {
+        o.jellyAmp = Math.min(0.24, 0.12 + wt * 0.032);
+        o.jellyPhase = 0;
+      } else if (o.type === 3 || o.type === 8) {
+        o.tremor = Math.max(o.tremor || 0, crit || wt >= 3 ? 0.14 : 0.085);
+      }
     }
     if (lift > 0 && !giant(o) && o.type !== 7 && !blockedFront) {
       o.liftV = Math.max(o.liftV || 0, lift * (o.type===5 ? 6 : 11));
@@ -3002,6 +3010,7 @@ export class Game {
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
     p.spinReturned = false;
+    p.sheatheCue = p.combo === 4;
     p.counterSwing = p.buff > 0;
     this.emit("fx", "windup", p, p.combo);
   }
@@ -3027,6 +3036,13 @@ export class Game {
     updateReaction(this,o,dt);
     if(o.hp<=0) return;
     o.recoil = Math.max(0, (o.recoil || 0) - dt);
+    if (o.tremor > 0) o.tremor = Math.max(0, o.tremor - dt);
+    if (o.jellyAmp > 0.004) {
+      o.jellyPhase = (o.jellyPhase || 0) + dt * 34;
+      o.jellyAmp *= Math.exp(-dt * 9.5);
+    } else {
+      o.jellyAmp = 0;
+    }
     if (o.slow > 0) o.slow -= dt;
     if (o.frostImmune > 0) o.frostImmune = Math.max(0, o.frostImmune - dt);
     if (o.frostTimer > 0) {
@@ -3666,6 +3682,10 @@ export class Game {
             dist(m,p) > strikes[3].reach + m.size*.25 + 28 || !visible(s.zone,p,m)) continue;
         this.damage(m,m.returnDamage,m.returnCrit,"return",0,{swingSerial:this.swingSerial,beat:3});
       }
+    }
+    if (p.sheatheCue && p.attack > 0 && !p.hit && p.combo === 4 && p.attack <= p.total * 0.16) {
+      p.sheatheCue = false;
+      this.emit("fx", "sheathe", p);
     }
     if (p.attack && p.hit && p.total - p.attack + dt + 1e-9 >= hitTime) {
       if (p.dragonStrikePending) {

@@ -455,11 +455,15 @@ export class View {
     const camGoalX =
       fx.bossFinishCam > 0 && fx.bossFinishTarget
         ? p.x + (fx.bossFinishTarget.x - p.x) * 0.42
-        : p.x;
+        : fx.execCam > 0 && fx.execTarget
+          ? p.x + (fx.execTarget.x - p.x) * 0.28
+          : p.x;
     const camGoalY =
       fx.bossFinishCam > 0 && fx.bossFinishTarget
         ? p.y - 46 + (fx.bossFinishTarget.y - (p.y - 46)) * 0.42
-        : p.y - 46 + lead;
+        : fx.execCam > 0 && fx.execTarget
+          ? p.y - 46 + (fx.execTarget.y - (p.y - 46)) * 0.28
+          : p.y - 46 + lead;
     if (!this.center) this.center = { x: camGoalX, y: camGoalY };
     const a = 1 - Math.exp(-(fx.bossFinishCam > 0 ? 9 : 14) * dt);
     this.center.x += (camGoalX - this.center.x) * a;
@@ -599,16 +603,22 @@ export class View {
       const { x, y } = o;
       if (o !== p && !this.inView(x, y, 160)) continue;
       const bob = Math.sin(t * 3 + x * 0.02) * 3;
-      if (this.preset.shadows && (o.sprite >= 0 || o === pet))
+      if (this.preset.shadows && (o.sprite >= 0 || o === pet)) {
+        // Airborne enemies keep their shadow firmly planted on the ground and shrink with lift altitude
+        const liftFrac = o.lift > 0 ? clamp(o.lift / 92, 0, 0.56) : 0;
+        c.save();
+        if (liftFrac > 0) c.globalAlpha *= 1 - liftFrac * 0.52;
         this.circle(
           x,
           y,
-          (o.size || (o === pet ? 60 : 99)) * 0.32 * (o.gait?.shadow ?? 1),
+          (o.size || (o === pet ? 60 : 99)) * 0.32 * (o.gait?.shadow ?? 1) * (1 - liftFrac * 0.48),
           "#28183745",
           "",
           0,
-          10,
+          10 * (1 - liftFrac * 0.42),
         );
+        c.restore();
+      }
       if (o === p) {
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
@@ -617,8 +627,8 @@ export class View {
         this.trace.record(this.rig.sprite,p,dt);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
         if (combat && p.dragonForm <= 0) {
-          const rushing = p.dash || p.art === "pierce";
-          const ghosts = rushing ? 3 : p.attack ? p.tier?.ghosts || 0 : 0;
+          const rushing = p.dash || p.art === "pierce" || (p.attack > 0 && p.combo === 2);
+          const ghosts = rushing ? (p.attack > 0 && p.combo === 2 ? 2 : 3) : p.attack ? p.tier?.ghosts || 0 : 0;
           if (
             ghosts &&
             !fx.lite &&
@@ -669,7 +679,7 @@ export class View {
         } else {
           // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
           // at the feet, with stage aura and zero duplicate procedural anatomy.
-          this.trace.draw(c,p.style,fx.lite);
+          this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, dt);
           this.rig.draw(c, x, y, {
             atlas: assets,
             lite: fx.lite || this.preset.id === "low",
@@ -828,18 +838,37 @@ export class View {
           this.circle(x, y, 56, "#2c115e44", "#d69bff", 2.6, 18);
           this.circle(x, y - 66, 52 + Math.sin(t * 5) * 4, null, o.phase >= 2 ? "#ffe384cc" : "#b87cffaa", 2.2);
         }
-        // Preserve planted feet, push the torso in the actual direction of impact.
-        const weight = o.type===3 || o.type===8 ? .52 : o.type===5 ? .72 : 1;
-        const recoil = (o.recoil || 0) * weight;
-        const press = Math.min(.24,recoil*(o.type===0 ? 1.65 : .68)+(o.landing||0)*weight);
-        const bend = (o.pushX || 0)*recoil*1.5;
+        // Preserve planted feet, push torso in real impact direction, with slime jelly wobble,
+        // giant boss local tremor (weighty feel), and broken-poise imbalance sway.
+        const isGiant = o.type === 3 || o.type === 8;
+        const weight = isGiant ? 0.36 : o.type === 5 ? 0.68 : 1;
+        const hitForce = Math.min(1.65, 0.72 + (o.recoilWeight || 1) * 0.24);
+        const recoil = (o.recoil || 0) * weight * hitForce;
+        const jelly =
+          o.type === 0 && o.jellyAmp > 0.005
+            ? Math.sin(o.jellyPhase || 0) * o.jellyAmp
+            : 0;
+        const press = Math.min(
+          0.28,
+          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly,
+        );
+        const brokenSway = o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0;
+        const bend = (o.pushX || 0) * recoil * (isGiant ? 0.45 : 1.55) + brokenSway;
+        const tremorX =
+          isGiant && o.tremor > 0
+            ? Math.sin(t * 92) * Math.min(3.0, o.tremor * 26) * (o.pushX || 1)
+            : 0;
+        const tremorY =
+          isGiant && o.tremor > 0
+            ? Math.cos(t * 84) * Math.min(1.8, o.tremor * 16)
+            : 0;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
         c.save();
-        c.translate(x, y-liftY);
-        c.scale(1+press*.58, 1-press+recoil*(o.pushY||0)*.35);
+        c.translate(x + tremorX, y - liftY + tremorY);
+        c.scale(1 + press * 0.62, 1 - press + recoil * (o.pushY || 0) * 0.32);
         c.rotate(bend);
-        c.translate(-x,-y+liftY);
+        c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
         if (o.type === 8 && assets.boss_mirror) {
           // Awakening boss 480×480 illustration: feet stay on the ground anchor at y and
@@ -890,6 +919,9 @@ export class View {
             c.beginPath();c.moveTo(r-10,r);c.lineTo(r,r);c.lineTo(r,r-10);c.stroke();
           }
           c.restore();
+          if (o === priority && o.broken > 0) {
+            this.text("✦ 处决 [J]", x, y - liftY - o.size - 24, 15, "#ffe680");
+          }
         }
         if(o.poiseMax && o.type!==3 && o.type!==8){
           const top=y-o.size-5-liftY;

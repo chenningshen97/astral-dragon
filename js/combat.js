@@ -186,8 +186,9 @@ export function weaponSpeedScale(styleId, bellDance = 0) {
   return bellDance > 0 ? BELL_DANCE_SPEED_MULT : BELL_SPEED_MULT;
 }
 
-// Dynamic hit-stop (seconds) scaled by attack weight:
-// normal: 20~35ms, crit: 35~55ms, 5th finisher: 60~85ms, full charge: 75~100ms.
+// Dynamic hit-stop (seconds) scaled by attack beat & weight (v1.5.3「剑影交响」):
+// hit1: 20ms, hit2: 25ms, hit3: 30ms, hit4 spin: 10ms / 12ms, hit5 plunge: 74ms,
+// crit: 44~50ms, full charge: 88ms, parry: 76ms, execute: 90ms.
 export function computeHitStop({
   source = "sword",
   crit = false,
@@ -213,13 +214,17 @@ export function computeHitStop({
   if (source === "shatter") return 0.044;
   if (source === "parry") return 0.076;
   if (source === "execute") return 0.09;
-  if (source === "plunge") return 0.072;
-  if (source === "aircut" || source === "return") return 0.01;
+  if (source === "plunge") return 0.074;
+  if (source === "aircut") return 0.01;
+  if (source === "return") return 0.012;
   if (source === "sword" && beat === 3) return 0.01;
   if (source === "wall") return 0;
   if (source === "echo") return 0.02;
-  if (finisher) return 0.072;
+  if (finisher || beat === 4) return 0.074;
   if (crit) return heavyBlade ? 0.05 : 0.044;
+  if (source === "sword" && beat === 0) return 0.02;
+  if (source === "sword" && beat === 1) return 0.025;
+  if (source === "sword" && beat === 2) return 0.03;
   const base = 0.021 + Math.min(3, Math.max(0, weight - 1)) * 0.009;
   return Math.min(0.035, base + (heavyBlade ? 0.004 : 0));
 }
