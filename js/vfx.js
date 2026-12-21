@@ -3,7 +3,7 @@ import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
 import { arts, strikes, computeHitStop } from "./combat.js";
 import { RARITIES, styles, weaponTier } from "./gear.js";
-import { getBladeVisualConfig, WEAPON_VISUAL_SPECS } from "./swordMotion.js";
+import { WEAPON_VISUAL_SPECS } from "./swordMotion.js";
 
 const tau = 2 * Math.PI;
 const fade = (t) => 1 - (1 - t) ** 3;
@@ -200,224 +200,96 @@ function element(c, sheet, w, size, aspect = 1) {
   );
 }
 
-function drawCrescentArc(
-  c,
-  radius,
-  aStart,
-  aEnd,
-  maxWidth,
-  fillStyle,
-  alpha,
-  headAtEnd = true,
-) {
-  const span = aEnd - aStart;
-  if (Math.abs(span) < 0.02 || maxWidth <= 0.1 || alpha <= 0.005) return;
-  const steps = 12;
+// One continuous blade surface, sampled once per swing per frame. All layers
+// share the same silhouette so the highlight can't slip off the cutting edge.
+const samples = 48;
+const edgeX = new Float32Array(samples + 1), edgeY = new Float32Array(samples + 1);
+const dx = new Float32Array(samples + 1), dy = new Float32Array(samples + 1);
+const enamel = {
+  frost: ["#2542cb","#198cff","#94fcff"],
+  bell: ["#066781","#10cda6","#bdfff7"],
+  flame: ["#701597","#f33851","#ffd269"],
+  night: ["#130b52","#6045ef","#9caaff"],
+};
+
+function facet(c, color, alpha, outer, inner, start = 0, end = samples) {
+  c.fillStyle = color;
   c.globalAlpha = alpha;
-  c.fillStyle = fillStyle;
   c.beginPath();
-  for (let i = 0; i <= steps; i++) {
-    const f = i / steps;
-    const ang = aStart + span * f;
-    const p = headAtEnd ? f : 1 - f;
-    const env = Math.sin(Math.pow(p, 0.72) * Math.PI);
-    const rOut = radius + maxWidth * 0.56 * env;
-    const x = Math.cos(ang) * rOut;
-    const y = Math.sin(ang) * rOut;
-    if (i === 0) c.moveTo(x, y);
-    else c.lineTo(x, y);
+  for (let i = start; i <= end; ++i)
+    c.lineTo(edgeX[i] + dx[i] * outer, edgeY[i] + dy[i] * outer);
+  for (let i = end; i >= start; --i) {
+    // Feather the ends of partial facets to a point.
+    const f = outer + (inner - outer) * Math.min(1, (end-i)/5, (i-start)/6);
+    c.lineTo(edgeX[i] + dx[i] * f, edgeY[i] + dy[i] * f);
   }
-  for (let i = steps; i >= 0; i--) {
-    const f = i / steps;
-    const ang = aStart + span * f;
-    const p = headAtEnd ? f : 1 - f;
-    const env = Math.sin(Math.pow(p, 0.72) * Math.PI);
-    const rIn = Math.max(2, radius - maxWidth * 0.44 * env);
-    c.lineTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn);
-  }
-  c.closePath();
   c.fill();
 }
 
-// Sculpted directional blade-edge filament accents (v1.5.3「剑影交响」).
-// Replaces the legacy giant spinning art/blades.webp sticker (~60% lower coverage)
-// so Lumi's silhouette, face, animation and enemy telegraphs stay crystal-clear
-// while SteelTrace renders the true world-space Catmull-Rom sword ribbon.
-function drawBlade(v, e, t, q, detail, art) {
-  const c = v.c,
-    w = e.style,
-    k = e.k,
-    tier = e.tier,
-    rank = tier?.rank || 0;
-  const { weapon, rarity } = getBladeVisualConfig(w?.id || "frost", rank);
-  const chargeBoost = e.chargeTier ? 0.85 + e.chargeTier * 0.24 : 1.0;
-  const radius = strikes[k].reach * (0.62 + 0.03 * rank) * chargeBoost;
+function drawBlade(v, e, t, q, detail) {
+  const c = v.c, k = e.k, thrust = k === 2, spin = k === 3;
+  const rank = e.tier?.rank || 0, lite = detail < 0.45;
+  const w = WEAPON_VISUAL_SPECS[e.style?.id] || WEAPON_VISUAL_SPECS.frost;
+  const colors = enamel[w.id], alpha = c.globalAlpha;
+  const boost = e.chargeTier ? 0.93 + 0.14 * e.chargeTier : 1;
+  const radius = strikes[k].reach * (0.78 + 0.016 * rank) * boost * (0.63 + 0.43*q);
+  const width = (thrust ? 12 : k === 4 ? 32 : spin ? 24 : 21) * w.widthMult *
+    boost * (0.86 + rank * 0.065) * (1 - 0.64*t*t);
+  const head = -0.34 + (spin ? 3.32 : 1.93) * q;
+  const sweep = (spin ? 5.35 : k === 4 ? 2.98 : 2.62) *
+    (0.55 + 0.45*q) * (1 - 0.68*t*t*t);
   c.rotate(e.a);
-
-  // Beat 2 (第三刀 · 流星贯穿): slender high-speed piercing lance + parallel air shear streaks
-  if (k === 2) {
-    const tip = radius * (0.78 + 0.52 * q);
-    const len = tip * (0.82 - 0.24 * t * t);
-    const halfW = (3.4 + rank * 0.55) * weapon.widthMult * (1.15 - 0.65 * t);
-    c.save();
-    c.globalCompositeOperation = detail < 0.45 ? "source-over" : "lighter";
-    // Translucent elemental lance body
-    c.globalAlpha *= (1 - t * 0.55) * 0.68;
-    c.fillStyle = weapon.primary;
-    c.beginPath();
-    c.moveTo(tip, 0);
-    c.lineTo(tip - len * 0.35, -halfW);
-    c.lineTo(tip - len, 0);
-    c.lineTo(tip - len * 0.35, halfW);
-    c.closePath();
-    c.fill();
-    // Layer 1 razor core spine (1~3px)
-    c.globalAlpha = Math.min(1, (1 - t) * 1.4);
-    c.strokeStyle = weapon.core;
-    c.lineWidth = Math.max(1.0, Math.min(2.8, weapon.coreWidth * (1 - t * 0.4)));
-    c.beginPath();
-    c.moveTo(tip - len * 0.92, 0);
-    c.lineTo(tip, 0);
-    c.stroke();
-    // High-speed air shear lines + weapon signature
-    if (detail >= 0.45) {
-      c.strokeStyle = weapon.shear;
-      c.lineWidth = 1.1;
-      for (let j = -1; j <= 1; j += 2) {
-        const off = j * (8 + 8 * t);
-        c.globalAlpha = 0.52 * (1 - t);
-        c.beginPath();
-        c.moveTo(tip - len * 0.88, off);
-        c.lineTo(tip - len * 0.14, off);
-        c.stroke();
-      }
-      if (w.id === "bell") {
-        c.strokeStyle = weapon.secondary;
-        c.lineWidth = 1.25;
-        c.globalAlpha = 0.55 * (1 - t);
-        v.circle(tip - len * 0.36, 0, 7 * (1 + t), null, weapon.secondary, 1.3, 18 * (1 - t * 0.35));
-      }
-      if (rarity.mythicDualTone) {
-        c.strokeStyle = weapon.secondary;
-        c.lineWidth = 1.6 * (1 - t);
-        c.globalAlpha = 0.72 * (1 - t);
-        c.beginPath();
-        c.moveTo(tip - len * 0.65, -halfW * 0.65);
-        c.lineTo(tip, 0);
-        c.lineTo(tip - len * 0.65, halfW * 0.65);
-        c.stroke();
-      }
-    }
-    c.restore();
-    return;
+  c.scale(1, (k === 1 || e.reverse ? -1 : 1) *
+    (spin ? 0.49 : k === 0 ? 0.64 : k === 4 ? 1.09 : 1));
+  for (let i = 0; i <= samples; ++i) {
+    const u = i/samples;
+    const a = head - sweep * (1-u);
+    const nx = thrust ? 0 : Math.cos(a), ny = thrust ? 1 : Math.sin(a);
+    const r = radius * (spin ? 0.86 + 0.14*u : 0.54 + 0.46*u);
+    const taper = thrust ? Math.min(u/0.68, (1-u)/0.32)
+      : Math.sin(Math.PI*u) * (0.48 + u);
+    edgeX[i] = thrust ? radius * (0.1 + 1.04*u + 0.42*t*t*(1-u)) : nx*r;
+    edgeY[i] = thrust ? 0 : ny*r;
+    dx[i] = width*taper*nx;
+    dy[i] = width*taper*ny;
   }
-
-  // Beat 4 (第五刀 · 龙翼坠斩) & Charge Release: crisp tapered crescent slash + energy scar
-  const spin = k === 3;
-  const heavy = k === 4;
-  const reverse = !!e.reverse;
-  const spanArc = spin ? 2.15 : heavy ? 1.55 : k === 1 ? 1.42 : 1.32;
-  const dirSign = reverse || k === 1 ? -1 : 1;
-  const headAng = (reverse ? 0.95 : -0.95) * dirSign + q * spanArc * dirSign;
-  const tailAng = headAng - spanArc * 0.68 * (1 - t * 0.35) * dirSign;
-  const aStart = Math.min(headAng, tailAng);
-  const aEnd = Math.max(headAng, tailAng);
-  const headAtEnd = headAng >= tailAng;
-
-  // Perspective ellipse flattening for grounded top-down RPG readability
-  c.scale(1, spin ? 0.56 : heavy ? 0.86 : k === 1 ? -0.74 : 0.66);
-
-  const rimWidth =
-    (heavy ? 12.2 : spin ? 8.4 : 7.0) *
-    weapon.widthMult *
-    (e.chargeTier ? 0.9 + e.chargeTier * 0.25 : 1) *
-    (1 - t * 0.48);
-
-  const prevAlpha = c.globalAlpha;
-  c.save();
-  // Layer 2: Translucent razor-tapered elemental crescent (no blunt round-cap tube ends)
-  drawCrescentArc(
-    c,
-    radius,
-    aStart,
-    aEnd,
-    Math.max(2.6, rimWidth),
-    weapon.primary,
-    prevAlpha * weapon.ribbonAlpha * (1 - t * 0.42),
-    headAtEnd,
-  );
-
-  // Rarity 3+ Dual-layer refined secondary crescent & Flame/Night dual-tone edge
-  if (detail >= 0.45 && (rarity.dualRibbon || w.id === "flame" || w.id === "night" || e.chargeTier >= 2)) {
-    drawCrescentArc(
-      c,
-      radius * (w.id === "night" ? 0.96 : 1.03),
-      aStart + 0.06,
-      aEnd - 0.03,
-      Math.max(1.6, rimWidth * 0.54),
-      weapon.secondary,
-      prevAlpha * weapon.ribbonAlpha * 0.82 * (1 - t * 0.44),
-      headAtEnd,
-    );
+  // Pigmented shadow remains visible even on sunlit sand. Reserve additive
+  // blending for the thin bevel, scattered reflections and the moving glint.
+  c.globalCompositeOperation = "source-over";
+  facet(c, colors[0], alpha*0.42, 0.25, -1.16);
+  facet(c, colors[0], alpha*0.65, 0.11, -0.66);
+  facet(c, colors[1], alpha*0.74, 0.16, -0.46);
+  facet(c, colors[2], alpha*0.86, 0.18, -0.16);
+  if (!lite) {
+    facet(c, w.secondary, alpha*0.68, -0.98, -1.05, 3, 39);
+    facet(c, colors[1], alpha*0.56, -0.44, -0.91, 14, 47);
+    if (rank >= 2) facet(c, w.shear, alpha*0.74, -0.5, -0.55, 21, 46);
+    c.globalCompositeOperation = "lighter";
+    facet(c, colors[1], alpha*0.20, 0.49, -0.48);
+    facet(c, colors[2], alpha*0.33, 0.28, -0.26);
   }
-
-  // Layer 1: Razor-sharp white/silver leading-edge core spine (1~3px, tapered tips)
-  c.globalCompositeOperation = detail < 0.45 ? "source-over" : "lighter";
-  drawCrescentArc(
-    c,
-    radius * 1.02,
-    aStart + 0.04,
-    aEnd,
-    Math.max(1.1, Math.min(2.9, weapon.coreWidth * rarity.coreBoost * (1 - t * 0.3))),
-    weapon.core,
-    Math.min(1, prevAlpha * (1 - t * 0.52) * 0.94),
-    headAtEnd,
-  );
-
-  // Layer 3 & 4: Leading tip pre-baked glow + high-speed razor shear arc
-  if (detail >= 0.48) {
-    const tipX = Math.cos(headAng) * radius;
-    const tipY = Math.sin(headAng) * radius;
-    c.globalAlpha = prevAlpha * (1 - t * 0.45);
-    v.localGlow(tipX, tipY, (12 + rank * 2.2) * (1 - 0.35 * t), weapon.glow);
-
-    drawCrescentArc(
-      c,
-      radius * 1.11,
-      aStart + 0.14,
-      aEnd,
-      1.25 * (1 - t * 0.35),
-      weapon.shear,
-      prevAlpha * 0.48 * (1 - t),
-      headAtEnd,
-    );
-
-    // Bell weapon signature: delicate chime shimmer ring near tip
-    if (w.id === "bell" && rarity.rank >= 1) {
-      c.globalAlpha = prevAlpha * (1 - t);
-      v.circle(tipX, tipY, 6 + 10 * t, null, weapon.secondary, 1.2);
-    }
-    // Night weapon signature: tapered dark-indigo dimensional rift slit
-    if (w.id === "night" && (heavy || rarity.mythicDualTone)) {
-      c.globalCompositeOperation = "source-over";
-      drawCrescentArc(
-        c,
-        radius * 0.98,
-        aStart + 0.1,
-        aEnd - 0.06,
-        2.5 * (1 - t * 0.4),
-        "#170e42",
-        prevAlpha * 0.62 * (1 - t),
-        headAtEnd,
-      );
-    }
-    // Heavy Beat 5 / Tier 3 Charge vertical ground-cleaving blade filament
-    if (heavy && (e.chargeTier >= 2 || rarity.rank >= 2)) {
-      c.globalAlpha = prevAlpha * (1 - t);
-      beam(c, radius * 0.85, 0, radius * 0.95, 2.2 * (1 - t), 0, weapon.secondary);
+  facet(c, w.core, alpha, 0.13, -0.045);
+  if (lite) return;
+  const hot = 24 + 17*q, h = Math.floor(hot), mix = hot-h;
+  if (rank >= 2) facet(c, colors[2], alpha*0.77, 0.38+t*0.5, 0.44+t*0.5, 5, 40);
+  if (rank >= 4) facet(c, w.shear, alpha*0.56, -1.34-t, -1.41-t, 14, 45);
+  c.globalAlpha = alpha*0.74;
+  v.localGlow(edgeX[h] + mix*(edgeX[h+1]-edgeX[h]),
+    edgeY[h] + mix*(edgeY[h+1]-edgeY[h]), (26+rank*3)*boost, w.glow);
+  // Short split strands and glancing flecks peel away from the blade.
+  const count = Math.round((4+rank*2)*detail);
+  for (let j = 0; j < count; j++) {
+    const i = 2 + (j*17) % 38;
+    const side = j%3 ? 1 : -1;
+    const offset = side * (0.46 + (j%5)*0.24 + t*0.85);
+    const len = j%4 === 0 ? 8 : 2;
+    facet(c, j%2 ? w.shear : colors[2], alpha*0.68, offset,
+      offset+0.16, i, i+len);
+    if (len === 2) {
+      c.globalAlpha = alpha*0.88;
+      crystal(c, edgeX[i]+dx[i]*offset, edgeY[i]+dy[i]*offset, 1.2+j%3*0.55, w.shear);
     }
   }
-  c.restore();
 }
 
 export class StageFX {
@@ -474,6 +346,8 @@ export class StageFX {
   add(kind, x, y, life, data) {
     const e = this.free.pop() || this.items.shift();
     e.kind = kind;
+    e.chargeTier = 0;
+    e.reverse = false;
     e.x = x;
     e.y = y;
     e.life = e.left = life;
@@ -1057,7 +931,7 @@ export class StageFX {
       }
       case "chargeRelease": {
         const tier = Math.min(3, Math.max(1, d || 1));
-        const a = Math.atan2(o.aim?.y || 0, o.aim?.x || o.face || 1);
+        const a = Math.atan2(o.aim?.y || 0, o.aim?.x ?? o.face ?? 1);
         const w = styles[2];
         const tObj = weaponTier(Math.max(o.tier?.rank || 0, tier + 2));
         this.add("slash", x, y, 0.25 + tier * 0.05, {
@@ -1341,7 +1215,7 @@ export class StageFX {
       c.save();
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.56 : 0.94);
-      if (e.kind === "slash") drawBlade(v, e, t, fade(t), this.detail, art);
+      if (e.kind === "slash") drawBlade(v, e, t, fade(t), this.detail);
       else {
         c.globalAlpha *= e.violet ? 0.5 : 0.25;
         if (e.hue) v.localGlow(0, -62, 65, e.hue);

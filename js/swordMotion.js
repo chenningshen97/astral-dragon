@@ -624,7 +624,7 @@ export class SteelTrace {
         // Width scales dynamically with real tip speed and tapers naturally to a sharp point at the tail
         const spdScale = Math.max(0.68, Math.min(1.42, 0.72 + speed / 1550));
         const taper = Math.pow(lifeK, 1.32);
-        const bladeFrac = Math.min(1.05, 0.58 * widthMult * spdScale * taper);
+        const bladeFrac = Math.min(1.05, 0.38 * widthMult * spdScale * taper);
 
         this.subTipX[out] = tx;
         this.subTipY[out] = ty;
