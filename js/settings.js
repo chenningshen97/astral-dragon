@@ -85,6 +85,8 @@ export function defaultSettings() {
     haptics: true,
     attackBufferMs: 130,
     masterVolume: 0.85,
+    musicVolume: 0.78,
+    sfxVolume: 0.9,
     reducedFx: prefersReducedMotion(),
   };
 }
@@ -122,6 +124,8 @@ export function sanitizeSettings(raw) {
       clampNum(Number(raw.attackBufferMs), 100, 150, base.attackBufferMs),
     ),
     masterVolume: clampNum(Number(raw.masterVolume), 0, 1.0, base.masterVolume),
+    musicVolume: clampNum(Number(raw.musicVolume), 0, 1.0, base.musicVolume),
+    sfxVolume: clampNum(Number(raw.sfxVolume), 0, 1.0, base.sfxVolume),
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : base.haptics,
     reducedFx:
       typeof raw.reducedFx === "boolean" ? raw.reducedFx : base.reducedFx,

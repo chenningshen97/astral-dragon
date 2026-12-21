@@ -88,6 +88,9 @@ import {
   music,
   mute,
   setMasterVolume,
+  setMusicVolume,
+  setSfxVolume,
+  setListenerPosition,
 } from "./audio.js";
 import { LumiRig } from "./rig.js";
 import {
@@ -385,6 +388,8 @@ function applySettingsToRuntime(persist = true) {
   pacer.configure(settings.fpsMode, settings.quality);
   view.applyQuality(settings.quality, settings.reducedFx, settings.shake);
   setMasterVolume(settings.masterVolume);
+  setMusicVolume(settings.musicVolume);
+  setSfxVolume(settings.sfxVolume);
   document.documentElement.style.setProperty(
     "--btn-scale",
     String(settings.btnSize),
@@ -567,6 +572,7 @@ function events(event, ...args) {
     // cues for the illustrated fallback and for muted-only browsers.
     const voiced =
       scene.film.audible && (args[0] === "oath" || args[0] === "nova");
+    if (game?.p) setListenerPosition(game.p.x, game.p.y);
     if (!voiced) {
       if (args[0] === "oath" && scene.running) fxAudio("invoke");
       else fxAudio(...args);
@@ -1044,11 +1050,13 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.2 · 剑鸣",
+      "失声的星钟　1.5.3 · 剑影交响",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
+    `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.78) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.78}" data-setting="musicVolume"></div>` +
+    `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
     `<div class="section-h">帧率与画质</div>` +
     `<div class="row"><div><b>目标帧率</b>${statusHint}<div class="chip-row">${fpsChips}</div></div></div>` +
     `<div class="row"><div><b>画质预设</b><small>低/中/高/极致独立控制分辨率、粒子与光影；敌人预警始终保留</small><div class="chip-row">${qualChips}</div></div></div>` +
