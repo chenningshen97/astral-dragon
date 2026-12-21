@@ -2,6 +2,8 @@ import {brace, applyPoise, updateReaction, giant, actionable, startFollow, advan
 import { dragonEncounter, dragonDamageLimit, breathShelter, echoRing } from "./starDragon.js";
 import {
   strikes,
+  SWORD_WAVE_LIFE,
+  SWORD_WAVE_SPEED,
   dragonStrikes,
   arts,
   artIds,
@@ -2558,6 +2560,10 @@ export class Game {
       counter: !!hitMeta?.counter,
       source,
     };
+    if (source === "swordwave") {
+      o.hitMeta.waveStyle = hitMeta?.waveStyle;
+      o.hitMeta.waveAngle = hitMeta?.waveAngle;
+    }
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
     if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
@@ -3846,9 +3852,14 @@ export class Game {
           kind: "swordwave",
           x: p.x + p.aim.x * 26,
           y: p.y + p.aim.y * 26,
-          vx: p.aim.x * 460,
-          vy: p.aim.y * 460,
-          life: 0.72,
+          vx: p.aim.x * SWORD_WAVE_SPEED,
+          vy: p.aim.y * SWORD_WAVE_SPEED,
+          life: SWORD_WAVE_LIFE,
+          // The wave keeps its release palette even if the player changes weapons.
+          waveStyle: p.style,
+          waveAngle: Math.atan2(p.aim.y, p.aim.x),
+          waveRank: p.tier?.rank ?? 0,
+          waveBeat: p.combo,
           d: Math.max(6, Math.round(st.atk * st.talents.swordWaveMult * st.power)),
           hitIds: new Set(),
         });
@@ -4095,7 +4106,7 @@ export class Game {
           if (m.hp <= 0 || b.hitIds.has(m)) continue;
           if (dist(b, m) < 42 + m.size * 0.22) {
             b.hitIds.add(m);
-            this.damage(m, b.d, false, "swordwave");
+            this.damage(m, b.d, false, "swordwave", 0, b);
           }
         }
       } else if (b.target) {

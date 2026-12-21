@@ -1,3 +1,4 @@
+import { bakeSwordWaves, drawSwordWave } from "./swordWave.js";
 import { SteelTrace } from "./swordMotion.js";
 import { actionable } from "./impact.js";
 import { selectTarget } from "./combat.js";
@@ -14,6 +15,7 @@ export const maps = ["village", "grove", "palace", "bay"];
 
 export async function preload() {
   bakeEffects();
+  bakeSwordWaves();
   for (const w of styles) getPrebakedGlow(w.hue);
   for (const hex of [
     "#67efff80",
@@ -1118,26 +1120,11 @@ export class View {
     }
 
     for (const b of game.shots) {
-      if (!this.inView(b.x, b.y, 80)) continue;
       if (b.kind === "swordwave") {
-        const ang = Math.atan2(b.vy, b.vx);
-        c.save();
-        c.translate(b.x, b.y - 28);
-        c.rotate(ang);
-        c.strokeStyle = "#94f4ff";
-        c.lineWidth = 4.5;
-        c.beginPath();
-        c.arc(-8, 0, 26, -0.85, 0.85);
-        c.stroke();
-        c.strokeStyle = "#ffffff";
-        c.lineWidth = 2;
-        c.beginPath();
-        c.arc(-4, 0, 24, -0.7, 0.7);
-        c.stroke();
-        c.restore();
-        this.glow(b.x, b.y - 28, 28, "#8cf6ff55");
+        if (this.inView(b.x, b.y - 38, 180)) drawSwordWave(this, b);
         continue;
       }
+      if (!this.inView(b.x, b.y, 80)) continue;
       if (b.kind === "starsword") {
         const ang = b.target
           ? Math.atan2(b.target.y - b.y, b.target.x - b.x)

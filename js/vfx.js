@@ -654,6 +654,9 @@ export class StageFX {
         }
         if (hurt) this.frost = 0.28;
         const w = hurt ? null : o.blade;
+        // Piercing hits borrow only the elemental artwork, never melee procs or sounds.
+        const wave = !hurt && o.source === "swordwave" && meta.waveStyle;
+        const impactAngle = wave ? meta.waveAngle : o.angle;
         // Armor / frontal block sparks (metallic orange-white shower)
         if (meta.blocked && !hurt) {
           this.scatter(x, y, 16, "#fff0b2", (o.angle || 0) + Math.PI, 440, "armor");
@@ -698,8 +701,8 @@ export class StageFX {
             crit,
             pet,
             blocked: !!meta.blocked,
-            angle: o.angle ?? Math.random() * 3,
-            style: w,
+            angle: impactAngle ?? Math.random() * 3,
+            style: wave || w,
           });
         }
         if (heavyHit && !meta.blocked && this.detail >= 0.45) {
@@ -712,10 +715,10 @@ export class StageFX {
             x,
             y,
             w ? Math.max(4, Math.round(o.tier.sparks * 0.72)) : pet ? 4 : crit ? 18 : 9,
-            w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
-            o.angle,
+            wave ? wave.hue : w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
+            impactAngle,
             crit ? 560 : 410,
-            w && (o.tier.rank >= 2 || crit) ? w.id : "",
+            wave ? wave.id : w && (o.tier.rank >= 2 || crit) ? w.id : "",
           );
         } else if (dot && this.detail >= 0.45) {
           this.scatter(x, y, 4, "#ff9c4a", -1.57, 150, "flame");

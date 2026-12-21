@@ -1,3 +1,6 @@
+export const SWORD_WAVE_LIFE = 0.72;
+export const SWORD_WAVE_SPEED = 460;
+
 // 5-hit sword combo timing, reach, lunge, cancel windows, and perfect-dodge counter-warp.
 export const strikes = [
   // 1: 冰蓝快速横斩
