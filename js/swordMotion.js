@@ -217,9 +217,9 @@ export const WEAPON_VISUAL_SPECS = Object.freeze({
     shear: "#e5fdff",
     debrisShape: "frost",
     debrisColor: "#b8f7ff",
-    widthMult: 0.92,
-    coreWidth: 1.9,
-    ribbonAlpha: 0.46,
+    widthMult: 0.96,
+    coreWidth: 2.0,
+    ribbonAlpha: 0.54,
   }),
   bell: Object.freeze({
     id: "bell",
@@ -230,9 +230,9 @@ export const WEAPON_VISUAL_SPECS = Object.freeze({
     shear: "#fff0f8",
     debrisShape: "bell",
     debrisColor: "#ffe4f4",
-    widthMult: 0.72,
-    coreWidth: 1.45,
-    ribbonAlpha: 0.42,
+    widthMult: 0.78,
+    coreWidth: 1.55,
+    ribbonAlpha: 0.5,
   }),
   flame: Object.freeze({
     id: "flame",
@@ -243,9 +243,9 @@ export const WEAPON_VISUAL_SPECS = Object.freeze({
     shear: "#ffd884",
     debrisShape: "flame",
     debrisColor: "#ffaa3b",
-    widthMult: 1.32,
-    coreWidth: 2.45,
-    ribbonAlpha: 0.54,
+    widthMult: 1.36,
+    coreWidth: 2.55,
+    ribbonAlpha: 0.62,
   }),
   night: Object.freeze({
     id: "night",
@@ -256,9 +256,9 @@ export const WEAPON_VISUAL_SPECS = Object.freeze({
     shear: "#dce4ff",
     debrisShape: "night",
     debrisColor: "#d6e0ff",
-    widthMult: 1.06,
-    coreWidth: 2.05,
-    ribbonAlpha: 0.52,
+    widthMult: 1.1,
+    coreWidth: 2.15,
+    ribbonAlpha: 0.6,
   }),
 });
 
@@ -410,7 +410,7 @@ const MAX_SAMPLES = 24;
 const STRIDE = 6; // [tipX, tipY, hiltX, hiltY, age, speed]
 const SUB_STEPS = 3;
 const MAX_SUB = MAX_SAMPLES * SUB_STEPS + 4;
-const MOTION_LIFE = [0.092, 0.108, 0.112, 0.125, 0.138, 0.136, 0.08, 0.122, 0.112, 0.085];
+const MOTION_LIFE = [0.105, 0.118, 0.12, 0.132, 0.14, 0.14, 0.088, 0.128, 0.118, 0.092];
 
 // Zero-allocation world-space blade ribbon tracer with Catmull-Rom mesh & 5-layer renderer.
 export class SteelTrace {

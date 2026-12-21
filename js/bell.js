@@ -1055,7 +1055,7 @@ function renderSettingsPanel() {
       btn("help", "操作"),
     ) +
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
-    `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.78) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.78}" data-setting="musicVolume"></div>` +
+    `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
     `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
     `<div class="section-h">帧率与画质</div>` +
     `<div class="row"><div><b>目标帧率</b>${statusHint}<div class="chip-row">${fpsChips}</div></div></div>` +
@@ -1386,6 +1386,7 @@ function panel(id, key) {
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
+        "1.5.3「剑影交响」　战斗音效全面升级为多层真实拟音（挥空破风与受击材质严格分层，支持声像定位与重击压低音乐，设置内可独立调节音乐与音效音量）；挥剑升级为剑柄至剑尖五层真刃动态轨迹，四武器与六档品质层次分明且不遮挡角色与敌人预警。",
         "1.5.2「剑鸣」　长按普攻打出五连斩。第二剑挑空后，松开再按普攻即可空中追击。金色韧性条归零时，靠近再按普攻处决。精准闪避后按普攻瞬反。星龙冲锋后贴身避开红环，破坏三颗星核，进入青圈或精准格挡暗夜吐息。五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
       ]
         .map((x) => "<p>" + x + "</p>")
@@ -1477,6 +1478,8 @@ function panel(id, key) {
           ),
         ) +
         `<div class="row" style="border:1px solid ${curW.hue};border-radius:10px;padding:8px 10px;margin:6px 0;background:#132138cc"><div><b style="color:${curW.hue}">${curW.name} · ${curW.passiveTitle}</b><small style="display:block;margin-top:3px">${curW.passiveDesc}</small><small style="display:block;color:#a8d4ff;margin-top:2px">操作：${curW.controlHint}</small></div></div>` +
+        `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
+        `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
         "<p>U 护盾反震 · I 霜环打断 · O 定向突袭 · L 龙刃蓄力。点左上武器随时换剑。</p>" +
         "<p>击败三波梦魇。按住剑连续五段攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
         options(

@@ -930,30 +930,37 @@ export class View {
           c.fillStyle=o.broken?"#fff9d4":"#ffca67";
           c.fillRect(x-26,top+1,52*(o.broken?o.broken/1.8:o.poise/o.poiseMax),3);
         }
+        let hasTopStatus = o === priority && o.broken > 0;
         if (o.broken && o.type!==3 && o.type!==8) {
-          this.text("失衡",x,y-o.size-19-liftY,16,"#ffed9a");
+          if (o !== priority) {
+            this.text("失衡",x,y-o.size-22-liftY,15,"#ffed9a");
+            hasTopStatus = true;
+          }
         } else if (o.type === 4 && o.whiffStun > 0) {
-          this.text("破绽", x, y - o.size - 32, 15, "#ffe570");
+          this.text("破绽", x, y - o.size - 28 - liftY, 15, "#ffe570");
+          hasTopStatus = true;
         } else if (o.type === 5 && o.guardBroken > 0) {
-          this.text("破盾 · 虚弱", x, y - o.size - 32, 15, "#7cf4ff");
+          this.text("破盾 · 虚弱", x, y - o.size - 28 - liftY, 15, "#7cf4ff");
+          hasTopStatus = true;
         }
+        const elemY = y - liftY - o.size - (hasTopStatus ? 44 : 25);
         if (o.frozen > 0) {
           this.circle(
             x,
-            y - o.size * 0.42,
+            y - liftY - o.size * 0.42,
             o.size * 0.44,
             "#7be8ff44",
             "#dbfbff",
             2.4,
             o.size * 0.5,
           );
-          this.text("❄ 冻结", x, y - o.size - 26, 15, "#ccf9ff");
+          this.text("❄ 冻结", x, elemY, 14, "#ccf9ff");
         } else if (o.frostStacks > 0) {
           this.circle(x, y, o.size * 0.4, "#6cdfff33", "#a8f4ff", 1.4, 8);
-          this.text("❄" + o.frostStacks, x, y - o.size - 26, 15, "#9cf3ff");
+          this.text("❄" + o.frostStacks, x, elemY, 14, "#9cf3ff");
         } else if (o.slow > 0) {
           this.circle(x, y, o.size * 0.42, "#82eaffe0", "#dbfeff", 1, 4);
-          this.text("❄", x, y - o.size - 26, 16, "#a7ffff");
+          this.text("❄", x, elemY, 15, "#a7ffff");
         }
         if (o.burnTimer > 0) {
           this.text(

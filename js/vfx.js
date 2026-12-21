@@ -185,6 +185,45 @@ function element(c, sheet, w, size, aspect = 1) {
   );
 }
 
+function drawCrescentArc(
+  c,
+  radius,
+  aStart,
+  aEnd,
+  maxWidth,
+  fillStyle,
+  alpha,
+  headAtEnd = true,
+) {
+  const span = aEnd - aStart;
+  if (Math.abs(span) < 0.02 || maxWidth <= 0.1 || alpha <= 0.005) return;
+  const steps = 12;
+  c.globalAlpha = alpha;
+  c.fillStyle = fillStyle;
+  c.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const ang = aStart + span * f;
+    const p = headAtEnd ? f : 1 - f;
+    const env = Math.sin(Math.pow(p, 0.72) * Math.PI);
+    const rOut = radius + maxWidth * 0.56 * env;
+    const x = Math.cos(ang) * rOut;
+    const y = Math.sin(ang) * rOut;
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  for (let i = steps; i >= 0; i--) {
+    const f = i / steps;
+    const ang = aStart + span * f;
+    const p = headAtEnd ? f : 1 - f;
+    const env = Math.sin(Math.pow(p, 0.72) * Math.PI);
+    const rIn = Math.max(2, radius - maxWidth * 0.44 * env);
+    c.lineTo(Math.cos(ang) * rIn, Math.sin(ang) * rIn);
+  }
+  c.closePath();
+  c.fill();
+}
+
 // Sculpted directional blade-edge filament accents (v1.5.3「剑影交响」).
 // Replaces the legacy giant spinning art/blades.webp sticker (~60% lower coverage)
 // so Lumi's silhouette, face, animation and enemy telegraphs stay crystal-clear
@@ -258,7 +297,7 @@ function drawBlade(v, e, t, q, detail, art) {
     return;
   }
 
-  // Beat 4 (第五刀 · 龙翼坠斩) & Charge Release: crisp vertical cleaving arc + energy scar
+  // Beat 4 (第五刀 · 龙翼坠斩) & Charge Release: crisp tapered crescent slash + energy scar
   const spin = k === 3;
   const heavy = k === 4;
   const reverse = !!e.reverse;
@@ -268,74 +307,98 @@ function drawBlade(v, e, t, q, detail, art) {
   const tailAng = headAng - spanArc * 0.68 * (1 - t * 0.35) * dirSign;
   const aStart = Math.min(headAng, tailAng);
   const aEnd = Math.max(headAng, tailAng);
+  const headAtEnd = headAng >= tailAng;
 
   // Perspective ellipse flattening for grounded top-down RPG readability
   c.scale(1, spin ? 0.56 : heavy ? 0.86 : k === 1 ? -0.74 : 0.66);
 
   const rimWidth =
-    (heavy ? 11.5 : spin ? 7.8 : 6.4) *
+    (heavy ? 12.2 : spin ? 8.4 : 7.0) *
     weapon.widthMult *
     (e.chargeTier ? 0.9 + e.chargeTier * 0.25 : 1) *
-    (1 - t * 0.52);
+    (1 - t * 0.48);
 
+  const prevAlpha = c.globalAlpha;
   c.save();
-  c.lineCap = "round";
-  // Layer 2: Translucent elemental swept crescent (thin & airy, never covers Lumi)
-  c.globalAlpha *= weapon.ribbonAlpha * (1 - t * 0.45);
-  c.strokeStyle = weapon.primary;
-  c.lineWidth = Math.max(2.2, rimWidth);
-  c.beginPath();
-  c.arc(0, 0, radius, aStart, aEnd);
-  c.stroke();
+  // Layer 2: Translucent razor-tapered elemental crescent (no blunt round-cap tube ends)
+  drawCrescentArc(
+    c,
+    radius,
+    aStart,
+    aEnd,
+    Math.max(2.6, rimWidth),
+    weapon.primary,
+    prevAlpha * weapon.ribbonAlpha * (1 - t * 0.42),
+    headAtEnd,
+  );
 
-  // Rarity 3+ Dual-layer refined secondary ribbon & Flame/Night dual-tone edge
+  // Rarity 3+ Dual-layer refined secondary crescent & Flame/Night dual-tone edge
   if (detail >= 0.45 && (rarity.dualRibbon || w.id === "flame" || w.id === "night" || e.chargeTier >= 2)) {
-    c.globalAlpha *= 0.85;
-    c.strokeStyle = weapon.secondary;
-    c.lineWidth = Math.max(1.4, rimWidth * 0.48);
-    c.beginPath();
-    c.arc(0, 0, radius * (w.id === "night" ? 0.96 : 1.03), aStart + 0.08, aEnd - 0.04);
-    c.stroke();
+    drawCrescentArc(
+      c,
+      radius * (w.id === "night" ? 0.96 : 1.03),
+      aStart + 0.06,
+      aEnd - 0.03,
+      Math.max(1.6, rimWidth * 0.54),
+      weapon.secondary,
+      prevAlpha * weapon.ribbonAlpha * 0.82 * (1 - t * 0.44),
+      headAtEnd,
+    );
   }
 
-  // Layer 1: Razor-sharp white/silver leading edge spine (1~3px)
+  // Layer 1: Razor-sharp white/silver leading-edge core spine (1~3px, tapered tips)
   c.globalCompositeOperation = detail < 0.45 ? "source-over" : "lighter";
-  c.globalAlpha = Math.min(1, (1 - t * 0.55) * 0.92);
-  c.strokeStyle = weapon.core;
-  c.lineWidth = Math.max(1.0, Math.min(2.8, weapon.coreWidth * rarity.coreBoost * (1 - t * 0.35)));
-  c.beginPath();
-  c.arc(0, 0, radius * 1.015, aStart + 0.06, aEnd);
-  c.stroke();
+  drawCrescentArc(
+    c,
+    radius * 1.02,
+    aStart + 0.04,
+    aEnd,
+    Math.max(1.1, Math.min(2.9, weapon.coreWidth * rarity.coreBoost * (1 - t * 0.3))),
+    weapon.core,
+    Math.min(1, prevAlpha * (1 - t * 0.52) * 0.94),
+    headAtEnd,
+  );
 
-  // Layer 3 & 4: Leading tip pre-baked glow + high-speed air shear arc
+  // Layer 3 & 4: Leading tip pre-baked glow + high-speed razor shear arc
   if (detail >= 0.48) {
     const tipX = Math.cos(headAng) * radius;
     const tipY = Math.sin(headAng) * radius;
+    c.globalAlpha = prevAlpha * (1 - t * 0.45);
     v.localGlow(tipX, tipY, (12 + rank * 2.2) * (1 - 0.35 * t), weapon.glow);
 
-    c.globalAlpha = 0.44 * (1 - t);
-    c.strokeStyle = weapon.shear;
-    c.lineWidth = 1.0;
-    c.beginPath();
-    c.arc(0, 0, radius * 1.11, aStart + 0.16, aEnd);
-    c.stroke();
+    drawCrescentArc(
+      c,
+      radius * 1.11,
+      aStart + 0.14,
+      aEnd,
+      1.25 * (1 - t * 0.35),
+      weapon.shear,
+      prevAlpha * 0.48 * (1 - t),
+      headAtEnd,
+    );
 
     // Bell weapon signature: delicate chime shimmer ring near tip
     if (w.id === "bell" && rarity.rank >= 1) {
-      v.circle(tipX, tipY, (6 + 10 * t), null, weapon.secondary, 1.2);
+      c.globalAlpha = prevAlpha * (1 - t);
+      v.circle(tipX, tipY, 6 + 10 * t, null, weapon.secondary, 1.2);
     }
-    // Night weapon signature: fine dark-indigo dimensional rift slit
+    // Night weapon signature: tapered dark-indigo dimensional rift slit
     if (w.id === "night" && (heavy || rarity.mythicDualTone)) {
       c.globalCompositeOperation = "source-over";
-      c.globalAlpha = 0.58 * (1 - t);
-      c.strokeStyle = "#170e42";
-      c.lineWidth = 2.2 * (1 - t * 0.4);
-      c.beginPath();
-      c.arc(0, 0, radius * 0.98, aStart + 0.12, aEnd - 0.08);
-      c.stroke();
+      drawCrescentArc(
+        c,
+        radius * 0.98,
+        aStart + 0.1,
+        aEnd - 0.06,
+        2.5 * (1 - t * 0.4),
+        "#170e42",
+        prevAlpha * 0.62 * (1 - t),
+        headAtEnd,
+      );
     }
     // Heavy Beat 5 / Tier 3 Charge vertical ground-cleaving blade filament
     if (heavy && (e.chargeTier >= 2 || rarity.rank >= 2)) {
+      c.globalAlpha = prevAlpha * (1 - t);
       beam(c, radius * 0.85, 0, radius * 0.95, 2.2 * (1 - t), 0, weapon.secondary);
     }
   }

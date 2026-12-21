@@ -85,7 +85,7 @@ export function defaultSettings() {
     haptics: true,
     attackBufferMs: 130,
     masterVolume: 0.85,
-    musicVolume: 0.78,
+    musicVolume: 0.8,
     sfxVolume: 0.9,
     reducedFx: prefersReducedMotion(),
   };
