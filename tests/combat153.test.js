@@ -27,7 +27,7 @@ import {
   getBladeVisualConfig,
 } from "../js/swordMotion.js";
 import { computeHitStop, strikes } from "../js/combat.js";
-import { StageFX } from "../js/vfx.js";
+import { StageFX, bakeEffects } from "../js/vfx.js";
 import { Game } from "../js/engine.js";
 import { fresh, parseSave } from "../js/story.js";
 import { sanitizeSettings } from "../js/settings.js";
@@ -330,4 +330,137 @@ test("1.5.3 • 30/60/90/120 Hz combat pacing parity, poise-break execute, air c
   assert.equal(migrated.level, 16);
   assert.equal(migrated.coins, 900);
   assert.ok(migrated.dragon && migrated.talentTree && migrated.soundscape);
+});
+
+test("1.5.3 • StageFX ground/behind/paint render pipeline never passes undefined to drawImage across all 4 weapons × 6 rarities × 5 beats × armor block", () => {
+  const prevDoc = globalThis.document;
+  function makeCanvasMock(w = 128, h = 128) {
+    const cv = { width: w, height: h };
+    const ctx = {
+      canvas: cv,
+      globalAlpha: 1,
+      globalCompositeOperation: "source-over",
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      lineCap: "butt",
+      lineJoin: "miter",
+      font: "",
+      textAlign: "left",
+      shadowColor: "",
+      shadowBlur: 0,
+      saveDepth: 0,
+      drawImageCalls: 0,
+      save() { this.saveDepth++; },
+      restore() {
+        this.saveDepth--;
+        assert.ok(this.saveDepth >= 0, "Canvas restore underflow");
+      },
+      translate() {},
+      rotate() {},
+      scale() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      arc() {},
+      ellipse() {},
+      fill() {},
+      stroke() {},
+      fillRect() {},
+      strokeRect() {},
+      strokeText() {},
+      fillText() {},
+      createLinearGradient() {
+        return { addColorStop() {} };
+      },
+      drawImage(img) {
+        assert.ok(img && typeof img === "object", "drawImage must never receive undefined/null image");
+        this.drawImageCalls++;
+      },
+    };
+    cv.getContext = () => ctx;
+    return { cv, ctx };
+  }
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, "canvas");
+      return makeCanvasMock().cv;
+    },
+  };
+  try {
+    bakeEffects();
+    const { ctx } = makeCanvasMock(1280, 720);
+    const fakeArtImg = { width: 1254, height: 1254 };
+    const art = {
+      flare: fakeArtImg,
+      impacts: fakeArtImg,
+      astral: fakeArtImg,
+      boss_mirror: fakeArtImg,
+    };
+    const fakeView = {
+      c: ctx,
+      x: 0,
+      y: 0,
+      w: 1280,
+      h: 720,
+      t: 1.5,
+      freeze: 0,
+      inView: () => true,
+      circle() {},
+      localGlow() {},
+      sprite() {},
+    };
+    const fx = new StageFX();
+    fx.lite = false;
+    fx.particleScale = 1.0;
+
+    const fakeGame = {
+      arena: null,
+      p: { x: 640, y: 360, shield: 0, wave: 0, bellDance: 0, charging: false, starSwords: 2, starAngle: 0 },
+    };
+
+    // Exercise ALL 4 weapons × ALL 6 rarities × ALL 5 beats (including Beat 5 heavy) + charge tiers 1..3 + armor block
+    // Run weapon-by-weapon so all items fit within StageFX's 110-slot pool and every single one renders!
+    for (const w of styles) {
+      for (let rank = 0; rank <= 5; rank++) {
+        const tier = weaponTier(rank);
+        for (let k = 0; k < 5; k++) {
+          fx.add("slash", 640, 360, 0.2, { a: 0.4, k, style: w, tier });
+        }
+        for (let ct = 1; ct <= 3; ct++) {
+          fx.add("slash", 640, 360, 0.25, { a: -0.3, k: 4, chargeTier: ct, style: w, tier });
+        }
+        fx.add("impact", 640, 360, 0.16, { crit: true, blocked: true, angle: 0.5, style: w });
+        fx.add("impact", 640, 360, 0.16, { crit: true, blocked: false, angle: 0.5, style: w });
+      }
+      for (let step = 0; step < 25; step++) {
+        fx.ground(fakeView, art.flare, fakeGame);
+        fx.behind(fakeView, art, 0.016);
+        fx.paint(fakeView, art, 0.016, fakeGame);
+        assert.equal(ctx.saveDepth, 0, `Canvas save/restore unbalanced for ${w.id} at frame ${step}`);
+      }
+      assert.equal(fx.items.length, 0, `All expired VFX recycled for ${w.id}`);
+    }
+
+    // Exercise iceCrack, snow foot (including negative-left safeguard), crack, pillar, death
+    fx.add("iceCrack", 640, 360, 0.28, { a: 0.2, r: 30 });
+    fx.add("foot", 640, 360, 0.3, { zone: 2, surface: "snow", size: 1.2 });
+    fx.add("crack", 640, 360, 0.3, { a: 0.1, hue: "#6086ff", vertical: true });
+    fx.add("pillar", 640, 360, 0.3, { hue: "#ff5c8a", rar: 5 });
+    fx.add("death", 640, 360, 0.3, { size: 80, sprite: 3, face: 1, hue: "#d4b1ff" });
+    fx.add("foot", 300, 200, 0.2, { zone: 2, surface: "snow", size: 1.0 });
+    fx.items[fx.items.length - 1].left = -5;
+
+    for (let step = 0; step < 30; step++) {
+      fx.ground(fakeView, art.flare, fakeGame);
+      fx.behind(fakeView, art, 0.016);
+      fx.paint(fakeView, art, 0.016, fakeGame);
+      assert.equal(ctx.saveDepth, 0, `Canvas save/restore unbalanced at cleanup frame ${step}`);
+    }
+    assert.ok(ctx.drawImageCalls > 0, "Real prebaked beams/stamps were drawn");
+    assert.equal(fx.items.length, 0, "All expired VFX items were cleanly recycled");
+  } finally {
+    globalThis.document = prevDoc;
+  }
 });

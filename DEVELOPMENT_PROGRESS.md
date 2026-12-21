@@ -3,7 +3,8 @@
 - **当前版本**：`1.5.3`「剑影交响」（基线 `1.5.2` `2f668b7`，`backup/v1.5.2` 保留完整恢复点）
 - **开发分支**：`feature/bellvale-1.5.3`（合并发布至 `main`）
 - **远程仓库**：`origin` → `https://github.com/chenningshen97/astral-dragon.git`
-- **自动化验证**：`node --test tests/*.test.js` **141 / 141 全部通过**（保留 1.5.2 全部 135 项 + 新增 6 组 `tests/combat153.test.js`）；`node --check js/*.js sw.js` **30 / 30 全部通过**；`git diff --check` 通过；`python scripts/cache.py` 同步 **160 个离线文件**
+- **自动化验证**：`node --test tests/*.test.js` **142 / 142 全部通过**（保留 1.5.2 全部 135 项 + 新增 7 组 `tests/combat153.test.js`，含全武器 × 全品质 × 全五段 × 护甲格挡 `StageFX` 渲染管线空图防呆测试）；`node --check js/*.js sw.js` **30 / 30 全部通过**；`git diff --check` 通过；`python scripts/cache.py` 同步 **160 个离线文件**
+- **热修记录（2026-12-21 晚）**：修复用户反馈的守夜星剑/月华龙刃高阶第五刀或蓄力斩以及护甲格挡时，因未预烘焙色值传入 `beam()` 导致 `drawImage(undefined)` 抛错并中断实体渲染及触发过期雪地脚印负寿命膨胀的严重问题；补全 `bakeEffects()` 色表、`beam()`/`stamp()`/`element()`/`pillar` 安全回退、`ground()`/`behind()` 负寿命钳制与 `view.draw()` 帧首状态重置，并经自动化与浏览器实机复验通过。
 - **实机浏览器验证**：`battle.html` 与 `play.html` 实机覆盖桌面 1280×720、手机竖屏 390×844、手机横屏 844×390、四种武器 × 普通/神话品质、五段连击、空中追击、破韧处决、Wave 3 噬音星龙 Boss 战、精简特效、独立音乐/音效滑块以及 SW 旧缓存版本自动升级（`6852785b03ccac` → 新版）；全程 **0 控制台报错 / 0 请求失败**，音频文件全部 HTTP 200 加载；依据首轮截图修复 4 处视觉与交互细节（弯月锋芒去圆头、冻结/处决头顶标签分层、`musicVolume` 步进对齐 80%、试剑面板增加音量滑块）并完成二轮复验。
 - **未验证/受限说明（如实记录）**：浏览器自动化工具沙箱禁用 `page.evaluate` 与客户端离线网络拦截，因此无法脚本读取运行态 `AudioContext.state` 内部缓冲指针、无法实机硬件听音评定或强行断网测离线刷新，也未在高刷屏设备上实测 120 FPS 硬件帧率（120Hz 逻辑步长一致性由自动化测试校验）。
 - **核心保护**：完整保留 1.5.2 破韧/处决/空中追击/瞬身反击、动态龙翼（`js/wings.js`）、`art/duanye.mp4` 2.5 秒星龙·断夜大招视频、`art/impacts.wav`、旧存档兼容、四档画质与减弱特效、手机摇杆/多指触控/防复制、1/120 秒固定步长与零 npm 依赖

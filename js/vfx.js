@@ -3,7 +3,7 @@ import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
 import { arts, strikes, computeHitStop } from "./combat.js";
 import { RARITIES, styles, weaponTier } from "./gear.js";
-import { getBladeVisualConfig } from "./swordMotion.js";
+import { getBladeVisualConfig, WEAPON_VISUAL_SPECS } from "./swordMotion.js";
 
 const tau = 2 * Math.PI;
 const fade = (t) => 1 - (1 - t) ** 3;
@@ -33,6 +33,7 @@ export function bake(img) {
 }
 
 function stamp(c, img, id, x, y, w, h, angle, alpha = 1) {
+  if (!img) return;
   c.save();
   c.globalAlpha *= clamp(alpha, 0, 1);
   c.translate(x, y);
@@ -52,10 +53,10 @@ function surface(w, h) {
   return cv.getContext("2d");
 }
 
-// All gradients (including the old loot, burst and cut-in effects) are baked at preload.
+// All gradients (including weapon palettes, armor-block sparks, loot, burst and cut-in effects) are baked once at preload.
 export function bakeEffects() {
   if (shade) return;
-  const colors = [
+  const colorSet = new Set([
     "#9983ff",
     "#fe9bff",
     "#ffbe36",
@@ -64,9 +65,13 @@ export function bakeEffects() {
     "#ffc35b",
     "#92faff",
     "#ff88bf",
-  ];
+    "#fff4be",
+    "#ffaa44",
+    "#ffe896",
+  ]);
   for (const w of styles) {
-    colors.push(w.hue, w.edge);
+    colorSet.add(w.hue);
+    colorSet.add(w.edge);
     const variants = [];
     for (let rank = 0; rank <= 5; rank++) {
       const g = surface(272, 460),
@@ -102,7 +107,13 @@ export function bakeEffects() {
     }
     ribbons.set(w.id, variants);
   }
-  for (const rgb of colors) {
+  for (const spec of Object.values(WEAPON_VISUAL_SPECS)) {
+    colorSet.add(spec.core);
+    colorSet.add(spec.primary);
+    colorSet.add(spec.secondary);
+    colorSet.add(spec.shear);
+  }
+  for (const rgb of colorSet) {
     const g = surface(256, 48);
     const grad = g.createLinearGradient(0, 0, 0, 48);
     grad.addColorStop(0, rgb + "00");
@@ -138,10 +149,12 @@ export function bakeEffects() {
 }
 
 function beam(c, x, y, len, width, angle, rgb) {
+  const img = beams.get(rgb) || beams.get("#ffbe36");
+  if (!img || !(len > 0) || !(width > 0)) return;
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  c.drawImage(beams.get(rgb), -len / 2, -width, len, width * 2);
+  c.drawImage(img, -len / 2, -width, len, width * 2);
   c.restore();
 }
 
@@ -170,7 +183,9 @@ const cells = {
   night: [625, 597, 629, 650],
 };
 function element(c, sheet, w, size, aspect = 1) {
+  if (!sheet) return;
   const cell = cells[w.id];
+  if (!cell) return;
   const s = sheet.width / 1254;
   c.drawImage(
     sheet,
@@ -1191,9 +1206,10 @@ export class StageFX {
       stamp(c, img, 2, 760, 502, 850, 684, v.t * 0.04, 0.25);
     }
     for (const e of this.items) {
+      if (e.left <= 0 || !(e.life > 0)) continue;
       if (e.kind === "foot") {
-        const u = e.left / e.life,
-          r = (4 + (1 - u) * 17) * (0.6 + 0.4 * e.size);
+        const u = clamp(e.left / e.life, 0, 1),
+          r = (4 + (1 - u) * 17) * (0.6 + 0.4 * (e.size || 1));
         c.save();
         c.globalAlpha = u * Math.min(1, this.detail);
         if (e.surface === "water" || e.zone === 3) {
@@ -1218,7 +1234,7 @@ export class StageFX {
         continue;
       }
       if (e.kind === "sigil") {
-        const u = e.left / e.life,
+        const u = clamp(e.left / e.life, 0, 1),
           r = e.r * (1 - u * u);
         c.save();
         c.translate(e.x, e.y);
@@ -1235,7 +1251,7 @@ export class StageFX {
         continue;
       }
       if (e.kind === "crack") {
-        const t = 1 - e.left / e.life;
+        const t = clamp(1 - e.left / e.life, 0, 1);
         c.save();
         c.translate(e.x, e.y);
         c.rotate(e.a);
@@ -1263,7 +1279,7 @@ export class StageFX {
         continue;
       }
       if (e.kind === "ring") {
-        const t = 1 - e.left / e.life,
+        const t = clamp(1 - e.left / e.life, 0, 1),
           q = fade(t);
         c.save();
         c.globalAlpha = clamp((1 - t) * 1.2, 0, 0.9);
@@ -1320,8 +1336,8 @@ export class StageFX {
   behind(v, art, dt) {
     const c = v.c;
     for (const e of this.items) {
-      if (e.left <= dt || (e.kind !== "slash" && e.kind !== "ghost")) continue;
-      const t = 1 - (e.left - dt) / e.life;
+      if (e.left <= dt || !(e.life > 0) || (e.kind !== "slash" && e.kind !== "ghost")) continue;
+      const t = clamp(1 - (e.left - dt) / e.life, 0, 1);
       c.save();
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.56 : 0.94);
@@ -1401,7 +1417,7 @@ export class StageFX {
         // High-rarity loot light pillar
         const h = (140 + e.rar * 42) * Math.min(1, t * 4);
         const w = (16 + e.rar * 4) * (1 - t * 0.45);
-        c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
+        if (pillars[e.rar]) c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
         v.circle(0, 0, w * 1.3, e.hue + "55", e.hue, 2, w * 0.45);
       } else if (e.kind === "iceCrack") {
         // Local frost fracture lines on Frost sword impact

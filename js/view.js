@@ -480,6 +480,9 @@ export class View {
       (Math.sin(this.t * 107) * 0.55 + (fx.kickDir?.y || 0) * 0.45) *
       this.shake *
       0.65;
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = "source-over";
+    c.filter = "none";
     c.setTransform(f, 0, 0, f, f * (-this.x + sx), f * (-this.y + sy));
     // The middle of the cut-in is opaque. Advance existing effects, but skip
     // map, character and particle draws that would immediately be covered.
