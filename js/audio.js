@@ -24,6 +24,32 @@ export function getMasterVolume() {
 
 const MAX_VOICES = 18;
 const lastPlayed = {};
+let impactBank;
+const materials = [0, 1, 2, 3, 1, 2, 1, 4, 3];
+
+export function impactVoice(type, blocked) {
+  return blocked ? 2 : (materials[type] ?? 1);
+}
+
+// Slots are 500 ms long, with a fade to zero before the next attack.
+function sample(slot, gain, pitch = 1) {
+  if (!impactBank || activeVoices >= MAX_VOICES) return false;
+  const src = ctx.createBufferSource();
+  const amp = ctx.createGain();
+  src.buffer = impactBank;
+  src.playbackRate.value = pitch;
+  amp.gain.value = gain;
+  src.connect(amp);
+  amp.connect(master);
+  src.onended = () => {
+    activeVoices--;
+    src.disconnect();
+    amp.disconnect();
+  };
+  activeVoices++;
+  src.start(0, slot * 0.5, 0.5);
+  return true;
+}
 
 function ensureGraph() {
   if (!on || typeof window === "undefined" || !window.AudioContext) return null;
@@ -39,6 +65,11 @@ function ensureGraph() {
     master.gain.value = 0.88 * volumeLevel;
     master.connect(compressor);
     compressor.connect(ctx.destination);
+    fetch(new URL("../art/impacts.wav", import.meta.url))
+      .then((r) => r.arrayBuffer())
+      .then((b) => ctx.decodeAudioData(b))
+      .then((bank) => { impactBank = bank; })
+      .catch(() => {}); // Synthesized hits still work without a decoded bank.
   }
   return ctx;
 }
@@ -131,13 +162,14 @@ function sweep(from, to, len, gain, delay = 0, width = 0.78) {
 
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
-  if (type === "pop" && o.type === 3) {
+  if (type === "pop" && (o.type === 3 || o.type === 8)) {
     sweep(5500, 65, 0.76, 0.22);
     sound(178, 0.79, 0.13, 0.2);
     for (const [i, f] of [392, 494, 587, 784, 988, 1174].entries())
       sound(f, 0.86, 0.04, 1, 0.24 + i * 0.074);
   } else if (type === "guard" || type === "block" || type === "parry") {
     const counter = type === "parry";
+    if (counter) sample(5, 0.38);
     sweep(counter ? 3800 : 580, counter ? 240 : 1680, 0.18, 0.12);
     sound(counter ? 1320 : 660, 0.34, 0.064, 1.004);
     sound(counter ? 1980 : 990, 0.44, 0.035, 1, 0.042);
@@ -184,10 +216,13 @@ export function fxAudio(type, o, d, crit) {
         break;
     }
     if (k === 3) sound(620, 0.22, 0.055, 1.32, 0.03, "triangle");
-    if (k === 4) {
-      sound(162, 0.32, 0.12, 0.25, 0, "triangle");
-      sound(980, 0.36, 0.038, 0.85, 0.02);
-    }
+  } else if (type === "reverse" || type === "followCut" || type === "pursue") {
+    sweep(d === 3 ? 3120 : 5120, type === "pursue" ? 7300 : 480, 0.115, 0.11);
+  } else if (type === "rupture" || type === "wall" || type === "touchdown") {
+    if (!canPlay("crumble", 0.08)) return;
+    if (!sample(type === "touchdown" ? 6 : 7, type === "rupture" ? 0.4 : 0.14))
+      sweep(1900, 130, 0.14, 0.12);
+    if (type === "rupture") sound(1568, 0.42, 0.051, 1.24);
   } else if (type === "dash") {
     if (!canPlay("dash", 0.05)) return;
     sweep(2450, 155, 0.24, 0.16);
@@ -197,8 +232,21 @@ export function fxAudio(type, o, d, crit) {
     sweep(480, 5400, 0.18, 0.14);
     sound(1320, 0.24, 0.05, 1.4);
   } else if (type === "hit" || type === "hurt") {
-    if (!canPlay("hit", 0.045)) return;
-    const heavy = crit || type === "hurt";
+    const meta = o?.hitMeta;
+    if (type === "hit" && (o.source === "burn" || o.source === "wall" ||
+        o.source === "echo" || o.source === "enchant")) return;
+    if (type === "hit" && (o.source === "pet" || o.source === "starsword")) {
+      if (canPlay("support", 0.14)) sound(1108, 0.1, 0.018, 0.81);
+      return;
+    }
+    if (!canPlay(type, 0.032)) return;
+    const heavy = crit || type === "hurt" || meta?.finisher || meta?.chargeTier > 1;
+    if (type === "hit" && sample(impactVoice(o.type, meta?.blocked),
+      heavy ? 0.44 : 0.32, 0.97 + Math.random() * 0.09 - (heavy ? 0.12 : 0))) {
+      if (heavy) sample(6, meta?.finisher ? 0.42 : 0.23);
+      if (meta?.counter || o.source === "execute") sample(5, 0.31, 1.15);
+      return;
+    }
     sound(heavy ? 152 : 213, heavy ? 0.24 : 0.12, 0.12, 0.26, 0, "triangle");
     sweep(heavy ? 1700 : 4300, 145, 0.11, 0.26);
     if (type === "hit") {
@@ -265,7 +313,6 @@ export function fxAudio(type, o, d, crit) {
   } else if (type === "chargeRelease") {
     const tier = Math.min(3, Math.max(1, d || 1));
     sweep(4600, 95, 0.24 + tier * 0.09, 0.16 + tier * 0.04);
-    sound(170 - tier * 18, 0.34, 0.12 + tier * 0.02, 0.24, 0, "triangle");
     if (tier === 3) sound(880, 0.36, 0.045, 0.68, 0.02);
   } else if (type === "starGain") {
     if (!canPlay("starGain", 0.05)) return;

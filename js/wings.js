@@ -215,13 +215,15 @@ export class WingRig {
     this.back += ((sp.row === "back" && moving ? 1 : 0) - this.back) * turn;
     this.speed += (Math.min(velocity / 258, 1) - this.speed) * flex;
     this.bank += (clamp(side - this.yaw, -1, 1) - this.bank) * flex;
-    this.air += ((p.flying ? 1 : 0) - this.air) * flex;
+    this.air += ((p.flying || p.airLift>10 ? 1 : 0) - this.air) * flex;
     const tucked =
       state === "Dash" ||
       state === "Death" ||
       state === "Aerial" ||
       state === "Rest";
-    const fold = tucked
+    const fold = sp.motion===2 || sp.motion===6 ? .84 :
+      sp.motion===4 && sp.frame<4 ? .72 :
+      sp.motion===8 && sp.frame>=8 && sp.frame<10 ? .94 : tucked
       ? 0.85
       : state === "Guard"
         ? 0.58
@@ -233,7 +235,9 @@ export class WingRig {
       dt *
       (2.6 + this.speed * 2.3 + this.air * 6.3 + (sp.fx === "wings" ? 9 : 0));
     const amplitude = 0.095 + 0.32 * this.air + (sp.fx === "wings" ? 0.32 : 0);
-    const beat = Math.sin(this.phase) * amplitude + spring * 0.48;
+    const strike = sp.motion===4 ? (sp.frame<8 ? .35 : -.42*Math.max(0,1-(sp.frame-8)/6))
+      : sp.motion===8 ? -.38*Math.cos(sp.frame*1.68) : sp.motion===3 ? .26*Math.sin(sp.frame*.68) : 0;
+    const beat = Math.sin(this.phase) * amplitude + spring * 0.48 + strike;
     // Distal joints lag the power stroke, then extend on the recovery stroke.
     this.shoulder += (beat - this.shoulder) * turn;
     this.wrist += (this.shoulder - this.wrist) * (1 - Math.exp(-dt * 17));

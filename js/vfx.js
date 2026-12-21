@@ -368,6 +368,7 @@ export class StageFX {
       !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.particleScale = 1.0;
     this.shakeScale = 1.0;
+    this.stops = new Float64Array(32 * 3);
     this.nightfall = new Nightfall();
     this.reset();
   }
@@ -383,9 +384,8 @@ export class StageFX {
     this.frost = 0;
     this.slow = 0;
     this.refract = 0;
-    this.hitStopSwing = -1;
-    this.hitStopAccum = 0;
-    this.hitStopWindow = 0;
+    this.stopCount = this.stopHead = this.hitStopAccum = 0;
+    this.clock = 0;
     this.bossFinishCam = 0;
     this.bossFinishTarget = null;
     for (const p of this.pool) p.left = 0;
@@ -395,7 +395,7 @@ export class StageFX {
   get timeScale() {
     if (this.nightfall.running && this.nightfall.film.active)
       return this.nightfall.duration / IMPACT;
-    if (this.slow > 0) return 0.36;
+    if (this.slow > 0) return this.bossFinishCam > 0 ? 0.25 : 0.36;
     return this.nightfall.running ? 0.42 : 1;
   }
 
@@ -409,7 +409,7 @@ export class StageFX {
     e.x = x;
     e.y = y;
     e.life = e.left = life;
-    e.hue = e.style = e.tier = null;
+    e.hue = e.style = e.tier = e.sheet = null;
     e.pet = e.crit = e.hurt = e.violet = false;
     if (data) Object.assign(e, data);
     this.items.push(e);
@@ -418,16 +418,20 @@ export class StageFX {
 
   applyHitStop(view, sec, swingSerial = -1) {
     if (!(sec > 0)) return 0;
-    // Never stack hit-stop multiple times from one swing hitting multiple targets.
-    if (swingSerial >= 0 && swingSerial === this.hitStopSwing) return 0;
-    // Cap cumulative hit-stop over a short rolling window so combat never stalls.
-    const cap = 0.115;
-    const avail = Math.max(0, cap - this.hitStopAccum);
-    const grant = Math.min(sec, avail);
+    // Deduplicate even when on-hit effects interleave targets. Reserve a
+    // distinct key for the return edge. A grant is >4ms, so 32 slots suffice.
+    if (swingSerial >= 0) {
+      for (let i = 0; i < this.stopCount; i++) {
+        if (this.stops[((this.stopHead + i) % 32) * 3 + 2] === swingSerial) return 0;
+      }
+    }
+    const grant = Math.min(sec, 0.115 - this.hitStopAccum);
     if (grant <= 0.004) return 0;
-    if (swingSerial >= 0) this.hitStopSwing = swingSerial;
+    const slot = ((this.stopHead + this.stopCount++) % 32) * 3;
+    this.stops[slot] = this.clock + 0.36;
+    this.stops[slot + 1] = grant;
+    this.stops[slot + 2] = swingSerial;
     this.hitStopAccum += grant;
-    this.hitStopWindow = 0.36;
     view.freeze = Math.max(view.freeze, grant);
     return grant;
   }
@@ -455,8 +459,8 @@ export class StageFX {
       )
         lane++;
     }
-    const spreadX = ((lane % 3) - 1) * 24 + (opts.dot ? 16 : 0);
-    const spreadY = -36 - 18 * (lane % 3);
+    const spreadX = (lane % 2 ? -1 : 1) * (22 + (lane > 1 ? 13 : 0)) + (opts.dot ? 16 : 0);
+    const spreadY = -48 - 27 * Math.floor((lane % 4) / 2);
     return this.add("number", x + spreadX, y + spreadY, opts.dot ? 0.52 : 0.66, {
       d,
       crit: !!opts.crit,
@@ -505,8 +509,10 @@ export class StageFX {
   }
 
   event(view, type, o, d, crit) {
-    const x = o.x,
-      y = o.y - (o.size || 116) * 0.45;
+    const contact = type === "hit" ? Math.min(23, (o.size || 70) * 0.16) : 0;
+    const x = o.x - contact * Math.cos(o.angle || 0),
+      y = o.y - (o.size || 116) * 0.45 - (o.lift || o.airLift || 0)
+        - contact * Math.sin(o.angle || 0);
     switch (type) {
       case "step": {
         const surface = crit || (d === 3 ? "water" : d === 2 ? "snow" : d === 1 ? "grass" : "stone");
@@ -548,7 +554,8 @@ export class StageFX {
         });
         this.scatter(x, y, counter ? 24 : 7, "#8cffe4", null, 300, "night");
         if (counter) {
-          view.freeze = Math.max(view.freeze, 0.048);
+          view.freeze = Math.max(view.freeze, 0.076);
+          this.add("cross", x, y, 0.22, { a: 0, size: 115 });
           this.kick = Math.max(this.kick, 4 * this.shakeScale);
           this.add("sigil", x, o.y, 0.35, { r: 160, hue: "#83ffea" });
         }
@@ -576,50 +583,44 @@ export class StageFX {
         if (this.detail < 0.5) break;
         // Brief, narrow anticipation glint. No contact burst until the actual hit.
         const a = Math.atan2(o.aim.y, o.aim.x);
-        this.add("glint", x, y, strikes[o.combo].hit, {
+        this.add("glint", x, y, strikes[o.combo].hit / (o.atkSpeed || 1), {
           a,
           style: o.style,
           k: o.combo,
         });
         break;
       }
-      case "cut": {
-        const a = Math.atan2(o.aim.y, o.aim.x),
-          k = o.combo;
-        const w = o.style || styles[0],
-          tier = o.tier || weaponTier(0);
-        const dur = [0.19, 0.22, 0.22, 0.28, 0.36][k];
-        this.add("slash", x, y, dur, { a, k, style: w, tier });
-        const cx = x + o.aim.x * 90,
-          cy = y + o.aim.y * 90;
-        if (tier.sigil && this.detail > 0.45) {
-          this.add("crack", cx, cy + 36, 0.6, { a, hue: w.hue });
-          this.add("sigil", cx, cy + 36, 0.52, { r: 112, hue: w.edge });
-          this.scatter(cx, cy, 6, w.edge, -1.57, 150, w.id, 0.42);
-        }
-        if (tier.aurora && this.detail > 0.6) {
-          this.add("plume", cx, cy, 0.55, { a, hue: w.hue, style: w });
-          this.light = Math.max(this.light, 0.046);
-        }
-        if (o.precise)
-          this.add("impact", cx, cy, 0.18, { angle: a, crit: true });
-        this.scatter(
-          cx,
-          cy,
-          Math.ceil((tier.sparks + k) * (k === 2 ? 0.55 : 0.81)),
-          w.hue,
-          a,
-          k === 2 ? 490 : 300,
-          tier.rank >= 2 ? w.id : "",
-        );
-        if (k === 4) this.kick = Math.max(this.kick, 5 * this.shakeScale);
-        this.dark = Math.max(this.dark, (0.04 + k * 0.023) * this.detail);
+      case "cut":
+      case "reverse":
+      case "followCut": {
+        const a = Math.atan2(o.aim.y, o.aim.x);
+        const k = type === "reverse" ? 1 : type === "cut" ? o.combo
+          : o.follow === "execute" ? 2 : d === 3 ? 4 : d;
+        const dur = type === "cut" ? strikes[k].span * 0.74 / (o.atkSpeed || 1)
+          : k === 4 ? 0.29 : 0.145;
+        this.add("slash", x, y, dur, {
+          a, k, style: o.style || styles[0], tier: o.tier || weaponTier(0),
+        });
         break;
       }
+      case "pursue":
+        this.scatter(x, o.y, 10, "#a7eeff", -1.57, 178, "bell");
+        break;
+      case "wall":
+      case "touchdown":
+        this.add("foot", x, o.y, 0.29, { zone: 0, size: 1.15 });
+        this.scatter(x, o.y - 4, type === "wall" ? 14 : 5, "#ffe0ab", -1.57, 166, "dust");
+        break;
+      case "rupture":
+        this.add("ring", x, y, 0.27, { r: 105, hue: "#ffe7a3" });
+        this.add("cross", x, y, 0.23, { a: -0.72, size: 146 });
+        this.scatter(x, y, 24, "#ffcf69", null, 380, "frost");
+        break;
       case "hurt":
       case "hit": {
         const hurt = type === "hurt",
-          pet = o.source === "pet" && !hurt,
+          pet = !hurt && (o.source === "pet" || o.source === "starsword" ||
+            o.source === "echo" || o.source === "enchant"),
           dot = o.source === "burn" && !hurt;
         const meta = o.hitMeta || {};
         const heavyHit =
@@ -628,29 +629,29 @@ export class StageFX {
           !dot &&
           (meta.finisher || meta.chargeTier >= 2 || crit);
         if (!pet && !dot) {
-          const kickAmt = hurt
+          const kickAmt = meta.blocked ? 0.8 : hurt
             ? 8.5
             : meta.chargeTier >= 3
               ? 8.8
               : meta.finisher
                 ? 7.2
                 : crit
-                  ? 5.6
-                  : 2.6;
+                  ? 3.6
+                  : 1.35;
           this.kick = Math.max(this.kick, kickAmt * this.shakeScale);
           if (o.angle != null) {
             this.kickDir.x = Math.cos(o.angle);
             this.kickDir.y = Math.sin(o.angle);
           }
-          const zoomAmt = hurt
+          const zoomAmt = meta.blocked ? 0 : hurt
             ? 0.025
             : meta.chargeTier >= 3
               ? 0.068
               : meta.finisher
                 ? 0.052
                 : crit
-                  ? 0.036
-                  : 0.012;
+                  ? 0.023
+                  : 0.006;
           this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt);
           if (hurt) {
             this.applyHitStop(view, 0.038, -1);
@@ -660,19 +661,41 @@ export class StageFX {
               crit,
               finisher: !!meta.finisher,
               chargeTier: meta.chargeTier || 0,
+              beat: meta.beat,
               weight: meta.weight || 1,
               heavyBlade: !!meta.heavyBlade,
             });
             this.applyHitStop(
               view,
               stopSec,
-              meta.swingSerial != null ? meta.swingSerial : -1,
+              meta.swingSerial != null
+                ? meta.swingSerial + (o.source === "return" ? 0.5 : 0)
+                : -1,
             );
           }
         }
         if (hurt) this.frost = 0.3;
         const w = hurt ? null : o.blade;
-        if (w) {
+        if (meta.counter || o.source === "execute") {
+          this.add("cross", x, y, 0.28, { a: o.angle || 0, size: 210 });
+        }
+        if (heavyHit && !meta.blocked) {
+          this.dark = Math.max(this.dark, 0.14 * this.detail);
+          if (meta.finisher || meta.chargeTier) {
+            this.add("ring", x, o.y, 0.32, {
+              r: 112 + 25 * (meta.chargeTier || 0), hue: w?.edge || "#ddbaff",
+            });
+            if (this.detail > 0.45)
+              this.add("crack", x, o.y, 0.48, { a: o.angle || 0, hue: w?.hue || "#ffb443" });
+          }
+        }
+        if (w && o.tier) {
+          if ((o.tier.sigil || meta.chargeTier === 3) && this.detail > 0.45)
+            this.add("sigil", x, o.y, 0.44, { r: 106, hue: w.edge });
+          if (o.tier.aurora && this.detail > 0.6) {
+            this.add("plume", x, y, 0.51, { a: o.angle, hue: w.hue, style: w });
+            this.light = Math.max(this.light, 0.046);
+          }
           if (o.tier.shock) this.add("ring", x, y, 0.29, { r: 78, hue: w.hue });
           if (o.tier.aurora && this.detail > 0.5)
             this.add("sigil", x, y, 0.38, { r: 88, hue: w.edge });
@@ -681,7 +704,7 @@ export class StageFX {
           this.add("impact", x, y, 0.18, {
             crit,
             pet,
-            angle: Math.random() * 3,
+            angle: o.angle ?? Math.random() * 3,
             style: w,
           });
         }
@@ -690,7 +713,7 @@ export class StageFX {
           this.add("foot", o.x, o.y - 2, 0.36, { zone: 0, size: 1.35 });
           this.scatter(o.x, o.y - 6, 8, "#e6d2ad", -1.57, 220, "dust");
         }
-        this.addNumber(x, y, d, { crit, hurt, pet, dot });
+        this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
         if (!dot) {
           this.scatter(
             x,
@@ -707,13 +730,14 @@ export class StageFX {
         break;
       }
       case "pop":
-        if (o.type === 3) {
+        if (o.type === 3 || o.type === 8) {
+          view.freeze = Math.max(view.freeze, 0.12);
           this.slow = 0.4;
           this.bossFinishCam = 0.4;
           this.bossFinishTarget = { x: o.x, y: o.y - 40 };
           this.zoom = this.lite ? 0 : 0.092;
-          this.dark = 0.6;
-          this.add("finish", x, y, 0.89, { size: o.size, face: o.face });
+          this.dark = this.lite ? 0.12 : 0.6;
+          this.add("finish", x, y, 0.89, { size: o.size, face: o.face, mirror: o.type === 8 });
           this.scatter(x, y, 64, "#ffdd7a", null, 530);
         } else this.scatter(x, y, 22, "#d4b1ff", null, 390);
         this.add("death", x, y, 0.46, { size: o.size });
@@ -770,9 +794,9 @@ export class StageFX {
         break;
       case "perfect":
         this.slow = 0.26;
-        this.zoom = 0.062;
-        this.dark = 0.42;
-        this.refract = 0.35;
+        this.zoom = this.lite ? 0 : 0.062;
+        this.dark = this.lite ? 0.09 : 0.42;
+        this.refract = this.lite ? 0 : 0.35;
         this.add("seal", x, o.y, 0.55, { size: 245 });
         this.add("ring", x, o.y, 0.36, { r: 190, hue: "#d19cff" });
         this.scatter(x, y, 26, "#c796ff");
@@ -918,24 +942,6 @@ export class StageFX {
           style: w,
           tier: tObj,
         });
-        const cx = x + (o.aim?.x || o.face || 1) * (95 + tier * 24);
-        const cy = y + (o.aim?.y || 0) * (95 + tier * 24);
-        this.add("ring", cx, cy + 28, 0.36, {
-          r: 92 + tier * 38,
-          hue: tier === 3 ? "#e582ff" : "#ffb443",
-        });
-        if (tier >= 2) {
-          this.add("crack", cx, cy + 34, 0.65, { a, hue: "#ffb443" });
-        }
-        if (tier === 3) {
-          this.add("sigil", cx, cy + 34, 0.52, { r: 136, hue: "#e582ff" });
-          this.kick = Math.max(this.kick, 8.5 * this.shakeScale);
-          this.zoom = Math.max(this.zoom, 0.052);
-          view.freeze = Math.max(view.freeze, 0.058);
-        } else {
-          this.kick = Math.max(this.kick, (3 + tier * 1.5) * this.shakeScale);
-        }
-        this.scatter(cx, cy, 14 + tier * 8, "#ffb443", a, 460 + tier * 80, "flame");
         break;
       }
       case "starGain":
@@ -969,11 +975,7 @@ export class StageFX {
         this.scatter(o.x, o.y - 10, 12, "#cceeff", -1.57, 220);
         break;
       case "airRaid":
-        this.add("ring", o.x, o.y, 0.42, { r: 190, hue: "#c796ff" });
-        this.add("crack", o.x, o.y, 0.65, { a: 0, hue: "#c796ff" });
-        this.kick = Math.max(this.kick, 7.5 * this.shakeScale);
-        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.048);
-        this.scatter(x, y, 32, "#e5b8ff", null, 520);
+        this.scatter(x, y, 12, "#e5b8ff", null, 320);
         break;
       case "dragonBreath":
       case "dragonBeam":
@@ -1043,12 +1045,11 @@ export class StageFX {
       this[k] *= Math.exp(-dt * (k === "dark" ? 5 : 12));
 
     this.slow = Math.max(0, this.slow - dt);
-    if (this.hitStopWindow > 0) {
-      this.hitStopWindow = Math.max(0, this.hitStopWindow - dt);
-      if (this.hitStopWindow === 0) {
-        this.hitStopAccum = 0;
-        this.hitStopSwing = -1;
-      }
+    this.clock += dt;
+    while (this.stopCount && this.stops[3 * this.stopHead] <= this.clock) {
+      this.hitStopAccum -= this.stops[3 * this.stopHead + 1];
+      this.stopHead = (this.stopHead + 1) % 32;
+      this.stopCount--;
     }
     if (this.bossFinishCam > 0) {
       this.bossFinishCam = Math.max(0, this.bossFinishCam - dt);
@@ -1190,6 +1191,27 @@ export class StageFX {
     }
   }
 
+  // Render the broad crescent before the actors. Only the contact flash
+  // and narrow edge effects cross the silhouette. paint() owns all timers.
+  behind(v, art, dt) {
+    const c = v.c;
+    for (const e of this.items) {
+      if (e.left <= dt || (e.kind !== "slash" && e.kind !== "ghost")) continue;
+      const t = 1 - (e.left - dt) / e.life;
+      c.save();
+      c.translate(e.x, e.y);
+      c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.56 : 0.94);
+      if (e.kind === "slash") drawBlade(v, e, t, fade(t), this.detail, art);
+      else {
+        c.globalAlpha *= e.violet ? 0.5 : 0.25;
+        if (e.hue) v.localGlow(0, -62, 65, e.hue);
+        if (e.violet) v.localGlow(0, -45, 58, "#c27dffaa");
+        v.sprite(e.sheet || "combat", e.id, 0, 0, 130, e.face);
+      }
+      c.restore();
+    }
+  }
+
   paint(v, art, dt, game, covered = false) {
     const c = v.c,
       img = art.flare;
@@ -1199,6 +1221,8 @@ export class StageFX {
       if (
         covered ||
         e.left <= 0 ||
+        e.kind === "slash" ||
+        e.kind === "ghost" ||
         e.kind === "seal" ||
         e.kind === "foot" ||
         e.kind === "sigil" ||
@@ -1212,9 +1236,7 @@ export class StageFX {
       c.save();
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.66 : 1);
-      if (e.kind === "slash") {
-        drawBlade(v, e, t, q, this.detail, art);
-      } else if (e.kind === "glint") {
+      if (e.kind === "glint") {
         c.rotate(e.a);
         const sign = e.k === 1 ? -1 : 1;
         const y = e.k === 2 ? 0 : -sign * 46;
@@ -1258,7 +1280,8 @@ export class StageFX {
         c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
         v.circle(0, 0, w * 1.3, e.hue + "55", e.hue, 2, w * 0.45);
       } else if (e.kind === "impact") {
-        const r = (e.crit ? 200 : e.pet ? 66 : 128) * (0.46 + 0.68 * q);
+        const r = (e.pet ? 48 : e.crit ? 126 : 86) * (0.42 + 0.65 * q);
+        c.globalAlpha *= 1 - t * 0.48;
         const size = r * Math.min(1, 0.4 + this.detail * 0.6);
         if (e.style) {
           c.save();
@@ -1315,12 +1338,20 @@ export class StageFX {
         const r = e.size * (0.25 + 0.75 * q);
         stamp(c, img, 0, 0, 0, r, r * 0.78, t * 3, 0.76);
         stamp(c, img, 1, 0, 0, r, r * 0.78, t * 3 + Math.PI, 0.76);
+      } else if (e.kind === "cross") {
+        const len = e.size * Math.min(1, t * 8 + 0.24);
+        const width = (1 - t) * 10;
+        beam(c, 0, 0, len, width, e.a + 0.68, "#fda7ff");
+        beam(c, 0, 0, len, width, e.a - 0.68, "#ffc54c");
+        crystal(c, 0, 0, 12 * (1 - t), "#fff7c5");
       } else if (e.kind === "finish") {
         const r = e.size;
         if (t < 0.7) {
           c.save();
           c.globalAlpha = 1 - t / 0.7;
-          v.sprite(
+          if (e.mirror && art.boss_mirror)
+            c.drawImage(art.boss_mirror, -r/2, -r/2 + 24*t, r, r);
+          else v.sprite(
             "folk",
             6,
             0,
@@ -1351,11 +1382,6 @@ export class StageFX {
         }
       } else if (e.kind === "death") {
         stamp(c, img, 3, 0, 0, e.size * (1 + q), e.size * (1 + q), q * 0.33);
-      } else if (e.kind === "ghost") {
-        c.globalAlpha *= e.violet ? 0.5 : 0.25;
-        if (e.hue) v.localGlow(0, -62, 65, e.hue);
-        if (e.violet) v.localGlow(0, -45, 58, "#c27dffaa");
-        v.sprite("combat", e.id, 0, 0, 130, e.face);
       }
       c.restore();
     }
@@ -1539,7 +1565,7 @@ export class StageFX {
         ? 1 + 0.56 * Math.sin(t * 18) * Math.exp(-5.5 * t)
         : 1 + 0.22 * Math.sin(t * 12) * Math.exp(-7 * t);
       const baseSz = e.crit
-        ? 36
+        ? 30
         : e.heal
           ? 23
           : e.dot

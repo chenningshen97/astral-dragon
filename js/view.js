@@ -1,4 +1,6 @@
-import { attackFrame } from "./combat.js";
+import { SteelTrace } from "./swordMotion.js";
+import { actionable } from "./impact.js";
+import { selectTarget } from "./combat.js";
 import { styles } from "./gear.js";
 import { StageFX, bake, bakeEffects } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
@@ -51,6 +53,7 @@ export async function preload() {
       "impacts",
       "astral",
       "combat",
+      "follow",
       "flare",
     ].map(async (key) => {
       const img = new Image();
@@ -104,6 +107,7 @@ export class View {
     this.t = 0;
     this.vfx = new StageFX();
     this.rig = new LumiRig();
+    this.trace = new SteelTrace();
     this.preset = qualityPreset("high");
     this.reset();
     this.resize();
@@ -127,6 +131,7 @@ export class View {
     this.center = null;
     this.vfx.reset();
     this.rig?.reset();
+    this.trace.reset();
     this.shake = 0;
     this.freeze = 0;
     this.ghost = 0;
@@ -442,6 +447,9 @@ export class View {
     this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
+    const priority = this.opening = actionable(game);
+    const marked = p.buff && !p.attack ? selectTarget(p, game.mobs, p.dir) : null;
+    const mark = marked && Math.hypot(marked.x-p.x, marked.y-p.y)<=250 ? marked : null;
     const bossCam = game.mobs.find((m) => m.type === 3 || m.type === 8);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
     const camGoalX =
@@ -492,6 +500,7 @@ export class View {
 
     this.drawEnvironment(z, t, s.clock || 0, s.soundscape?.unlocked);
     fx.ground(this, assets.flare, game);
+    fx.behind(this, assets, dt);
 
     const goal = game.goal(),
       path = game.path,
@@ -603,7 +612,9 @@ export class View {
       if (o === p) {
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
+        this.rig.hasFollowAtlas=!!assets.follow;
         this.rig.update(p, dt, appearance, s.stage >= 3, petSide, s.hp <= 0);
+        this.trace.record(this.rig.sprite,p,dt);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
         if (combat && p.dragonForm <= 0) {
           const rushing = p.dash || p.art === "pierce";
@@ -617,7 +628,9 @@ export class View {
           ) {
             const echo = fx.add("ghost", x, y - Math.max(0, -this.rig.pose.bodyY), 0.096 + ghosts * 0.016);
             echo.face = p.face;
-            echo.id = attackFrame(p);
+            echo.id = this.rig.sprite.index;
+            echo.sheet = this.rig.sprite.sheet;
+            echo.y = y - this.rig.sprite.lift;
             echo.hue = p.style?.hue;
             echo.violet = p.buff > 0 || p.perfect > 0;
             this.ghost =
@@ -656,6 +669,7 @@ export class View {
         } else {
           // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
           // at the feet, with stage aura and zero duplicate procedural anatomy.
+          this.trace.draw(c,p.style,fx.lite);
           this.rig.draw(c, x, y, {
             atlas: assets,
             lite: fx.lite || this.preset.id === "low",
@@ -814,9 +828,18 @@ export class View {
           this.circle(x, y, 56, "#2c115e44", "#d69bff", 2.6, 18);
           this.circle(x, y - 66, 52 + Math.sin(t * 5) * 4, null, o.phase >= 2 ? "#ffe384cc" : "#b87cffaa", 2.2);
         }
-        const recoil = (o.recoil || 0) * 0.96;
+        // Preserve planted feet, push the torso in the actual direction of impact.
+        const weight = o.type===3 || o.type===8 ? .52 : o.type===5 ? .72 : 1;
+        const recoil = (o.recoil || 0) * weight;
+        const press = Math.min(.24,recoil*(o.type===0 ? 1.65 : .68)+(o.landing||0)*weight);
+        const bend = (o.pushX || 0)*recoil*1.5;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
+        c.save();
+        c.translate(x, y-liftY);
+        c.scale(1+press*.58, 1-press+recoil*(o.pushY||0)*.35);
+        c.rotate(bend);
+        c.translate(-x,-y+liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
         if (o.type === 8 && assets.boss_mirror) {
           // Awakening boss 480×480 illustration: feet stay on the ground anchor at y and
@@ -837,11 +860,11 @@ export class View {
             o.face,
             o.rush || o.pounce
               ? 0.19 * o.face
-              : (recoil - 0.091 * wind) * o.face + bob * 0.009,
+                : -0.091 * wind * o.face + bob * 0.009,
           );
         }
-        if (o.flash && this.preset.id === "ultra") c.filter = "none";
-        else if (o.flash) {
+        c.restore();
+        if (o.flash && this.preset.id !== "ultra") {
           c.save();
           c.globalCompositeOperation = "lighter";
           c.globalAlpha = Math.min(0.65, o.flash * 7.5);
@@ -856,7 +879,28 @@ export class View {
           );
           c.restore();
         }
-        if (o.type === 4 && o.whiffStun > 0) {
+        if(o===mark || o===priority) {
+          const r=18+2*Math.sin(t*11);
+          c.save();
+          c.translate(x,y-liftY-o.size*.52);
+          c.rotate(Math.PI/4);
+          c.lineWidth=2.2;c.strokeStyle=o===mark?"#8fffea":o.broken?"#ffde7c":"#aaf3ff";
+          for(let j=0;j<4;j++){
+            c.rotate(Math.PI/2);
+            c.beginPath();c.moveTo(r-10,r);c.lineTo(r,r);c.lineTo(r,r-10);c.stroke();
+          }
+          c.restore();
+        }
+        if(o.poiseMax && o.type!==3 && o.type!==8){
+          const top=y-o.size-5-liftY;
+          c.fillStyle="#2d173c";
+          c.fillRect(x-27,top,54,5);
+          c.fillStyle=o.broken?"#fff9d4":"#ffca67";
+          c.fillRect(x-26,top+1,52*(o.broken?o.broken/1.8:o.poise/o.poiseMax),3);
+        }
+        if (o.broken && o.type!==3 && o.type!==8) {
+          this.text("失衡",x,y-o.size-19-liftY,16,"#ffed9a");
+        } else if (o.type === 4 && o.whiffStun > 0) {
           this.text("破绽", x, y - o.size - 32, 15, "#ffe570");
         } else if (o.type === 5 && o.guardBroken > 0) {
           this.text("破盾 · 虚弱", x, y - o.size - 32, 15, "#7cf4ff");
@@ -904,7 +948,8 @@ export class View {
         } else {
           if (o.finisherReady)
             this.text("✦ 终结之机 · 释放断夜 / 重击", x, y - o.size - 26, 17, "#ffe97a");
-          if (o.breathPunish > 0)
+          if(o.broken) this.text("破鳞 · 可处决",x,y-o.size,18,"#ffda75");
+          else if (o.breathPunish > 0)
             this.text("反击破绽", x, y - o.size, 22, "#9cffda");
           else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");
           else if (o.coreShield) this.text("星核护盾", x, y - o.size, 18, "#8ef4ff");

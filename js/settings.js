@@ -82,6 +82,7 @@ export function defaultSettings() {
     sensitivity: 1.0,
     btnSize: 1.0,
     shake: 1.0,
+    haptics: true,
     attackBufferMs: 130,
     masterVolume: 0.85,
     reducedFx: prefersReducedMotion(),
@@ -121,6 +122,7 @@ export function sanitizeSettings(raw) {
       clampNum(Number(raw.attackBufferMs), 100, 150, base.attackBufferMs),
     ),
     masterVolume: clampNum(Number(raw.masterVolume), 0, 1.0, base.masterVolume),
+    haptics: typeof raw.haptics === "boolean" ? raw.haptics : base.haptics,
     reducedFx:
       typeof raw.reducedFx === "boolean" ? raw.reducedFx : base.reducedFx,
   };

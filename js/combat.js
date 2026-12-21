@@ -75,12 +75,12 @@ export const strikes = [
   // 5: 龙翼重斩 + 龙焰 + 地面裂纹 + 冲击波
   {
     span: 0.44,
-    hit: 0.155,
+    hit: 0.2,
     reach: 192,
     step: 74,
     power: 2.15,
     buffer: 0.16,
-    cancel: 0.18,
+    cancel: 0.225,
     style: "dragon",
     aoe: true,
     lift: 14,
@@ -195,6 +195,7 @@ export function computeHitStop({
   chargeTier = 0,
   weight = 1,
   heavyBlade = false,
+  beat = -1,
 } = {}) {
   if (
     source === "pet" ||
@@ -210,11 +211,16 @@ export function computeHitStop({
     return 0.034;
   }
   if (source === "shatter") return 0.044;
-  if (source === "parry") return 0.048;
+  if (source === "parry") return 0.076;
+  if (source === "execute") return 0.09;
+  if (source === "plunge") return 0.072;
+  if (source === "aircut" || source === "return") return 0.01;
+  if (source === "sword" && beat === 3) return 0.01;
+  if (source === "wall") return 0;
   if (source === "echo") return 0.02;
   if (finisher) return 0.072;
   if (crit) return heavyBlade ? 0.05 : 0.044;
-  const base = 0.022 + Math.min(3, Math.max(0, weight - 1)) * 0.005;
+  const base = 0.021 + Math.min(3, Math.max(0, weight - 1)) * 0.009;
   return Math.min(0.035, base + (heavyBlade ? 0.004 : 0));
 }
 
@@ -334,21 +340,24 @@ export function computeCounterWarp(p, target, zone, walkFn) {
   const dx = target.x - p.x;
   const dy = target.y - p.y;
   const d = Math.hypot(dx, dy);
-  if (d < 85 || d > 250) return null;
+  if (d < 1 || d > 250) return null;
   const ux = dx / d;
   const uy = dy / d;
   const standOff = 68 + target.size * 0.16;
   const cand = [
+    { x: target.x + ux * standOff, y: target.y + uy * standOff },
     { x: target.x - ux * standOff, y: target.y - uy * standOff },
     { x: target.x + uy * standOff, y: target.y - ux * standOff },
     { x: target.x - uy * standOff, y: target.y + ux * standOff },
   ];
   for (const pt of cand) {
     if (!walkFn(zone, pt.x, pt.y)) continue;
-    // Check midpoint to avoid warping straight through solid walls.
-    const mx = (p.x + pt.x) * 0.5;
-    const my = (p.y + pt.y) * 0.5;
-    if (walkFn(zone, mx, my)) return pt;
+    const steps = Math.ceil(Math.hypot(pt.x-p.x, pt.y-p.y)/5);
+    let clear = true;
+    for(let i=1;i<steps;i++) {
+      if(!walkFn(zone,p.x+(pt.x-p.x)*i/steps,p.y+(pt.y-p.y)*i/steps)) {clear=false;break;}
+    }
+    if(clear) return pt;
   }
   return null;
 }

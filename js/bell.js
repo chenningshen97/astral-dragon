@@ -546,10 +546,23 @@ function start(i, replace) {
   return true;
 }
 
+let nextBuzz = 0;
+function contactHaptics(cue, enemy) {
+  if (!settings.haptics || settings.reducedFx || !navigator.vibrate) return;
+  const meta = cue === "hit" && enemy.hitMeta;
+  if (cue !== "parry" && !(meta && !meta.blocked &&
+    (meta.finisher || meta.counter || meta.chargeTier >= 2))) return;
+  const now = performance.now();
+  if (now < nextBuzz) return;
+  nextBuzz = now + 145;
+  try { navigator.vibrate(cue === "parry" ? 18 : 26); } catch {}
+}
+
 function events(event, ...args) {
   if (event === "note") note(...args);
   if (event === "fx") {
     view.fx(...args);
+    if (args[0] === "hit" || args[0] === "parry") contactHaptics(args[0], args[1]);
     // The film carries its own sword and impact track. Keep synthesized
     // cues for the illustrated fallback and for muted-only browsers.
     const voiced =
@@ -575,7 +588,7 @@ function events(event, ...args) {
     view.reset();
     el("toast").hidden = true;
     if (ready && args[0] === 1 && s.stage === 4)
-      note("长按剑五连斩 · 轻触羽毛闪避");
+      note("长按剑五连斩 · 挑空后再按追击");
   }
   if (event === "talk") talk(...args);
   if (event === "panel") {
@@ -1031,7 +1044,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.1 · 逆鳞回响",
+      "失声的星钟　1.5.2 · 剑鸣",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1052,6 +1065,12 @@ function renderSettingsPanel() {
       btn("motion", settings.reducedFx ? "精简" : "完整"),
     ) +
     `<div class="section-h">摇杆与操作手感（独立保存）</div>` +
+    row(
+      7,
+      "命中振动",
+      "重击命中、精准格挡时短振。需浏览器支持，精简模式下停用。",
+      btn("haptic", settings.haptics ? "开启" : "关闭"),
+    ) +
     row(
       7,
       "摇杆模式",
@@ -1359,7 +1378,7 @@ function panel(id, key) {
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
-        "1.5.1「逆鳞回响」：星龙冲锋后贴身避开红环，破坏三颗星核，进入青圈或精准格挡暗夜吐息。五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
+        "1.5.2「剑鸣」　长按普攻打出五连斩。第二剑挑空后，松开再按普攻即可空中追击。金色韧性条归零时，靠近再按普攻处决。精准闪避后按普攻瞬反。星龙冲锋后贴身避开红环，破坏三颗星核，进入青圈或精准格挡暗夜吐息。五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
       ]
         .map((x) => "<p>" + x + "</p>")
         .join("");
@@ -1492,6 +1511,12 @@ function act(id) {
   if (!id) return;
 
   // Settings & FPS actions
+  if (id === "haptic") {
+    settings.haptics = !settings.haptics;
+    applySettingsToRuntime(true);
+    panel(active);
+    return;
+  }
   if (id === "motion") {
     settings.reducedFx = !settings.reducedFx;
     applySettingsToRuntime(true);
@@ -1549,11 +1574,6 @@ function act(id) {
     game.s.potions = 3;
     game.setAttackBufferMs(settings.attackBufferMs);
     game.spar();
-    const item = findGear(s, s.gear.equipped.weapon);
-    game.arena.preview = {
-      vfxStyle: weaponStyle(item).id,
-      rarity: item?.rarity ?? 3,
-    };
     document.body.classList.add("sparring");
     hud(true);
     return;
@@ -2253,6 +2273,21 @@ const mini = el("miniMap").getContext("2d");
 let lastHudKey = "";
 let lastMini = 0;
 
+// The launcher window can be shorter than 200 ms. Bypass the normal 65 ms
+// HUD throttle and only write to the DOM on a transition.
+function updateOpening(player) {
+  const opening = view.opening;
+  const label = opening ? (opening.broken ? "处决" : "追击")
+    : player.buff && !player.cast && !player.attack && !player.dash && !player.flying && !player.dragonForm ? "瞬反" : "";
+  const badge = el("opening");
+  if (badge.textContent !== label) {
+    badge.textContent = label;
+    badge.hidden = !label;
+    el("attack").classList.toggle("opportunity", !!label);
+    el("attack").setAttribute("aria-label", label || "普通攻击");
+  }
+}
+
 function hud(force = false) {
   const sCur = game.s;
   const player = game.p,
@@ -2405,7 +2440,7 @@ function hud(force = false) {
     sCur.awakening?.tracked ? 1 : 0,
     sCur.awakening?.trackedSide || "",
     boss
-      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}`
+      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}:${Math.ceil(boss.poise)}:${!!boss.broken}`
       : -1,
     a1?.wave || 0,
     sCur.bounties?.active
@@ -2517,11 +2552,13 @@ function hud(force = false) {
     el("blade").hidden = !a1;
     if (a1) {
       const style = weaponStyle(a1.preview),
-        r = RARITIES[a1.preview.rarity];
+        r = RARITIES[a1.preview?.rarity] || RARITIES[0];
       text("blade", r.badge + " " + style.name + "  ›");
       el("blade").style.color = r.color;
       text("chapter", "星庭试剑 · " + a1.wave + " / 3");
-      text("objective", full ? "点紫星释放断夜" : "按住剑蓄龙息 · 满后放断夜");
+      text("objective", a1.wave === 1 ? "第二剑挑空后再按普攻追击"
+        : a1.wave === 2 ? "打空金条 · 靠近按普攻处决"
+        : full ? "点紫星释放断夜" : "按住剑蓄龙息 · 满后放断夜");
       text("town", "星庭试剑");
     }
     el("use").hidden = !o || !!(game.mobs.length && player.chain);
@@ -2565,7 +2602,9 @@ function hud(force = false) {
     el("location").hidden = !!boss;
     if (boss) {
       el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
+      el("resolve").style.width = (100 * boss.poise / (boss.poiseMax || 1)) + "%";
       const phaseLabel =
+        boss.broken ? "破韧 · 靠近按普攻处决" :
         boss.type === 8
           ? boss.phase >= 2
             ? "镜渊星影 · 二阶 镜渊共鸣"
@@ -2708,6 +2747,7 @@ function frame(now) {
     document.body.classList.toggle("cutin", wasCinematic);
   }
   view.draw(game, active === "ko" ? dt : active ? 0 : dt);
+  if (!active) updateOpening(game.p);
   if (now - lastUI > 65) {
     lastUI = now;
     hud();

@@ -1,3 +1,4 @@
+import {sampleSword} from "./swordMotion.js";
 import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
 // Primary art: art/lumi.webp (locomotion / idle / action poses) and art/combat.webp
@@ -538,7 +539,7 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
       lift = u > 0.16 && u < 0.72 ? 4 : 0;
     } else {
       if (u < 0.22) pickFrame(o, "lumi", 12);
-      else if (u < 0.48) pickFrame(o, "combat", 8);
+      else if (p.hit ?? (u < 0.455)) pickFrame(o, "combat", 8);
       else if (u < 0.74) pickFrame(o, "combat", 10);
       else pickFrame(o, "combat", 11);
       tilt = u < 0.22 ? -0.12 : 0.24 * Math.sin(clamp((u - 0.22) / 0.6, 0, 1) * Math.PI);
@@ -1178,7 +1179,7 @@ export class LumiRig {
     if (p.airRaid > 0) return "Aerial";
     if (p.cast > 0 || (p.art && p.art !== "guard" && p.art !== "pierce")) return "Cast";
     if (p.counterAnim > 0) return "Counter";
-    if (p.shield > 0 || p.art === "guard") return "Guard";
+    if ((p.shield > 0 && !p.attack) || p.art === "guard") return "Guard";
     if (p.dash > 0 || p.art === "pierce") return "Dash";
     if (p.charging) return "Charge";
     if (p.attack > 0) {
@@ -1286,6 +1287,7 @@ export class LumiRig {
     so.petSide = petSide;
     so.actionProgress = actionProgress;
     sampleLumiFrame(this.state, p, this.stateTime, so, this.sprite);
+    if (this.hasFollowAtlas) sampleSword(this.sprite,p,this.state);
 
     // ---- Compatibility pose targets + secondary spring physics ----
     const g = p.gait || EMPTY_GAIT;
@@ -1557,7 +1559,7 @@ export class LumiRig {
 
     // Everything below follows the character's lift (hover / flight / aerial).
     c.save();
-    c.translate(0, -sp.lift);
+    c.translate(sp.shift || 0, -sp.lift);
 
     drawStageBackdrop(c, stg, s, t, preview, stageAura);
 
@@ -1623,7 +1625,7 @@ export class LumiRig {
       c.globalAlpha *= 0.45;
       c.fillStyle = weaponStyle.hue || "#fff2b8";
       c.beginPath();
-      c.arc(28 * s * desiredFace, -48 * s, 2.4 * s, 0, Math.PI * 2);
+      c.arc((sp.motion>=0 ? sp.tx : 28 * desiredFace) * s, (sp.motion>=0 ? sp.ty : -48) * s, 2.4 * s, 0, Math.PI * 2);
       c.fill();
       c.restore();
     }

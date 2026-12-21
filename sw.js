@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':b29514e1e0da40';
+const name = 'bellvale:' + self.registration.scope + ':1747bf2e0182e9';
 const files = [
   "./battle.html",
   "./index.html",
@@ -27,6 +27,7 @@ const files = [
   "./art/eq_wings.webp",
   "./art/flare.webp",
   "./art/folk.webp",
+  "./art/follow.webp",
   "./art/grove.webp",
   "./art/icon_avatar.webp",
   "./art/icon_breath.webp",
@@ -35,6 +36,7 @@ const files = [
   "./art/icon_frost.webp",
   "./art/icon_guard.webp",
   "./art/icon_pierce.webp",
+  "./art/impacts.wav",
   "./art/impacts.webp",
   "./art/items.webp",
   "./art/lumi.webp",
@@ -72,6 +74,7 @@ const files = [
   "./js/engine.js",
   "./js/fishing.js",
   "./js/gear.js",
+  "./js/impact.js",
   "./js/input.js",
   "./js/motion.js",
   "./js/nightfall.js",
@@ -82,6 +85,7 @@ const files = [
   "./js/soundscape.js",
   "./js/starDragon.js",
   "./js/story.js",
+  "./js/swordMotion.js",
   "./js/talents.js",
   "./js/ui150.js",
   "./js/vfx.js",
