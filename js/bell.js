@@ -1,7 +1,7 @@
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
 import { arts, artIds } from "./combat.js";
-import { Game } from "./engine.js";
+import { Game, ARENA_MODES, ARENA_MODE_IDS } from "./engine.js";
 import {
   fresh,
   tales,
@@ -605,7 +605,7 @@ function events(event, ...args) {
   }
   if (event === "talk") talk(...args);
   if (event === "panel") {
-    if (args[0] === "score" && game.arena.won && !game.arena.claimed) {
+    if (args[0] === "score" && game.arena.won && !game.arena.claimed && game.arena.mode === "waves") {
       game.arena.claimed = true;
       gain(s, 24, 32);
       s.ore += 1;
@@ -1458,27 +1458,49 @@ function panel(id, key) {
       break;
     case "score": {
       const a = game.arena;
+      const dps = game.arenaDps();
+      const isWaves = a.mode === "waves";
       title = a.won ? "试剑完成" : "试剑结束";
       body =
         row(
           8,
-          "最高连击  " + game.p.maxCombo + "  次",
-          "击败 " +
-            a.count +
-            " 只梦魇　·　用时 " +
-            a.elapsed.toFixed(1) +
-            " 秒",
+          `实时 DPS ${dps.dps} · 最高单伤 ${dps.maxHit}`,
+          `最大连击 ${dps.maxCombo} 次 · 击败 ${a.count} 只 · 用时 ${a.elapsed.toFixed(1)} 秒`,
         ) +
-        (a.won
+        (isWaves && a.won
           ? "<p>获得 24 经验、32 金币和 1 星矿，已放入冒险存档。</p>"
-          : "<p>避开红色预警，再趁星龙冲锋后的虚弱期进攻。试剑不消耗冒险中的药水和生命。</p>") +
-        options(btn("spar", "再战", true), btn("leave", "返回冒险"));
+          : !isWaves
+            ? "<p>训练模式不计入正式存档奖励，可在试剑设置中随时切换训练目标与难度。</p>"
+            : "<p>避开红色预警，再趁星龙冲锋后的虚弱期进攻。试剑不消耗冒险中的药水和生命。</p>") +
+        options(btn("arenaReset", "再战", true), btn("practice", "切换目标"), btn("leave", "返回冒险"));
       break;
     }
     case "practice": {
       const curW = weaponStyle(game.arena.preview);
+      const curMode = game.arena.mode || "waves";
+      const curModeDef = ARENA_MODES[curMode] || ARENA_MODES.waves;
+      const curDiff = getDifficultyPreset(game.difficulty || settings.difficulty);
       title = "星庭试剑";
       body =
+        '<div class="section-h">试剑目标（训练模式不获得正式存档奖励）</div>' +
+        options(
+          ...ARENA_MODE_IDS.map((mid) =>
+            btn("arenaMode:" + mid, ARENA_MODES[mid].name, curMode === mid, false, "sm"),
+          ),
+        ) +
+        `<p style="margin:4px 0 8px;color:#c9d8f4;font-size:12px">${curModeDef.desc}</p>` +
+        '<div class="section-h">试剑难度（实时同步深渊成长）</div>' +
+        options(
+          ...DIFFICULTY_IDS.map((dId) =>
+            btn(
+              "diff:" + dId,
+              WORLD_DIFFICULTIES[dId].name,
+              curDiff.id === dId,
+              false,
+              "sm",
+            ),
+          ),
+        ) +
         '<div class="section-h">试剑武器 · 即时切换实战机制（不写入正式存档）</div>' +
         options(
           ...styles.map((w) =>
@@ -1505,13 +1527,13 @@ function panel(id, key) {
         `<div class="row" style="border:1px solid ${curW.hue};border-radius:10px;padding:8px 10px;margin:6px 0;background:#132138cc"><div><b style="color:${curW.hue}">${curW.name} · ${curW.passiveTitle}</b><small style="display:block;margin-top:3px">${curW.passiveDesc}</small><small style="display:block;color:#a8d4ff;margin-top:2px">操作：${curW.controlHint}</small></div></div>` +
         `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
         `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
-        "<p>U 护盾反震 · I 霜环打断 · O 定向突袭 · L 龙刃蓄力。点左上武器随时换剑。</p>" +
-        "<p>击败三波梦魇。按住剑连续五段攻击，护手闪金时点按可使下段伤害提高 35%、削韧提高 25%。闪避后 0.45 秒内可接下一刀。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
+        "<p>U 护盾反震 · I 霜环打断 · O 定向突袭 · L 龙刃蓄力。点左上武器随时换剑或切换训练目标。</p>" +
         options(
           btn("close", "继续战斗", true),
+          btn("resetDps", "重置统计"),
           btn("motion", settings.reducedFx ? "精简特效" : "完整特效"),
           btn("toggleFps", settings.showFps ? "帧率:开" : "帧率:关"),
-          btn("spar", "重试"),
+          btn("arenaReset", "重置当前场"),
           btn("leave", "返回冒险"),
         );
       break;
@@ -1585,17 +1607,24 @@ function act(id) {
   }
   if (id.startsWith("diff:")) {
     const nextDiff = id.slice(5);
+    const inArena = !!game?.arena;
     if (game) {
-      const res = game.setDifficulty(nextDiff, false);
+      const res = game.setDifficulty(nextDiff, inArena);
       if (!res.ok) {
         note(res.reason);
-        panel("settings");
+        panel(inArena ? "practice" : "settings");
         return;
       }
     }
     settings.difficulty = nextDiff;
     applySettingsToRuntime(true);
     const dp = getDifficultyPreset(nextDiff);
+    if (inArena) {
+      game.setArenaMode(game.arena.mode || "waves");
+      note(`试剑难度已切换为「${dp.name}」（已重新生成目标）`);
+      hud(true);
+      return panel("practice");
+    }
     note(`世界难度已切换为「${dp.name}」（生命×${dp.hpMult} · 奖励×${dp.rewardMult}）`);
     panel("settings");
     return;
@@ -1656,6 +1685,28 @@ function act(id) {
     }
     hud(true);
     return panel("practice");
+  }
+  if (storyGame && id.startsWith("arenaMode:")) {
+    const modeId = id.slice(10);
+    if (game.setArenaMode(modeId)) {
+      close();
+      hud(true);
+    }
+    return;
+  }
+  if (storyGame && id === "arenaReset") {
+    const curMode = game.arena?.mode || "waves";
+    close();
+    game.setArenaMode(curMode);
+    hud(true);
+    return;
+  }
+  if (storyGame && id === "resetDps") {
+    game.resetArenaStats();
+    note("试剑伤害统计已清零");
+    hud(true);
+    if (active === "practice") panel("practice");
+    return;
   }
   if (storyGame && id === "practice") return panel("practice");
   if (storyGame && id === "settings") return panel("practice");
@@ -2454,6 +2505,19 @@ function hud(force = false) {
     }
   }
 
+  const dpsBox = el("dps-hud");
+  if (dpsBox) {
+    dpsBox.hidden = !a1;
+    if (a1) {
+      const d = game.arenaDps();
+      const dpsHtml = `DPS <b>${d.dps}</b> · 最高 <b>${d.maxHit}</b> · 连击 <b>${d.maxCombo}</b> · <b>${d.combatTime.toFixed(1)}s</b> <button class="dps-reset" data-action="resetDps" type="button">↺</button>`;
+      if (dpsBox.dataset.sig !== dpsHtml) {
+        dpsBox.dataset.sig = dpsHtml;
+        dpsBox.innerHTML = dpsHtml;
+      }
+    }
+  }
+
   // Dirty-checked non-critical HUD fields
   const a = stats(sCur),
     o = game.nearby(),
@@ -2490,7 +2554,7 @@ function hud(force = false) {
     boss
       ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}:${boss.mode === "abyssFinisher" && boss.wind > 0 ? 1 : 0}:${boss.finisherWindow > 0 ? 1 : 0}:${Math.ceil(boss.poise)}:${!!boss.broken}`
       : -1,
-    a1?.wave || 0,
+    a1 ? `${a1.mode || "waves"}:${a1.wave || 0}:${a1.preview?.vfxStyle || ""}:${a1.preview?.rarity ?? 0}:${game.difficulty}` : 0,
     sCur.bounties?.active
       ? `${sCur.bounties.active.id}:${sCur.bounties.active.progress}:${sCur.bounties.active.status}:${Math.ceil(sCur.bounties.active.timeLeft || 0)}`
       : "",
@@ -2600,13 +2664,26 @@ function hud(force = false) {
     el("blade").hidden = !a1;
     if (a1) {
       const style = weaponStyle(a1.preview),
-        r = RARITIES[a1.preview?.rarity] || RARITIES[0];
-      text("blade", r.badge + " " + style.name + "  ›");
+        r = RARITIES[a1.preview?.rarity] || RARITIES[0],
+        modeId = a1.mode || "waves",
+        modeDef = ARENA_MODES[modeId] || ARENA_MODES.waves;
+      text("blade", r.badge + " " + style.name + " · " + modeDef.name + " ›");
       el("blade").style.color = r.color;
-      text("chapter", "星庭试剑 · " + a1.wave + " / 3");
-      text("objective", a1.wave === 1 ? "第二剑挑空后再按普攻追击"
-        : a1.wave === 2 ? "打空金条 · 靠近按普攻处决"
-        : full ? "点紫星释放断夜" : "按住剑蓄龙息 · 满后放断夜");
+      if (modeId === "waves") {
+        text("chapter", "星庭试剑 · " + a1.wave + " / 3");
+        text("objective", a1.wave === 1 ? "第二剑挑空后再按普攻追击"
+          : a1.wave === 2 ? "打空金条 · 靠近按普攻处决"
+          : full ? "点紫星释放断夜" : "按住剑蓄龙息 · 满后放断夜");
+      } else {
+        text("chapter", "试剑训练 · " + modeDef.name);
+        text("objective", modeId === "dummy"
+          ? "无限血木桩 · 支持挑空/破韧/冻结"
+          : modeId === "boss"
+            ? "四阶段噬音星龙实战演练"
+            : modeId === "elite"
+              ? "晶甲守卫 + 词缀精英破盾破韧"
+              : "动态成长普通怪 · 挑空连招训练");
+      }
       text("town", "星庭试剑");
     }
     el("use").hidden = !o || !!(game.mobs.length && player.chain);

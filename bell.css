@@ -3634,3 +3634,45 @@ body.modal #toast {
   padding: 0 0.44em 0 0.54em;
   pointer-events: none;
 }
+
+/* 1.5.5 – Practice Arena live DPS telemetry strip */
+#dps-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(15, 21, 44, 0.84);
+  border: 1px solid rgba(255, 222, 138, 0.45);
+  color: #e4ecff;
+  font-size: 12px;
+  line-height: 1.25;
+  box-shadow: 0 4px 14px rgba(5, 10, 26, 0.42);
+  pointer-events: auto;
+  max-width: min(360px, calc(100vw - 24px));
+}
+#dps-hud[hidden] {
+  display: none !important;
+}
+#dps-hud b {
+  color: #ffe690;
+  font-variant-numeric: tabular-nums;
+}
+#dps-hud .dps-reset {
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 224, 148, 0.45);
+  background: rgba(44, 34, 78, 0.88);
+  color: #ffedb0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 520px), (max-height: 460px) {
+  #dps-hud {
+    font-size: 11px;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+}

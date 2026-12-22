@@ -138,6 +138,15 @@ import {
   exitToward,
 } from "./world.js";
 
+export const ARENA_MODES = Object.freeze({
+  waves: { id: "waves", name: "经典三波", desc: "原版三波试剑，通关获得冒险奖励" },
+  normal: { id: "normal", name: "普通怪训练", desc: "动态成长普通怪，练习挑空追击与完整连招" },
+  elite: { id: "elite", name: "精英怪训练", desc: "晶甲守卫与随机词缀变异精英，练习破盾破韧" },
+  boss: { id: "boss", name: "Boss 挑战", desc: "直面四阶段噬音星龙，演练星核、扫射与打断终结" },
+  dummy: { id: "dummy", name: "无限木桩", desc: "无限生命训练木桩，可挑飞、破韧、冻结并实时测 DPS" },
+});
+export const ARENA_MODE_IDS = Object.freeze(["waves", "normal", "elite", "boss", "dummy"]);
+
 export const nearest = (a, arr) =>
   arr.reduce((b, o) => (!b || dist(a, o) < dist(a, b) ? o : b), null);
 
@@ -744,8 +753,8 @@ export class Game {
     }
   }
 
-  interruptBossFinisher(o) {
-    if (!o || o.mode !== "abyssFinisher" || !(o.wind > 0)) return false;
+  interruptBossFinisher(o, force = false) {
+    if (!o || o.mode !== "abyssFinisher" || (!force && !(o.wind > 0))) return false;
     o.wind = 0;
     o.mode = "idle";
     o.finisherWeakHp = 0;
@@ -777,33 +786,87 @@ export class Game {
     }
   }
 
-  spar() {
+  spar(mode = "waves") {
     const s = this.s;
+    const validMode = ARENA_MODES[mode] ? mode : "waves";
     this.load(2);
     const equipped = this.activeWeapon();
     this.arena = {
+      mode: validMode,
       preview: { vfxStyle: weaponStyle(equipped).id, rarity: equipped?.rarity ?? 3 },
       wave: 0,
       count: 0,
       elapsed: 0,
       interval: 0,
       finished: false,
+      stats: {
+        totalDamage: 0,
+        maxHit: 0,
+        maxCombo: 0,
+        combatTime: 0,
+        started: false,
+      },
     };
     this.objects = [];
     this.mobs = [];
     s.hp = stats(s).max;
     this.p.energy = 100;
-    this.nextWave();
+    this.spawnArenaTarget();
   }
 
-  nextWave() {
-    const a = this.arena,
-      p = this.p;
+  resetArenaStats() {
+    if (!this.arena) return;
+    this.arena.stats = {
+      totalDamage: 0,
+      maxHit: 0,
+      maxCombo: 0,
+      combatTime: 0,
+      started: false,
+    };
+    this.p.maxCombo = 0;
+    this.p.streak = 0;
+  }
+
+  arenaDps() {
+    const st = this.arena?.stats;
+    if (!st) return { dps: 0, totalDamage: 0, maxHit: 0, maxCombo: 0, combatTime: 0 };
+    const sec = st.started ? Math.max(0.25, st.combatTime) : 0;
+    return {
+      dps: sec > 0 ? Math.round(st.totalDamage / sec) : 0,
+      totalDamage: Math.round(st.totalDamage),
+      maxHit: Math.round(st.maxHit),
+      maxCombo: Math.max(st.maxCombo, this.p?.maxCombo || 0),
+      combatTime: st.combatTime,
+    };
+  }
+
+  setArenaMode(mode) {
+    if (!this.arena || !ARENA_MODES[mode]) return false;
+    this.arena.mode = mode;
+    this.arena.wave = 0;
+    this.arena.count = 0;
+    this.arena.elapsed = 0;
+    this.arena.interval = 0;
+    this.arena.finished = false;
+    this.arena.won = false;
+    this.arena.claimed = false;
+    this.s.hp = stats(this.s).max;
+    this.p.energy = 100;
+    this.resetArenaStats();
+    this.mobs = [];
+    this.spawnArenaTarget();
+    this.note(`试剑目标切换 ·「${ARENA_MODES[mode].name}」`);
+    return true;
+  }
+
+  resetArenaPosition() {
+    const p = this.p;
     p.x = 760;
     p.y = 560;
     p.vx = 0;
     p.vy = 0;
     p.inv = 1;
+    p.slow = 0;
     p.dir = pos(1, 0);
     p.queuedArt = null;
     p.art = null;
@@ -819,6 +882,39 @@ export class Game {
     this.hazards = [];
     this.darkNight = false;
     this.buf = 0;
+  }
+
+  spawnArenaTarget() {
+    const a = this.arena;
+    if (!a) return;
+    if (a.mode === "waves") return this.nextWave();
+    this.resetArenaPosition();
+    const p = this.p;
+    this.mobs = [];
+    if (a.mode === "normal") {
+      const m1 = this.spawn(0, p.x - 135, p.y - 30, { mode: "arena", noMutate: true });
+      const m2 = this.spawn(4, p.x + 145, p.y - 30, { mode: "arena", noMutate: true });
+      m1.cool = m2.cool = 1.25;
+    } else if (a.mode === "elite") {
+      const m1 = this.spawn(5, p.x - 140, p.y - 35, { mode: "arena", noMutate: true });
+      const m2 = this.spawn(4, p.x + 150, p.y - 35, { mode: "arena", forceElite: true });
+      m1.cool = m2.cool = 1.3;
+    } else if (a.mode === "boss") {
+      const b = this.spawn(3, p.x, p.y - 165, { mode: "storyBoss", noMutate: true });
+      b.cool = 1.35;
+    } else if (a.mode === "dummy") {
+      const d = this.spawn(9, p.x + 135, p.y - 10, { mode: "dummy", noMutate: true });
+      d.cool = 999;
+    }
+    a.wave = 1;
+    a.interval = 0;
+    this.emit("fx", "wave", p, 1);
+  }
+
+  nextWave() {
+    const a = this.arena,
+      p = this.p;
+    this.resetArenaPosition();
     for (const [type, x, y] of waves[a.wave]) {
       const m = this.spawn(type, p.x + x, p.y + y, { mode: "arena" });
       m.cool = 1.2;
@@ -2769,6 +2865,12 @@ export class Game {
     }
 
     o.hp -= d;
+    if (this.arena?.stats && d > 0) {
+      const stA = this.arena.stats;
+      stA.started = true;
+      stA.totalDamage += d;
+      if (d > stA.maxHit) stA.maxHit = d;
+    }
     const secondary = source === "return" || source === "wall";
     const support = source === "pet" || passiveDot || source === "echo" || source === "enchant";
     if (!support && !secondary) o.lastImpact = d;
@@ -2832,15 +2934,17 @@ export class Game {
       o.hitMeta.waveStyle = hitMeta?.waveStyle;
       o.hitMeta.waveAngle = hitMeta?.waveAngle;
     }
+    const wasFinisherWind =
+      (o.type === 3 || o.type === 8) && o.mode === "abyssFinisher" && o.wind > 0;
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
     // Interrupt Boss Phase 4 finisher charge via poise break, parry, or weak-point break
-    if ((o.type === 3 || o.type === 8) && o.hp > 0 && o.mode === "abyssFinisher" && o.wind > 0) {
+    if (wasFinisherWind && o.hp > 0) {
       if (o.broken > 0 || source === "parry") {
-        this.interruptBossFinisher(o);
+        this.interruptBossFinisher(o, true);
       } else if (!passiveDot && source !== "pet") {
         o.finisherWeakHp = (o.finisherWeakHp || 0) - d * (heavySource || crit ? 1.45 : 0.7);
-        if (o.finisherWeakHp <= 0) this.interruptBossFinisher(o);
+        if (o.finisherWeakHp <= 0) this.interruptBossFinisher(o, true);
       }
     }
     if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
@@ -2907,6 +3011,10 @@ export class Game {
       this.checkMirrorBossPhase(o);
     }
 
+    if (o.isDummy || o.type === 9) {
+      o.hp = o.max;
+      return;
+    }
     if (o.hp > 0) return;
 
     // Star Core destroyed: break Boss shield when all cores are down
@@ -4195,7 +4303,11 @@ export class Game {
     if (this.arena) {
       const a = this.arena;
       a.elapsed += dt;
-      if (!this.mobs.length) {
+      if (a.stats?.started) {
+        a.stats.combatTime += dt;
+        a.stats.maxCombo = Math.max(a.stats.maxCombo, p.maxCombo || 0, p.streak || 0);
+      }
+      if (!this.mobs.length && a.mode !== "dummy") {
         if (!a.interval) {
           a.interval = 1.08;
           this.shots = [];
@@ -4203,8 +4315,14 @@ export class Game {
         // nextWave resets the cast. Let an active Nightfall resolve before that reset.
         if (a.interval > dt) a.interval -= dt;
         else if (!(p.enhanced && p.pulse > 0)) {
-          if (a.wave === waves.length) return this.finishArena(true);
-          this.nextWave();
+          if (a.mode === "waves") {
+            if (a.wave === waves.length) return this.finishArena(true);
+            this.nextWave();
+          } else if (a.mode === "boss") {
+            return this.finishArena(true);
+          } else {
+            this.spawnArenaTarget();
+          }
         }
       }
     }

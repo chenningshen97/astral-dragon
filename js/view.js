@@ -958,6 +958,67 @@ export class View {
           c.restore();
         }
       } else if (o.type !== undefined) {
+        if (o.type === 9 || o.isDummy) {
+          // Star Court infinite training dummy pillar (shows tilt/squash/lift/frost/poise break clearly)
+          const pulse = 0.88 + 0.12 * Math.sin(t * 4);
+          this.circle(x, y, 36, "#ffd87822", "#ffe394aa", 2, 13);
+          c.save();
+          c.translate(x, y - liftY);
+          c.scale(1 + press * 0.55, 1 - press * 0.65);
+          c.rotate(bend);
+          // Ornate wooden-gold stand
+          c.fillStyle = "#3a2548";
+          c.strokeStyle = "#f2cb72";
+          c.lineWidth = 2.4;
+          c.beginPath();
+          c.roundRect ? c.roundRect(-22, -78, 44, 72, 10) : c.rect(-22, -78, 44, 72);
+          c.fill();
+          c.stroke();
+          // Crossbar arms
+          c.fillStyle = "#4d3161";
+          c.fillRect(-34, -56, 68, 12);
+          c.strokeRect(-34, -56, 68, 12);
+          // Glowing astral target core
+          c.fillStyle = o.broken ? "#fff3a6" : o.frozen > 0 ? "#8cf3ff" : "#d39bff";
+          c.beginPath();
+          c.moveTo(0, -68);
+          c.lineTo(13 * pulse, -50);
+          c.lineTo(0, -32);
+          c.lineTo(-13 * pulse, -50);
+          c.closePath();
+          c.fill();
+          c.restore();
+          if (o.flash) {
+            c.save();
+            c.globalCompositeOperation = "lighter";
+            c.globalAlpha = Math.min(0.6, o.flash * 7);
+            this.circle(x, y - liftY - 48, 30, "#ffffffcc", "", 0, 34);
+            c.restore();
+          }
+          if (o === priority) {
+            if (!o.broken && o.launch > 0) {
+              fx.airCue(c, x + (x < p.x ? -1 : 1) * 52, y - liftY - 52);
+            }
+            if (o.broken > 0) {
+              this.text("✦ 处决 [J]", x, y - liftY - o.size - 28, 15, "#ffe680");
+            }
+          }
+          if (o.poiseMax) {
+            const top = y - o.size - 5 - liftY;
+            c.fillStyle = "#2d173c";
+            c.fillRect(x - 30, top, 60, 6);
+            c.fillStyle = o.broken ? "#fff9d4" : "#ffca67";
+            c.fillRect(x - 29, top + 1, 58 * (o.broken ? o.broken / 1.8 : o.poise / o.poiseMax), 4);
+          }
+          if (o.frozen > 0) {
+            this.circle(x, y - liftY - 44, 40, "#7be8ff44", "#dbfbff", 2.4, 46);
+            this.text("❄ 冻结", x, y - liftY - o.size - 42, 14, "#ccf9ff");
+          } else if (o.frostStacks > 0) {
+            this.text("❄" + o.frostStacks, x, y - liftY - o.size - 40, 14, "#9cf3ff");
+          }
+          this.text("∞ 星庭木桩", x, y - o.size - 16 - liftY, 13.5, "#ffe894");
+          continue;
+        }
         if (o.type === 7) {
           const bossRef = o.bossRef;
           if (bossRef && bossRef.hp > 0) {
