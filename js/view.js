@@ -315,17 +315,73 @@ export class View {
       c.moveTo(o.x, o.y);
       c.arc(o.x, o.y, r, ang - 1.05, ang + 1.05);
       c.closePath();
-      c.fillStyle = "#eb063d3c";
+      c.fillStyle = o.delayedStrike ? "#ff921c38" : "#eb063d3c";
       c.fill();
-      c.strokeStyle = "#ff5468";
-      c.lineWidth = 3.5;
+      c.strokeStyle = o.delayedStrike ? "#ffd166" : "#ff5468";
+      c.lineWidth = o.delayedStrike ? 4.2 : 3.5;
       c.stroke();
       c.beginPath();
       c.moveTo(o.x, o.y);
       c.arc(o.x, o.y, r * k, ang - 1.05, ang + 1.05);
       c.closePath();
-      c.fillStyle = "#ff205266";
+      c.fillStyle = o.delayedStrike ? "#ff6b2b66" : "#ff205266";
       c.fill();
+      if (o.delayedStrike) {
+        this.text("蓄势重爪", o.x + Math.cos(ang) * 72, o.y + Math.sin(ang) * 72 - 14, 15, "#ffe488");
+      }
+    } else if (o.mode === "fanBreath") {
+      const baseA = Math.atan2(o.aim.y, o.aim.x);
+      const dir = o.cycle % 2 ? 1 : -1;
+      const startA = baseA - 0.72 * dir;
+      const endA = baseA + 0.72 * dir;
+      const r = o.radius || 290;
+      c.beginPath();
+      c.moveTo(o.x, o.y);
+      c.arc(o.x, o.y, r, Math.min(startA, endA), Math.max(startA, endA));
+      c.closePath();
+      c.fillStyle = "#b5185430";
+      c.fill();
+      c.setLineDash([8, 6]);
+      c.strokeStyle = "#ff6896cc";
+      c.lineWidth = 3;
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      c.moveTo(o.x, o.y);
+      c.arc(o.x, o.y, r * k, startA - 0.24, startA + 0.24);
+      c.closePath();
+      c.fillStyle = "#ff407080";
+      c.fill();
+      this.text("龙息扫射", o.x + Math.cos(baseA) * 90, o.y + Math.sin(baseA) * 90 - 16, 15, "#ffb6d0");
+    } else if (o.mode === "ringBarrage") {
+      const r = o.radius || 225;
+      const gapA = o.ringGapAngle || 0;
+      const gapHalf = 0.46;
+      this.circle(o.x, o.y, r, "#c40d4e2a", "#ff4a7c", 3.5);
+      this.circle(o.x, o.y, r * k, "#ff2a6244", "#ffe3ec", 2);
+      for (const ga of [gapA, gapA + Math.PI]) {
+        c.beginPath();
+        c.moveTo(o.x, o.y);
+        c.arc(o.x, o.y, r + 14, ga - gapHalf, ga + gapHalf);
+        c.closePath();
+        c.fillStyle = "#22e3be44";
+        c.fill();
+        c.strokeStyle = "#88ffe0";
+        c.lineWidth = 3;
+        c.stroke();
+      }
+      this.text("安全缺口", o.x + Math.cos(gapA) * (r * 0.68), o.y + Math.sin(gapA) * (r * 0.68), 14, "#92ffdf");
+    } else if (o.mode === "abyssFinisher") {
+      const r = o.radius || 360;
+      this.circle(o.x, o.y, r, "#470c6e46", "#d86bff", 4.5);
+      this.circle(o.x, o.y, r * k, "#a314585c", "#ff9ee6", 2.8);
+      const weakFrac = Math.max(0, Math.min(1, (o.finisherWeakHp || 0) / (o.finisherWeakMax || 1)));
+      c.beginPath();
+      c.arc(o.x, o.y - 46, 54, -Math.PI / 2, -Math.PI / 2 + tau * weakFrac);
+      c.strokeStyle = "#ffe570";
+      c.lineWidth = 6;
+      c.stroke();
+      this.text("⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断", o.x, o.y - 120, 16, "#ffe985");
     } else if (o.mode === "tail") {
       const r = o.radius || 158;
       this.circle(o.x, o.y, r, "#eb063d3c", "#ff5266", 4);
@@ -663,7 +719,48 @@ export class View {
         this.circle(h.x, h.y, h.r * prog, col + "5a", "#fff3dc", 2);
       }
     }
-    for (const o of game.mobs) this.warning(o);
+    for (const o of game.mobs) {
+      if ((o.type === 3 || o.type === 8) && o.abyssCracks && this.inView(o.x, o.y, 260)) {
+        // Phase 4 deep purple abyssal floor cracks beneath the Boss
+        c.save();
+        c.translate(o.x, o.y);
+        const pulse = 0.65 + 0.35 * Math.sin(t * 6);
+        c.strokeStyle = `rgba(176, 76, 255, ${(0.55 * pulse).toFixed(2)})`;
+        c.lineWidth = 3.2;
+        for (let i = 0; i < 8; i++) {
+          const a = (i * tau) / 8 + 0.25;
+          const r1 = 36;
+          const r2 = 128 + (i % 2) * 44;
+          const midA = a + (i % 2 ? 0.16 : -0.16);
+          c.beginPath();
+          c.moveTo(Math.cos(a) * r1, Math.sin(a) * r1 * 0.65);
+          c.lineTo(Math.cos(midA) * (r2 * 0.56), Math.sin(midA) * (r2 * 0.56) * 0.65);
+          c.lineTo(Math.cos(a) * r2, Math.sin(a) * r2 * 0.65);
+          c.stroke();
+        }
+        c.restore();
+      }
+      if ((o.type === 3 || o.type === 8) && o.fanSweep > 0 && this.inView(o.x, o.y, 340)) {
+        // Active sweeping dragon breath beam cone
+        const ang = o.fanSweepAng || 0;
+        const r = o.fanSweepRadius || 290;
+        c.save();
+        c.beginPath();
+        c.moveTo(o.x, o.y - 34);
+        c.arc(o.x, o.y - 34, r, ang - 0.26, ang + 0.26);
+        c.closePath();
+        c.fillStyle = "rgba(186, 48, 255, 0.38)";
+        c.fill();
+        c.beginPath();
+        c.moveTo(o.x, o.y - 34);
+        c.arc(o.x, o.y - 34, r * 0.96, ang - 0.1, ang + 0.1);
+        c.closePath();
+        c.fillStyle = "rgba(255, 224, 245, 0.72)";
+        c.fill();
+        c.restore();
+      }
+      this.warning(o);
+    }
 
     const people = this.people;
     people.length = 0;
@@ -920,6 +1017,25 @@ export class View {
           this.glow(x, y - 62, 92, "#862dffd3");
           this.circle(x, y, 56, "#2c115e44", "#d69bff", 2.6, 18);
           this.circle(x, y - 66, 52 + Math.sin(t * 5) * 4, null, o.phase >= 2 ? "#ffe384cc" : "#b87cffaa", 2.2);
+        }
+        if ((o.type === 3 || o.type === 8) && o.finalPhase && !fx.lite) {
+          // Phase 4 expanded abyssal spectral wings silhouette
+          const flap = Math.sin(t * 4.8) * 14;
+          c.save();
+          c.translate(x, y - o.size * 0.55);
+          c.fillStyle = "rgba(130, 36, 224, 0.28)";
+          c.strokeStyle = "rgba(222, 148, 255, 0.72)";
+          c.lineWidth = 2.4;
+          for (const side of [-1, 1]) {
+            c.beginPath();
+            c.moveTo(side * 22, 8);
+            c.quadraticCurveTo(side * 105, -56 - flap, side * 148, -14 - flap * 0.6);
+            c.quadraticCurveTo(side * 102, 20, side * 34, 34);
+            c.closePath();
+            c.fill();
+            c.stroke();
+          }
+          c.restore();
         }
         // Preserve planted feet, push torso in real impact direction, with slime jelly wobble,
         // giant boss local tremor (weighty feel), and broken-poise imbalance sway.

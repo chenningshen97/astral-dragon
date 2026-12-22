@@ -2488,7 +2488,7 @@ function hud(force = false) {
     sCur.awakening?.tracked ? 1 : 0,
     sCur.awakening?.trackedSide || "",
     boss
-      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}:${Math.ceil(boss.poise)}:${!!boss.broken}`
+      ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}:${boss.mode === "abyssFinisher" && boss.wind > 0 ? 1 : 0}:${boss.finisherWindow > 0 ? 1 : 0}:${Math.ceil(boss.poise)}:${!!boss.broken}`
       : -1,
     a1?.wave || 0,
     sCur.bounties?.active
@@ -2653,18 +2653,24 @@ function hud(force = false) {
       el("resolve").style.width = (100 * boss.poise / (boss.poiseMax || 1)) + "%";
       const phaseLabel =
         boss.broken ? "破韧 · 靠近按普攻处决" :
+        boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
+        boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
         boss.type === 8
-          ? boss.phase >= 2
-            ? "镜渊星影 · 二阶 镜渊共鸣"
-            : "镜渊星影 · 觉醒试炼"
+          ? boss.finalPhase
+            ? "镜渊星影 · 四阶 永夜终结"
+            : boss.phase >= 3
+              ? "镜渊星影 · 三阶 镜渊狂暴"
+              : boss.phase >= 2
+                ? "镜渊星影 · 二阶 镜渊共鸣"
+                : "镜渊星影 · 一阶 觉醒试炼"
           : boss.nightSeal
             ? "暗夜吐息 · 进青圈 / 格挡"
           : boss.coreShield && boss.challenge
             ? "击碎星核 · 剩 " + boss.coresLeft + " 颗"
           : boss.finisherReady
-            ? "噬音星龙 · ✦ 终结之机"
+            ? "噬音星龙 · 四阶 ✦ 永夜终结"
             : boss.phase === 3
-              ? "噬音星龙 · 三阶 暗夜"
+              ? "噬音星龙 · 三阶 深渊狂暴"
               : boss.phase === 2
                 ? boss.coreShield
                   ? "噬音星龙 · 二阶 星核护盾"

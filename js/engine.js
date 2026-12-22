@@ -494,6 +494,9 @@ export class Game {
       m.phase = 1;
       m.phase2Done = false;
       m.phase3Done = false;
+      m.finalPhase = false;
+      m.frenzy = false;
+      m.abyssCracks = false;
       m.phaseInv = 0;
       m.coreShield = false;
       m.meteorCool = 0;
@@ -502,7 +505,23 @@ export class Game {
       m.finisherReady = false;
       m.finisherNotified = false;
       m.finisherCastDone = false;
-      m.clawFollowup = 0;
+      m.finisherCool = 0;
+      m.finisherWeakHp = 0;
+      m.finisherWeakMax = 0;
+      m.finisherWindow = 0;
+      m.clawSeq = 0;
+      m.clawCount = 0;
+      m.delayedStrike = false;
+      m.rushChain = 0;
+      m.fanSweep = 0;
+      m.fanSweepDur = 0;
+      m.fanSweepStart = 0;
+      m.fanSweepSpan = 0;
+      m.fanSweepAng = 0;
+      m.fanSweepRadius = 290;
+      m.fanSweepTick = 0;
+      m.ringGapAngle = 0;
+      m.ringWave2 = 0;
       m.trialTier = trialTier;
       m.coresLeft = 0;
       if (m.challenge) {
@@ -522,9 +541,26 @@ export class Game {
       m.phase = 1;
       m.mirrorPhase2 = false;
       m.mirrorPhase3 = false;
+      m.finalPhase = false;
+      m.frenzy = false;
+      m.abyssCracks = false;
       m.finisherReady = false;
       m.finisherNotified = false;
       m.finisherCastDone = false;
+      m.finisherCool = 0;
+      m.finisherWeakHp = 0;
+      m.finisherWeakMax = 0;
+      m.finisherWindow = 0;
+      m.clawSeq = 0;
+      m.fanSweep = 0;
+      m.fanSweepDur = 0;
+      m.fanSweepStart = 0;
+      m.fanSweepSpan = 0;
+      m.fanSweepAng = 0;
+      m.fanSweepRadius = 255;
+      m.fanSweepTick = 0;
+      m.ringGapAngle = 0;
+      m.ringWave2 = 0;
       m.phaseInv = 0;
       m.isAwakeningBoss = true;
     }
@@ -605,6 +641,7 @@ export class Game {
       o.phase3Done = true;
       clearBreak(o);
       o.phase = 3;
+      o.frenzy = true;
       o.cycle = 0;
       o.stun = 0;
       o.nightSeal = o.challenge;
@@ -615,12 +652,13 @@ export class Game {
       }
       o.wind = 0;
       o.rush = 0;
+      o.fanSweep = 0;
       o.safeZone = null;
       this.hazards = this.hazards.filter((h) => h.kind !== "meteor" && h.kind !== "echoRing" && h.kind !== "brand");
       o.cool = 0.65;
       this.darkNight = true;
       this.emit("fx", "bossPhase3", o);
-      this.note("噬音星龙进入暗夜形态 · 寻找安全区！");
+      this.note("噬音星龙进入深渊狂暴 · 寻找安全区与环形缺口！");
     } else if (ratio <= BOSS_PHASE2_HP && !o.phase2Done) {
       o.phase2Done = true;
       o.phase = 2;
@@ -631,6 +669,7 @@ export class Game {
       o.phaseInv = 0.65;
       o.wind = 0;
       o.rush = 0;
+      o.fanSweep = 0;
       o.cool = 0.95;
       o.meteorCool = 2.2;
       this.summonStarCores(o);
@@ -639,11 +678,98 @@ export class Game {
     }
     if (ratio <= BOSS_FINISHER_HP && !o.finisherReady) {
       o.finisherReady = true;
+      o.finalPhase = true;
+      o.phase = 4;
+      o.frenzy = true;
+      o.abyssCracks = true;
+      o.finisherCool = 0;
       if (!o.finisherNotified) {
         o.finisherNotified = true;
         this.emit("fx", "finisherReady", o);
-        this.note("终结之机 · 释放断夜或重击终结星龙！");
+        this.note("终结阶段 · 龙翼展开，破韧或星反可打断终结蓄力！");
       }
+    }
+  }
+
+  checkMirrorBossPhase(o) {
+    if (!o || o.type !== 8 || o.hp <= 0) return;
+    const ratio = o.hp / o.max;
+    if (ratio <= BOSS_PHASE3_HP && !o.mirrorPhase3) {
+      clearBreak(o);
+      o.mirrorPhase2 = true;
+      o.mirrorPhase3 = true;
+      o.phase = 3;
+      o.frenzy = true;
+      o.phaseInv = 0.5;
+      o.wind = 0;
+      o.rush = 0;
+      o.fanSweep = 0;
+      o.cool = 0.6;
+      this.emit("fx", "bossPhase3", o);
+      this.note("镜渊星影进入三阶「镜渊狂暴」· 攻速提升！");
+    } else if (ratio <= BOSS_PHASE2_HP && !o.mirrorPhase2) {
+      clearBreak(o);
+      o.mirrorPhase2 = true;
+      o.phase = 2;
+      o.phaseInv = 0.5;
+      o.wind = 0;
+      o.rush = 0;
+      o.fanSweep = 0;
+      o.cool = 0.7;
+      // Summon 2 Mirror Reflections
+      const c1 = this.spawn(1, Math.max(220, o.x - 130), o.y + 40, { noMutate: true });
+      const c2 = this.spawn(1, Math.min(1300, o.x + 130), o.y + 40, { noMutate: true });
+      c1.isMirrorClone = c2.isMirrorClone = true;
+      c1.hp = c1.max = Math.max(80, Math.round(o.max * 0.1));
+      c2.hp = c2.max = Math.max(80, Math.round(o.max * 0.1));
+      this.emit("fx", "bossPhase2", o);
+      this.note("镜渊星影进入二阶「镜渊共鸣」· 击破镜面分身！");
+    }
+    if (ratio <= BOSS_FINISHER_HP && !o.finisherReady) {
+      o.finisherReady = true;
+      o.finalPhase = true;
+      o.phase = 4;
+      o.frenzy = true;
+      o.abyssCracks = true;
+      o.finisherCool = 0;
+      if (!o.finisherNotified) {
+        o.finisherNotified = true;
+        this.emit("fx", "finisherReady", o);
+        this.note("镜渊终结阶段 · 破韧或星反打断终结蓄力！");
+      }
+    }
+  }
+
+  interruptBossFinisher(o) {
+    if (!o || o.mode !== "abyssFinisher" || !(o.wind > 0)) return false;
+    o.wind = 0;
+    o.mode = "idle";
+    o.finisherWeakHp = 0;
+    o.finisherCool = 11.5;
+    o.stun = Math.max(o.stun || 0, 3.0);
+    o.finisherWindow = 3.2;
+    this.emit("fx", "finisherInterrupt", o);
+    this.note("✦ 终结蓄力打断 · 终结输出窗口开启！");
+    return true;
+  }
+
+  fireGappedRing(o, speed = 175, phaseShift = 0) {
+    const count = o.trialTier >= 1 || getDifficultyPreset(this.difficulty).nightmareAI ? 20 : 16;
+    const gapA = o.ringGapAngle || 0;
+    const gapHalf = 0.46; // generous ~52° safe gap on opposite sides
+    for (let j = 0; j < count; j++) {
+      const ang = (j * Math.PI * 2) / count + phaseShift;
+      const d1 = Math.abs(Math.atan2(Math.sin(ang - gapA), Math.cos(ang - gapA)));
+      const d2 = Math.abs(Math.atan2(Math.sin(ang - (gapA + Math.PI)), Math.cos(ang - (gapA + Math.PI))));
+      if (d1 < gapHalf || d2 < gapHalf) continue;
+      this.shots.push({
+        x: o.x,
+        y: o.y,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        d: Math.round(o.dmg * 1.05),
+        life: 3.8,
+      });
     }
   }
 
@@ -2613,7 +2739,7 @@ export class Game {
       d = Math.round(d * (1 + o.sunderAmp));
     }
 
-    // Boss modifiers: Star Core damage reduction shield, stun punish, low-HP finisher bonus
+    // Boss modifiers: Star Core damage reduction shield, stun/finisher punish, low-HP finisher bonus
     if (o.type === 3) {
       if (o.challenge && !o.coreShield && !o.stun && !o.finisherReady) {
         // Aim locks at telegraph start. Pass behind the telegraph, parry,
@@ -2625,7 +2751,8 @@ export class Game {
           d = Math.max(1, Math.round(d * .56));
       }
       if (o.coreShield) d = Math.max(1, Math.round(d * (o.challenge ? 0.18 : 0.45)));
-      if (o.stun > 0) d = Math.round(d * 1.6);
+      if (o.finisherWindow > 0) d = Math.round(d * 1.75);
+      else if (o.stun > 0) d = Math.round(d * 1.6);
       if (o.finisherReady && heavySource) {
         d = Math.round(d * 1.35);
         crit = true;
@@ -2633,6 +2760,8 @@ export class Game {
       // The timed three-wave practice course still allows one-shot finishes.
       if (!this.arena) d = Math.min(d, dragonDamageLimit(o));
       if (d <= 0) return;
+    } else if (o.type === 8 && o.finisherWindow > 0) {
+      d = Math.round(d * 1.65);
     }
 
     o.hp -= d;
@@ -2701,6 +2830,15 @@ export class Game {
     }
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
+    // Interrupt Boss Phase 4 finisher charge via poise break, parry, or weak-point break
+    if ((o.type === 3 || o.type === 8) && o.hp > 0 && o.mode === "abyssFinisher" && o.wind > 0) {
+      if (o.broken > 0 || source === "parry") {
+        this.interruptBossFinisher(o);
+      } else if (!passiveDot && source !== "pet") {
+        o.finisherWeakHp = (o.finisherWeakHp || 0) - d * (heavySource || crit ? 1.45 : 0.7);
+        if (o.finisherWeakHp <= 0) this.interruptBossFinisher(o);
+      }
+    }
     if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
       o.launch = 0.46;
       if (!this.p.launchTarget || dist(o,this.p)<dist(this.p.launchTarget,this.p)) this.p.launchTarget=o;
@@ -2761,22 +2899,8 @@ export class Game {
     if (o.type === 3 && o.hp > 0) {
       this.checkBossPhase(o);
     }
-    if (o.type === 8 && o.hp > 0 && !o.mirrorPhase2 && o.hp / o.max <= 0.55) {
-      clearBreak(o);
-      o.mirrorPhase2 = true;
-      o.phase = 2;
-      o.phaseInv = 0.5;
-      o.wind = 0;
-      o.rush = 0;
-      o.cool = 0.7;
-      // Summon 2 Mirror Reflections
-      const c1 = this.spawn(1, Math.max(220, o.x - 130), o.y + 40);
-      const c2 = this.spawn(1, Math.min(1300, o.x + 130), o.y + 40);
-      c1.isMirrorClone = c2.isMirrorClone = true;
-      c1.hp = c1.max = Math.max(80, Math.round(o.max * 0.1));
-      c2.hp = c2.max = Math.max(80, Math.round(o.max * 0.1));
-      this.emit("fx", "bossPhase2", o);
-      this.note("镜渊星影进入二阶「镜渊共鸣」· 击破镜面分身！");
+    if (o.type === 8 && o.hp > 0) {
+      this.checkMirrorBossPhase(o);
     }
 
     if (o.hp > 0) return;
@@ -3243,8 +3367,15 @@ export class Game {
       boss = o.type === 3,
       d = dist(p, o),
       u = toward(o, p);
-    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool", "sunder", "blinkCool"]) {
+    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool", "sunder", "blinkCool", "finisherCool", "finisherWindow"]) {
       if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
+    }
+    if (o.ringWave2 > 0) {
+      o.ringWave2 -= dt;
+      if (o.ringWave2 <= 0) {
+        o.ringWave2 = 0;
+        this.fireGappedRing(o, 215, 0.18);
+      }
     }
     if (o.type === 7) {
       // Stationary pulsing Star Core
@@ -3288,8 +3419,26 @@ export class Game {
     if ((boss || o.type === 8) && o.phaseInv > 0) return;
     if (o.stun > 0) return;
 
-    // Dedicated Awakening Boss 「镜渊星影」 (type 8) AI
+    // Dedicated Awakening Boss 「镜渊星影」 (type 8) 4-Phase AI
     if (o.type === 8) {
+      if (o.fanSweep > 0) {
+        o.fanSweep = Math.max(0, o.fanSweep - dt);
+        const frac = 1 - o.fanSweep / (o.fanSweepDur || 1.05);
+        o.fanSweepAng = o.fanSweepStart + o.fanSweepSpan * frac;
+        o.fanSweepTick = (o.fanSweepTick || 0) - dt;
+        if (o.fanSweepTick <= 0) {
+          o.fanSweepTick = 0.22;
+          const angP = Math.atan2(p.y - o.y, p.x - o.x);
+          const diff = Math.abs(Math.atan2(Math.sin(angP - o.fanSweepAng), Math.cos(angP - o.fanSweepAng)));
+          if (d <= (o.fanSweepRadius || 255) && diff <= 0.28) {
+            this.hurt(Math.round(o.dmg * 1.12));
+          }
+        }
+        if (o.fanSweep <= 0) {
+          o.cool = (o.frenzy ? 0.72 : 0.95) * (o.cadence || 1);
+        }
+        return;
+      }
       if (o.rush > 0) {
         o.rush -= dt;
         move(z, o, o.aim.x * 780 * dt, o.aim.y * 780 * dt);
@@ -3311,14 +3460,43 @@ export class Game {
       if (o.wind > 0) {
         o.wind -= dt;
         if (o.wind <= 0) {
+          const fMult = o.frenzy ? 0.76 : 1;
           if (o.mode === "rush") {
             o.rush = 0.38;
             this.emit("fx", "rush", o);
           } else if (o.mode === "claw") {
             const toP = toward(o, p);
             const dot = toP.x * o.aim.x + toP.y * o.aim.y;
-            if (d < o.radius + 12 && dot > 0.1) this.hurt(o.dmg);
+            if (d < o.radius + 12 && dot > 0.1) this.hurt(Math.round(o.dmg * (o.clawSeq > 0 ? 1.12 : 1)));
             this.emit("fx", "strike", { x: o.x + o.aim.x * 85, y: o.y + o.aim.y * 85 });
+            if (o.clawSeq === 0 && d < 220) {
+              o.clawSeq = 1;
+              o.mode = "claw";
+              o.aim = toward(o, p);
+              o.mark = pos(p.x, p.y);
+              o.radius = 165;
+              o.duration = o.wind = 0.42;
+              return;
+            }
+            o.clawSeq = 0;
+          } else if (o.mode === "fanBreath") {
+            const baseA = Math.atan2(o.aim.y, o.aim.x);
+            const dir = o.cycle % 2 ? 1 : -1;
+            o.fanSweepStart = baseA - 0.68 * dir;
+            o.fanSweepSpan = 1.36 * dir;
+            o.fanSweepAng = o.fanSweepStart;
+            o.fanSweepDur = o.fanSweep = 1.05;
+            o.fanSweepTick = 0.08;
+            this.emit("fx", "breath", o);
+            return;
+          } else if (o.mode === "ringBarrage") {
+            this.fireGappedRing(o, 170, 0);
+            o.ringWave2 = 0.36;
+            this.emit("fx", "rush", o);
+          } else if (o.mode === "abyssFinisher") {
+            if (d < (o.radius || 340)) this.hurt(Math.round(o.dmg * 2.65));
+            this.emit("fx", "abyssFinisher", o);
+            o.finisherCool = 11.5;
           } else if (o.mode === "bolt") {
             const count = o.phase >= 2 ? 4 : 2;
             for (let j = 0; j < count; j++) {
@@ -3340,21 +3518,47 @@ export class Game {
             if (d < o.radius + 10) this.hurt(Math.round(o.dmg * 1.15));
             this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius });
           }
-          o.cool = o.phase >= 2 ? 0.85 : 1.05;
+          o.cool = (o.phase >= 2 ? 0.85 : 1.05) * fMult * (o.cadence || 1);
         }
         return;
       }
       o.face = u.x > 0 ? -1 : 1;
       if (o.cool <= 0 && d < 420) {
-        const seq = o.phase >= 2 ? ["claw", "tail", "bolt", "rush"] : ["claw", "bolt", "rush"];
+        if (o.finalPhase && o.finisherCool <= 0) {
+          o.mode = "abyssFinisher";
+          o.aim = u;
+          o.mark = pos(o.x, o.y);
+          o.radius = 340;
+          o.duration = o.wind = 2.35;
+          o.finisherWeakHp = o.finisherWeakMax = Math.max(85, Math.round(o.max * 0.045));
+          o.finisherCool = 11.5;
+          this.note("⚡ 镜影终结蓄力 · 破韧 / 星反 / 强攻弱点打断！");
+          return;
+        }
+        const seq =
+          o.phase >= 3
+            ? ["ringBarrage", "fanBreath", "claw", "rush", "tail"]
+            : o.phase >= 2
+              ? ["fanBreath", "claw", "tail", "bolt", "rush"]
+              : ["claw", "bolt", "rush"];
         const mode = seq[o.cycle++ % seq.length];
         o.mode = mode;
+        o.clawSeq = 0;
         o.aim = u;
         o.mark = pos(p.x, p.y);
-        o.radius = mode === "tail" ? 185 : mode === "claw" ? 165 : 140;
-        o.duration = o.wind = mode === "tail" ? 0.82 : 0.7;
+        if (mode === "fanBreath") {
+          o.radius = o.fanSweepRadius || 255;
+          o.duration = o.wind = 0.82;
+        } else if (mode === "ringBarrage") {
+          o.ringGapAngle = Math.atan2(u.y, u.x) + (o.cycle % 2 ? 0.55 : -0.55);
+          o.radius = 220;
+          o.duration = o.wind = 0.84;
+        } else {
+          o.radius = mode === "tail" ? 185 : mode === "claw" ? 165 : 140;
+          o.duration = o.wind = mode === "tail" ? 0.82 : 0.7;
+        }
       } else if (d > 110) {
-        const stepM = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
+        const stepM = o.speed * dt * (o.slow > 0 ? 0.45 : 1) * (o.frenzy ? 1.15 : 1);
         move(z, o, u.x * stepM, u.y * stepM);
       }
       return;
@@ -3385,16 +3589,52 @@ export class Game {
       }
     }
 
+    // Boss Phase 2+ sweeping fan dragon breath active state
+    if (boss && o.fanSweep > 0) {
+      o.fanSweep = Math.max(0, o.fanSweep - dt);
+      const frac = 1 - o.fanSweep / (o.fanSweepDur || 1.15);
+      o.fanSweepAng = o.fanSweepStart + o.fanSweepSpan * frac;
+      o.fanSweepTick = (o.fanSweepTick || 0) - dt;
+      if (o.fanSweepTick <= 0) {
+        o.fanSweepTick = 0.22;
+        const angP = Math.atan2(p.y - o.y, p.x - o.x);
+        const diff = Math.abs(Math.atan2(Math.sin(angP - o.fanSweepAng), Math.cos(angP - o.fanSweepAng)));
+        if (d <= (o.fanSweepRadius || 290) && diff <= 0.28) {
+          this.hurt(Math.round(o.dmg * 1.18));
+        }
+      }
+      if (o.fanSweep <= 0) {
+        o.cool = (o.frenzy ? 0.82 : 1.1) * (o.cadence || 1);
+      }
+      return;
+    }
+
     // Active dash/rush/pounce/retreat states
     if (o.rush > 0) {
       o.rush -= dt;
       move(z, o, o.aim.x * 860 * dt, o.aim.y * 860 * dt);
       if (d < 73) this.hurt(o.dmg);
       if (o.rush <= 0 && o.hp > 0 && !o.phaseInv && !o.stun) {
+        // Phase 2+ consecutive 2nd rush (keeps Phase 1 single rush -> echoRing intact)
+        if (
+          boss &&
+          o.phase >= 2 &&
+          o.rushChain === 0 &&
+          (o.trialTier >= 1 || o.phase >= 3 || getDifficultyPreset(this.difficulty).nightmareAI)
+        ) {
+          o.rushChain = 1;
+          o.mode = "rush";
+          o.aim = toward(o, p);
+          o.mark = pos(p.x, p.y);
+          o.radius = 146;
+          o.duration = o.wind = 0.52;
+          return;
+        }
+        o.rushChain = 0;
         o.stun = boss ? 0.95 : 1.3;
         if (boss && o.challenge) {
           this.hazards.push(echoRing(o));
-          o.cool = 1.24;
+          o.cool = (o.frenzy ? 0.94 : 1.24);
           this.note("逆鳞回响 · 贴近龙身或撤出红环");
         }
       }
@@ -3500,12 +3740,43 @@ export class Game {
           this.emit("fx", "rush", o);
         } else if (o.mode === "claw") {
           const dot = u.x * o.aim.x + u.y * o.aim.y;
+          const clawMult = o.delayedStrike ? 1.72 : o.clawSeq > 0 ? 1.12 : 1;
           if (o.remoteClaw ? dist(o.mark, p) < o.radius : d < o.radius && dot > Math.cos(1.05))
-            this.hurt(o.dmg);
+            this.hurt(Math.round(o.dmg * clawMult));
           this.emit("fx", "strike", o.remoteClaw ? o.mark : {
             x: o.x + o.aim.x * 90,
             y: o.y + o.aim.y * 90,
           });
+          // Melee dual-claw combo: 1st swipe chains into a swift 2nd directional swipe
+          if (boss && !o.remoteClaw && !o.delayedStrike && o.clawSeq === 0 && d < 245) {
+            o.clawSeq = 1;
+            o.mode = "claw";
+            o.aim = toward(o, p);
+            o.mark = pos(p.x, p.y);
+            o.radius = 175;
+            o.duration = o.wind = 0.42;
+            return;
+          }
+          o.clawSeq = 0;
+          o.delayedStrike = false;
+        } else if (o.mode === "fanBreath") {
+          const baseA = Math.atan2(o.aim.y, o.aim.x);
+          const dir = o.cycle % 2 ? 1 : -1;
+          o.fanSweepStart = baseA - 0.72 * dir;
+          o.fanSweepSpan = 1.44 * dir;
+          o.fanSweepAng = o.fanSweepStart;
+          o.fanSweepDur = o.fanSweep = 1.15;
+          o.fanSweepTick = 0.08;
+          this.emit("fx", "breath", o);
+          return;
+        } else if (o.mode === "ringBarrage") {
+          this.fireGappedRing(o, 170, 0);
+          o.ringWave2 = 0.36;
+          this.emit("fx", "rush", o);
+        } else if (o.mode === "abyssFinisher") {
+          if (d < (o.radius || 360)) this.hurt(Math.round(o.dmg * 2.75));
+          this.emit("fx", "abyssFinisher", o);
+          o.finisherCool = 11.5;
         } else if (o.mode === "tail") {
           if (d < o.radius) this.hurt(o.dmg);
           this.emit("fx", "strike", o);
@@ -3592,9 +3863,9 @@ export class Game {
           if (dist(p, o.mark) < o.radius + 8) this.hurt(o.dmg);
           this.emit("fx", "strike", o.mark);
         }
-        const cadence = boss ? o.cadence : 1;
+        const cadence = boss ? o.cadence * (o.frenzy ? 0.76 : 1) : 1;
         o.cool =
-          (boss ? (o.mode === "breath" ? 1.55 : 0.98) : 1.35) * cadence;
+          (boss ? (o.mode === "breath" || o.mode === "abyssFinisher" ? 1.55 : 0.98) : 1.35) * cadence;
       }
       return;
     }
@@ -3675,30 +3946,43 @@ export class Game {
       return;
     }
 
-    // Type 3: 噬音星龙 3-Phase AI
+    // Type 3: 噬音星龙 4-Phase AI
     if (boss) {
       if (o.cool <= 0 && (d < 460 || o.nightSeal)) {
+        const isNightmare = getDifficultyPreset(this.difficulty).nightmareAI;
         let mode;
         if (o.nightSeal) {
           mode = "breath";
           o.cycle = 1;
+        } else if (o.finalPhase && o.finisherCool <= 0) {
+          mode = "abyssFinisher";
+          o.finisherCool = 11.5;
         } else if (o.phase === 1) {
           mode = ["claw", "rush", "tail"][o.cycle++ % 3];
         } else if (o.phase === 2) {
-          const seq = o.trialTier >= 1 ? ["claw", "nova", "rush"] : ["claw", "rush", "tail"];
+          const seq = o.trialTier >= 1 || isNightmare ? ["fanBreath", "claw", "rush", "nova"] : ["fanBreath", "claw", "rush", "tail"];
           mode = seq[o.cycle++ % seq.length];
         } else {
-          // Phase 3: alternates breath (with clear safe zone), claw, and rush/nova
-          const seq = o.trialTier >= 1 ? ["breath", "claw", "nova"] : ["breath", "claw", "rush"];
+          // Phase 3 & 4 (深渊狂暴): opens with Dark Night breath (index 0), then mixes ringBarrage, dual claw, fanBreath & rush
+          const seq = ["breath", "ringBarrage", "claw", "fanBreath", "rush"];
           mode = seq[o.cycle++ % seq.length];
         }
         o.mode = mode;
+        o.clawSeq = 0;
+        o.rushChain = 0;
+        o.delayedStrike = false;
         o.aim = u;
         o.mark = pos(p.x, p.y);
         o.remoteClaw = mode === "claw" && d > 174;
         if (mode === "claw") {
           o.radius = o.remoteClaw ? 101 : 175;
-          o.duration = o.wind = o.remoteClaw ? 0.82 : o.challenge ? 0.6 : 0.72;
+          if (!o.remoteClaw && ++o.clawCount % 2 === 0) {
+            // Delayed heavy claw strike tests player dodge/parry timing
+            o.delayedStrike = true;
+            o.duration = o.wind = 0.96;
+          } else {
+            o.duration = o.wind = o.remoteClaw ? 0.82 : o.challenge ? 0.6 : 0.72;
+          }
         } else if (mode === "tail") {
           o.radius = Math.min(255, Math.max(168, d + 24));
           o.duration = o.wind = 0.82;
@@ -3709,6 +3993,19 @@ export class Game {
           }
           o.radius = 146;
           o.duration = o.wind = o.challenge ? 0.69 : 0.8;
+        } else if (mode === "fanBreath") {
+          o.radius = o.fanSweepRadius || 290;
+          o.duration = o.wind = 0.85;
+        } else if (mode === "ringBarrage") {
+          o.ringGapAngle = Math.atan2(u.y, u.x) + (o.cycle % 2 ? 0.55 : -0.55);
+          o.radius = 230;
+          o.duration = o.wind = 0.84;
+        } else if (mode === "abyssFinisher") {
+          o.mark = pos(o.x, o.y);
+          o.radius = 360;
+          o.duration = o.wind = 2.35;
+          o.finisherWeakHp = o.finisherWeakMax = Math.max(85, Math.round(o.max * 0.045));
+          this.note("⚡ 深渊终结蓄力 · 破韧 / 星反 / 击破弱点打断！");
         } else if (mode === "breath") {
           o.radius = o.challenge ? 1500 : 460;
           o.duration = o.wind = o.challenge ? 1.32 : 1.45;
@@ -3720,7 +4017,7 @@ export class Game {
           o.duration = o.wind = 0.88;
         }
       } else if (d > 124) {
-        move(z, o, u.x * step, u.y * step);
+        move(z, o, u.x * step * (o.frenzy ? 1.16 : 1), u.y * step * (o.frenzy ? 1.16 : 1));
       }
       return;
     }

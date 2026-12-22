@@ -933,6 +933,22 @@ export class StageFX {
         this.add("ring", x, o.y, 0.42, { r: 175, hue: "#ffe174" });
         this.scatter(x, y, 22, "#ffec8c", null, 380);
         break;
+      case "finisherInterrupt":
+        this.add("seal", x, o.y, 0.62, { size: 240 });
+        this.add("ring", x, o.y, 0.48, { r: 220, hue: "#ffe174" });
+        this.add("ring", x, o.y, 0.36, { r: 145, hue: "#a96bff" });
+        this.scatter(x, y, 34, "#ffec8c", null, 520);
+        view.freeze = Math.max(view.freeze, 0.055);
+        this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.055);
+        this.kick = Math.max(this.kick, 8.5 * this.shakeScale);
+        break;
+      case "abyssFinisher":
+        this.add("ring", x, o.y, 0.65, { r: 360, hue: "#a96bff" });
+        this.add("ring", x, o.y, 0.5, { r: 240, hue: "#ff4874" });
+        this.dark = Math.max(this.dark, 0.42);
+        this.kick = Math.max(this.kick, 12 * this.shakeScale);
+        this.scatter(x, y, 48, "#c688ff", null, 680);
+        break;
       case "meteorHit":
       case "sigilHit":
         this.add("ring", o.x, o.y, 0.34, {
