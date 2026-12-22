@@ -479,6 +479,7 @@ test("1.5.5-9: Practice Arena training modes, infinite dummy (launch/freeze/pois
   const dps1 = g.arenaDps();
   assert.equal(dps1.totalDamage, 50000);
   assert.equal(dps1.maxHit, 50000);
+  assert.ok(Number.isInteger(dps1.maxCombo), `maxCombo must be integer, got ${dps1.maxCombo}`);
   assert.ok(dps1.dps > 0 && dps1.combatTime >= 0.49);
 
   // Dummy supports launch -> air chase, frost freeze, and poise break -> execute

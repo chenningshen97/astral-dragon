@@ -960,12 +960,16 @@ export class View {
       } else if (o.type !== undefined) {
         if (o.type === 9 || o.isDummy) {
           // Star Court infinite training dummy pillar (shows tilt/squash/lift/frost/poise break clearly)
+          const dLift = o.lift || 0;
+          const dRecoil = (o.recoil || 0) * Math.min(1.5, 0.72 + (o.recoilWeight || 1) * 0.22);
+          const dPress = Math.min(0.32, dRecoil * 0.72 + (o.landing || 0));
+          const dBend = (o.pushX || 0) * dRecoil * 1.45 + (o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0);
           const pulse = 0.88 + 0.12 * Math.sin(t * 4);
           this.circle(x, y, 36, "#ffd87822", "#ffe394aa", 2, 13);
           c.save();
-          c.translate(x, y - liftY);
-          c.scale(1 + press * 0.55, 1 - press * 0.65);
-          c.rotate(bend);
+          c.translate(x, y - dLift);
+          c.scale(1 + dPress * 0.55, 1 - dPress * 0.65);
+          c.rotate(dBend);
           // Ornate wooden-gold stand
           c.fillStyle = "#3a2548";
           c.strokeStyle = "#f2cb72";
@@ -992,31 +996,31 @@ export class View {
             c.save();
             c.globalCompositeOperation = "lighter";
             c.globalAlpha = Math.min(0.6, o.flash * 7);
-            this.circle(x, y - liftY - 48, 30, "#ffffffcc", "", 0, 34);
+            this.circle(x, y - dLift - 48, 30, "#ffffffcc", "", 0, 34);
             c.restore();
           }
           if (o === priority) {
             if (!o.broken && o.launch > 0) {
-              fx.airCue(c, x + (x < p.x ? -1 : 1) * 52, y - liftY - 52);
+              fx.airCue(c, x + (x < p.x ? -1 : 1) * 52, y - dLift - 52);
             }
             if (o.broken > 0) {
-              this.text("✦ 处决 [J]", x, y - liftY - o.size - 28, 15, "#ffe680");
+              this.text("✦ 处决 [J]", x, y - dLift - o.size - 28, 15, "#ffe680");
             }
           }
           if (o.poiseMax) {
-            const top = y - o.size - 5 - liftY;
+            const top = y - o.size - 5 - dLift;
             c.fillStyle = "#2d173c";
             c.fillRect(x - 30, top, 60, 6);
             c.fillStyle = o.broken ? "#fff9d4" : "#ffca67";
             c.fillRect(x - 29, top + 1, 58 * (o.broken ? o.broken / 1.8 : o.poise / o.poiseMax), 4);
           }
           if (o.frozen > 0) {
-            this.circle(x, y - liftY - 44, 40, "#7be8ff44", "#dbfbff", 2.4, 46);
-            this.text("❄ 冻结", x, y - liftY - o.size - 42, 14, "#ccf9ff");
+            this.circle(x, y - dLift - 44, 40, "#7be8ff44", "#dbfbff", 2.4, 46);
+            this.text("❄ 冻结", x, y - dLift - o.size - 42, 14, "#ccf9ff");
           } else if (o.frostStacks > 0) {
-            this.text("❄" + o.frostStacks, x, y - liftY - o.size - 40, 14, "#9cf3ff");
+            this.text("❄" + o.frostStacks, x, y - dLift - o.size - 40, 14, "#9cf3ff");
           }
-          this.text("∞ 星庭木桩", x, y - o.size - 16 - liftY, 13.5, "#ffe894");
+          this.text("∞ 星庭木桩", x, y - o.size - 16 - dLift, 13.5, "#ffe894");
           continue;
         }
         if (o.type === 7) {

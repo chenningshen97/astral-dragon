@@ -823,6 +823,7 @@ export class Game {
       combatTime: 0,
       started: false,
     };
+    this.p.comboHits = 0;
     this.p.maxCombo = 0;
     this.p.streak = 0;
   }
@@ -835,7 +836,7 @@ export class Game {
       dps: sec > 0 ? Math.round(st.totalDamage / sec) : 0,
       totalDamage: Math.round(st.totalDamage),
       maxHit: Math.round(st.maxHit),
-      maxCombo: Math.max(st.maxCombo, this.p?.maxCombo || 0),
+      maxCombo: Math.floor(Math.max(st.maxCombo, this.p?.maxCombo || 0, this.p?.comboHits || 0)),
       combatTime: st.combatTime,
     };
   }
@@ -4305,7 +4306,7 @@ export class Game {
       a.elapsed += dt;
       if (a.stats?.started) {
         a.stats.combatTime += dt;
-        a.stats.maxCombo = Math.max(a.stats.maxCombo, p.maxCombo || 0, p.streak || 0);
+        a.stats.maxCombo = Math.max(a.stats.maxCombo, p.maxCombo || 0, p.comboHits || 0);
       }
       if (!this.mobs.length && a.mode !== "dummy") {
         if (!a.interval) {

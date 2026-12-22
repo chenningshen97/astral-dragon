@@ -3676,3 +3676,13 @@ body.modal #toast {
     padding: 4px 8px;
   }
 }
+@media (max-width: 720px) and (orientation: portrait) {
+  body.sparring #dps-hud {
+    display: flex;
+    margin-top: 6px;
+    width: fit-content;
+  }
+  body.sparring.duelling #king {
+    top: calc(var(--top) + 216px);
+  }
+}
