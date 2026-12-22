@@ -44,7 +44,8 @@ function prepareSilhouettes() {
 
 // Keep the grip and blade in the same coordinate space for the player and echoes.
 // Restore the atlas clip before the extended point leaves its original cell.
-export function drawLumiCell(c, image, sheet, index, echo = false) {
+export function drawLumiCell(c, image, sheet, index, echo = false, style, player, lite = false) {
+  if (!image) return;
   const sw = image.width / SHEET_CELLS;
   const sh = image.height / SHEET_CELLS;
   const sx = (index % SHEET_CELLS) * sw;
@@ -58,7 +59,7 @@ export function drawLumiCell(c, image, sheet, index, echo = false) {
   }
   c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
   if (clip) c.restore();
-  drawHeldBlade(c, sheet, index);
+  drawHeldBlade(c, sheet, index, style, player, lite);
 }
 
 // Preserved from the previous rig:
@@ -1601,7 +1602,7 @@ export class LumiRig {
     c.translate(-sp.ax, -sp.ay);
     if (flash > 0.04) c.globalAlpha *= 0.72;
     if (sp.alpha < 1) c.globalAlpha *= sp.alpha;
-    drawLumiCell(c, image, sp.sheet, sp.index);
+    drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite);
 
     // Eyelid accent for natural blinking on front idle frames only.
     if (sp.blink && this.blinkAmount > 0.04 && sp.sheet === "lumi" && sp.index >= 4 && sp.index <= 7) {

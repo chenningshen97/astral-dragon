@@ -45,7 +45,7 @@ function stamp(c, img, id, x, y, w, h, angle, alpha = 1) {
 const beams = new Map(),
   pillars = [],
   ribbons = new Map();
-let shade;
+let shade, focalMask, windRing;
 function surface(w, h) {
   const cv = document.createElement("canvas");
   cv.width = w;
@@ -57,6 +57,7 @@ function surface(w, h) {
 export function bakeEffects() {
   if (shade) return;
   const colorSet = new Set([
+    "#eafcff",
     "#9983ff",
     "#fe9bff",
     "#ffbe36",
@@ -146,6 +147,36 @@ export function bakeEffects() {
   g.fillStyle = grad;
   g.fillRect(0, 0, 256, 8);
   shade = g.canvas;
+  // Reusable, soft-edged local vignette. Keep the focal point transparent.
+  const mask = surface(384, 384);
+  mask.translate(192, 192);
+  mask.lineWidth = 6;
+  for (let i = 0; i < 32; i++) {
+    mask.beginPath();
+    mask.arc(0, 0, i * 6 + 3, 0, tau);
+    mask.strokeStyle = "rgba(27,9,53," + (0.75 * Math.sin(Math.PI * (i + 0.5) / 32) ** 2) + ")";
+    mask.stroke();
+  }
+  focalMask = mask.canvas;
+
+  const ring = surface(108, 124);
+  ring.translate(54, 64);
+  ring.lineJoin = "round";
+  for (let i = 0; i < 2; i++) {
+    ring.strokeStyle = i ? "#deffff" : "#147892";
+    ring.lineWidth = i ? 5 : 10;
+    ring.beginPath();
+    ring.ellipse(0, 9, 38, 11, -0.32, 0.55, tau);
+    ring.stroke();
+    ring.beginPath();
+    ring.moveTo(-17, -17);
+    ring.lineTo(0, -39);
+    ring.lineTo(17, -17);
+    ring.moveTo(0, -38);
+    ring.lineTo(0, 29);
+    ring.stroke();
+  }
+  windRing = ring.canvas;
 }
 
 function beam(c, x, y, len, width, angle, rgb) {
@@ -325,6 +356,8 @@ export class StageFX {
     this.stopCount = this.stopHead = this.hitStopAccum = 0;
     this.lastCamSwing = -1;
     this.clock = 0;
+    this.parryLeft = this.parryFrames = 0;
+    this.parryX = this.parryY = 0;
     this.bossFinishCam = 0;
     this.bossFinishTarget = null;
     this.execCam = 0;
@@ -348,7 +381,7 @@ export class StageFX {
     const e = this.free.pop() || this.items.shift();
     e.kind = kind;
     e.chargeTier = 0;
-    e.reverse = false;
+    e.reverse = e.heal = e.dot = false;
     e.x = x;
     e.y = y;
     e.life = e.left = life;
@@ -498,6 +531,12 @@ export class StageFX {
         this.scatter(x, y, counter ? 24 : 7, "#8cffe4", null, 300, "night");
         if (counter) {
           view.freeze = Math.max(view.freeze, 0.076);
+          if (!this.lite) {
+            this.parryLeft = 0.024;
+            this.parryFrames = 2;
+            this.parryX = x + (o.face || 1) * 34;
+            this.parryY = y;
+          }
           this.add("cross", x, y, 0.22, { a: 0, size: 115 });
           this.kick = Math.max(this.kick, 4 * this.shakeScale);
           this.add("sigil", x, o.y, 0.35, { r: 160, hue: "#83ffea" });
@@ -651,6 +690,10 @@ export class StageFX {
                 ? meta.swingSerial + (o.source === "return" ? 0.5 : 0)
                 : -1,
             );
+            if (stopSec >= 0.07 && !meta.blocked && view.freeze > 0 && !this.lite) {
+              o.hitJitter = view.freeze;
+              o.jitterAngle = o.angle || 0;
+            }
           }
         }
         if (hurt) this.frost = 0.28;
@@ -663,24 +706,32 @@ export class StageFX {
           this.scatter(x, y, 16, "#fff0b2", (o.angle || 0) + Math.PI, 440, "armor");
           this.scatter(x, y, 8, "#ff9f43", (o.angle || 0) + Math.PI, 360, "");
         }
-        if (meta.counter || isExec) {
-          this.add("cross", x, y, 0.28, { a: o.angle || 0, size: isExec ? 235 : 195 });
+        if (isExec) {
+          const line = this.add("iaido", x, y, 0.22);
+          line.a = Math.cos(o.angle || 0) < 0 ? 0.43 : -0.43;
+          line.d = d;
+        } else if (meta.counter) {
+          this.add("cross", x, y, 0.28, { a: o.angle || 0, size: 195 });
+        }
+        if (meta.precise && !meta.blocked) {
+          this.add("precision", x, y, 0.135).a = (o.angle || 0) - 0.51;
         }
         if (heavyHit && !meta.blocked) {
           this.dark = Math.max(this.dark, 0.12 * this.detail);
-          if (meta.finisher || isPlunge || meta.chargeTier >= 2) {
+          if (!isExec && (meta.finisher || isPlunge || meta.chargeTier >= 2)) {
+            const fall = isPlunge ? clamp((meta.height || 0) / 85, 0, 1) : 0;
             this.add("ring", x, o.y, 0.3, {
-              r: 102 + 20 * (meta.chargeTier || 0),
+              r: 102 + 20 * (meta.chargeTier || 0) + 28 * fall,
               hue: w?.edge || "#ddbaff",
             });
             if (this.detail > 0.45) {
               this.add("crack", x, o.y, 0.52, { a: o.angle || 0, hue: w?.hue || "#ffb443", vertical: meta.finisher || isPlunge });
-              this.scatter(o.x, o.y - 6, 12, "#d8c5a3", -1.57, 290, "stone");
+              this.scatter(o.x, o.y - 6, 12 + 6 * fall, "#d8c5a3", -1.57, 290 + 50 * fall, "stone");
             }
           }
         }
         // Weapon-specific local contact accents (clean & restrained, zero full-screen white-out on normal hits)
-        if (w && !meta.blocked && !dot && this.detail >= 0.45) {
+        if (w && !isExec && !meta.blocked && !dot && this.detail >= 0.45) {
           if (w.id === "frost") {
             this.add("iceCrack", x, y, 0.28, { a: o.angle || 0, r: crit || heavyHit ? 34 : 22 });
           } else if (w.id === "bell") {
@@ -689,7 +740,7 @@ export class StageFX {
             this.add("cross", x, y, 0.2, { a: (o.angle || 0) + 0.35, size: heavyHit ? 115 : 74 });
           }
         }
-        if (w && o.tier && !meta.blocked) {
+        if (w && !isExec && o.tier && !meta.blocked) {
           if ((o.tier.sigil || meta.chargeTier === 3) && this.detail > 0.45)
             this.add("sigil", x, o.y, heavyHit ? 0.42 : 0.3, { r: heavyHit ? 94 : 62, hue: w.edge });
           if (o.tier.aurora && heavyHit && this.detail > 0.6) {
@@ -697,7 +748,7 @@ export class StageFX {
           }
           if (o.tier.shock && (crit || heavyHit)) this.add("ring", x, y, 0.26, { r: 68, hue: w.hue });
         }
-        if (!dot) {
+        if (!dot && !isExec) {
           this.add("impact", x, y, 0.16, {
             crit,
             pet,
@@ -706,20 +757,21 @@ export class StageFX {
             style: wave || w,
           });
         }
-        if (heavyHit && !meta.blocked && this.detail >= 0.45) {
+        if (heavyHit && !isExec && !meta.blocked && this.detail >= 0.45) {
           this.add("foot", o.x, o.y - 2, 0.34, { zone: 0, size: 1.3 });
           this.scatter(o.x, o.y - 6, 8, "#e6d2ad", -1.57, 220, "dust");
         }
+        if (isExec) break; // The pooled slash becomes its damage popup at release.
         this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
         if (!dot && !meta.blocked) {
           this.scatter(
             x,
             y,
-            w ? Math.max(4, Math.round(o.tier.sparks * 0.72)) : pet ? 4 : crit ? 18 : 9,
+            w && o.tier ? Math.max(4, Math.round(o.tier.sparks * 0.72)) : pet ? 4 : crit ? 18 : 9,
             wave ? wave.hue : w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
             impactAngle,
             crit ? 560 : 410,
-            wave ? wave.id : w && (o.tier.rank >= 2 || crit) ? w.id : "",
+            wave ? wave.id : w && (o.tier?.rank >= 2 || crit) ? w.id : "",
           );
         } else if (dot && this.detail >= 0.45) {
           this.scatter(x, y, 4, "#ff9c4a", -1.57, 150, "flame");
@@ -807,6 +859,7 @@ export class StageFX {
         this.add("ghost", o.x, o.y, 0.24, {
           face: o.face || 1,
           id: 12,
+          style: o.style,
           violet: true,
         });
         this.add("ring", o.x, o.y, 0.24, { r: 95, hue: "#d49eff" });
@@ -902,6 +955,7 @@ export class StageFX {
         this.add("ghost", (x + tx) * 0.5, o.y, 0.16, {
           face: o.face || 1,
           id: 2,
+          style: o.style,
           hue: "#60f5cf",
         });
         this.add("impact", tx, ty, 0.15, { crit: false, angle: 0.7, style: styles[1] });
@@ -969,7 +1023,7 @@ export class StageFX {
         this.scatter(x, y, 60, "#ffe48f", -1.57, 540);
         break;
       case "starAfterimage":
-        this.add("ghost", o.x, o.y, 0.3, { face: o.face || 1, id: 12, hue: "#d19cff", violet: true });
+        this.add("ghost", o.x, o.y, 0.3, { face: o.face || 1, id: 12, style: o.style, hue: "#d19cff", violet: true });
         this.add("ring", o.x, o.y, 0.34, { r: 155, hue: "#d6a4ff" });
         this.scatter(x, y, 22, "#e8c4ff", null, 440, "night");
         break;
@@ -1224,18 +1278,58 @@ export class StageFX {
         c.globalAlpha *= e.violet ? 0.5 : 0.25;
         if (e.hue) v.localGlow(0, -62, 65, e.hue);
         if (e.violet) v.localGlow(0, -45, 58, "#c27dffaa");
-        v.sprite(e.sheet || "combat", e.id, 0, 0, 130, e.face);
+        v.sprite(e.sheet || "combat", e.id, 0, 0, 130, e.face, 0, 1, e.style);
       }
       c.restore();
     }
   }
 
-  paint(v, art, dt, game, covered = false) {
+  bladeDelta(dt, stopped) {
+    return dt - Math.min(stopped, dt) * 0.85;
+  }
+
+  airCue(c, x, y) {
+    if (!windRing) return;
+    const lift = this.lite ? 0 : 4 * Math.sin(this.clock * 16);
+    c.drawImage(windRing, x - 24, y - 28 - lift, 48, 56);
+  }
+
+  parryFlash(c, dt, covered) {
+    if (this.lite || covered) this.parryLeft = this.parryFrames = 0;
+    if (this.parryLeft <= 0 || !this.parryFrames || !dt) return;
+    c.save();
+    c.translate(this.parryX, this.parryY);
+    c.globalAlpha = this.parryFrames === 2 ? 0.95 : 0.57;
+    if (focalMask) c.drawImage(focalMask, -92, -92, 184, 184);
+    for (let i = 0; i < 10; i++) {
+      c.rotate(tau / 10);
+      beam(c, 49, 0, 45 + (i % 2) * 37, 1.9, 0, "#ffe896");
+    }
+    beam(c, 0, 0, 167, 10, -0.32, "#ffc54c");
+    beam(c, 0, 0, 110, 5, 1.25, "#fff4be");
+    c.restore();
+    this.parryLeft = Math.max(0, this.parryLeft - dt);
+    if (--this.parryFrames === 0) this.parryLeft = 0;
+  }
+
+  paint(v, art, dt, game, covered = false, wallDt = dt) {
     const c = v.c,
       img = art.flare;
     for (const e of this.items) {
-      e.left -=
-        e.kind === "seal" && this.nightfall.running ? dt * this.timeScale : dt;
+      if (e.kind === "iaido") {
+        // Wall clock, including hit-stop. Reuse the same slot so a crowded
+        // pool cannot evict another effect or change the array during paint.
+        e.left -= wallDt;
+        if (e.left <= 0) {
+          this.scatter(e.x, e.y, 24, "#eafcff", null, 490, "frost");
+          e.kind = "number";
+          e.left = e.life = 0.66;
+          e.crit = true;
+          e.y -= 48;
+        }
+      } else {
+        e.left -= e.kind === "seal" && this.nightfall.running ? wallDt * this.timeScale : dt;
+      }
       if (
         covered ||
         e.left <= 0 ||
@@ -1254,7 +1348,23 @@ export class StageFX {
       c.save();
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.66 : 1);
-      if (e.kind === "glint") {
+      if (e.kind === "iaido" || e.kind === "precision") {
+        const finish = e.kind === "iaido";
+        const len = (finish ? 310 : 166) * Math.min(1, (1 - t) * 4.5);
+        if (finish && focalMask && !this.lite) {
+          c.save();
+          c.globalAlpha *= 0.7;
+          c.drawImage(focalMask, -163, -128, 326, 256);
+          for (let i = 0; i < 14; i++) {
+            c.rotate(tau / 14);
+            beam(c, 87 - 30 * t, 0, 35 + 12 * (i % 3), 1.05, 0, "#eafcff");
+          }
+          c.restore();
+          beam(c, 0, 0, len, 8.2 * (1 - t), e.a, "#9983ff");
+        }
+        beam(c, 0, 0, len, 4, e.a, "#ffc54c");
+        beam(c, 0, -1.6, len * 0.88, 1.4, e.a, "#eafcff");
+      } else if (e.kind === "glint") {
         c.rotate(e.a);
         const sign = e.k === 1 ? -1 : 1;
         const y = e.k === 2 ? 0 : -sign * 46;
@@ -1612,6 +1722,8 @@ export class StageFX {
       c.stroke();
     }
     c.restore();
+
+    this.parryFlash(c, wallDt, covered);
 
     // Damage popups
     for (const e of this.items) {

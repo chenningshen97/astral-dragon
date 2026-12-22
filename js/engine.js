@@ -27,6 +27,9 @@ import {
   chargeTierFor,
   weaponSpeedScale,
   resetWeaponState,
+  computeLungeStep,
+  sweetSpot,
+  clearDodge,
   BOSS_PHASE2_HP,
   BOSS_PHASE3_HP,
   BOSS_FINISHER_HP,
@@ -149,6 +152,8 @@ const PLAYER_TIMERS = Object.freeze([
   "inv",
   "buff",
   "dash",
+  "quickCharge",
+  "preciseFlash",
   "skill",
   "attack",
   "cast",
@@ -554,6 +559,7 @@ export class Game {
     p.queuedArt = null;
     p.art = null;
     p.shield = p.wave = 0;
+    clearDodge(p);
     cancelFollow(p);
     p.attack = p.dash = p.cast = p.pulse = 0;
     p.charging = false;
@@ -882,6 +888,7 @@ export class Game {
     const domScale = st.talents?.domainRangeMult || 1;
 
     this.stop();
+    clearDodge(p);
     p.comboCharge = 0;
     p.comboCool = COMBO_COOLDOWN * st.artCoolMult;
     p.inv = Math.max(p.inv, 0.55);
@@ -1764,6 +1771,7 @@ export class Game {
     p.charging = false;
     p.charge = 0;
     p.chargeTier = 0;
+    clearDodge(p);
     cancelFollow(p);
     p.attack = this.buf = p.bufferSkill = 0;
     p.timed = p.hit = false;
@@ -1911,6 +1919,7 @@ export class Game {
         return false;
       }
       if (p.dash || p.cast || p.art || p.charging) return false;
+      clearDodge(p);
       cancelFollow(p);
       p.flying = true;
       p.landTimer = 0;
@@ -1932,6 +1941,7 @@ export class Game {
         return false;
       }
       this.stop();
+      clearDodge(p);
       cancelFollow(p);
       p.energy -= 20;
       p.breathCool = 10 * stNow.artCoolMult;
@@ -2007,6 +2017,7 @@ export class Game {
         return false;
       }
       this.stop();
+      clearDodge(p);
       cancelFollow(p);
       p.avatarCharge = 0;
       p.dragonForm = AVATAR_BASE_DURATION + (stNow.talents?.avatarExtendSec || 0);
@@ -2047,7 +2058,10 @@ export class Game {
       )
         return false;
       this.stop();
+      clearDodge(p);
       cancelFollow(p);
+      p.quickCharging = p.quickCharge > 0;
+      p.quickCharge = 0;
       p.charging = true;
       p.charge = 0;
       p.chargeTier = 0;
@@ -2087,11 +2101,13 @@ export class Game {
     if (name === "attack") {
       if (p.charging) return;
       const opportunity = actionable(this);
-      if (opportunity) return startFollow(this, opportunity);
+      if (opportunity) {
+        clearDodge(p);
+        return startFollow(this, opportunity);
+      }
+      if (p.dash && p.dash <= 0.055) p.dashSlashQueued = true;
       const baseBuf = Math.min(0.15, Math.max(0.1, p.attackBufferSec || 0.13));
-      const swiftBonus = stNow.talents?.preciseWinBonus || 0;
-      const bufWin = (strikes[p.combo].buffer + swiftBonus) / (p.atkSpeed || 1);
-      if (p.attack && p.attack <= bufWin && !p.hit) p.timed = true;
+      if (p.preciseReady) p.timed = true;
       this.buf = p.art
         ? Math.max(baseBuf, 0.2)
         : p.attack
@@ -2113,12 +2129,15 @@ export class Game {
     }
     if (name === "dash" && ((p.dashCharges || 0) > 0 || p.cool <= 0)) {
       if (dir && (dir.x || dir.y)) p.dir = unit(dir.x, dir.y);
+      const offset = p.chain > 0 && !p.hit && p.combo < 4 && !p.follow &&
+        !p.charging && !p.art && !p.cast && !p.dragonForm && !p.flying && !p.buff;
       p.queuedArt = null;
       p.art = null;
       p.shield = 0;
       p.charging = false;
       p.charge = 0;
       p.chargeTier = 0;
+      clearDodge(p);
       cancelFollow(p);
       p.chargeRelease = p.airRaid = 0;
       p.bufferDash = 0;
@@ -2135,6 +2154,13 @@ export class Game {
         p.dashRecharge = dashCd;
       }
       p.cool = p.dashCharges > 0 ? 0 : p.dashRecharge;
+      p.chain = 0;
+      p.attackAimDir = null;
+      p.dashEligible = !p.dragonForm && !p.flying && !p.buff;
+      if (offset) {
+        p.dodgeCombo = p.combo;
+        p.dodgeComboTimer = 0.45;
+      }
       p.dash = 0.165;
       p.inv = Math.max(p.inv, 0.31);
       p.attack = 0;
@@ -2146,6 +2172,7 @@ export class Game {
     }
     if (name === "skill" && (p.skill <= 0 || p.energy >= 100) && !p.cast) {
       this.stop();
+      clearDodge(p);
       cancelFollow(p);
       p.bufferSkill = 0;
       p.queuedArt = null;
@@ -2193,6 +2220,7 @@ export class Game {
     p.flyHeight = 0;
     p.landTimer = 0.28;
     p.aim = aim;
+    clearDodge(p);
     cancelFollow(p);
     p.airRaid = 0.34;
     p.inv = Math.max(p.inv, 0.28);
@@ -2353,13 +2381,13 @@ export class Game {
     return true;
   }
 
-  applyFrost(o, st) {
-    if (!o || o.hp <= 0 || o.lastFrostSwing === this.swingSerial) return;
+  applyFrost(o, st, layers = 1) {
+    if (!o || o.hp <= 0 || (layers === 1 && o.lastFrostSwing === this.swingSerial)) return;
     if (o.type === 7) return;
     if (o.type === 3 && o.frostImmune > 0) return;
     if (o.type !== 3 && o.frozen > 0) return;
     o.lastFrostSwing = this.swingSerial;
-    o.frostStacks = Math.min(FROST_MAX_STACKS, (o.frostStacks || 0) + 1);
+    o.frostStacks = Math.min(FROST_MAX_STACKS, (o.frostStacks || 0) + layers);
     o.frostTimer = FROST_DURATION;
     if (o.frostStacks >= FROST_MAX_STACKS) {
       if (o.type === 3 || o.type === 8) {
@@ -2558,6 +2586,8 @@ export class Game {
       blocked: blockedFront || !!o.coreShield,
       beat: hitMeta?.beat ?? -1,
       counter: !!hitMeta?.counter,
+      precise: !!hitMeta?.precise,
+      height: hitMeta?.height || 0,
       source,
     };
     if (source === "swordwave") {
@@ -2567,7 +2597,7 @@ export class Game {
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
     if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
-      o.launch=.34;
+      o.launch = 0.46;
       if (!this.p.launchTarget || dist(o,this.p)<dist(this.p.launchTarget,this.p)) this.p.launchTarget=o;
     }
 
@@ -2780,6 +2810,7 @@ export class Game {
     if (p.inv > 0) {
       if (p.dash > 0 && p.buff <= 0) {
         const st = stats(s);
+        clearDodge(p);
         p.buff = 2.5;
         p.energy = Math.min(100, p.energy + 32 + (st.moonwing4 ? 15 : 0));
         p.perfect = 0.65;
@@ -2814,10 +2845,21 @@ export class Game {
         p.energy = Math.min(100, p.energy + 24);
         const st = stG;
         const maxSwords = STAR_SWORD_MAX + (st.dragon?.enhancedWeaponPassive ? 2 : 0);
-        if (this.activeWeaponStyle().id === "night") {
+        const weapon = this.activeWeaponStyle().id;
+        if (weapon === "night") {
+          // Two enter orbit on impact. The third resolves on the next combat tick.
           p.starSwords = Math.min(maxSwords, (p.starSwords || 0) + 2);
+          p.pendingStar = p.starSwords < maxSwords ? 1 : 0;
           this.emit("fx", "starGain", p, p.starSwords);
+        } else if (weapon === "bell") {
+          p.bellDance = st.dragon?.enhancedWeaponPassive ? 6.8 : BELL_DANCE_SEC;
+          p.dashCharges = st.dragon?.maxDashCharges || 1;
+          p.dashRecharge = p.cool = 0;
+          this.emit("fx", "bellDance", p);
+        } else if (weapon === "flame") {
+          p.quickCharge = 3;
         }
+        this.swingSerial++;
         this.addAvatarCharge(15);
         this.emit("fx", "parry", p);
         const parryRange =
@@ -2839,6 +2881,7 @@ export class Game {
         }
         for (const m of this.mobs) {
           if (m.hp <= 0 || dist(m, p) > parryRange) continue;
+          if (weapon === "frost") this.applyFrost(m, st, 2);
           this.damage(m, Math.round(st.atk * parryMult), true, "parry");
           m.wind = m.rush = 0;
           m.stun = Math.max(m.stun, st.dragon?.dragonCounter ? 0.9 : 0.5);
@@ -2937,7 +2980,11 @@ export class Game {
     }
     p.inv = 0.67;
     p.flash = 0.22;
-    if(p.follow) {cancelFollow(p); p.attack=0;}
+    if (p.follow) {
+      cancelFollow(p);
+      p.attack = 0;
+    }
+    if (p.dodgeComboTimer || p.dashSlashTimer) clearDodge(p);
     p.hitTimer = 0.24;
     if (d >= Math.max(18, stats(s).max * 0.12)) p.knockbackTimer = 0.28;
     this.emit("fx", "hurt", p, d);
@@ -2974,7 +3021,7 @@ export class Game {
     if (p.buff > 0 && m) {
       const warpPt = computeCounterWarp(p, m, this.s.zone, walk);
       if (warpPt) {
-        this.emit("fx", "warp", { x: p.x, y: p.y, face: p.face });
+        this.emit("fx", "warp", { x: p.x, y: p.y, face: p.face, style: p.style });
         p.x = warpPt.x;
         p.y = warpPt.y;
         p.counterWarp = 0.18;
@@ -2985,7 +3032,10 @@ export class Game {
     p.style = weaponStyle(weapon);
     p.tier = weaponTier(weapon?.rarity);
     this.swingSerial++;
-    p.combo = p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
+    const offset = p.dodgeComboTimer > 0 && !p.buff;
+    const dashSlash = p.dashSlashTimer > 0 && !p.buff;
+    p.combo = offset ? p.dodgeCombo + 1 : p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
+    clearDodge(p);
     const r = strikes[p.combo];
     const hadGrace = p.style.id === "bell" && !!p.bellGrace;
     if (hadGrace) p.bellGrace = false;
@@ -3010,9 +3060,12 @@ export class Game {
     p.chain = p.total + 0.46;
     p.focus = m;
     p.aim = m && dist(p, m) > 0.01 ? toward(p, m) : { ...p.dir };
-    p.step = m
-      ? Math.min(r.step, Math.max(0, dist(p, m) - 72 - m.size * 0.12))
-      : r.step * 0.22;
+    p.preciseWindow = (r.buffer + (stSw.talents?.preciseWinBonus || 0)) / p.atkSpeed;
+    p.step = computeLungeStep(p, m, r, this.s.zone, manualVec);
+    if (dashSlash && p.step > 0) {
+      p.step += 38;
+      this.emit("fx", "dashSlash", p);
+    }
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
     p.spinReturned = false;
@@ -3467,11 +3520,18 @@ export class Game {
       this.save();
     }
     if ((this.scan += dt) > 0.65) this.refresh();
+    const endingDash = p.dash > 0 && p.dash <= dt;
     for (let i = 0; i < PLAYER_TIMERS.length; i++) {
       const k = PLAYER_TIMERS[i];
       p[k] = Math.max(0, (p[k] || 0) - dt);
     }
 
+    if (p.dashEligible && p.dash <= 0.055 && input.attack) p.dashSlashQueued = true;
+    if (endingDash && p.dashEligible) {
+      // An early tap may buffer a normal attack but cannot earn the dash bonus.
+      if (this.buf <= 0 || p.dashSlashQueued) p.dashSlashTimer = 0.14;
+      p.dashEligible = false;
+    }
     const stTick = stats(s);
     const dAbTick = stTick.dragon || dragonAbilities(s);
 
@@ -3558,10 +3618,14 @@ export class Game {
     }
 
     this.syncWeaponStyle();
+    if (p.pendingStar) {
+      p.pendingStar = 0;
+      p.starSwords = Math.min(STAR_SWORD_MAX + (dAbTick.enhancedWeaponPassive ? 2 : 0), p.starSwords + 1);
+    }
     p.starAngle = ((p.starAngle || 0) + dt * 2.8) % (Math.PI * 2);
     if (p.charging) {
       const chargeScale = dAbTick.enhancedWeaponPassive ? 1.25 : 1;
-      p.charge += dt * chargeScale;
+      p.charge += dt * chargeScale * (p.quickCharging ? 1.6 : 1);
       const nextTier = chargeTierFor(p.charge);
       if (nextTier > p.chargeTier) {
         p.chargeTier = nextTier;
@@ -3612,7 +3676,7 @@ export class Game {
       this.beginArt(p.queuedArt, p.queuedDir);
     const thrust = p.art === "pierce";
     this.updateArts(dt, st);
-    advanceFollow(this,dt,st);
+    advanceFollow(this, dt, st, x, y);
     if (
       !p.art &&
       !p.charging &&
@@ -3627,6 +3691,12 @@ export class Game {
       else this.swing(x || y ? { x, y } : null);
     }
     this.buf -= dt;
+    // Judge buffered input before spending the last fraction of each window.
+    if (p.dodgeComboTimer > 0 && (p.dodgeComboTimer -= dt) < 1e-9) {
+      p.dodgeComboTimer = 0;
+      p.dodgeCombo = -1;
+    }
+    if (!endingDash) p.dashSlashTimer = Math.max(0, p.dashSlashTimer - dt);
 
     let speed = thrust || p.follow
       ? 0
@@ -3668,13 +3738,34 @@ export class Game {
       p.vx = p.vy = 0;
     }
 
+    const ready = p.attack > 0 && !p.hit && p.chain > 0 && !p.follow &&
+      !p.chargeRelease && !p.dragonForm && p.attack <= p.preciseWindow;
+    if (ready && !p.preciseReady) p.preciseFlash = 0.09;
+    p.preciseReady = ready;
     const strike = p.dragonStrikePending || strikes[p.combo];
     const hitTime = strike.hit / (p.dragonStrikePending ? 1 : p.atkSpeed || 1);
     if (p.attack && p.hit) {
       const u = Math.max(0, Math.min(1, (p.total - p.attack) / hitTime));
       const v = Math.max(0, Math.min(1, (p.total - p.attack + dt) / hitTime));
-      const step = p.step * ((1 - u) ** 2 - (1 - v) ** 2);
-      move(s.zone, p, p.aim.x * step, p.aim.y * step);
+      let step = p.step * ((1 - u) ** 2 - (1 - v) ** 2);
+      if (p.dragonStrikePending) {
+        move(s.zone, p, p.aim.x * step, p.aim.y * step);
+        step = 0;
+      } else if (p.focus?.hp > 0) {
+        // Leave a small cushion at contact as enemies close during anticipation.
+        const gap = dist(p, p.focus) - sweetSpot(p.focus) + 1;
+        step = Math.min(step, Math.max(0, gap));
+        if (x * p.aim.x + y * p.aim.y < -0.25) step = 0;
+      }
+      // Substep even the fastest dash thrust. Stop at a wall instead of sliding along it.
+      while (step > 0) {
+        const delta = Math.min(5, step);
+        const nx = p.x + p.aim.x * delta, ny = p.y + p.aim.y * delta;
+        if (!walk(s.zone, nx, ny)) break;
+        p.x = nx;
+        p.y = ny;
+        step -= delta;
+      }
     }
 
     if(p.returnPending && p.attack && (p.total-p.attack)*p.atkSpeed >= RETURN_TIME) {
@@ -3760,7 +3851,7 @@ export class Game {
         if (
           o.hp > 0 &&
           dist(p, o) < strike.reach + reachBoost + o.size * 0.25 &&
-          angleOk
+          angleOk && visible(s.zone, p, o)
         ) {
           connected = true;
           const gearCrit = st.critRate > 0 && Math.random() < st.critRate;
@@ -3787,7 +3878,7 @@ export class Game {
             p.returnPending=true;
           }
           this.damage(o, dmg, critical, "sword", strike.lift || 0, {
-            beat:p.combo, counter:!!p.buff,
+            beat:p.combo, counter:!!p.buff, precise:p.precise,
             swingSerial: this.swingSerial,
             weight: strike.weight || 1,
             finisher: !!strike.finisher,

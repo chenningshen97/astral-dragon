@@ -356,7 +356,14 @@ function playSample(category, gain = 0.72, opts = {}) {
     if (tail !== amp) tail.disconnect();
   };
   activeVoices++;
-  src.start(ctx.currentTime + Math.max(0, delay));
+  const startAt = ctx.currentTime + Math.max(0, delay);
+  src.start(startAt);
+  if (opts.duration > 0) {
+    const release = startAt + opts.duration;
+    amp.gain.setValueAtTime(amp.gain.value, release - 0.032);
+    amp.gain.exponentialRampToValueAtTime(0.0001, release);
+    src.stop(release);
+  }
   return true;
 }
 
@@ -428,6 +435,8 @@ function sweep(from, to, len, gain, delay = 0, width = 0.78, isMusic = false) {
 }
 
 // Pure deterministic multi-layer combat audio planner (shared by runtime & unit tests).
+const COMBO_PITCH = [0.96, 1, 1.04, 1.08, 0.91];
+
 export function planCombatAudio(type, o, d, crit, originX = listenerX) {
   const layers = [];
   let duck = null;
@@ -435,6 +444,11 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
   let minGap = 0.028;
   const pan = o && Number.isFinite(o.x) ? computeStereoPan(o.x, originX) : 0;
   const wId = o?.style?.id || o?.blade?.id || "frost";
+
+  if (type === "dashSlash") {
+    layers.push({ cat: "whoosh_light", gain: 0.44, delay: 0, pitchScale: 1.26, priority: 2, duration: 0.12 });
+    return { layers, duck, pan, tag, minGap: 0.08 };
+  }
 
   if (type === "windup") {
     // Only heavy 5th finisher gets a subtle low air draw during anticipation; zero electronic beeps.
@@ -454,15 +468,15 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     const isHeavyBlade = wId === "flame";
     // Whiff / swing: air & blade-cut ONLY (strictly zero impact punch until actual contact).
     if (k === 0) {
-      layers.push({ cat: isHeavyBlade ? "slash_mid" : "whoosh_light", gain: 0.66, delay: 0, pitchScale: 1.0, priority: 2 });
+      layers.push({ cat: isHeavyBlade ? "slash_mid" : "whoosh_light", gain: 0.66, delay: 0, pitchScale: COMBO_PITCH[k], priority: 2 });
     } else if (k === 1) {
-      layers.push({ cat: isHeavyBlade ? "whoosh_heavy" : "slash_mid", gain: 0.72, delay: 0, pitchScale: 1.02, priority: 2 });
+      layers.push({ cat: isHeavyBlade ? "whoosh_heavy" : "slash_mid", gain: 0.72, delay: 0, pitchScale: COMBO_PITCH[k], priority: 2 });
     } else if (k === 2) {
-      layers.push({ cat: "thrust", gain: 0.76, delay: 0, pitchScale: 1.0, priority: 2 });
+      layers.push({ cat: "thrust", gain: 0.76, delay: 0, pitchScale: COMBO_PITCH[k], priority: 2 });
     } else if (k === 3) {
-      layers.push({ cat: "spin", gain: 0.74, delay: 0, pitchScale: 1.0, priority: 2 });
+      layers.push({ cat: "spin", gain: 0.74, delay: 0, pitchScale: COMBO_PITCH[k], priority: 2 });
     } else {
-      layers.push({ cat: "whoosh_heavy", gain: 0.86, delay: 0, pitchScale: 0.96, priority: 2 });
+      layers.push({ cat: "whoosh_heavy", gain: 0.86, delay: 0, pitchScale: COMBO_PITCH[k], priority: 2 });
     }
     // Subtle weapon acoustic signature layered over the air slice
     if (wId === "frost") {
@@ -557,6 +571,10 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
       priority: 3,
     });
 
+    if (meta.precise && !meta.blocked && src === "sword") {
+      layers.push({ cat: "fx_sheathe", gain: 0.28, delay: 0.006, pitchScale: 1.34, priority: 2, duration: 0.095 });
+    }
+
     // 2) Impact force / crit / slam / execute punch layer
     if (src === "execute") {
       layers.push({ cat: "fx_execute", gain: 0.92, delay: 0.004, pitchScale: 1.0, priority: 3 });
@@ -604,7 +622,7 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
   }
   if (type === "rupture" || type === "shieldBreak") {
     layers.push({ cat: "fx_rupture", gain: 0.92, delay: 0, pitchScale: 1.0, priority: 3 });
-    duck = { depth: 0.42, hold: 0.22, recover: 0.45 };
+    duck = { depth: 0.42, hold: type === "rupture" ? 0.15 : 0.22, recover: 0.45 };
     return { layers, duck, pan, tag: "rupture", minGap: 0.08 };
   }
   if (type === "wall" || type === "touchdown") {
@@ -693,6 +711,7 @@ export function fxAudio(type, o, d, crit) {
           delay: layer.delay,
           pan: plan.pan,
           pitchScale: layer.pitchScale,
+          duration: layer.duration,
           priority: layer.priority,
         })
       ) {

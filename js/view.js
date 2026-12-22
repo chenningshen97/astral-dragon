@@ -102,6 +102,20 @@ function getPrebakedGlow(hex) {
   return cv;
 }
 
+// The offset stays inside the enemy sprite transform. Collision, aim, shadow
+// and telegraphs keep their world coordinates, even during a long hit-stop.
+export function translateImpact(c, o, isGiant, lite) {
+  if (lite || !(o.hitJitter > 0)) return;
+  const a = o.jitterAngle;
+  const k = Math.min(1, o.hitJitter / 0.016) * (isGiant ? 0.5 : 1);
+  const normal = Math.cos(o.hitJitter * 275) * 2.5 * k;
+  const tangent = Math.sin(o.hitJitter * 223) * 3.1 * k;
+  c.translate(
+    normal * Math.cos(a) - tangent * Math.sin(a),
+    normal * Math.sin(a) + tangent * Math.cos(a),
+  );
+}
+
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
@@ -175,7 +189,8 @@ export class View {
     return pos(x / this.scale + this.x, y / this.scale + this.y);
   }
 
-  sprite(img, id, x, y, size, flip = 1, angle = 0, scaleY = 1) {
+  sprite(img, id, x, y, size, flip = 1, angle = 0, scaleY = 1, style = null) {
+    if (!assets[img]) return;
     const c = this.c,
       n = img === "folk" ? 3 : 4,
       a = assets[img],
@@ -187,7 +202,7 @@ export class View {
     if (img === "lumi" || img === "combat" || img === "follow") {
       c.translate(-size / 2, -size);
       c.scale(size / 314, size / 314);
-      drawLumiCell(c, a, img, id, true);
+      drawLumiCell(c, a, img, id, true, style);
     } else {
       c.drawImage(
         a,
@@ -443,7 +458,7 @@ export class View {
     }
   }
 
-  draw(game, dt) {
+  draw(game, dt, stopped = Math.min(dt, this.freeze)) {
     if (!assets.lumi) return;
     this.t += dt;
     const c = this.c,
@@ -452,6 +467,10 @@ export class View {
       z = s.zone;
     const fx = this.vfx;
     fx.update(dt);
+    const bladeDt = fx.bladeDelta(dt, stopped);
+    for (const m of game.mobs) {
+      if (m.hitJitter > 0) m.hitJitter = fx.lite ? 0 : Math.min(m.hitJitter, this.freeze);
+    }
     this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
@@ -495,7 +514,7 @@ export class View {
     // The middle of the cut-in is opaque. Advance existing effects, but skip
     // map, character and particle draws that would immediately be covered.
     if (fx.nightfall.coversWorld) {
-      fx.paint(this, assets, dt, game, true);
+      fx.paint(this, assets, bladeDt, game, true, dt);
       fx.overlay(this, assets);
       return;
     }
@@ -515,7 +534,7 @@ export class View {
 
     this.drawEnvironment(z, t, s.clock || 0, s.soundscape?.unlocked);
     fx.ground(this, assets.flare, game);
-    fx.behind(this, assets, dt);
+    fx.behind(this, assets, bladeDt);
 
     const goal = game.goal(),
       path = game.path,
@@ -634,8 +653,8 @@ export class View {
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
         this.rig.hasFollowAtlas=!!assets.follow;
-        this.rig.update(p, dt, appearance, s.stage >= 3, petSide, s.hp <= 0);
-        this.trace.record(this.rig.sprite,p,dt);
+        this.rig.update(p, bladeDt, appearance, s.stage >= 3, petSide, s.hp <= 0);
+        this.trace.record(this.rig.sprite, p, bladeDt);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
         if (combat && p.dragonForm <= 0) {
           const rushing = p.dash || p.art === "pierce" || (p.attack > 0 && p.combo === 2);
@@ -644,10 +663,11 @@ export class View {
             ghosts &&
             !fx.lite &&
             fx.detail >= 0.5 &&
-            t >= this.ghost &&
+            this.freeze <= 0 && t >= this.ghost &&
             dt > 0
           ) {
             const echo = fx.add("ghost", x, y - Math.max(0, -this.rig.pose.bodyY), 0.096 + ghosts * 0.016);
+            echo.style = p.style;
             echo.face = p.face;
             echo.id = this.rig.sprite.index;
             echo.sheet = this.rig.sprite.sheet;
@@ -690,7 +710,7 @@ export class View {
         } else {
           // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
           // at the feet, with stage aura and zero duplicate procedural anatomy.
-          this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, dt);
+          this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt);
           this.rig.draw(c, x, y, {
             atlas: assets,
             lite: fx.lite || this.preset.id === "low",
@@ -700,6 +720,7 @@ export class View {
             // 3-5 stage generated wing-light aura (1-2 stay null -> procedural only).
             stageAura: assets["lumi_aura_stage" + appearance] || null,
             weaponStyle: p.style,
+            player: p,
             flash: p.flash,
             buff: p.buff > 0,
             lowHp,
@@ -866,17 +887,18 @@ export class View {
         const brokenSway = o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0;
         const bend = (o.pushX || 0) * recoil * (isGiant ? 0.45 : 1.55) + brokenSway;
         const tremorX =
-          isGiant && o.tremor > 0
+          !fx.lite && !o.hitJitter && isGiant && o.tremor > 0
             ? Math.sin(t * 92) * Math.min(3.0, o.tremor * 26) * (o.pushX || 1)
             : 0;
         const tremorY =
-          isGiant && o.tremor > 0
+          !fx.lite && !o.hitJitter && isGiant && o.tremor > 0
             ? Math.cos(t * 84) * Math.min(1.8, o.tremor * 16)
             : 0;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
         c.save();
         c.translate(x + tremorX, y - liftY + tremorY);
+        if (o.hitJitter > 0) translateImpact(c, o, isGiant, fx.lite);
         c.scale(1 + press * 0.62, 1 - press + recoil * (o.pushY || 0) * 0.32);
         c.rotate(bend);
         c.translate(-x, -y + liftY);
@@ -930,6 +952,9 @@ export class View {
             c.beginPath();c.moveTo(r-10,r);c.lineTo(r,r);c.lineTo(r,r-10);c.stroke();
           }
           c.restore();
+          if (o === priority && !o.broken && o.launch > 0) {
+            fx.airCue(c, x + (x < p.x ? -1 : 1) * (o.size * 0.46 + 12), y - liftY - o.size * 0.56);
+          }
           if (o === priority && o.broken > 0) {
             this.text("✦ 处决 [J]", x, y - liftY - o.size - 24, 15, "#ffe680");
           }
@@ -1178,7 +1203,7 @@ export class View {
       this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
 
-    fx.paint(this, assets, dt, game);
+    fx.paint(this, assets, bladeDt, game, false, dt);
 
     // Ambient fireflies & drifting petals (time-driven, scaled by quality preset, culled to viewport)
     const amb = fx.lite ? 10 : this.preset.ambientCount;

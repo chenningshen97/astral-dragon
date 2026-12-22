@@ -1,3 +1,5 @@
+import { visible } from "./impact.js";
+
 export const SWORD_WAVE_LIFE = 0.72;
 export const SWORD_WAVE_SPEED = 460;
 
@@ -232,8 +234,34 @@ export function computeHitStop({
   return Math.min(0.035, base + (heavyBlade ? 0.004 : 0));
 }
 
+export const sweetSpot = (target) => (target.size || 88) * 0.34 + 46;
+
+// Amount of forward travel before contact. No world mutation or frame-time input.
+export function computeLungeStep(p, target, strike, zone = p.zone, manual = null) {
+  if (!target || target.hp <= 0) return strike.step * 0.22;
+  const dx = target.x - p.x, dy = target.y - p.y;
+  const d = Math.hypot(dx, dy);
+  if (manual && dx * manual.x + dy * manual.y < -0.25 * d) return 0;
+  if (zone != null && !visible(zone, p, target)) return 0;
+  if (d > strike.reach + 65) return strike.step * 0.22;
+  const gap = Math.max(0, d - sweetSpot(target));
+  // Smoothly join the short close-range step to a full stride without a snap.
+  return Math.min(strike.step * 1.45, Math.hypot(strike.step * 0.15, gap));
+}
+
+export function clearDodge(p) {
+  p.dodgeCombo = -1;
+  p.dodgeComboTimer = p.dashSlashTimer = 0;
+  p.dashSlashQueued = p.dashEligible = false;
+  p.preciseFlash = 0;
+  p.preciseReady = false;
+}
+
 export function resetWeaponState(p) {
   if (!p) return;
+  clearDodge(p);
+  p.pendingStar = p.quickCharge = 0;
+  p.quickCharging = false;
   p.bellDance = 0;
   p.bellStreak = 0;
   p.bellGrace = false;
@@ -245,6 +273,7 @@ export function resetWeaponState(p) {
 }
 
 export function initFighter(p) {
+  resetWeaponState(p);
   Object.assign(p, {
     cast: 0,
     art: null,

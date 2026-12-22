@@ -583,7 +583,12 @@ function events(event, ...args) {
       );
     if (args[0] === "oath" || (args[0] === "pop" && args[1].type === 3))
       el("toast").hidden = true;
-    if (args[0] === "parry") note("星反 · 龙息 +24");
+    if (args[0] === "parry") {
+      const id = args[1].weaponId;
+      const reward = id === "bell" ? "铃舞 · 闪避就绪" : id === "flame" ? "快速蓄力 3 秒"
+        : id === "night" ? "星剑补充" : "寒霜叠加";
+      note("星反 · 龙息 +24 · " + reward);
+    }
     if (args[0] === "perfect") note("完美闪避 · 瞬身双倍反击");
     if (!settings.reducedFx && args[0] === "hit" && args[1].source !== "pet")
       el("chain").animate?.([{ scale: "1.12" }, { scale: "1" }], {
@@ -1050,7 +1055,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.3 · 剑影交响",
+      "失声的星钟　1.5.4 · 星刃回响",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1379,13 +1384,14 @@ function panel(id, key) {
       body = [
         "点击地面移动，点击角色、地标或宝箱自动走近互动。点左上方任务自动带路。手记里能追踪其他任务。",
         "左下支持浮动/固定双模式摇杆（设置可调死区、灵敏度与大小），支持三指同时移动、连斩与放技能。",
-        "长按剑或 J 自动五段连斩：横斩 → 紫月上挑 → 贯穿突刺 → 双环回旋 → 龙翼重斩。剑钮金边亮起时单点可触发 35% 精准衔接。",
+        "长按剑或 J 自动五段连斩：横斩 → 紫月上挑 → 贯穿突刺 → 双环回旋 → 龙翼重斩。护手金星与剑钮金边亮起时点按下一刀，伤害提高 35%，削韧提高 25%。",
         "羽毛 / 空格闪避。命中瞬间闪避触发慢动作与紫影瞬身反击（双倍伤害并减少 3 秒星落冷却）。满龙息点紫星释放「星龙·断夜」。",
         "U 星辉护盾 · 免费，冷却 6 秒。1.4 秒减伤 75%，前 0.2 秒星反，震开 160 范围的敌人并回 24 龙息。",
         "I 寒霜新星 · 25 龙息，冷却 7 秒。冰波扩至 225，打断蓄力并减速。O 龙影突袭 · 15 龙息，冷却 4.5 秒。推摇杆定向贯穿 210，松开时自动追敌。",
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
+        "1.5.4「星刃回响」　前四刀出手后闪避，0.45 秒内可接下一刀。闪避收尾按攻击可冲刺斩。上挑后见青色风环再按攻击可空追，推方向轻调落点。星反可叠两层寒霜、刷新铃舞和闪避、加快 3 秒内的下一次蓄力或补三把星剑。",
         "1.5.3「剑影交响」　战斗音效全面升级为多层真实拟音（挥空破风与受击材质严格分层，支持声像定位与重击压低音乐，设置内可独立调节音乐与音效音量）；挥剑升级为剑柄至剑尖五层真刃动态轨迹，四武器与六档品质层次分明且不遮挡角色与敌人预警。",
         "1.5.2「剑鸣」　长按普攻打出五连斩。第二剑挑空后，松开再按普攻即可空中追击。金色韧性条归零时，靠近再按普攻处决。精准闪避后按普攻瞬反。星龙冲锋后贴身避开红环，破坏三颗星核，进入青圈或精准格挡暗夜吐息。五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
       ]
@@ -1481,7 +1487,7 @@ function panel(id, key) {
         `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
         `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
         "<p>U 护盾反震 · I 霜环打断 · O 定向突袭 · L 龙刃蓄力。点左上武器随时换剑。</p>" +
-        "<p>击败三波梦魇。按住剑连续五段攻击，在剑钮亮起金边时再点一下可使下段伤害提高 35%。轻触羽毛或滑动战场闪避。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
+        "<p>击败三波梦魇。按住剑连续五段攻击，护手闪金时点按可使下段伤害提高 35%、削韧提高 25%。闪避后 0.45 秒内可接下一刀。满龙息时点紫星发动「星龙·断夜」。试剑消耗仅在本场有效。</p>" +
         options(
           btn("close", "继续战斗", true),
           btn("motion", settings.reducedFx ? "精简特效" : "完整特效"),
@@ -2287,6 +2293,7 @@ let lastMini = 0;
 // The launcher window can be shorter than 200 ms. Bypass the normal 65 ms
 // HUD throttle and only write to the DOM on a transition.
 function updateOpening(player) {
+  el("attack").classList.toggle("recover", !!player.preciseReady);
   const opening = view.opening;
   const label = opening ? (opening.broken ? "处决" : "追击")
     : player.buff && !player.cast && !player.attack && !player.dash && !player.flying && !player.dragonForm ? "瞬反" : "";
@@ -2312,14 +2319,6 @@ function hud(force = false) {
   el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");
   el("mana").hidden = !a1 && !player.energy;
   text("mana", full ? "断夜" : player.energy + "%");
-  el("attack").classList.toggle(
-    "recover",
-    !!(
-      player.attack &&
-      player.attack < 0.145 / (player.atkSpeed || 1) &&
-      !player.hit
-    ),
-  );
   el("attack").classList.toggle("charging", !!player.charging);
   for (const [id, value] of [
     ["dash", player.cool],
@@ -2702,17 +2701,19 @@ let loopRunning = false;
 function frame(now) {
   requestAnimationFrame(frame);
   scene.film.update(now, !!active || document.hidden);
+  const speed = view.vfx.timeScale;
   const stepInfo = pacer.advance(
     now,
     !document.hidden,
     !!active,
     view.freeze,
-    view.vfx.timeScale,
+    speed,
     scene.budget(game.p),
   );
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  let stopped = Math.min(dt, view.freeze);
   if (!active && !document.hidden) {
     view.freeze = Math.max(0, view.freeze - dt);
     if (stepInfo.steps > 0) {
@@ -2731,11 +2732,7 @@ function frame(now) {
       for (let i = 0; i < stepInfo.steps && !active; i++) {
         game.tick(FIXED_DT, input);
         if (view.freeze > 0) {
-          // Count the unspent part of this draw toward hit-stop even on 30 Hz screens.
-          const remainder = (stepInfo.steps - i - 1) * FIXED_DT;
-          pacer.simAcc += Math.max(0, remainder - view.freeze);
-          view.freeze = Math.max(0, view.freeze - remainder);
-          break;
+          stopped += pacer.absorbStop(stepInfo, i + 1, view, speed);
         }
       }
     }
@@ -2757,7 +2754,7 @@ function frame(now) {
     wasCinematic = scene.running;
     document.body.classList.toggle("cutin", wasCinematic);
   }
-  view.draw(game, active === "ko" ? dt : active ? 0 : dt);
+  view.draw(game, active === "ko" ? dt : active ? 0 : dt, stopped);
   if (!active) updateOpening(game.p);
   if (now - lastUI > 65) {
     lastUI = now;

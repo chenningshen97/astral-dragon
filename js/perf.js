@@ -65,6 +65,20 @@ export class FramePacer {
     this.renderAccMs = 0;
   }
 
+  // A contact can happen midway through a low-refresh frame. Pay the new
+  // stop in wall seconds, then re-split the remaining time into ticks + phase.
+  absorbStop(frame, completed, view, scale = 1) {
+    const budget = (frame.steps - completed) * FIXED_DT + this.simAcc;
+    const spent = Math.min(view.freeze, budget / scale);
+    const rest = Math.max(0, budget - spent * scale);
+    const ticks = Math.floor((rest + 1e-9) / FIXED_DT);
+    view.freeze = Math.max(0, view.freeze - spent);
+    this.simAcc = Math.max(0, rest - ticks * FIXED_DT);
+    frame.steps = completed + ticks;
+    frame.alpha = this.simAcc / FIXED_DT;
+    return spent;
+  }
+
   // Decide whether this rAF callback should draw a frame, with jitter-margin compensation
   // so an 8.30ms callback at 120Hz is never skipped down to 60 FPS.
   advance(
@@ -82,7 +96,7 @@ export class FramePacer {
     if (this.lastRafMs === null) {
       this.lastRafMs = nowMs;
       this.lastDrawMs = nowMs;
-      return { shouldDraw: true, dtSec: FIXED_DT, steps: 1, alpha: 0 };
+      return { shouldDraw: true, dtSec: FIXED_DT, steps: paused || freeze > 0 ? 0 : 1, alpha: 0 };
     }
     const rawMs = Math.max(0, nowMs - this.lastRafMs);
     this.lastRafMs = nowMs;

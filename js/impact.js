@@ -9,6 +9,7 @@ export const giant = (m) => m.type === 3 || m.type === 8;
 export function brace(m) {
   m.poise = m.poiseMax = resolve[m.type] || 0;
   m.broken = m.resist = m.stagger = m.landing = m.launch = 0;
+  m.hitJitter = m.jitterAngle = 0;
   m.spinId = -1;
 }
 function sealed(m) {
@@ -32,7 +33,8 @@ export function breakForce(src, meta) {
     case "pierce":
       return 24;
     case "sword":
-      return meta.counter ? 42 : meta.finisher ? 30 : 7 + 3 * meta.weight;
+      return (meta.counter ? 42 : meta.finisher ? 30 : 7 + 3 * meta.weight) *
+        (meta.precise ? 1.25 : 1);
     case "plunge":
       return 26;
     default:
@@ -96,7 +98,7 @@ export function actionable(g) {
 }
 export function cancelFollow(p) {
   p.follow = p.launchTarget = p.followTarget = null;
-  p.followStep = p.followAge = p.airLift = 0;
+  p.followStep = p.followAge = p.airPeak = p.airLift = 0;
   p.returnPending = false;
 }
 export function startFollow(g, m) {
@@ -155,7 +157,7 @@ function chase(g, m, dt) {
   const step = Math.min(Math.max(d - 65, 0), dt * 1120);
   move(g.s.zone, p, p.aim.x * step, p.aim.y * step);
 }
-export function advanceFollow(g, dt, st) {
+export function advanceFollow(g, dt, st, x = 0, y = 0) {
   const p = g.p;
   if (!p.follow) return;
   if (!p.attack || p.cast || p.dash || p.art || p.flying || p.dragonForm) {
@@ -167,12 +169,18 @@ export function advanceFollow(g, dt, st) {
   const t = (p.followAge = p.total - p.attack);
   if (m.hp > 0 && p.followStep === 0) chase(g, m, dt);
   if (!execute) {
+    // After the initial chase, steer at most 27px before the slam.
+    if (p.followStep && t < AIR_BEATS[3] && (x || y)) {
+      const drift = (dt * 56) / Math.max(1, Math.hypot(x, y));
+      move(g.s.zone, p, x * drift, y * drift);
+    }
     // Rise on the wing beat, suspend for two crossing cuts and dive on beat four.
     p.airLift =
       64 *
       Math.min(1, Math.sin((Math.min(t / 0.23, 1) * Math.PI) / 2)) *
       (1 - Math.min(1, Math.max(0, (t - 0.39) / 0.17)) ** 2);
   }
+  p.airPeak = Math.max(p.airPeak, p.airLift, m.lift || 0);
   const k = p.followStep;
   if (execute ? k > 0 || t < EXECUTE_TIME : k >= 4 || t < AIR_BEATS[k]) return;
   const end = k === 3;
@@ -201,6 +209,7 @@ export function advanceFollow(g, dt, st) {
       hitStun: end ? 0.35 : 0.18,
       knockMult: end ? 1.45 : 0.16,
       beat: k,
+      height: end ? p.airPeak : 0,
     });
     if (!execute && !end && o.hp > 0) {
       o.liftV = 70;

@@ -85,78 +85,178 @@ export function bladePose(sheet, index) {
   return poses[sheet]?.[index];
 }
 
-let crystal, steel, crescent;
+// Cached in blade space. 132 units from guard to tip on every variant.
+// Keep curved flight frames separate so the original painted sweep stays covered.
+const blades = new Map();
+let gold, silver;
+const palettes = {
+  frost: ["#293769", "#3574cb", "#85eaff", "#f1ffff"],
+  bell: ["#1c5265", "#37a9ad", "#bdfff4", "#ffc9e9"],
+  flame: ["#53163e", "#a62756", "#ffad32", "#fff4b6"],
+  night: ["#191035", "#3d29a5", "#7464fa", "#dfedff"],
+};
 
-function bakeEdge(lilac, curved) {
+function surface(w, h, x, y) {
   const image = document.createElement("canvas");
-  image.width = 288;
-  image.height = 128;
+  image.width = 2 * w;
+  image.height = 2 * h;
   const c = image.getContext("2d");
-  c.setTransform(2, 0, 0, 2, 8, 44);
-  const edge = c.createLinearGradient(0, 0, 132, 0);
-  edge.addColorStop(0, lilac ? "#8556cc" : "#4a55ad");
-  edge.addColorStop(0.31, lilac ? "#c092fa" : "#7c8fea");
-  edge.addColorStop(0.72, lilac ? "#eedaff" : "#c4deff");
-  edge.addColorStop(1, "#ffffff");
-  const fill = (path, color) => {
+  c.setTransform(2, 0, 0, 2, x * 2, y * 2);
+  return c;
+}
+
+function glint(color) {
+  const c = surface(84, 84, 42, 42);
+  const star = new Path2D(
+    "M-39 0 Q-5 -2 0 -34 Q4 -3 39 0 Q4 3 0 34 Q-5 2 -39 0Z",
+  );
+  c.shadowColor = c.fillStyle = color;
+  c.shadowBlur = 15;
+  c.fill(star);
+  c.scale(0.8, 0.79);
+  c.fillStyle = "#fffef0";
+  c.fill(star);
+  return c.canvas;
+}
+
+const dragon =
+  "M9 5 Q30 -12 47 -6 L37 -2 Q60 6 77 -5 L62 -4 L87 -12 L81 -6 L106 -9 L94 -3 L110 0 L89 1 L77 7 L79 2 Q62 12 35 3 L41 8 Q25 1 9 5Z";
+
+function bakeEdge(id, curved, emission = false) {
+  const [line, shadow, light, tip] = palettes[id];
+  const c = surface(144, 72, 4, 26);
+  const paint = (path, color) => {
     c.fillStyle = color;
     c.fill(new Path2D(path));
   };
-  const line = lilac ? "#633c91" : "#342b64";
-  const shade = lilac ? "#9d64e1" : "#5868cd";
-  const outline = curved
-    ? "M7 -9 Q71 22 132 0 Q84 58 7 11Z"
-    : "M6 -10 L95 -12.5 L132 0 L95 12.5 L6 10 L14 0Z";
-  if (lilac) {
-    c.shadowColor = "#be99ffcc";
-    c.shadowBlur = 12;
-  }
-  fill(outline, line);
-  c.shadowBlur = 0;
-  if (curved) {
-    fill("M9 -6 Q70 24 126 3 Q83 54 9 9Z", edge);
-    fill("M9 0 Q74 28 126 3 Q81 44 9 4Z", shade);
-    fill("M10 7 Q75 53 126 3 Q78 43 10 7Z", "#f9efff");
-    fill("M53 7 L56 15 L66 18 L56 19 L53 27 L51 19 L43 15 L51 15Z", "#fff");
+  const edge = c.createLinearGradient(7, -6, 115, 5);
+  edge.addColorStop(0, shadow);
+  edge.addColorStop(0.33, light);
+  edge.addColorStop(0.48, tip);
+  edge.addColorStop(0.73, light);
+  edge.addColorStop(1, tip);
+  if (emission) {
+    c.shadowColor = "#ff701e";
+    c.shadowBlur = 23;
+    paint(dragon, "#ffab21");
+    paint(dragon, "#fffdd6");
+    paint(
+      "M18 8 Q68 24 129 0 Q68 31 18 8Z M32 -14 L88 -18 L124 -4 L88 -14Z",
+      "#ffac32",
+    );
+  } else if (curved) {
+    paint("M7 -9 Q71 22 132 0 Q84 58 7 11Z", line);
+    paint("M9 -6 Q70 24 126 3 Q83 54 9 9Z", edge);
+    paint("M9 0 Q74 28 126 3 Q81 44 9 4Z", shadow);
+    paint("M10 7 Q75 53 126 3 Q78 43 10 7Z", tip);
+    paint("M53 7 L56 15 L66 18 L56 19 L53 27 L51 19 L43 15 L51 15Z", "#fff");
+  } else if (id === "flame") {
+    paint(
+      "M5 -11 L29 -10 L23 -17 L66 -14 L86 -19 L132 0 Q97 25 41 15 L8 12 L15 0Z",
+      line,
+    );
+    paint(
+      "M10 -9 L35 -7 L29 -14 L67 -11 L86 -16 L128 0 Q87 22 10 10 L17 0Z",
+      edge,
+    );
+    paint("M12 9 Q53 -2 82 -14 L126 0 Q82 18 12 9Z", "#6e184f");
+    paint(
+      "M10 10 Q93 16 128 0 Q86 25 10 10Z M31 -14 L62 -9 L83 -15 L70 -7Z",
+      tip,
+    );
+    paint(dragon, edge);
+    paint("M37 0 L69 1 L83 -5 L77 1 L52 5Z M86 -4 L92 -5 L88 -2Z", tip);
+  } else if (id === "bell") {
+    // The translucent fuller veils the shorter blade in the source atlas.
+    paint("M7 -10 L78 -10 L121 0 L78 10 L7 10Z", "#92ebeacc");
+    paint("M5 -10 Q24 -13 44 -6 L132 0 L44 6 Q24 13 5 10 L17 0Z", line);
+    paint("M9 -8 Q23 -11 45 -4 L126 0 L45 4 Q23 11 9 8 L19 0Z", edge);
+    paint("M16 6 L44 0 L126 0 L43 5Z", shadow);
+    paint("M15 -1 L38 -3 L126 0 L38 1Z", "#fff");
+    paint("M13 8 Q27 -3 50 -4 Q28 -4 20 8Z M37 5 L103 1 L45 6Z", tip);
+  } else if (id === "night") {
+    paint("M5 -11 L83 -12 L94 -16 L132 0 L94 16 L83 12 L5 11 L14 0Z", line);
+    paint("M9 -8 L82 -10 L94 -13 L127 0 L94 13 L82 10 L9 8 L16 0Z", shadow);
+    paint("M12 -8 L92 -10 L127 0 L94 11 L78 7 L14 7 L53 0Z", "#201953");
+    paint(
+      "M11 8 L93 5 L126 0 L94 13Z M10 -8 L82 -9 L94 -13 L126 0 L93 -8Z",
+      light,
+    );
+    paint("M10 7 L91 10 L126 0 L94 13Z M16 -1 L125 0 L16 1Z", tip);
+    for (const x of [28, 56, 91]) {
+      const s = x === 91 ? 11 : 6;
+      paint(
+        `M${x - s} 0 l${s * 0.75} -2 L${x} ${-s} l2 ${s - 2} L${x + s} 0 L${x + 2} 2 L${x} ${s} L${x - 2} 2Z`,
+        "#fff",
+      );
+    }
   } else {
-    fill("M8 -8 L95 -10.5 L128 0 L95 10.5 L8 8 L17 0Z", edge);
-    const bevel = c.createLinearGradient(8, 0, 113, 0);
-    bevel.addColorStop(0, line);
-    bevel.addColorStop(0.26, shade);
-    bevel.addColorStop(0.64, lilac ? "#cf92ff" : "#87a8ff");
-    bevel.addColorStop(0.94, shade);
-    fill("M16 1 L96 0 L128 0 L95 10 L9 8Z", bevel);
-    fill("M9 -8 L95 -10.5 L89 -7 L14 -5Z", "#fff6ff");
-    fill("M9 8 L94 6 L128 0 L95 10.5Z", "#dceaff");
-    fill("M40 0 L71 -6 L52 0 L33 6Z", "#ffffff68");
-    fill("M70 0 L95 -10 L91 0 L94 6Z", "#ffffff87");
-    fill("M92 0 L95 -10 L128 0 L103 -4Z", "#fff");
-    fill("M92 0 L128 0 L94 6Z", lilac ? "#dab6ff" : "#94beff");
-    fill("M16 0 L89 -1.3 L128 0 L87 1.1Z", "#fffffe");
-    fill("M66 -8 L68 -2 L77 0 L68 2 L66 8 L64 2 L56 0 L64 -2Z", "#ffffff");
+    paint("M6 -10 L95 -12.5 L132 0 L95 12.5 L6 10 L14 0Z", line);
+    paint("M8 -8 L95 -10.5 L128 0 L95 10.5 L8 8 L17 0Z", edge);
+    paint("M16 1 L96 0 L128 0 L95 10 L9 8Z", shadow);
+    paint("M9 -8 L95 -10.5 L89 -7 L14 -5Z M9 8 L94 6 L128 0 L95 10.5Z", tip);
+    paint("M40 0 L71 -6 L52 0 L33 6Z M70 0 L95 -10 L91 0 L94 6Z", "#ffffff9c");
+    paint(
+      "M92 0 L95 -10 L128 0 L103 -4Z M16 0 L89 -1.3 L128 0 L87 1.1Z",
+      "#fff",
+    );
+    paint("M92 0 L128 0 L94 6Z", light);
   }
-  return image;
+  return c.canvas;
 }
 
 export function bakeHeldBlades() {
-  crystal ??= bakeEdge(true, false);
-  steel ??= bakeEdge(false, false);
-  crescent ??= bakeEdge(true, true);
+  if (blades.size) return;
+  gold = glint("#ffb52b");
+  silver = glint("#a5eaff");
+  for (const id of Object.keys(palettes)) {
+    blades.set(id, {
+      straight: bakeEdge(id, false),
+      curved: bakeEdge(id, true),
+      fire: id === "flame" ? bakeEdge(id, false, true) : null,
+    });
+  }
 }
 
-export function drawHeldBlade(c, sheet, index) {
+export function drawHeldBlade(c, sheet, index, style, p, lite = false) {
   const pose = bladePose(sheet, index);
-  if (!pose || !steel) return;
+  const key = style?.id || style;
+  const cached = blades.get(key) || blades.get("frost");
+  if (!pose || !cached) return;
+  const image = pose.curved ? cached.curved : cached.straight;
+  if (!image) return;
+  const scale = pose.length / 132;
   c.save();
   c.translate(pose.x, pose.y);
   c.rotate(pose.angle);
-  const scale = pose.length / 132;
-  c.drawImage(
-    pose.curved ? crescent : pose.short ? crystal : steel,
-    -4 * scale,
-    -22,
-    144 * scale,
-    64,
-  );
+  c.imageSmoothingQuality = "medium";
+  c.drawImage(image, -4 * scale, -26, 144 * scale, 72);
+  if (p && !lite) {
+    const alpha = c.globalAlpha;
+    const clock = p.starAngle || 0;
+    if (cached.fire && p.charging && p.chargeTier > 0) {
+      c.globalAlpha =
+        alpha * (0.29 * p.chargeTier + 0.08 * Math.sin(clock * 6));
+      c.drawImage(cached.fire, -4 * scale, -26, 144 * scale, 72);
+    }
+    if (
+      silver &&
+      ((key === "bell" && p.bellDance > 0) ||
+        (key === "night" && p.starSwords >= 6))
+    ) {
+      const u = (clock / Math.PI) % 1;
+      c.globalAlpha = alpha * Math.sin(u * Math.PI);
+      c.drawImage(silver, pose.length * (0.2 + u * 0.79) - 18, -19, 36, 38);
+    }
+    c.globalAlpha = alpha;
+  }
   c.restore();
+  if (p?.preciseFlash > 0 && gold) {
+    const k = p.preciseFlash / 0.09;
+    const r = lite ? 21 : 29 + 15 * k;
+    c.save();
+    c.globalAlpha *= (lite ? 0.68 : 1) * Math.min(1, 2 * k);
+    c.drawImage(gold, pose.x - r, pose.y - r, r * 2, r * 2);
+    c.restore();
+  }
 }
