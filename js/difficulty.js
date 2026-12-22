@@ -272,7 +272,9 @@ export function computeBossReferenceAtk(level, heroStats) {
 
 export function computePoiseMax(type, level, difficultyId = DEFAULT_DIFFICULTY, affixes = null, isElite = false) {
   const profile = MOB_PROFILES[type];
-  if (!profile || !profile.basePoise) return 0;
+  if (!profile) return 0;
+  const basePoise = profile.basePoise || (isElite ? 48 : 0);
+  if (!basePoise) return 0;
   const lv = Math.max(1, Number(level) || 1);
   const diff = getDifficultyPreset(difficultyId);
   const isBoss = profile.tier === "boss";
@@ -284,7 +286,7 @@ export function computePoiseMax(type, level, difficultyId = DEFAULT_DIFFICULTY, 
         ? 1 + Math.min(0.95, (lv - 1) * 0.014)
         : 1 + Math.min(0.65, (lv - 1) * 0.011);
   const diffFactor = lv <= 1 && !isElite ? 1.0 : diff.poiseMult;
-  let poise = profile.basePoise * lvFactor * diffFactor;
+  let poise = basePoise * lvFactor * diffFactor;
   if (isElite) poise *= 1.32;
   if (Array.isArray(affixes) && affixes.includes("ironclad")) poise *= 1.45;
   return Math.round(poise);
