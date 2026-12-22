@@ -345,6 +345,57 @@ export class View {
         this.circle(sz.x, sz.y, sz.r * (0.72 + 0.14 * Math.sin(this.t * 9)), null, "#fff8c7", 2);
         this.text("✦ 安全区", sz.x, sz.y - sz.r - 10, 18, "#9cffda");
       }
+    } else if (o.mode === "blink") {
+      // Telegraphed phantom flank destination + dashed blink path
+      const { x, y } = o.mark;
+      c.setLineDash([7, 7]);
+      c.strokeStyle = "#b89affcc";
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(o.x, o.y - 26);
+      c.lineTo(x, y - 26);
+      c.stroke();
+      c.setLineDash([]);
+      this.circle(x, y, 42, "#955cff34", "#d0b2ff", 2.8);
+      this.circle(x, y, 42 * (1 - k * 0.65), null, "#fff0c4", 2);
+      this.text("瞬袭", x, y - 44, 13, "#e4d0ff");
+    } else if (o.mode === "leap") {
+      // Slime charged leap landing zone + parabolic trajectory hint
+      const { x, y } = o.mark;
+      const r = o.radius || 78;
+      this.circle(x, y, r, "#ff4d6d30", "#ff6884", 3);
+      this.circle(x, y, r * k, "#ff68844c", "#fff0c8", 2);
+      c.setLineDash([6, 6]);
+      c.strokeStyle = "#ffd6a0cc";
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(o.x, o.y - 18);
+      c.quadraticCurveTo((o.x + x) * 0.5, Math.min(o.y, y) - 72, x, y);
+      c.stroke();
+      c.setLineDash([]);
+    } else if (o.mode === "shieldBash") {
+      const ang = Math.atan2(o.aim.y, o.aim.x);
+      const r = o.radius || 92;
+      c.beginPath();
+      c.moveTo(o.x, o.y);
+      c.arc(o.x, o.y, r, ang - 0.85, ang + 0.85);
+      c.closePath();
+      c.fillStyle = "#5ec4ff36";
+      c.fill();
+      c.strokeStyle = "#9ef0ff";
+      c.lineWidth = 3;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(o.x, o.y);
+      c.arc(o.x, o.y, r * k, ang - 0.85, ang + 0.85);
+      c.closePath();
+      c.fillStyle = "#9ef0ff58";
+      c.fill();
+    } else if (o.mode === "heavySlam") {
+      const r = o.radius || 118;
+      this.circle(o.x, o.y, r, "#e51b4b38", "#ff5268", 4);
+      this.circle(o.x, o.y, r * k, "#ff44585c", "#ffeaa8", 2.4);
+      this.text("蓄力重砸", o.x, o.y - r - 8, 14, "#ffd580");
     } else if (o.mode === "bolt" || o.mode === "sigil") {
       const r = o.mode === "sigil" ? o.radius || 78 : 54;
       const pt = o.mode === "sigil" ? o.mark : o;
@@ -880,9 +931,13 @@ export class View {
           o.type === 0 && o.jellyAmp > 0.005
             ? Math.sin(o.jellyPhase || 0) * o.jellyAmp
             : 0;
+        const slimeWindSquash =
+          o.type === 0 && o.mode === "leap" && o.wind > 0
+            ? 0.34 * (1 - o.wind / (o.duration || 0.58))
+            : 0;
         const press = Math.min(
-          0.28,
-          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly,
+          0.42,
+          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly + slimeWindSquash,
         );
         const brokenSway = o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0;
         const bend = (o.pushX || 0) * recoil * (isGiant ? 0.45 : 1.55) + brokenSway;

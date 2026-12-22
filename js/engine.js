@@ -2731,8 +2731,14 @@ export class Game {
         o.stun = Math.max(o.stun || 0, hitMeta.hitStun);
       }
       if (crit && o.wind > 0) {
-        o.wind = 0;
-        o.stun = Math.max(o.stun || 0, hitMeta?.hitStun || 0.34);
+        // Crystal Guard heavySlam & ironclad elites resist normal crits during windup; heavy/parry/break still interrupts.
+        const superArmor =
+          (o.type === 5 && o.mode === "heavySlam" && !heavySource) ||
+          (o.affixes?.includes("ironclad") && !heavySource);
+        if (!superArmor) {
+          o.wind = 0;
+          o.stun = Math.max(o.stun || 0, hitMeta?.hitStun || 0.34);
+        }
       }
     }
 
@@ -3193,13 +3199,51 @@ export class Game {
     this.emit("fx", "windup", p, p.combo);
   }
 
+  // Group melee coordinator: cap simultaneous active melee attackers so crowds don't stunlock the player.
+  canStartMeleeAttack(o) {
+    if (o.type === 3 || o.type === 8 || o.type === 6) return true;
+    const cap = getDifficultyPreset(this.difficulty).nightmareAI ? 3 : 2;
+    let active = 0;
+    for (const m of this.mobs) {
+      if (m === o || !(m.hp > 0) || m.type === 3 || m.type === 7 || m.type === 8 || m.type === 9) continue;
+      if (m.wind > 0 || m.rush > 0 || m.pounce > 0 || m.leap > 0) active++;
+    }
+    return active < cap;
+  }
+
   enemy(o, dt) {
+    if (o.isDummy || o.type === 9) {
+      for (const k of ["flash", "stun", "sunder"]) {
+        if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
+      }
+      updateReaction(this, o, dt);
+      o.recoil = Math.max(0, (o.recoil || 0) - dt);
+      if (o.slow > 0) o.slow -= dt;
+      if (o.frostTimer > 0) {
+        o.frostTimer = Math.max(0, o.frostTimer - dt);
+        if (o.frostTimer <= 0 && !(o.frozen > 0)) o.frostStacks = 0;
+      }
+      if (o.frozen > 0) {
+        o.frozen = Math.max(0, o.frozen - dt);
+        if (o.frozen <= 0) o.frostStacks = 0;
+      }
+      if (o.burnTimer > 0) {
+        o.burnTimer = Math.max(0, o.burnTimer - dt);
+        o.burnTick = (o.burnTick || 0) - dt;
+        if (o.burnTick <= 0) {
+          o.burnTick += 0.5;
+          this.damage(o, o.burnDps || 4, false, "burn");
+        }
+      }
+      if (o.hp < o.max) o.hp = o.max;
+      return;
+    }
     const p = this.p,
       z = this.s.zone,
       boss = o.type === 3,
       d = dist(p, o),
       u = toward(o, p);
-    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool", "sunder"]) {
+    for (const k of ["cool", "flash", "stun", "phaseInv", "whiffStun", "breathPunish", "retreatCool", "sunder", "blinkCool"]) {
       if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
     }
     if (o.type === 7) {
@@ -3356,6 +3400,26 @@ export class Game {
       }
       return;
     }
+    // Type 0: 梦魇史莱姆 airborne leap pounce + landing shockwave
+    if (o.type === 0 && o.leap > 0) {
+      o.leap = Math.max(0, o.leap - dt);
+      const frac = 1 - o.leap / (o.leapDur || 0.36);
+      if (o.leapFrom && o.leapTo) {
+        const tx = o.leapFrom.x + (o.leapTo.x - o.leapFrom.x) * frac;
+        const ty = o.leapFrom.y + (o.leapTo.y - o.leapFrom.y) * frac;
+        move(z, o, tx - o.x, ty - o.y);
+      }
+      o.lift = Math.sin(frac * Math.PI) * 58;
+      if (o.leap <= 0) {
+        o.lift = 0;
+        o.landing = 0.22;
+        if (dist(p, o) <= (o.radius || 78)) this.hurt(Math.round(o.dmg * 1.15));
+        this.emit("fx", "touchdown", o);
+        this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius || 78 });
+        o.cool = 1.45 * (o.cadence || 1);
+      }
+      return;
+    }
     if (o.type === 4 && o.pounce > 0) {
       o.pounce -= dt;
       move(z, o, o.aim.x * 700 * dt, o.aim.y * 700 * dt);
@@ -3365,11 +3429,24 @@ export class Game {
       }
       if (o.pounce <= 0) {
         if (!o.pounceHit) {
-          // Whiffed pounce creates clear counter-attack window
-          o.stun = 1.15;
-          o.whiffStun = 1.15;
+          // Whiffed pounce creates clear counter-attack window (larger after 2nd chain)
+          const whiff = o.pounceChain > 0 ? 1.35 : 1.15;
+          o.stun = whiff;
+          o.whiffStun = whiff;
+          o.pounceChain = 0;
+          o.cool = 1.35 * (o.cadence || 1);
+        } else if (o.pounceChain === 0 && (this.s.level >= 5 || getDifficultyPreset(this.difficulty).nightmareAI)) {
+          // Connected 1st pounce chains into a swift 2nd pounce with clear telegraph
+          o.pounceChain = 1;
+          o.mode = "pounce";
+          o.aim = toward(o, p);
+          o.mark = pos(p.x, p.y);
+          o.radius = 68;
+          o.duration = o.wind = 0.44;
+        } else {
+          o.pounceChain = 0;
+          o.cool = 1.35 * (o.cadence || 1);
         }
-        o.cool = 1.25;
       }
       return;
     }
@@ -3386,6 +3463,37 @@ export class Game {
         if (o.mode === "rush") {
           o.rush = 0.44;
           this.emit("fx", "rush", o);
+        } else if (o.mode === "leap") {
+          o.leapFrom = pos(o.x, o.y);
+          o.leapTo = walk(z, o.mark.x, o.mark.y) ? pos(o.mark.x, o.mark.y) : pos(o.x, o.y);
+          o.leapDur = o.leap = 0.36;
+          this.emit("fx", "rush", o);
+          return;
+        } else if (o.mode === "blink") {
+          if (o.mark && walk(z, o.mark.x, o.mark.y)) {
+            o.x = o.mark.x;
+            o.y = o.mark.y;
+          }
+          o.blinkCool = 3.8 * (o.cadence || 1);
+          // Follow blink with a clearly telegraphed flank slash (never zero-warning damage)
+          o.mode = "smash";
+          o.aim = toward(o, p);
+          o.mark = pos(p.x, p.y);
+          o.radius = 70;
+          o.duration = o.wind = 0.4;
+          this.emit("fx", "rush", o);
+          return;
+        } else if (o.mode === "shieldBash") {
+          const dot = u.x * o.aim.x + u.y * o.aim.y;
+          if (d < o.radius + 10 && dot > 0.15) {
+            this.hurt(Math.round(o.dmg * 0.92));
+            move(z, p, o.aim.x * 36, o.aim.y * 36);
+          }
+          this.emit("fx", "strike", { x: o.x + o.aim.x * 52, y: o.y + o.aim.y * 52 });
+        } else if (o.mode === "heavySlam") {
+          if (d < o.radius + 8) this.hurt(Math.round(o.dmg * 1.45));
+          this.emit("fx", "touchdown", o);
+          this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius });
         } else if (o.mode === "pounce") {
           o.pounce = 0.34;
           o.pounceHit = false;
@@ -3438,8 +3546,10 @@ export class Game {
             }
           this.emit("fx", "rush", o);
         } else if (o.mode === "bolt") {
-          for (let j = -1; j <= 1; j += 2) {
-            const ang = Math.atan2(u.y, u.x) + j * 0.28;
+          const isNightmare = getDifficultyPreset(this.difficulty).nightmareAI;
+          const offsets = isNightmare ? [-0.34, 0, 0.34] : [-0.28, 0.28];
+          for (const off of offsets) {
+            const ang = Math.atan2(u.y, u.x) + off;
             this.shots.push({
               kind: "homing",
               x: o.x,
@@ -3463,6 +3573,20 @@ export class Game {
             maxDelay: 1.05,
             dmg: Math.round(o.dmg * 1.15),
           });
+          if (getDifficultyPreset(this.difficulty).nightmareAI) {
+            const side = pos(o.mark.x + -u.y * 118, o.mark.y + u.x * 118);
+            if (walk(z, side.x, side.y)) {
+              this.hazards.push({
+                kind: "sigil",
+                x: side.x,
+                y: side.y,
+                r: 72,
+                delay: 1.28,
+                maxDelay: 1.28,
+                dmg: Math.round(o.dmg * 1.05),
+              });
+            }
+          }
           this.emit("fx", "strike", o.mark);
         } else {
           if (dist(p, o.mark) < o.radius + 8) this.hurt(o.dmg);
@@ -3487,10 +3611,11 @@ export class Game {
     o.face = u.x > 0 ? -1 : 1;
     const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
 
-    // Type 4: 月影狼 (flanking + charged pounce)
+    // Type 4: 月影狼 (flanking + charged 2-stage pounce + group slot awareness)
     if (o.type === 4) {
-      if (o.cool <= 0 && d < 250) {
+      if (o.cool <= 0 && d < 250 && this.canStartMeleeAttack(o)) {
         o.mode = "pounce";
+        o.pounceChain = 0;
         o.aim = u;
         o.mark = pos(p.x, p.y);
         o.radius = 64;
@@ -3513,15 +3638,16 @@ export class Game {
       return;
     }
 
-    // Type 5: 晶甲守卫 (frontal shield tracking + heavy slam)
+    // Type 5: 晶甲守卫 (frontal shield tracking + alternating shield bash & charged heavy slam)
     if (o.type === 5) {
       o.guardDir = u;
-      if (o.cool <= 0 && d < 92) {
-        o.mode = "smash";
+      if (o.cool <= 0 && d < 105 && this.canStartMeleeAttack(o)) {
+        const useHeavy = o.cycle++ % 2 === 1;
+        o.mode = useHeavy ? "heavySlam" : "shieldBash";
         o.aim = u;
         o.mark = pos(p.x, p.y);
-        o.radius = 74;
-        o.duration = o.wind = 0.72;
+        o.radius = useHeavy ? 118 : 92;
+        o.duration = o.wind = useHeavy ? 0.92 : 0.52;
       } else if (d > 64) {
         move(z, o, u.x * step, u.y * step);
       }
@@ -3599,15 +3725,89 @@ export class Game {
       return;
     }
 
-    // Classic types 0, 1, 2
-    if (o.cool <= 0 && d < 85) {
+    // Type 0: 梦魇史莱姆 (charged leap pounce with squash anticipation + landing shockwave)
+    if (o.type === 0) {
+      if (o.cool <= 0 && d < 210 && this.canStartMeleeAttack(o)) {
+        if (d > 82) {
+          o.mode = "leap";
+          o.aim = u;
+          o.mark = pos(p.x, p.y);
+          o.radius = 78;
+          o.duration = o.wind = 0.58;
+        } else {
+          o.mode = "smash";
+          o.aim = u;
+          o.mark = pos(p.x, p.y);
+          o.radius = 66;
+          o.duration = o.wind = 0.62;
+        }
+      } else if (d > 70) {
+        const allow = this.canStartMeleeAttack(o);
+        if (allow || d > 155) move(z, o, u.x * step, u.y * step);
+        else move(z, o, -u.y * step * 0.55, u.x * step * 0.55);
+      }
+      return;
+    }
+
+    // Type 1: 梦魇幽灵 (lateral drift + telegraphed flank blink behind/beside player)
+    if (o.type === 1) {
+      o.strafeTimer = (o.strafeTimer || 0) - dt;
+      if (o.strafeTimer <= 0) {
+        o.strafeDir = -(o.strafeDir || 1);
+        o.strafeTimer = 1.25;
+      }
+      if (o.cool <= 0 && d < 245 && this.canStartMeleeAttack(o)) {
+        if (o.blinkCool <= 0 && d > 85) {
+          const flankSide = o.strafeDir || 1;
+          const backPt = pos(
+            p.x - (p.face || 1) * 76 + -u.y * 28 * flankSide,
+            p.y + u.x * 28 * flankSide,
+          );
+          const sidePt = pos(p.x + -u.y * 80 * flankSide, p.y + u.x * 80 * flankSide);
+          const dest = walk(z, backPt.x, backPt.y)
+            ? backPt
+            : walk(z, sidePt.x, sidePt.y)
+              ? sidePt
+              : null;
+          if (dest) {
+            o.mode = "blink";
+            o.aim = u;
+            o.mark = dest;
+            o.radius = 58;
+            o.duration = o.wind = 0.62;
+            return;
+          }
+        }
+        if (d < 88) {
+          o.mode = "smash";
+          o.aim = u;
+          o.mark = pos(p.x, p.y);
+          o.radius = 66;
+          o.duration = o.wind = 0.6;
+          return;
+        }
+      }
+      if (d > 92 && d < 225) {
+        const px = -u.y * (o.strafeDir || 1);
+        const py = u.x * (o.strafeDir || 1);
+        move(z, o, (px * 0.65 + u.x * 0.45) * step, (py * 0.65 + u.y * 0.45) * step);
+      } else if (d >= 225) {
+        move(z, o, u.x * step, u.y * step);
+      }
+      return;
+    }
+
+    // Type 2: 梦魇重影 (heavy melee with group coordination)
+    if (o.cool <= 0 && d < 88 && this.canStartMeleeAttack(o)) {
       o.mode = "smash";
       o.aim = u;
       o.mark = pos(p.x, p.y);
-      o.radius = 66;
-      o.duration = o.wind = 0.64;
-    } else if (d > 60) {
-      move(z, o, u.x * step, u.y * step);
+      o.radius = 70;
+      o.duration = o.wind = 0.66;
+    } else if (d > 64) {
+      const allow = this.canStartMeleeAttack(o);
+      if (allow || d > 155) move(z, o, u.x * step, u.y * step);
+      else move(z, o, -u.y * step * 0.5, u.x * step * 0.5);
     }
   }
 
