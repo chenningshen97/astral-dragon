@@ -72,6 +72,7 @@ import {
   QUALITY_ORDER,
   QUALITY_PRESETS,
 } from "./settings.js";
+import { DIFFICULTY_IDS, WORLD_DIFFICULTIES, getDifficultyPreset } from "./difficulty.js";
 import { FramePacer, FIXED_DT } from "./perf.js";
 import {
   combatKeys,
@@ -398,6 +399,7 @@ function applySettingsToRuntime(persist = true) {
   el("fps-badge").hidden = !settings.showFps;
   el("perf-panel").hidden = !settings.showPerf;
   game?.setAttackBufferMs?.(settings.attackBufferMs);
+  game?.setDifficulty?.(settings.difficulty, true);
   inputCtrl.refreshLayoutCache();
 }
 
@@ -542,7 +544,7 @@ function start(i, replace) {
   try {
     localStorage.setItem("bellvale.current", String(slot));
   } catch {}
-  game = new Game(s, events);
+  game = new Game(s, events, { difficulty: settings.difficulty });
   save();
   if (!s.hp) {
     game.ko = true;
@@ -1046,6 +1048,21 @@ function renderSettingsPanel() {
       "sm",
     ),
   ).join("");
+  const curDiff = getDifficultyPreset(settings.difficulty);
+  const combatLocked = !!game?.inCombat?.();
+  const diffChips = DIFFICULTY_IDS.map((dId) => {
+    const dp = WORLD_DIFFICULTIES[dId];
+    return btn(
+      "diff:" + dId,
+      dp.name,
+      settings.difficulty === dId,
+      combatLocked && settings.difficulty !== dId,
+      "sm",
+    );
+  }).join("");
+  const diffHint = combatLocked
+    ? `<small style="color:#ffd280">战斗中锁定难度（当前：${curDiff.name} · 生命×${curDiff.hpMult} 攻击×${curDiff.atkMult} 奖励×${curDiff.rewardMult}），脱战后可切换</small>`
+    : `<small>${curDiff.desc}（生命×${curDiff.hpMult} · 攻击×${curDiff.atkMult} · 奖励×${curDiff.rewardMult}，仅影响新生成敌人）</small>`;
   const statusHint = st.cappedHint
     ? `<small style="color:#ffd280">${st.cappedHint}</small>`
     : st.degradedReason
@@ -1062,6 +1079,8 @@ function renderSettingsPanel() {
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
     `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
     `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
+    `<div class="section-h">世界难度（深渊觉醒）</div>` +
+    `<div class="row"><div><b>战斗难度</b>${diffHint}<div class="chip-row">${diffChips}</div></div></div>` +
     `<div class="section-h">帧率与画质</div>` +
     `<div class="row"><div><b>目标帧率</b>${statusHint}<div class="chip-row">${fpsChips}</div></div></div>` +
     `<div class="row"><div><b>画质预设</b><small>低/中/高/极致独立控制分辨率、粒子与光影；敌人预警始终保留</small><div class="chip-row">${qualChips}</div></div></div>` +
@@ -1564,6 +1583,23 @@ function act(id) {
     panel("settings");
     return;
   }
+  if (id.startsWith("diff:")) {
+    const nextDiff = id.slice(5);
+    if (game) {
+      const res = game.setDifficulty(nextDiff, false);
+      if (!res.ok) {
+        note(res.reason);
+        panel("settings");
+        return;
+      }
+    }
+    settings.difficulty = nextDiff;
+    applySettingsToRuntime(true);
+    const dp = getDifficultyPreset(nextDiff);
+    note(`世界难度已切换为「${dp.name}」（生命×${dp.hpMult} · 奖励×${dp.rewardMult}）`);
+    panel("settings");
+    return;
+  }
   if (id.startsWith("stickMode:")) {
     settings.stickMode = id.slice(10);
     applySettingsToRuntime(true);
@@ -1587,7 +1623,9 @@ function act(id) {
       storyGame.stop();
     }
     close();
-    game = new Game(JSON.parse(JSON.stringify(s)), events);
+    game = new Game(JSON.parse(JSON.stringify(s)), events, {
+      difficulty: settings.difficulty,
+    });
     game.s.potions = 3;
     game.setAttackBufferMs(settings.attackBufferMs);
     game.spar();

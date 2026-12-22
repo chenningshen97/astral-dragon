@@ -4,12 +4,20 @@ export const AIR_BEATS = [0.095, 0.215, 0.345, 0.56];
 export const AIR_DURATION = 0.76;
 export const EXECUTE_TIME = 0.125;
 export const RETURN_TIME = 0.205;
-const resolve = [0, 0, 64, 135, 52, 74, 54, 0, 120];
+const resolve = [0, 0, 64, 135, 52, 74, 54, 0, 120, 85];
 export const giant = (m) => m.type === 3 || m.type === 8;
-export function brace(m) {
-  m.poise = m.poiseMax = resolve[m.type] || 0;
+export function brace(m, poiseOverride = null) {
+  const base =
+    Number.isFinite(poiseOverride) && poiseOverride >= 0
+      ? Math.round(poiseOverride)
+      : m.poiseLocked && Number.isFinite(m.poiseMax)
+        ? m.poiseMax
+        : resolve[m.type] || 0;
+  m.poise = m.poiseMax = base;
   m.broken = m.resist = m.stagger = m.landing = m.launch = 0;
   m.hitJitter = m.jitterAngle = 0;
+  m.breakChain = 0;
+  m.breakChainDecay = 0;
   m.spinId = -1;
 }
 function sealed(m) {
@@ -18,7 +26,13 @@ function sealed(m) {
 export function clearBreak(m) {
   m.poise = m.poiseMax;
   m.broken = 0;
-  m.resist = 2.4;
+  // Prevent infinite Boss stunlock: repeated breaks within 12s extend recovery immunity
+  const chain = giant(m) ? Math.min(3, m.breakChain || 0) : 0;
+  m.resist = 2.4 + chain * 0.8;
+  if (giant(m)) {
+    m.breakChain = chain + 1;
+    m.breakChainDecay = 12;
+  }
 }
 export function breakForce(src, meta) {
   switch (src) {
@@ -48,7 +62,7 @@ export function applyPoise(g, m, blocked) {
   if (blocked) n *= 0.45;
   m.poise = Math.max(0, m.poise - n);
   if (m.poise) return;
-  m.broken = giant(m) ? 1.45 : 1.8;
+  m.broken = giant(m) ? 2.0 : 1.8;
   m.stun = Math.max(m.stun, m.broken);
   m.wind = m.rush = m.retreat = m.pounce = 0;
   m.safeZone = null;
@@ -221,6 +235,10 @@ export function advanceFollow(g, dt, st, x = 0, y = 0) {
 }
 export function updateReaction(g, m, dt) {
   m.resist = Math.max(0, m.resist - dt);
+  if (m.breakChainDecay > 0) {
+    m.breakChainDecay = Math.max(0, m.breakChainDecay - dt);
+    if (m.breakChainDecay <= 0) m.breakChain = 0;
+  }
   m.landing = Math.max(0, m.landing - dt);
   m.launch = Math.max(0, m.launch - dt);
   if (m.broken > 0 && ((m.broken -= dt) <= 0 || sealed(m))) clearBreak(m);

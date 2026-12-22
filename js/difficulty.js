@@ -220,17 +220,17 @@ export const ELITE_AFFIXES = Object.freeze({
   }),
 });
 
-// Novice protection ramp: gentle for Lv.1~4, full scaling from Lv.5 onward.
+// Novice protection ramp: gentle for Lv.1~4 novice tutorial, full scaling from Lv.5 onward.
 export function noviceScale(level) {
   const lv = Math.max(1, Number(level) || 1);
   if (lv >= 5) return 1.0;
-  return 0.58 + (lv - 1) * 0.105; // Lv.1=0.58, Lv.2=0.685, Lv.3=0.79, Lv.4=0.895, Lv.5=1.0
+  return [0.36, 0.46, 0.62, 0.8][lv - 1];
 }
 
 export function noviceDmgScale(level) {
   const lv = Math.max(1, Number(level) || 1);
   if (lv >= 5) return 1.0;
-  return 0.72 + (lv - 1) * 0.07; // Lv.1=0.72 -> Lv.5=1.0
+  return 0.62 + (lv - 1) * 0.095; // Lv.1=0.62 -> Lv.5=1.0
 }
 
 // Primary growth anchor: level-driven with 45% damped gear/talent contribution.
@@ -412,8 +412,11 @@ export function computeMobStats({
       cadence = 0.94;
     }
 
-    const hp = Math.max(1200, Math.round(bossRefAtk * hpMult * diff.hpMult * novHp));
-    const dmg = Math.max(24, Math.round(refHp * dmgFactor * diff.atkMult * novDmg));
+    const storyNovice = !challenge && !isArenaBoss && lv < 5 ? 0.34 : 1.0;
+    const minHp = isTrial ? 1800 + rank * 160 : isEvo || isAwaken ? 1600 : 1200;
+    const minDmg = isTrial ? 28 + rank * 2 : isEvo || isAwaken ? 26 : 24;
+    const hp = Math.max(minHp, Math.round(bossRefAtk * hpMult * diff.hpMult * novHp * storyNovice));
+    const dmg = Math.max(minDmg, Math.round(refHp * dmgFactor * diff.atkMult * novDmg * (storyNovice < 1 ? 0.85 : 1)));
     const poiseMax = computePoiseMax(type, lv, diff.id);
     const rewardScale = diff.rewardMult * (1 + rank * 0.08);
     return {

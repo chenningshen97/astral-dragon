@@ -1,4 +1,12 @@
 import {brace, applyPoise, updateReaction, giant, actionable, startFollow, advanceFollow, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_IDS,
+  getDifficultyPreset,
+  computeMobStats,
+  rollEliteMutation,
+  ELITE_AFFIXES,
+} from "./difficulty.js";
 import { dragonEncounter, dragonDamageLimit, breathShelter, echoRing } from "./starDragon.js";
 import {
   strikes,
@@ -192,20 +200,49 @@ export const mobDefs = [
   [86, 98, 15, 86], // 6: 星蚀法师
   [115, 0, 0, 56], // 7: 噬音星核
   [1480, 128, 28, 138], // 8: 镜渊星影 (专属觉醒试炼 Boss)
+  [9999999, 0, 0, 92], // 9: 星庭训练木桩
 ];
-const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1, 5];
-const mobXp = [18, 24, 36, 130, 32, 42, 38, 0, 220];
-const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0, 280];
+const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1, 5, 5];
+const mobXp = [18, 24, 36, 130, 32, 42, 38, 0, 220, 0];
+const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0, 280, 0];
 
 export class Game {
-  constructor(s, emit = () => {}) {
+  constructor(s, emit = () => {}, opts = null) {
     this.s = s;
     this.emit = emit;
+    this.difficulty = DIFFICULTY_IDS.includes(opts?.difficulty)
+      ? opts.difficulty
+      : DEFAULT_DIFFICULTY;
     this.time = 0;
     this.miraIdx = 0;
     this.miraWait = 2.0;
     this.rustleCool = 0;
     this.load(s.zone);
+  }
+
+  inCombat() {
+    if (this.trial || this.evoTrial) return true;
+    if (this.arena && !this.arena.finished && this.arena.mode !== "dummy") {
+      return this.mobs.some((m) => m.hp > 0 && !m.isDummy);
+    }
+    if (!this.p) return false;
+    for (const m of this.mobs) {
+      if (!(m.hp > 0) || m.isDummy) continue;
+      if (m.type === 3 || m.type === 8) return true;
+      if (m.hp < m.max || m.wind > 0 || m.rush > 0 || m.pounce > 0 || dist(this.p, m) < 320) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  setDifficulty(id, force = false) {
+    if (!DIFFICULTY_IDS.includes(id)) return { ok: false, reason: "无效的世界难度" };
+    if (!force && this.difficulty !== id && this.inCombat()) {
+      return { ok: false, reason: "战斗期间禁止切换世界难度，脱战后再试" };
+    }
+    this.difficulty = id;
+    return { ok: true, preset: getDifficultyPreset(id) };
   }
 
   load(zone, from) {
@@ -327,18 +364,80 @@ export class Game {
   }
 
   spawn(type, x, y, extra = null) {
-    const [hp, speed, dmg, size] = mobDefs[type];
+    const [, baseSpeed, , size] = mobDefs[type] || mobDefs[0];
     const trialTier = type === 3 && this.trial ? (this.s.trial || 0) + 1 : 0;
+    const isStoryRequired =
+      extra?.storyFixed ||
+      (this.s.zone === 1 && this.s.stage <= 4) ||
+      !!this.evoTrial ||
+      !!this.arena ||
+      !!extra?.isSplitChild ||
+      !!extra?.isMirrorClone;
+    const mode =
+      extra?.mode ||
+      (type === 9
+        ? "dummy"
+        : extra?.isSplitChild
+          ? "splitChild"
+          : this.arena
+            ? "arena"
+            : this.evoTrial
+              ? "evoTrial"
+              : type === 8
+                ? "awakeningBoss"
+                : trialTier > 0
+                  ? "trialBoss"
+                  : type === 3
+                    ? "storyBoss"
+                    : "wild");
+
+    const mut =
+      extra?.affixes
+        ? { isElite: true, affixes: [...extra.affixes] }
+        : rollEliteMutation({
+            type,
+            level: this.s.level,
+            difficultyId: this.difficulty,
+            allowMutation: !isStoryRequired && mode === "wild",
+            forceElite: !!extra?.forceElite,
+          });
+
+    const snap = computeMobStats({
+      type,
+      level: this.s.level,
+      heroStats: stats(this.s),
+      difficultyId: this.difficulty,
+      mode,
+      trialTier,
+      evoStage: this.evoTrial?.stageId || 0,
+      isElite: mut.isElite,
+      affixes: mut.affixes,
+      baseSpeed,
+    });
+
     const m = {
       x,
       y,
       type,
-      size,
+      size: mut.isElite ? Math.round(size * 1.12) : extra?.isSplitChild ? Math.round(size * 0.78) : size,
       home: pos(x, y),
-      hp,
-      max: hp,
-      speed,
-      dmg,
+      hp: snap.max,
+      max: snap.max,
+      speed: snap.speed,
+      dmg: snap.dmg,
+      cadence: snap.cadence,
+      xpReward: snap.xp,
+      coinReward: snap.coins,
+      rewardMult: snap.rewardMult,
+      difficultyId: snap.difficultyId,
+      lockedLevel: snap.lockedLevel,
+      isElite: snap.isElite,
+      affixes: snap.affixes,
+      displayName: snap.displayName,
+      isDummy: !!snap.isDummy,
+      isSplitChild: !!extra?.isSplitChild,
+      poiseLocked: true,
+      poiseMax: snap.poiseMax,
       sprite: mobSprites[type] ?? 3,
       face: 1,
       cool: type === 3 ? 1.1 : 0.65,
@@ -357,13 +456,26 @@ export class Game {
       burnTimer: 0,
       burnTick: 0,
       burnDps: 0,
+      starfireCool: 0,
     };
-    if (type === 4) {
+    if (type === 0) {
+      // 梦魇史莱姆: jump leap pounce + shockwave landing
+      m.leap = 0;
+      m.leapFrom = null;
+      m.leapTo = null;
+      m.leapDur = 0;
+    } else if (type === 1) {
+      // 梦魇幽灵: lateral strafe + telegraphed flank blink
+      m.strafeDir = this.mobs.length % 2 ? 1 : -1;
+      m.strafeTimer = 1.2;
+      m.blinkCool = 2.6;
+    } else if (type === 4) {
       // 月影狼
-      m.strafeDir = (this.mobs.length % 2 ? 1 : -1);
+      m.strafeDir = this.mobs.length % 2 ? 1 : -1;
       m.strafeTimer = 1.4;
       m.pounce = 0;
       m.pounceHit = false;
+      m.pounceChain = 0;
       m.whiffStun = 0;
     } else if (type === 5) {
       // 晶甲守卫
@@ -375,7 +487,7 @@ export class Game {
       m.retreat = 0;
       m.retreatCool = 0;
     } else if (type === 3) {
-      Object.assign(m, dragonEncounter(stats(this.s), trialTier, !!this.evoTrial));
+      m.challenge = snap.challenge;
       m.hp = m.max;
       m.nightSeal = false;
       m.remoteClaw = false;
@@ -389,6 +501,8 @@ export class Game {
       m.breathPunish = 0;
       m.finisherReady = false;
       m.finisherNotified = false;
+      m.finisherCastDone = false;
+      m.clawFollowup = 0;
       m.trialTier = trialTier;
       m.coresLeft = 0;
       if (m.challenge) {
@@ -403,13 +517,18 @@ export class Game {
       m.bossRef = extra?.bossRef || null;
       m.orbitAngle = extra?.orbitAngle || 0;
     } else if (type === 8) {
-      // 镜渊星影 (Dedicated 1.5.0 Awakening Boss)
+      // 镜渊星影 (Dedicated 1.5.0 Awakening Boss, upgraded to 4-phase cadence in 1.5.5)
+      m.challenge = true;
       m.phase = 1;
       m.mirrorPhase2 = false;
+      m.mirrorPhase3 = false;
+      m.finisherReady = false;
+      m.finisherNotified = false;
+      m.finisherCastDone = false;
       m.phaseInv = 0;
       m.isAwakeningBoss = true;
     }
-    brace(m);
+    brace(m, snap.poiseMax);
     this.mobs.push(m);
     return m;
   }
@@ -571,20 +690,8 @@ export class Game {
     this.darkNight = false;
     this.buf = 0;
     for (const [type, x, y] of waves[a.wave]) {
-      this.spawn(type, p.x + x, p.y + y);
-      const m = this.mobs.at(-1);
+      const m = this.spawn(type, p.x + x, p.y + y, { mode: "arena" });
       m.cool = 1.2;
-      const mult =
-        type === 3
-          ? 88
-          : type === 5
-            ? 11
-            : type === 2
-              ? 10
-              : type === 4 || type === 6
-                ? 7
-                : 6;
-      m.hp = m.max = Math.ceil(mult * stats(this.s).atk);
     }
     a.wave++;
     a.interval = 0;
@@ -685,11 +792,9 @@ export class Game {
     } else if (def.id === 4) {
       this.spawn(5, 620, 500);
       this.spawn(6, 900, 500);
-      const elite = this.spawn(3, 760, 445);
-      elite.hp = elite.max = Math.round(elite.max * 0.8);
+      this.spawn(3, 760, 445, { mode: "evoTrial" });
     } else {
-      const boss = this.spawn(3, 760, 445);
-      boss.hp = boss.max = Math.round(boss.max * 1.15);
+      this.spawn(3, 760, 445, { mode: "evoTrial" });
     }
     this.refresh();
     this.note(`开启觉醒试炼 ·「${def.name}试炼」`);
@@ -2795,10 +2900,24 @@ export class Game {
         s.stage = 5;
         this.note("梦魇消散 · 前往北方的星门");
       }
-      this.reward(mobXp[o.type] ?? 24, mobCoins[o.type] ?? 20);
+      const rMult = o.rewardMult || 1;
+      this.reward(
+        o.xpReward ?? Math.round((mobXp[o.type] ?? 24) * rMult),
+        o.coinReward ?? Math.round((mobCoins[o.type] ?? 20) * rMult),
+      );
       const tierIdx = Math.min(3, o.type);
-      if (Math.random() < 0.32 + tierIdx * 0.1) {
-        this.grantGear({ tierBonus: tierIdx * 0.08 }, o);
+      const dropChance = o.isSplitChild
+        ? 0
+        : (0.32 + tierIdx * 0.1) * (o.isElite ? 1.85 : 1) * Math.min(1.4, rMult);
+      if (dropChance > 0 && Math.random() < Math.min(0.95, dropChance)) {
+        this.grantGear(
+          {
+            minRarity: o.isElite ? 2 : 0,
+            tierBonus: tierIdx * 0.08 + (o.isElite ? 0.28 : 0) + (rMult - 1) * 0.15,
+            forceSet: o.isElite && o.affixes?.length >= 2,
+          },
+          o,
+        );
       }
     }
   }

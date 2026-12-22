@@ -1,23 +1,32 @@
-// Take one snapshot at spawn. Partial, capped scaling leaves room to outgrow the
-// story encounter. The repeatable challenge has a higher floor and a faster tempo.
+// Take one snapshot at spawn. Uses centralized 1.5.5 scaling without low power/vitality caps
+// so high-level players cannot one-shot Bosses while keeping repeatable tier progression bounded.
 import { BOSS_PHASE2_HP, BOSS_PHASE3_HP, BOSS_FINISHER_HP } from "./combat.js";
+import { computeMobStats, DEFAULT_DIFFICULTY } from "./difficulty.js";
 import { walk } from "./world.js";
 
-export function dragonEncounter(stats, tier, evolution) {
-  const challenge = tier > 0 || evolution;
-  const rank = Math.min(12, tier);
-  const power = Math.min(520, stats.atk * Math.sqrt(stats.power));
-  const vitality = Math.min(1800, stats.max);
+export function dragonEncounter(stats, tier = 0, evolution = false, opts = null) {
+  const rank = Math.min(12, Math.max(0, Number(tier) || 0));
+  const inferredLevel =
+    opts?.level ??
+    (Number.isFinite(stats?.next)
+      ? Math.max(1, Math.round((stats.next - 50) / 22) + 1)
+      : 1);
+  const mode = opts?.mode || (evolution ? "evoTrial" : rank > 0 ? "trialBoss" : "storyBoss");
+  const snap = computeMobStats({
+    type: opts?.type || 3,
+    level: inferredLevel,
+    heroStats: stats,
+    difficultyId: opts?.difficultyId || DEFAULT_DIFFICULTY,
+    mode,
+    trialTier: rank,
+    evoStage: opts?.evoStage || (evolution ? 4 : 0),
+  });
   return {
-    challenge,
-    max: challenge
-      ? Math.round((3100 + 56 * power) * (1 + rank * 0.077))
-      : Math.round(1980 + Math.min(5000, 27 * power)),
-    dmg: challenge
-      ? Math.round((33 + vitality * 0.105) * (1 + rank * 0.042))
-      : Math.round(26 + Math.min(32, vitality * 0.035)),
-    speed: challenge ? 150 + rank * 3 : 122,
-    cadence: challenge ? 0.83 - rank * 0.014 : 0.94,
+    challenge: snap.challenge,
+    max: snap.max,
+    dmg: snap.dmg,
+    speed: snap.speed,
+    cadence: snap.cadence,
   };
 }
 

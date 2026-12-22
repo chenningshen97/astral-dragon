@@ -1,4 +1,5 @@
 // Independent user settings persistence (separate from story save slots).
+import { DIFFICULTY_IDS, DEFAULT_DIFFICULTY } from "./difficulty.js";
 export const SETTINGS_KEY = "bellvale.settings.1";
 export const REDUCED_KEY = "bellvale.reduced";
 
@@ -87,6 +88,7 @@ export function defaultSettings() {
     masterVolume: 0.85,
     musicVolume: 0.8,
     sfxVolume: 0.9,
+    difficulty: DEFAULT_DIFFICULTY,
     reducedFx: prefersReducedMotion(),
   };
 }
@@ -126,6 +128,9 @@ export function sanitizeSettings(raw) {
     masterVolume: clampNum(Number(raw.masterVolume), 0, 1.0, base.masterVolume),
     musicVolume: clampNum(Number(raw.musicVolume), 0, 1.0, base.musicVolume),
     sfxVolume: clampNum(Number(raw.sfxVolume), 0, 1.0, base.sfxVolume),
+    difficulty: DIFFICULTY_IDS.includes(String(raw.difficulty))
+      ? String(raw.difficulty)
+      : base.difficulty,
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : base.haptics,
     reducedFx:
       typeof raw.reducedFx === "boolean" ? raw.reducedFx : base.reducedFx,
