@@ -9,6 +9,7 @@ import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
 import { LumiRig, drawDragonAvatar, drawLumiCell, prepareLumi } from "./rig.js";
 import { readyCanvasAssetEntries } from "./assets150.js";
+import { ELITE_AFFIXES } from "./difficulty.js";
 
 export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
@@ -714,6 +715,21 @@ export class View {
           this.circle(h.x, h.y, (h.r + 10)*(1-prog), null, "#fff1a9", 3);
           continue;
         }
+        if (h.kind === "lightning") {
+          this.circle(h.x, h.y, h.r, "#56d0ff2e", "#9ef3ff", 3);
+          this.circle(h.x, h.y, h.r * prog, "#ffe97848", "#fff6c2", 2.2);
+          this.text("⚡", h.x, h.y + 6, 18, "#fff29a");
+          continue;
+        }
+        if (h.kind === "starfire") {
+          const fadeOut = Math.min(1, h.delay / 0.5);
+          c.save();
+          c.globalAlpha *= fadeOut * 0.82;
+          this.circle(h.x, h.y, h.r, "#ff683b28", "#ff9b48aa", 2.4, h.r * 0.56);
+          this.circle(h.x, h.y, h.r * (0.62 + 0.1 * Math.sin(t * 7 + h.x)), "#d94cff26", "#ffd08899", 1.5, h.r * 0.35);
+          c.restore();
+          continue;
+        }
         const col = h.kind === "meteor" ? "#ff683b" : "#be72ff";
         this.circle(h.x, h.y, h.r, col + "33", col, 3.5);
         this.circle(h.x, h.y, h.r * prog, col + "5a", "#fff3dc", 2);
@@ -845,6 +861,9 @@ export class View {
             );
         }
         if (p.buff) this.glow(x, y - 57, 100, "#fff075bf");
+        if (p.slow > 0) {
+          this.circle(x, y, 34, "#7be8ff2a", "#a6f4ff", 2.2, 11);
+        }
         if (p.dragonForm > 0) {
           // Stage 5 True Playable Astral Dragon Avatar (never a scaled-up human sprite)
           drawDragonAvatar(c, x, y, t, p, assets.lumi_dragon);
@@ -979,6 +998,19 @@ export class View {
         const flying = o.type === 1 || o.type === 2 || o.type === 6;
         if (o === p.focus && p.chain)
           this.circle(x, y, o.size * 0.38, null, "#ffd574bc", 2, 12);
+        if (o.isElite && o.type !== 3 && o.type !== 8) {
+          // Restrained golden-violet elite aura ring beneath mutated elites
+          const auraR = Math.round(o.size * 0.44);
+          const auraCol = o.affixFrenzy ? "#ff4e6a" : o.affixes?.includes("ironclad") ? "#ffd66b" : "#d49cff";
+          this.circle(x, y, auraR, auraCol + "1c", auraCol + "bb", 2.2, Math.round(auraR * 0.36));
+          if (!fx.lite) {
+            const tickA = t * 1.8;
+            for (let k = 0; k < 3; k++) {
+              const a = tickA + (k * tau) / 3;
+              this.circle(x + Math.cos(a) * auraR, y + Math.sin(a) * auraR * 0.36, 2.4, "#fff2b5");
+            }
+          }
+        }
         if (o.type === 4) {
           this.circle(x, y, 36, "#7b8cff26", "#b8d0ff", 1.8, 12);
         } else if (o.type === 5) {
@@ -1179,10 +1211,35 @@ export class View {
           );
         }
         if (o.type !== 3 && o.type !== 8) {
-          c.fillStyle = "#301d32";
-          c.fillRect(x - 28, y - o.size - 13 - liftY, 56, 8);
-          c.fillStyle = "#fa5971";
-          c.fillRect(x - 26, y - o.size - 11 - liftY, (52 * o.hp) / o.max, 4);
+          if (o.isElite) {
+            const bx = x - 34;
+            const by = y - o.size - 16 - liftY;
+            c.fillStyle = "#1c1028ee";
+            c.fillRect(bx - 1, by - 1, 70, 11);
+            c.strokeStyle = o.affixFrenzy ? "#ff7b89" : "#f7d478";
+            c.lineWidth = 1.6;
+            c.strokeRect(bx - 1, by - 1, 70, 11);
+            c.fillStyle = o.affixFrenzy ? "#ff4d6d" : "#d85bff";
+            c.fillRect(bx + 1, by + 1, 66 * Math.max(0, o.hp / o.max), 7);
+            const badges = (o.affixes || [])
+              .map((id) => {
+                const af = ELITE_AFFIXES[id];
+                return af ? `${af.icon}${af.name}` : id;
+              })
+              .join(" ");
+            const titleY = by - 5;
+            if (o.displayName) {
+              this.text(`★ ${o.displayName}`, x, titleY, 12.5, "#ffe89a");
+            }
+            if (badges) {
+              this.text(badges, x, titleY - 14, 11, "#e8d2ff");
+            }
+          } else {
+            c.fillStyle = "#301d32";
+            c.fillRect(x - 28, y - o.size - 13 - liftY, 56, 8);
+            c.fillStyle = o.isSplitChild ? "#c484ff" : "#fa5971";
+            c.fillRect(x - 26, y - o.size - 11 - liftY, (52 * o.hp) / o.max, 4);
+          }
         } else if (o.type === 8) {
           this.text(
             o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",

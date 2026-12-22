@@ -951,19 +951,24 @@ export class StageFX {
         break;
       case "meteorHit":
       case "sigilHit":
+      case "lightningHit":
         this.add("ring", o.x, o.y, 0.34, {
           r: o.r || 74,
-          hue: type === "meteorHit" ? "#ff7b4a" : "#c778ff",
+          hue: type === "meteorHit" ? "#ff7b4a" : type === "lightningHit" ? "#8cf6ff" : "#c778ff",
         });
         this.scatter(
           o.x,
           o.y - 10,
           18,
-          type === "meteorHit" ? "#ff9457" : "#d89aff",
+          type === "meteorHit" ? "#ff9457" : type === "lightningHit" ? "#ffe47c" : "#d89aff",
           -1.57,
           360,
         );
         this.kick = Math.max(this.kick, 4.5 * this.shakeScale);
+        break;
+      case "split":
+        this.add("ring", x, o.y, 0.34, { r: 86, hue: "#c778ff" });
+        this.scatter(x, y, 18, "#d89aff", null, 340);
         break;
       case "echo": {
         const tx = d ? d.x : x + (o.face || 1) * 48;

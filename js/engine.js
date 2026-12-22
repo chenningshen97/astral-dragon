@@ -188,6 +188,7 @@ const PLAYER_TIMERS = Object.freeze([
   "restTimer",
   "airRaid",
   "chargeRelease",
+  "slow",
 ]);
 
 export const mobDefs = [
@@ -368,6 +369,7 @@ export class Game {
     const trialTier = type === 3 && this.trial ? (this.s.trial || 0) + 1 : 0;
     const isStoryRequired =
       extra?.storyFixed ||
+      extra?.noMutate ||
       (this.s.zone === 1 && this.s.stage <= 4) ||
       !!this.evoTrial ||
       !!this.arena ||
@@ -391,8 +393,9 @@ export class Game {
                     ? "storyBoss"
                     : "wild");
 
-    const mut =
-      extra?.affixes
+    const mut = extra?.isSplitChild
+      ? { isElite: false, affixes: [] }
+      : extra?.affixes
         ? { isElite: true, affixes: [...extra.affixes] }
         : rollEliteMutation({
             type,
@@ -456,7 +459,8 @@ export class Game {
       burnTimer: 0,
       burnTick: 0,
       burnDps: 0,
-      starfireCool: 0,
+      starfireCool: 0.8,
+      affixFrenzy: false,
     };
     if (type === 0) {
       // 梦魇史莱姆: jump leap pounce + shockwave landing
@@ -2922,6 +2926,10 @@ export class Game {
 
     this.emit("fx", "pop", o);
     this.emit("fx", "orb", o, this.p);
+    // Elite Split affix: spawns 2 weakened non-mutating, zero-reward split children on death
+    if (o.affixes?.includes("split") && !o.isSplitChild) {
+      this.spawnSplitChildren(o);
+    }
     const s = this.s;
     if (o.type === 3) {
       // Clean up any leftover Star Cores, hazards, and Dark Night state
@@ -2995,6 +3003,7 @@ export class Game {
       this.reward(130, 180);
       this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
     } else {
+      if (o.isSplitChild) return;
       if (!o.isMirrorClone) {
         this.queue.push({ at: this.time + 14, type: o.type, ...o.home });
       }
@@ -3052,7 +3061,7 @@ export class Game {
     }
   }
 
-  hurt(d) {
+  hurt(d, attacker = null) {
     const p = this.p,
       s = this.s;
     if (this.ko || this.arena?.finished) return;
@@ -3235,6 +3244,9 @@ export class Game {
     }
     if (p.dodgeComboTimer || p.dashSlashTimer) clearDodge(p);
     p.hitTimer = 0.24;
+    if (attacker?.affixes?.includes("frostbite") || attacker?.frostbite) {
+      p.slow = Math.max(p.slow || 0, 1.6);
+    }
     if (d >= Math.max(18, stats(s).max * 0.12)) p.knockbackTimer = 0.28;
     this.emit("fx", "hurt", p, d);
     if (s.hp === 0) {
@@ -3321,6 +3333,40 @@ export class Game {
     p.sheatheCue = p.combo === 4;
     p.counterSwing = p.buff > 0;
     this.emit("fx", "windup", p, p.combo);
+  }
+
+  // Elite Affix helpers (thunder delayed lightning & split children)
+  spawnAffixLightning(o) {
+    if (!o?.affixes?.includes("thunder")) return;
+    let cnt = 0;
+    for (const h of this.hazards) if (h.kind === "lightning") cnt++;
+    if (cnt >= 4) return;
+    this.hazards.push({
+      kind: "lightning",
+      x: this.p.x,
+      y: this.p.y,
+      r: 62,
+      delay: 0.92,
+      maxDelay: 0.92,
+      dmg: Math.round(o.dmg * 0.92),
+    });
+  }
+
+  spawnSplitChildren(o) {
+    const z = this.s.zone;
+    this.emit("fx", "split", o);
+    for (const side of [-1, 1]) {
+      const cx = o.x + side * 46;
+      const cy = o.y + side * 14;
+      const sx = walk(z, cx, cy) ? cx : o.x;
+      const sy = walk(z, cx, cy) ? cy : o.y;
+      const child = this.spawn(o.type, sx, sy, {
+        isSplitChild: true,
+        noMutate: true,
+        mode: "splitChild",
+      });
+      child.cool = 1.0;
+    }
   }
 
   // Group melee coordinator: cap simultaneous active melee attackers so crowds don't stunlock the player.
@@ -3640,6 +3686,30 @@ export class Game {
       }
       return;
     }
+    // Elite Affix: Frenzy (<=45% HP boosts speed & cadence) & Starfire burning trail
+    const affixFrenzy = !!(o.affixes?.includes("frenzy") && o.hp / o.max <= 0.45);
+    o.affixFrenzy = affixFrenzy;
+    if (o.affixes?.includes("starfire") && d < 320) {
+      o.starfireCool = Math.max(0, (o.starfireCool || 0) - dt);
+      if (o.starfireCool <= 0) {
+        let sfCnt = 0;
+        for (const h of this.hazards) if (h.kind === "starfire") sfCnt++;
+        if (sfCnt < 6) {
+          this.hazards.push({
+            kind: "starfire",
+            x: o.x,
+            y: o.y,
+            r: 50,
+            delay: 3.0,
+            maxDelay: 3.0,
+            tick: 0.4,
+            dmg: Math.round(o.dmg * 0.45),
+          });
+        }
+        o.starfireCool = 1.45;
+      }
+    }
+
     // Type 0: 梦魇史莱姆 airborne leap pounce + landing shockwave
     if (o.type === 0 && o.leap > 0) {
       o.leap = Math.max(0, o.leap - dt);
@@ -3653,10 +3723,11 @@ export class Game {
       if (o.leap <= 0) {
         o.lift = 0;
         o.landing = 0.22;
-        if (dist(p, o) <= (o.radius || 78)) this.hurt(Math.round(o.dmg * 1.15));
+        if (dist(p, o) <= (o.radius || 78)) this.hurt(Math.round(o.dmg * 1.15), o);
+        this.spawnAffixLightning(o);
         this.emit("fx", "touchdown", o);
         this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius || 78 });
-        o.cool = 1.45 * (o.cadence || 1);
+        o.cool = 1.45 * (o.cadence || 1) * (affixFrenzy ? 0.72 : 1);
       }
       return;
     }
@@ -3665,7 +3736,7 @@ export class Game {
       move(z, o, o.aim.x * 700 * dt, o.aim.y * 700 * dt);
       if (!o.pounceHit && d < 68) {
         o.pounceHit = true;
-        this.hurt(o.dmg);
+        this.hurt(o.dmg, o);
       }
       if (o.pounce <= 0) {
         if (!o.pounceHit) {
@@ -3674,7 +3745,7 @@ export class Game {
           o.stun = whiff;
           o.whiffStun = whiff;
           o.pounceChain = 0;
-          o.cool = 1.35 * (o.cadence || 1);
+          o.cool = 1.35 * (o.cadence || 1) * (affixFrenzy ? 0.72 : 1);
         } else if (o.pounceChain === 0 && (this.s.level >= 5 || getDifficultyPreset(this.difficulty).nightmareAI)) {
           // Connected 1st pounce chains into a swift 2nd pounce with clear telegraph
           o.pounceChain = 1;
@@ -3685,7 +3756,7 @@ export class Game {
           o.duration = o.wind = 0.44;
         } else {
           o.pounceChain = 0;
-          o.cool = 1.35 * (o.cadence || 1);
+          o.cool = 1.35 * (o.cadence || 1) * (affixFrenzy ? 0.72 : 1);
         }
       }
       return;
@@ -3726,17 +3797,20 @@ export class Game {
         } else if (o.mode === "shieldBash") {
           const dot = u.x * o.aim.x + u.y * o.aim.y;
           if (d < o.radius + 10 && dot > 0.15) {
-            this.hurt(Math.round(o.dmg * 0.92));
+            this.hurt(Math.round(o.dmg * 0.92), o);
             move(z, p, o.aim.x * 36, o.aim.y * 36);
           }
+          this.spawnAffixLightning(o);
           this.emit("fx", "strike", { x: o.x + o.aim.x * 52, y: o.y + o.aim.y * 52 });
         } else if (o.mode === "heavySlam") {
-          if (d < o.radius + 8) this.hurt(Math.round(o.dmg * 1.45));
+          if (d < o.radius + 8) this.hurt(Math.round(o.dmg * 1.45), o);
+          this.spawnAffixLightning(o);
           this.emit("fx", "touchdown", o);
           this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius });
         } else if (o.mode === "pounce") {
           o.pounce = 0.34;
           o.pounceHit = false;
+          this.spawnAffixLightning(o);
           this.emit("fx", "rush", o);
         } else if (o.mode === "claw") {
           const dot = u.x * o.aim.x + u.y * o.aim.y;
@@ -3831,8 +3905,10 @@ export class Game {
               turn: 1.55,
               d: o.dmg,
               life: 3.2,
+              frostbite: !!o.affixes?.includes("frostbite"),
             });
           }
+          this.spawnAffixLightning(o);
           this.emit("fx", "strike", o);
         } else if (o.mode === "sigil") {
           this.hazards.push({
@@ -3843,6 +3919,7 @@ export class Game {
             delay: 1.05,
             maxDelay: 1.05,
             dmg: Math.round(o.dmg * 1.15),
+            frostbite: !!o.affixes?.includes("frostbite"),
           });
           if (getDifficultyPreset(this.difficulty).nightmareAI) {
             const side = pos(o.mark.x + -u.y * 118, o.mark.y + u.x * 118);
@@ -3855,15 +3932,18 @@ export class Game {
                 delay: 1.28,
                 maxDelay: 1.28,
                 dmg: Math.round(o.dmg * 1.05),
+                frostbite: !!o.affixes?.includes("frostbite"),
               });
             }
           }
+          this.spawnAffixLightning(o);
           this.emit("fx", "strike", o.mark);
         } else {
-          if (dist(p, o.mark) < o.radius + 8) this.hurt(o.dmg);
+          if (dist(p, o.mark) < o.radius + 8) this.hurt(o.dmg, o);
+          this.spawnAffixLightning(o);
           this.emit("fx", "strike", o.mark);
         }
-        const cadence = boss ? o.cadence * (o.frenzy ? 0.76 : 1) : 1;
+        const cadence = boss ? o.cadence * (o.frenzy ? 0.76 : 1) : (o.cadence || 1) * (affixFrenzy ? 0.72 : 1);
         o.cool =
           (boss ? (o.mode === "breath" || o.mode === "abyssFinisher" ? 1.55 : 0.98) : 1.35) * cadence;
       }
@@ -3880,7 +3960,7 @@ export class Game {
       return;
 
     o.face = u.x > 0 ? -1 : 1;
-    const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1);
+    const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1) * (affixFrenzy ? 1.35 : 1);
 
     // Type 4: 月影狼 (flanking + charged 2-stage pounce + group slot awareness)
     if (o.type === 4) {
@@ -4314,7 +4394,7 @@ export class Game {
     }
     if (!endingDash) p.dashSlashTimer = Math.max(0, p.dashSlashTimer - dt);
 
-    let speed = thrust || p.follow
+    let speed = (thrust || p.follow
       ? 0
       : p.charging
         ? 124 * st.speedMult
@@ -4322,7 +4402,8 @@ export class Game {
           ? 96
           : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) *
             st.speedMult *
-            (p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1);
+            (p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
+      (p.slow > 0 ? 0.72 : 1);
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
       const u = unit(x, y);
@@ -4851,7 +4932,7 @@ export class Game {
         b.y += b.vy * dt;
         if (dist(b, p) < 30) {
           b.life = 0;
-          this.hurt(b.d);
+          this.hurt(b.d, b);
         }
       } else {
         b.x += b.vx * dt;
@@ -4866,11 +4947,30 @@ export class Game {
       let hAlive = 0;
       for (const h of this.hazards) {
         h.delay -= dt;
+        if (h.kind === "starfire") {
+          h.tick = (h.tick || 0) - dt;
+          if (h.delay > 0) {
+            if (h.tick <= 0) {
+              h.tick += 0.55;
+              if (dist(p, h) <= h.r + 6) this.hurt(h.dmg, h);
+            }
+            this.hazards[hAlive++] = h;
+          }
+          continue;
+        }
         if (h.delay <= 0) {
           const distance = dist(p, h);
           if (h.kind === "echoRing" ? distance > h.inner && distance <= h.r : distance <= h.r + 10)
-            this.hurt(h.dmg);
-          this.emit("fx", h.kind === "meteor" ? "meteorHit" : "sigilHit", h);
+            this.hurt(h.dmg, h);
+          this.emit(
+            "fx",
+            h.kind === "meteor"
+              ? "meteorHit"
+              : h.kind === "lightning"
+                ? "lightningHit"
+                : "sigilHit",
+            h,
+          );
         } else {
           this.hazards[hAlive++] = h;
         }
