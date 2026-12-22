@@ -1,3 +1,4 @@
+import {bakeHeldBlades, drawHeldBlade} from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
 import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
@@ -6,6 +7,7 @@ import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // transparent sprite sheets. Outer wings articulate around the shoulder roots.
 export function prepareLumi(assets) {
   bakeWings(assets);
+  bakeHeldBlades();
   prepareSilhouettes();
   for (let stage=1;stage<=5;stage++) getAura(stage);
 }
@@ -14,8 +16,13 @@ export function prepareLumi(assets) {
 // outer wing tips must not appear a second time during a downstroke. Keep
 // these vector clip paths separate from the original atlas and its VFX echoes.
 const silhouettes = [];
+let trimLeft, trimFlight;
 function prepareSilhouettes() {
   if (silhouettes.length) return;
+  // The preceding thrust crosses into the next cell in both source sheets.
+  trimLeft = new Path2D("M21 0H314V314H21Z");
+  // The short curved point sits below the new flying blade's concave edge.
+  trimFlight = new Path2D("M21 70H105V0H314V314H21Z");
   const cell = "M0 0H314V314H0Z ";
   for (let i = 0; i < 4; i++) {
     const brow = [142,144,153,145][i];
@@ -33,6 +40,25 @@ function prepareSilhouettes() {
       "M10 86L95 95L112 113L96 146Q76 148 47 162H10Z " +
       "M218 102L214 120L193 144L224 151L270 135L291 135L298 95Z"));
   }
+}
+
+// Keep the grip and blade in the same coordinate space for the player and echoes.
+// Restore the atlas clip before the extended point leaves its original cell.
+export function drawLumiCell(c, image, sheet, index, echo = false) {
+  const sw = image.width / SHEET_CELLS;
+  const sh = image.height / SHEET_CELLS;
+  const sx = (index % SHEET_CELLS) * sw;
+  const sy = Math.floor(index / SHEET_CELLS) * sh;
+  let clip = !echo && sheet === "lumi" && silhouettes[index];
+  if (sheet === "combat" && index === 3) clip = trimLeft;
+  if (sheet === "lumi" && index === 15) clip = trimFlight;
+  if (clip) {
+    c.save();
+    c.clip(clip, "evenodd");
+  }
+  c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
+  if (clip) c.restore();
+  drawHeldBlade(c, sheet, index);
 }
 
 // Preserved from the previous rig:
@@ -1575,14 +1601,7 @@ export class LumiRig {
     c.translate(-sp.ax, -sp.ay);
     if (flash > 0.04) c.globalAlpha *= 0.72;
     if (sp.alpha < 1) c.globalAlpha *= sp.alpha;
-    const sw = image.width / SHEET_CELLS;
-    const sh = image.height / SHEET_CELLS;
-    const sx = (sp.index % SHEET_CELLS) * sw;
-    const sy = Math.floor(sp.index / SHEET_CELLS) * sh;
-    if (sp.sheet === "lumi" && silhouettes[sp.index]) {
-      c.clip(silhouettes[sp.index], "evenodd");
-    }
-    c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
+    drawLumiCell(c, image, sp.sheet, sp.index);
 
     // Eyelid accent for natural blinking on front idle frames only.
     if (sp.blink && this.blinkAmount > 0.04 && sp.sheet === "lumi" && sp.index >= 4 && sp.index <= 7) {
@@ -1617,8 +1636,7 @@ export class LumiRig {
       c.fill();
       c.restore();
     }
-    // Weapon style is baked into the illustrated sword; keep a tiny coloured mote
-    // for equipped weapon identity without ever drawing a second sword.
+    // Keep the equipped weapon mote on the projected point of the longer blade.
     if (weaponStyle && (sp.fx === "attack" || sp.fx === "chargeAttack" || sp.fx === "counter")) {
       c.save();
       c.globalCompositeOperation = "lighter";

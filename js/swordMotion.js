@@ -1,7 +1,8 @@
 // Real-blade world-space trajectory, Catmull-Rom ribbon mesh, 5-layer cinematic sword qi,
 // and weapon/rarity visual differentiation (v1.5.3「剑影交响」).
-// Sword sockets in a 314px cell: feet X/Y, guard (hilt) X/Y, tip X/Y.
+// Foot anchors use the same 314px cells as the guard and tip sockets.
 // Poses 0–15 are art/combat.webp, 16–31 are art/follow.webp.
+import { bladePose } from "./heldBlade.js";
 import { strikes } from "./combat.js";
 import {
   AIR_BEATS,
@@ -10,39 +11,15 @@ import {
   RETURN_TIME,
 } from "./impact.js";
 
-const sockets = [
-  [164, 288, 94, 164, 11, 203],
-  [158, 288, 215, 165, 312, 161],
-  [155, 286, 215, 174, 312, 165],
-  [150, 288, 216, 202, 303, 269],
-  [142, 294, 201, 247, 287, 275],
-  [160, 295, 214, 160, 288, 80],
-  [160, 294, 201, 115, 246, 5],
-  [160, 276, 184, 33, 98, 10],
-  [164, 290, 134, 47, 43, 100],
-  [150, 290, 188, 104, 307, 99],
-  [150, 290, 217, 192, 278, 270],
-  [160, 288, 187, 254, 297, 272],
-  [153, 294, 85, 166, 6, 199],
-  [150, 288, 91, 153, 19, 216],
-  [160, 290, 149, 162, 153, 41],
-  [160, 294, 0, 0, 0, 0],
-  [164, 292, 108, 166, 15, 183],
-  [148, 292, 178, 178, 294, 181],
-  [151, 291, 199, 242, 297, 290],
-  [148, 286, 230, 79, 288, 18],
-  [146, 289, 213, 209, 301, 211],
-  [152, 282, 220, 146, 302, 139],
-  [150, 292, 240, 130, 306, 120],
-  [138, 290, 207, 159, 300, 158],
-  [160, 299, 157, 73, 156, 4],
-  [143, 278, 220, 81, 293, 25],
-  [125, 291, 180, 251, 274, 292],
-  [144, 289, 194, 258, 288, 286],
-  [135, 294, 187, 117, 122, 28],
-  [163, 296, 90, 189, 5, 233],
-  [153, 255, 160, 201, 157, 298],
-  [150, 297, 206, 207, 275, 276],
+const footAnchors = [
+  [164, 288], [158, 288], [155, 286], [150, 288],
+  [142, 294], [160, 295], [160, 294], [160, 276],
+  [164, 290], [150, 290], [150, 290], [160, 288],
+  [153, 294], [150, 288], [160, 290], [160, 294],
+  [164, 292], [148, 292], [151, 291], [148, 286],
+  [146, 289], [152, 282], [150, 292], [138, 290],
+  [160, 299], [143, 278], [125, 291], [144, 289],
+  [135, 294], [163, 296], [153, 255], [150, 297],
 ];
 
 // Each timed exposure has an original drawing, centre of mass offset, elevation,
@@ -364,7 +341,7 @@ export function sampleSword(sp, p, state) {
     b = t[Math.min(i + 1, t.length - 1)],
     r = f - i;
   const pose = a[0],
-    joint = sockets[pose],
+    joint = footAnchors[pose],
     face = p.face === -1 ? -1 : 1;
   sp.motion = id;
   sp.frame = i;
@@ -381,12 +358,13 @@ export function sampleSword(sp, p, state) {
   sp.face = sp.flip = face;
   sp.blink = false;
   // Project authored hilt & sword-tip sockets with the same transform as the sprite.
+  const blade = bladePose(sp.sheet,sp.index);
   const co = (Math.cos(sp.tilt) * 128) / 314,
     si = (Math.sin(sp.tilt) * 128) / 314;
-  const x = (joint[2] - sp.ax) * face,
-    y = (joint[3] - sp.ay) * sp.squashY;
-  const tx = (joint[4] - sp.ax) * face,
-    ty = (joint[5] - sp.ay) * sp.squashY;
+  const x = (blade.x - sp.ax) * face,
+    y = (blade.y - sp.ay) * sp.squashY;
+  const tx = (blade.tx - sp.ax) * face,
+    ty = (blade.ty - sp.ay) * sp.squashY;
   sp.hx = x * co - y * si;
   sp.hy = x * si + y * co;
   sp.tx = tx * co - ty * si;

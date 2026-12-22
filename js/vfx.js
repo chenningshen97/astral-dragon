@@ -232,8 +232,9 @@ function drawBlade(v, e, t, q, detail) {
   const w = WEAPON_VISUAL_SPECS[e.style?.id] || WEAPON_VISUAL_SPECS.frost;
   const colors = enamel[w.id], alpha = c.globalAlpha;
   const boost = e.chargeTier ? 0.93 + 0.14 * e.chargeTier : 1;
-  const radius = strikes[k].reach * (0.78 + 0.016 * rank) * boost * (0.63 + 0.43*q);
-  const width = (thrust ? 12 : k === 4 ? 32 : spin ? 24 : 21) * w.widthMult *
+  // Let the arc follow the longer point without changing melee reach.
+  const radius = 1.10 * strikes[k].reach * (0.78 + 0.016 * rank) * boost * (0.63 + 0.43*q);
+  const width = 1.08 * (thrust ? 12 : k === 4 ? 32 : spin ? 24 : 21) * w.widthMult *
     boost * (0.86 + rank * 0.065) * (1 - 0.64*t*t);
   const head = -0.34 + (spin ? 3.32 : 1.93) * q;
   const sweep = (spin ? 5.35 : k === 4 ? 2.98 : 2.62) *

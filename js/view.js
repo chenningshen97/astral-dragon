@@ -7,7 +7,7 @@ import { StageFX, bake, bakeEffects } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
-import { LumiRig, drawDragonAvatar, prepareLumi } from "./rig.js";
+import { LumiRig, drawDragonAvatar, drawLumiCell, prepareLumi } from "./rig.js";
 import { readyCanvasAssetEntries } from "./assets150.js";
 
 export const assets = {};
@@ -184,17 +184,23 @@ export class View {
     c.translate(x, y);
     c.rotate(angle);
     c.scale(flip, scaleY);
-    c.drawImage(
-      a,
-      u * (id % n) + 2,
-      u * Math.floor(id / n) + 2,
-      u - 4,
-      u - 4,
-      -size / 2,
-      -size,
-      size,
-      size,
-    );
+    if (img === "lumi" || img === "combat" || img === "follow") {
+      c.translate(-size / 2, -size);
+      c.scale(size / 314, size / 314);
+      drawLumiCell(c, a, img, id, true);
+    } else {
+      c.drawImage(
+        a,
+        u * (id % n) + 2,
+        u * Math.floor(id / n) + 2,
+        u - 4,
+        u - 4,
+        -size / 2,
+        -size,
+        size,
+        size,
+      );
+    }
     c.restore();
   }
 
