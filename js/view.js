@@ -1,9 +1,10 @@
+import { bakeStarBlades, drawFormation, drawStarShot } from "./starBlades.js";
 import { bakeSwordWaves, drawSwordWave } from "./swordWave.js";
 import { SteelTrace } from "./swordMotion.js";
 import { actionable } from "./impact.js";
 import { selectTarget } from "./combat.js";
 import { styles } from "./gear.js";
-import { StageFX, bake, bakeEffects } from "./vfx.js";
+import { StageFX, bake, bakeEffects, bakeMoon } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
@@ -16,6 +17,8 @@ export const maps = ["village", "grove", "palace", "bay"];
 
 export async function preload() {
   bakeEffects();
+  bakeStarBlades();
+  bakeMoon();
   bakeSwordWaves();
   for (const w of styles) getPrebakedGlow(w.hue);
   for (const hex of [
@@ -579,7 +582,9 @@ export class View {
     for (const m of game.mobs) {
       if (m.hitJitter > 0) m.hitJitter = fx.lite ? 0 : Math.min(m.hitJitter, this.freeze);
     }
-    this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom));
+    const dive = p.bossDive && !fx.lite
+      ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
+    this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom + dive*.135));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = actionable(game);
@@ -601,8 +606,8 @@ export class View {
           : p.y - 46 + lead;
     if (!this.center) this.center = { x: camGoalX, y: camGoalY };
     const a = 1 - Math.exp(-(fx.bossFinishCam > 0 ? 9 : 14) * dt);
-    this.center.x += (camGoalX - this.center.x) * a;
-    this.center.y += (camGoalY - this.center.y) * a;
+    this.center.x += (camGoalX + (dive ? (p.followTarget.x-p.x)*.36*dive : 0) - this.center.x) * a;
+    this.center.y += (camGoalY - dive*45 - this.center.y) * a;
     this.x = clamp(this.center.x - this.w / 2, 0, W - this.w);
     this.y = clamp(this.center.y - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
@@ -782,7 +787,7 @@ export class View {
     people.length = 0;
     for (const o of game.objects) people.push(o);
     for (const o of game.mobs) people.push(o);
-    people.push(p);
+    if (!p.bossDive) people.push(p);
     if (s.stage >= 3) people.push(pet);
     const hpKey = `${s.level}|${s.sword}|${s.dragon?.stage || 1}|${s.talentTree?.activePreset || 0}`;
     if (hpKey !== this._hpCacheKey || t - this._hpCacheT > 0.25) {
@@ -793,7 +798,9 @@ export class View {
     const maxHp = this._hpCacheVal;
     const lowHp = s.hp > 0 && s.hp / maxHp < 0.25;
 
-    for (const o of people.sort((a, b) => a.y - b.y)) {
+    people.sort((a,b)=>a.y-b.y);
+    if (p.bossDive) people.push(p);
+    for (const o of people) {
       const { x, y } = o;
       if (o !== p && !this.inView(x, y, 160)) continue;
       const bob = Math.sin(t * 3 + x * 0.02) * 3;
@@ -877,6 +884,8 @@ export class View {
         } else {
           // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
           // at the feet, with stage aura and zero duplicate procedural anatomy.
+          if (p.bossDive) fx.drawDive(c,p);
+          if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
           this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt);
           this.rig.draw(c, x, y, {
             atlas: assets,
@@ -893,6 +902,7 @@ export class View {
             lowHp,
             drawShadow: this.preset.shadows,
           });
+          if (s.hp > 0) drawFormation(c, p, t, true, fx.detail);
           if (p.flying) {
             // Subtle flight stamina arc above Lumi (clears the atlas sprite and halo)
             const frac = clamp((p.flyStamina || 0) / 100, 0, 1);
@@ -1168,7 +1178,14 @@ export class View {
         c.translate(x + tremorX, y - liftY + tremorY);
         if (o.hitJitter > 0) translateImpact(c, o, isGiant, fx.lite);
         c.scale(1 + press * 0.62, 1 - press + recoil * (o.pushY || 0) * 0.32);
-        c.rotate(bend);
+        c.rotate(bend + (o.slashKick || 0)*weight*(fx.lite ? .34 : 1));
+        if (o.rollDuration > 0 && liftY > 0) {
+          const u = clamp(o.rollAge/o.rollDuration,0,1);
+          const turn = fx.lite || o.type === 5 ? .36*Math.sin(Math.PI*u) : tau*u*u*(3-2*u);
+          c.translate(0,-o.size*.46);
+          c.rotate(o.rollSide*turn);
+          c.translate(0,o.size*.46);
+        }
         c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
         if (o.type === 8 && assets.boss_mirror) {
@@ -1305,6 +1322,8 @@ export class View {
             c.fillStyle = o.isSplitChild ? "#c484ff" : "#fa5971";
             c.fillRect(x - 26, y - o.size - 11 - liftY, (52 * o.hp) / o.max, 4);
           }
+        } else if (p.bossDive && o === p.followTarget) {
+          // The HUD carries the phase during the dive. Leave the blade silhouette clear.
         } else if (o.type === 8) {
           this.text(
             o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
@@ -1316,7 +1335,7 @@ export class View {
         } else {
           if (o.finisherReady)
             this.text("✦ 终结之机 · 释放断夜 / 重击", x, y - o.size - 26, 17, "#ffe97a");
-          if(o.broken) this.text("破鳞 · 可处决",x,y-o.size,18,"#ffda75");
+          if (o.broken) this.text(o.executionReserved ? "破鳞 · 虚弱" : "破鳞 · 可处决", x, y-o.size, 18, "#ffda75");
           else if (o.breathPunish > 0)
             this.text("反击破绽", x, y - o.size, 22, "#9cffda");
           else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");
@@ -1450,30 +1469,7 @@ export class View {
       }
       if (!this.inView(b.x, b.y, 80)) continue;
       if (b.kind === "starsword") {
-        const ang = b.target
-          ? Math.atan2(b.target.y - b.y, b.target.x - b.x)
-          : 0;
-        c.save();
-        c.translate(b.x, b.y - 24);
-        c.rotate(ang);
-        c.fillStyle = "#6086ffcc";
-        c.beginPath();
-        c.moveTo(-42, 0);
-        c.lineTo(14, -5);
-        c.lineTo(24, 0);
-        c.lineTo(14, 5);
-        c.closePath();
-        c.fill();
-        c.fillStyle = "#eceeff";
-        c.beginPath();
-        c.moveTo(-18, 0);
-        c.lineTo(12, -2.5);
-        c.lineTo(24, 0);
-        c.lineTo(12, 2.5);
-        c.closePath();
-        c.fill();
-        c.restore();
-        this.glow(b.x, b.y - 24, 24, "#6086ff");
+        if (this.inView(b.x, b.y - 36, 130)) drawStarShot(c, b, t, fx.detail);
         continue;
       }
       const color =

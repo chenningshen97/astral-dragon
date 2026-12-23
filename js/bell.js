@@ -1,5 +1,6 @@
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
+import { ranks } from "./resonance.js";
 import { arts, artIds } from "./combat.js";
 import { Game, ARENA_MODES, ARENA_MODE_IDS } from "./engine.js";
 import {
@@ -593,7 +594,7 @@ function events(event, ...args) {
     }
     if (args[0] === "perfect") note("完美闪避 · 瞬身双倍反击");
     if (!settings.reducedFx && args[0] === "hit" && args[1].source !== "pet")
-      el("chain").animate?.([{ scale: "1.12" }, { scale: "1" }], {
+      el("style-hits").animate?.([{ scale: "1.12" }, { scale: "1" }], {
         duration: 142,
       });
   }
@@ -1072,7 +1073,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.5 · 深渊觉醒",
+      "失声的星钟　1.5.6 · 星穹剑舞",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1410,6 +1411,7 @@ function panel(id, key) {
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
+        "1.5.6「星穹剑舞」　守夜星剑会在背后列阵，第五刀依次追敌。敌近自动拔剑，脱战收剑。首领破韧后靠近点按普攻可腾空处决。交替使用空追、精准连斩、星反、瞬反和技能冲击 SSS。受伤降分，3.4 秒未接招会重置。S / SS / SSS 击杀野怪额外获得 5% / 9% / 12% 经验和 1 / 2 / 3 星矿。",
         "1.5.5「深渊觉醒」　怪物与 Boss 全面接入动态成长（基于等级基准与 45% 装备阻尼，生成时锁定不实时变血）；设置新增四档世界难度（休闲/冒险/困难/噩梦，默认困难，战斗中锁定防刷）；六类普通怪升级专属 AI 与群体进攻协同；噬音星龙与镜渊星影重构四阶段机制（龙爪二连、扇形龙息扫射、深渊狂暴带缺口环形星弹、16% 以下可打断终结蓄力与 3 秒终结窗口）；Lv.8 起野外普通怪有 15% 概率变异为带 1~2 个词缀的精英（狂暴/坚甲/雷鸣/冰霜/分裂/星火）；星庭试剑新增普通怪/精英怪/Boss/无限木桩训练与实时 DPS 统计面板。",
         "1.5.4「星刃回响」　前四刀出手后闪避，0.45 秒内可接下一刀。闪避收尾按攻击可冲刺斩。上挑后见青色风环再按攻击可空追，推方向轻调落点。星反可叠两层寒霜、刷新铃舞和闪避、加快 3 秒内的下一次蓄力或补三把星剑。",
         "1.5.3「剑影交响」　战斗音效全面升级为多层真实拟音（挥空破风与受击材质严格分层，支持声像定位与重击压低音乐，设置内可独立调节音乐与音效音量）；挥剑升级为剑柄至剑尖五层真刃动态轨迹，四武器与六档品质层次分明且不遮挡角色与敌人预警。",
@@ -1468,6 +1470,7 @@ function panel(id, key) {
           `实时 DPS ${dps.dps} · 最高单伤 ${dps.maxHit}`,
           `最大连击 ${dps.maxCombo} 次 · 击败 ${a.count} 只 · 用时 ${a.elapsed.toFixed(1)} 秒`,
         ) +
+        (game.p.rating.best >= 0 ? "<p>最高评价　"+ranks[game.p.rating.best].slice(0,2).join(" · ")+"</p>" : "") +
         (isWaves && a.won
           ? "<p>获得 24 经验、32 金币和 1 星矿，已放入冒险存档。</p>"
           : !isWaves
@@ -2405,7 +2408,26 @@ function hud(force = false) {
   const full = player.energy >= 100;
 
   // Immediate combat-critical indicators
-  el("chain").hidden = !(player.comboHits > 1 && player.streak);
+  const r = player.rating, grade = ranks[r.rank];
+  const combo = player.comboHits > 1 && player.streak > 0;
+  el("chain").hidden = !grade && !combo && !r.bonusTime;
+  el("style-hits").hidden = !combo;
+  el("style-grade").hidden = !grade;
+  if (grade) {
+    if (el("style-letter").textContent !== grade[0]) {
+      text("style-letter", grade[0]);
+      text("style-name", grade[1]);
+      el("chain").dataset.grade = grade[0];
+      if (!settings.reducedFx) el("style-grade").animate?.(
+        [{transform:"translateX(6px) scale(1.18)"},{transform:"none"}], {duration:210});
+    }
+    const next = ranks[r.rank+1];
+    const portion = next ? (r.points-grade[2])/(next[2]-grade[2]) : 1;
+    el("style-fill").style.transform = "scaleX("+portion.toFixed(2)+")";
+    el("style-grade").style.opacity = String(Math.min(1,.4+r.life));
+  }
+  el("style-bonus").hidden = !r.bonusTime;
+  if (r.bonusTime) text("style-bonus", "经验 +"+r.bonus+" · 星矿 +"+r.ore);
   text("comboNum", player.comboHits);
   el("skill").classList.toggle("charged", full);
   el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");
@@ -2732,6 +2754,7 @@ function hud(force = false) {
       el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
       el("resolve").style.width = (100 * boss.poise / (boss.poiseMax || 1)) + "%";
       const phaseLabel =
+        boss.broken && boss.executionReserved ? (player.bossDive ? "星穹斩 · 破韧处决" : "破韧 · 虚弱") :
         boss.broken ? "破韧 · 靠近按普攻处决" :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :

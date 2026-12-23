@@ -1,3 +1,5 @@
+import { makeFormation, updateFormation } from "./starBlades.js";
+import { newRating, rate, tickRating, interruptRating, rewardStyle, tickWeapon } from "./resonance.js";
 import {brace, applyPoise, updateReaction, giant, actionable, startFollow, advanceFollow, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
 import {
   DEFAULT_DIFFICULTY,
@@ -281,6 +283,7 @@ export class Game {
       cool: 0,
       inv: 0,
       flash: 0,
+      blades: makeFormation(), rating: newRating(), drawn: 0, peace: 3, finishPose: false, salute: 0,
       buff: 0,
     };
     initFighter(this.p);
@@ -824,6 +827,7 @@ export class Game {
       started: false,
     };
     this.p.comboHits = 0;
+    this.p.rating = newRating();
     this.p.maxCombo = 0;
     this.p.streak = 0;
   }
@@ -862,6 +866,8 @@ export class Game {
 
   resetArenaPosition() {
     const p = this.p;
+    p.finishPose = false;
+    p.salute = 0;
     p.x = 760;
     p.y = 560;
     p.vx = 0;
@@ -2123,6 +2129,7 @@ export class Game {
     this.artSerial++;
     if (name === "guard") {
       p.shield = a.duration + (tbArt.shieldDurBonus || 0);
+      p.shieldStart = p.shield;
       if (tbArt.shieldAbsorbPct > 0) {
         p.absorbShield = Math.round(stArt.max * tbArt.shieldAbsorbPct);
       }
@@ -2771,17 +2778,19 @@ export class Game {
     const live = this.mobs.filter((m) => m.hp > 0);
     if (!live.length) return 0; // Retain star swords when no valid target exists
     const count = p.starSwords;
+    updateFormation(p, 0);
     p.starSwords = 0;
     const enhMult = st.dragon?.enhancedWeaponPassive ? 1.25 : 1;
     const dmg = Math.max(5, Math.round(st.atk * 0.9 * st.power * enhMult));
     for (let i = 0; i < count; i++) {
-      const ang = p.starAngle + (i * Math.PI * 2) / count;
+      const b = p.blades[i], delay = .035 + .033 * i;
       this.shots.push({
         kind: "starsword",
-        x: p.x + Math.cos(ang) * 56,
-        y: p.y - 36 + Math.sin(ang) * 32,
+        x: p.x + b.x,
+        y: p.y + b.y + 36,
+        startAngle: b.angle, startDelay: delay, delay,
         target: live[i % live.length],
-        life: 2.2,
+        life: 2.2 + delay,
         speed: 640,
         d: dmg,
       });
@@ -2901,6 +2910,10 @@ export class Game {
       o.pushY = Math.sin(o.angle);
       const wt = hitMeta?.weight ?? (crit ? 3 : 1);
       o.recoilWeight = wt;
+      if (!giant(o) && o.type !== 7 && source === "sword" && !lift) {
+        const side = Math.abs(o.pushX) > .3 ? o.pushX : this.p.face;
+        o.slashKick = side*(hitMeta?.beat === 3 ? -.21 : .09 + wt*.036);
+      }
       o.recoil = crit || wt >= 3 ? 0.17 : 0.095;
       if (o.type === 0) {
         o.jellyAmp = Math.min(0.24, 0.12 + wt * 0.032);
@@ -2937,6 +2950,12 @@ export class Game {
     }
     const wasFinisherWind =
       (o.type === 3 || o.type === 8) && o.mode === "abyssFinisher" && o.wind > 0;
+    if (d > 0 && !o.isSplitChild && o.type !== 7) {
+      const serial = source === "frost" ? this.waveSerial : source === "pierce" ? this.artSerial
+        : source === "spell" || source === "nova" || source === "breath" || source === "foxCombo"
+          ? this.time : o.hitMeta.swingSerial;
+      rate(this.p.rating, source, serial, o.hitMeta);
+    }
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
     // Interrupt Boss Phase 4 finisher charge via poise break, parry, or weak-point break
@@ -2950,6 +2969,9 @@ export class Game {
     }
     if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
       o.launch = 0.46;
+      o.rollAge = 0;
+      o.rollSide = Math.abs(o.pushX) > .2 ? Math.sign(o.pushX) : this.p.face;
+      o.rollDuration = o.type === 5 ? .25 : .42;
       if (!this.p.launchTarget || dist(o,this.p)<dist(this.p.launchTarget,this.p)) this.p.launchTarget=o;
     }
 
@@ -3002,6 +3024,8 @@ export class Game {
           (crit || strikes[this.p.combo]?.finisher)))
     ) {
       this.triggerShatter(o, stats(this.s));
+      // A lethal nested shatter already paid out this kill.
+      if (o.hp <= 0) return;
     }
 
     // Check Boss phase transitions while still alive
@@ -3033,6 +3057,10 @@ export class Game {
       return;
     }
 
+    o.deathStyle = source === "burn" ? "flame" : source === "starsword" ? "night"
+      : source === "frost" || source === "shatter" || o.frozen > 0 ? "frost"
+        : o.hitMeta.waveStyle?.id || o.blade?.id || this.p.style?.id || "frost";
+    this.p.finishPose = true;
     this.emit("fx", "pop", o);
     this.emit("fx", "orb", o, this.p);
     // Elite Split affix: spawns 2 weakened non-mutating, zero-reward split children on death
@@ -3081,7 +3109,7 @@ export class Game {
         grantMaterial(s, "soulcore", 2);
         grantMaterial(s, "moonscale", 1);
         grantMaterial(s, "starlight", 1);
-        this.reward(220, 280);
+        this.reward(rewardStyle(this, o, 220), 280);
         this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
         this.note("击败镜渊星影 · 龙魂核心 +2  月华龙鳞 +1");
       }
@@ -3109,7 +3137,7 @@ export class Game {
       this.sayBanter("bossKill");
       this.checkSoundscape();
       this.refresh();
-      this.reward(130, 180);
+      this.reward(rewardStyle(this, o, 130), 180);
       this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
     } else {
       if (o.isSplitChild) return;
@@ -3150,7 +3178,7 @@ export class Game {
       }
       const rMult = o.rewardMult || 1;
       this.reward(
-        o.xpReward ?? Math.round((mobXp[o.type] ?? 24) * rMult),
+        rewardStyle(this, o, o.xpReward ?? Math.round((mobXp[o.type] ?? 24) * rMult)),
         o.coinReward ?? Math.round((mobCoins[o.type] ?? 20) * rMult),
       );
       const tierIdx = Math.min(3, o.type);
@@ -3184,6 +3212,7 @@ export class Game {
         p.skill = Math.max(0, p.skill - 3);
         if (this.activeWeaponStyle().id === "bell") p.bellGrace = true;
         this.addAvatarCharge(15);
+        rate(p.rating, "perfect", this.time);
         this.emit("fx", "perfect", p);
         // Stage 2: Perfect-dodge Starlight Afterimage counter-burst
         if (st.dragon?.starAfterimage) {
@@ -3228,6 +3257,8 @@ export class Game {
         }
         this.swingSerial++;
         this.addAvatarCharge(15);
+        rate(p.rating, "parry", this.swingSerial);
+        p.starGuard = .42;
         this.emit("fx", "parry", p);
         const parryRange =
           a.range +
@@ -3315,6 +3346,7 @@ export class Game {
       this.save();
       return;
     }
+    interruptRating(p.rating);
     p.streak = 0;
     s.hp = Math.max(0, s.hp - d);
     // Bluebird danger auto-shield when HP drops below 40%
@@ -3375,6 +3407,8 @@ export class Game {
 
   swing(moveDir = null) {
     const p = this.p;
+    p.salute = 0;
+    p.finishPose = false;
     const manualVec =
       moveDir && Math.hypot(moveDir.x, moveDir.y) > 0.15
         ? unit(moveDir.x, moveDir.y)
@@ -3974,6 +4008,8 @@ export class Game {
               p.shield = 0;
               p.inv = 0.4;
               p.energy = Math.min(100, p.energy + 24);
+              rate(p.rating, "parry", this.time);
+              p.starGuard = .42;
               this.emit("fx", "parry", p);
             }
             o.stun = Math.max(o.stun || 0, 1.9);
@@ -4330,6 +4366,7 @@ export class Game {
 
     s.clock += dt;
     this.time += dt;
+    tickRating(p.rating, dt);
     if (!this.arena && tickBountyTimer(s, dt)) {
       this.note("限时战斗委托已超时 · 可在委托板重新接取");
       this.save();
@@ -4737,6 +4774,7 @@ export class Game {
             wId === "night" &&
             p.starSwordSwingSerial !== this.swingSerial
           ) {
+            p.starPulse = .18;
             p.starSwordSwingSerial = this.swingSerial;
             const maxSwords = STAR_SWORD_MAX + (st.dragon?.enhancedWeaponPassive ? 2 : 0);
             if (p.starSwords < maxSwords) {
@@ -4988,6 +5026,10 @@ export class Game {
             continue;
           }
         }
+        if (b.delay > 0) {
+          b.delay = Math.max(0, b.delay - dt);
+          continue;
+        }
         const u = toward(b, b.target);
         const spd = b.speed || 640;
         b.x += u.x * spd * dt;
@@ -5100,6 +5142,10 @@ export class Game {
     for (const m of this.mobs) if (m.hp > 0) this.mobs[alive++] = m;
     this.mobs.length = alive;
     alive = 0;
+    if (p === this.p) {
+      tickWeapon(this, dt);
+      updateFormation(p, dt);
+    }
     for (const b of this.shots) if (b.life > 0) this.shots[alive++] = b;
     this.shots.length = alive;
     while (this.queue.length && this.queue[0].at < this.time) {

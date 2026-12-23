@@ -202,7 +202,8 @@ export class WingRig {
       (!moving && sp.row !== "front") ||
       (sp.sheet === "combat" && sp.index < 14);
     const dx = moving && velocity > 6 ? p.vx / velocity : 0;
-    const side = moving
+    const spread = p.bossDive && p.airLift > 25;
+    const side = spread ? 0 : moving
       ? sp.row === "side"
         ? sp.face
         : dx * 0.68
@@ -221,7 +222,7 @@ export class WingRig {
       state === "Death" ||
       state === "Aerial" ||
       state === "Rest";
-    const fold = sp.motion===2 || sp.motion===6 ? .84 :
+    const fold = spread ? -.38 : sp.motion===2 || sp.motion===6 ? .84 :
       sp.motion===3 ? (sp.frame < 4 || (sp.frame >= 6 && sp.frame <= 8) ? .76 : .08) :
       sp.motion===4 ? (sp.frame < 3 ? .78 : sp.frame < 8 ? -.08 : .18) :
       sp.motion===8 && sp.frame>=8 && sp.frame<10 ? .94 : tucked
@@ -236,7 +237,7 @@ export class WingRig {
       dt *
       (2.6 + this.speed * 2.3 + this.air * 6.3 + (sp.fx === "wings" ? 9 : 0));
     const amplitude = 0.095 + 0.32 * this.air + (sp.fx === "wings" ? 0.32 : 0);
-    const strike = sp.motion===4 ? (sp.frame < 3 ? -.18 : sp.frame < 8 ? .46 : -.48*Math.max(0,1-(sp.frame-8)/6))
+    const strike = spread ? -.23 : sp.motion===4 ? (sp.frame < 3 ? -.18 : sp.frame < 8 ? .46 : -.48*Math.max(0,1-(sp.frame-8)/6))
       : sp.motion===8 ? -.38*Math.cos(sp.frame*1.68)
       : sp.motion===3 ? (sp.frame < 4 ? -.22 : sp.frame < 9 ? .38 : .32*Math.sin(sp.frame*.8)) : 0;
     const beat = Math.sin(this.phase) * amplitude + spring * 0.48 + strike;

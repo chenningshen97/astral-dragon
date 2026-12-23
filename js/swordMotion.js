@@ -5,6 +5,8 @@
 import { bladePose } from "./heldBlade.js";
 import { strikes } from "./combat.js";
 import {
+  BOSS_IMPACT,
+  BOSS_EXECUTE,
   AIR_BEATS,
   AIR_DURATION,
   EXECUTE_TIME,
@@ -180,6 +182,20 @@ const tracks = [
   ],
 ];
 
+// A separate exposure sheet shares the execution sockets, not the elite timing.
+// Compression, leap, held apex, acceleration through impact, recoil and release.
+const dive = [
+  [4, -4, 0, 3, 94], [28, -7, 0, -6], [19, -1, 1, -14],
+  [5, 2, 2, -7], [6, 5, 3, -10], [24, 9, 3, -9],
+  [24, 10, 4, -4], [7, 12, 3, 0], [8, 15, 3, 9],
+  [25, 16, 2, 6], [30, 15, 1, 2], [10, 14, 0, 1, 88],
+  [26, 11, 0, 3, 93], [27, 8, 0, 2], [18, 4, 0, 0],
+  [31, 2, 0, 1], [4, 0, 0, 0],
+];
+const salute = [
+  [27, 1, 0, 2], [26, 2, 0, 1], [18, 1, 0, 0], [17, 0, 1, -1],
+  [23, 0, 1, 0], [3, 0, 0, -2], [31, 0, 0, 0],
+];
 export const frameCounts = tracks.map((t) => t.length);
 const contacts = [2, 3, 3, 4, 8];
 
@@ -308,7 +324,9 @@ export function sampleSword(sp, p, state) {
   const strike = state.startsWith("Attack");
   let id = -1,
     u = 0;
-  if (strike) {
+  const finishing = p.salute > 0 && !p.attack && !p.dash && !p.cast && !p.art;
+  if (finishing) id = 9;
+  else if (strike) {
     id =
       p.follow === "air"
         ? 8
@@ -334,8 +352,16 @@ export function sampleSword(sp, p, state) {
     sp.shift = 0;
     return;
   }
-  const t = tracks[id],
-    f = Math.max(0, Math.min(t.length - 1, cursor(p, id, u)));
+  const diving = id === 7 && p.bossDive;
+  const t = diving ? dive : finishing ? salute : tracks[id];
+  const age = p.followAge;
+  const f = diving
+    ? age < .28 ? segment(age, 0, .28, 0, 5)
+    : age < .37 ? segment(age,.28,.37,5,7)
+    : age < BOSS_IMPACT ? segment(age,.37,BOSS_IMPACT,7,10.99)
+    : segment(age,BOSS_IMPACT,BOSS_EXECUTE,11,16)
+    : finishing ? segment(p.salute,0,.42,0,6)
+    : Math.max(0, Math.min(t.length - 1, cursor(p, id, u)));
   const i = Math.floor(f),
     a = t[i],
     b = t[Math.min(i + 1, t.length - 1)],
@@ -351,7 +377,7 @@ export function sampleSword(sp, p, state) {
   sp.ax = joint[0];
   sp.ay = joint[1];
   sp.shift = face * (a[1] + (b[1] - a[1]) * r);
-  sp.lift = a[2] + (b[2] - a[2]) * r + (id === 8 ? p.airLift : 0);
+  sp.lift = a[2] + (b[2] - a[2]) * r + (id === 8 || diving ? p.airLift : 0);
   sp.tilt = (face * (a[3] + (b[3] - a[3]) * r) * Math.PI) / 180;
   sp.squashY = ((a[4] || 100) * (1 - r) + (b[4] || 100) * r) * 0.01;
   sp.row = "side";

@@ -1,4 +1,4 @@
-import {bakeHeldBlades, drawHeldBlade} from "./heldBlade.js";
+import {bakeHeldBlades, drawHeldBlade, drawRestBlade} from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
 import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
@@ -16,7 +16,7 @@ export function prepareLumi(assets) {
 // outer wing tips must not appear a second time during a downstroke. Keep
 // these vector clip paths separate from the original atlas and its VFX echoes.
 const silhouettes = [];
-let trimLeft, trimFlight;
+let trimLeft, trimFlight, restSide, restFront, restBack;
 function prepareSilhouettes() {
   if (silhouettes.length) return;
   // The preceding thrust crosses into the next cell in both source sheets.
@@ -24,6 +24,11 @@ function prepareSilhouettes() {
   // The short curved point sits below the new flying blade's concave edge.
   trimFlight = new Path2D("M21 70H105V0H314V314H21Z");
   const cell = "M0 0H314V314H0Z ";
+  // Clip only the exposed blade on the run cycles. In front poses the blade
+  // crosses the hair, so restore that curl and glove from the other side.
+  restSide = new Path2D("M0 0H300V92H253L226 161L245 183V216H314V314H0Z");
+  restBack = new Path2D("M0 0H314V97H233L216 162L235 184L251 201H314V314H0Z");
+  restFront = new Path2D("M62 106L89 107L113 145L131 164L127 199L104 205L81 172L61 139Z");
   for (let i = 0; i < 4; i++) {
     const brow = [142,144,153,145][i];
     silhouettes.push(new Path2D(cell +
@@ -57,9 +62,20 @@ export function drawLumiCell(c, image, sheet, index, echo = false, style, player
     c.save();
     c.clip(clip, "evenodd");
   }
+  const rest = !echo && sheet === "lumi" && index < 12 && player?.drawn < 1;
+  if (rest && (index < 4 || index >= 8)) c.clip(index < 4 ? restSide : restBack);
   c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
+  if (rest && index >= 4 && index < 8) {
+    c.save();
+    c.clip(restFront);
+    c.translate(320,0);
+    c.scale(-1,1);
+    c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
+    c.restore();
+  }
   if (clip) c.restore();
-  drawHeldBlade(c, sheet, index, style, player, lite);
+  if (rest) drawRestBlade(c, index, style, player, lite);
+  else drawHeldBlade(c, sheet, index, style, player, lite);
 }
 
 // Preserved from the previous rig:

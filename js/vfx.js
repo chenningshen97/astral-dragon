@@ -45,7 +45,7 @@ function stamp(c, img, id, x, y, w, h, angle, alpha = 1) {
 const beams = new Map(),
   pillars = [],
   ribbons = new Map();
-let shade, focalMask, windRing;
+let shade, focalMask, windRing, moonEdge, ward, goldWard, bellPetal;
 function surface(w, h) {
   const cv = document.createElement("canvas");
   cv.width = w;
@@ -177,6 +177,52 @@ export function bakeEffects() {
     ring.stroke();
   }
   windRing = ring.canvas;
+
+}
+export function bakeMoon() {
+  if (moonEdge) return;
+  // The diving slash sweeps from above the shoulder to the point of impact.
+  const moon = surface(440,640);
+  const enamel = moon.createLinearGradient(0,24,0,619);
+  enamel.addColorStop(0,"#c2bbff00");
+  enamel.addColorStop(.26,"#9166ef9a");
+  enamel.addColorStop(.55,"#4230ae");
+  enamel.addColorStop(.77,"#91eeff");
+  enamel.addColorStop(1,"#fffce1");
+  moon.fillStyle=enamel;
+  moon.fill(new Path2D("M42 14C442 40 556 426 105 627C445 381 336 84 42 14Z"));
+  moon.fillStyle="#8b6cff88";
+  moon.fill(new Path2D("M220 113Q406 299 166 517Q379 275 220 113"));
+  moon.fillStyle="#fff7cd";
+  moon.shadowColor="#ffa455";moon.shadowBlur=12;
+  moon.fill(new Path2D("M42 14C442 40 556 426 105 627C537 414 433 52 42 14Z"));
+  moon.fillStyle="#ffffff";moon.shadowColor="#4bdfff";
+  moon.fill(new Path2D("M207 80Q534 323 192 561Q495 311 207 80 M88 621Q455 425 381 206Q466 418 88 621"));
+  moonEdge=moon.canvas;
+  // Separate facets keep the active parry window golden even on the lowest preset.
+  for (const gold of [false, true]) {
+    const s = surface(192, 76);
+    const enamel = s.createLinearGradient(0, 0, 0, 74);
+    enamel.addColorStop(0, gold ? "#ffa369" : "#7fffea");
+    enamel.addColorStop(.5, gold ? "#fff8c6" : "#a6fdff");
+    enamel.addColorStop(1, gold ? "#e2831910" : "#12568910");
+    s.fillStyle = enamel;
+    s.fill(new Path2D("M4 35Q96 -9 188 35L147 71L96 45L45 71Z"));
+    s.fillStyle = gold ? "#d56430" : "#2a819c";
+    s.fill(new Path2D("M96 2L119 20L96 57L73 20Z"));
+    s.fillStyle = "#fff8d6";
+    s.fill(new Path2D("M96 0L106 16L160 20L108 24L96 50L84 24L32 20L86 16Z"));
+    s.fillStyle = gold ? "#f99c35" : "#37bdc5";
+    s.fill(new Path2D("M96 8L102 21L96 35L90 21Z"));
+    if (gold) goldWard = s.canvas;
+    else ward = s.canvas;
+  }
+  const petal = surface(68, 34);
+  petal.fillStyle = "#ffcbe8";
+  petal.fill(new Path2D("M0 19Q26 -11 65 6L55 12L66 17Q44 47 0 19Z"));
+  petal.fillStyle = "#fff6e6";
+  petal.fill(new Path2D("M0 19Q30 -12 65 6Q34 1 0 19"));
+  bellPetal = petal.canvas;
 }
 
 function beam(c, x, y, len, width, angle, rgb) {
@@ -575,6 +621,7 @@ export class StageFX {
       case "cut":
       case "reverse":
       case "followCut": {
+        if (o.bossDive) break;
         const a = Math.atan2(o.aim.y, o.aim.x);
         const k = type === "reverse" ? 3 : type === "cut" ? o.combo
           : o.follow === "execute" ? 2 : d === 3 ? 4 : d;
@@ -589,6 +636,22 @@ export class StageFX {
         });
         break;
       }
+      case "unsheathe":
+      case "sheathe":
+        this.scatter(x - (o.face||1)*37,y,7,o.style?.edge || "#fff3b6",-1.57,130,"night");
+        break;
+      case "ascend":
+        if (!this.lite) this.slow = Math.max(this.slow,.14);
+        this.scatter(x,o.y,14,"#cfa8ff",-1.57,260,"night");
+        break;
+      case "diveImpact":
+        this.add("lunar", x, o.y, .235, {face:d});
+        this.add("ring",x,o.y,.4,{r:174,hue:"#c5c8ff"});
+        this.add("ring",x,o.y,.27,{r:118,hue:"#ffe7aa"});
+        this.add("crack",x,o.y,.62,{a:d<0?Math.PI:0,hue:"#ffe1a0",vertical:true});
+        this.scatter(x,o.y-8,16,"#cab5ab",-1.57,340,"stone");
+        this.scatter(x,o.y-16,14,"#aef7ff",-1.57,426,"night");
+        break;
       case "pursue":
         this.scatter(x, o.y, 10, "#a7eeff", -1.57, 178, "bell");
         break;
@@ -789,12 +852,23 @@ export class StageFX {
           this.add("finish", x, y, 0.89, { size: o.size, face: o.face, mirror: o.type === 8 });
           this.scatter(x, y, 64, "#ffdd7a", null, 530);
         } else {
-          const elemCol = o.blade?.hue || "#d4b1ff";
-          const elemShape = o.blade?.id || "night";
-          this.scatter(x, y, 16, elemCol, o.angle, 360, elemShape, 0.12);
-          this.scatter(x, y, 8, "#fff2d0", -1.57, 220, "dust", 0.08);
+          const id = o.deathStyle || o.blade?.id || "night";
+          const w = styles.find(s => s.id === id) || styles[3];
+          if (id === "frost") {
+            this.add("iceCrack", x,y,.31,{a:o.angle||0,r:o.size*.53});
+            this.scatter(x,y,19,"#a1edff",null,335,"shard",.12);
+          } else if (id === "flame") {
+            this.scatter(x,y+20,22,"#ff994a",-1.57,268,"flame",.32);
+            this.scatter(x,y,8,"#ffdb80",null,184,"dust",.16);
+          } else if (id === "bell") {
+            this.add("ring",x,y,.43,{r:83,hue:w.hue});
+            this.scatter(x,y,19,"#ffcbf0",null,210,"petal",.35);
+          } else {
+            this.add("cross",x,y,.28,{a:-.55,size:o.size*1.36});
+            this.scatter(x,y,15,"#a4afff",null,302,"night",.16);
+          }
         }
-        this.add("death", x, y, 0.48, { size: o.size, sprite: o.sprite, face: o.face || 1, hue: o.blade?.hue || "#d4b1ff" });
+        if (o.type !== 3 && o.type !== 8) this.add("death", x, y, 0.48, { size: o.size, sprite: o.sprite, face: o.face || 1, style: o.deathStyle });
         break;
       case "orb":
         this.spawnOrbs(o, d, o.type === 3 ? 12 : 5);
@@ -1333,6 +1407,30 @@ export class StageFX {
     if (--this.parryFrames === 0) this.parryLeft = 0;
   }
 
+  drawDive(c,p) {
+    if (!p.bossDive || !moonEdge || p.followStep) return;
+    const m = p.followTarget, t = p.followAge;
+    const power = clamp((t-.06)/.3,0,1), fall = clamp((t-.35)/.15,0,1);
+    c.save();
+    c.translate(m.x, m.y);
+    c.scale(p.face,1);
+    if (!this.lite) {
+      c.globalAlpha = .68*power;
+      beam(c, -21, -142, 156, 8, Math.PI/2, "#9983ff");
+      beam(c, -21, -184, 92, 4, 0, "#ffe896");
+      for(let j=0;j<7;j++){
+        const a=j*2.39+t;
+        crystal(c,-21+65*Math.cos(a),-188+39*Math.sin(a), 4+2*(j%3),"#ffdc93");
+      }
+    }
+    c.globalAlpha = power * (this.lite?.36:.88);
+    c.translate(-25,-124);
+    c.rotate(-1.2*(1-fall));
+    c.scale(.38+fall*.62,.48+fall*.52);
+    c.drawImage(moonEdge,-89,-154,202,285);
+    c.restore();
+  }
+
   paint(v, art, dt, game, covered = false, wallDt = dt) {
     const c = v.c,
       img = art.flare;
@@ -1547,15 +1645,41 @@ export class StageFX {
             );
           }
         }
+      } else if (e.kind === "lunar" && moonEdge) {
+        c.scale(e.face,1);
+        c.rotate(.3*q);
+        c.drawImage(moonEdge,-114,-278,202,285);
+        beam(c,0,-56,221,9,1.8,"#fff4be");
       } else if (e.kind === "death") {
         // Brief staggered dissolution fade + crisp light burst
         if (e.sprite != null && e.sprite >= 0 && t < 0.65) {
           c.save();
           c.globalAlpha = (1 - t / 0.65) * 0.72;
+          if (e.style === "flame") {
+            // Burn away in staggered vertical strips, from the ground up.
+            c.beginPath();
+            for(let j=0;j<9;j++) {
+              const h = e.size * (1.2 - t*(1.5+.36*Math.sin(j*8)));
+              c.rect(e.size*(j/9-.5),-.57*e.size,e.size/9+.2,h);
+            }
+            c.clip();
+          }
           v.sprite("folk", e.sprite, 0, e.size * 0.45 + t * 8, e.size * (1 - t * 0.12), e.face || 1, -(e.face || 1) * t * 0.48);
           c.restore();
         }
-        c.globalAlpha *= 0.75;
+        if (e.style === "night") {
+          c.save();
+          c.rotate(-.6);
+          c.strokeStyle="#e5ddff"; c.lineWidth=1.8;
+          for(let i=0;i<3;i++){
+            c.rotate(tau/3);
+            c.beginPath();
+            c.moveTo(0,0); c.lineTo(e.size*.23*q,7); c.lineTo(e.size*.37*q,1);
+            c.lineTo(e.size*.65*q,11);c.stroke();
+          }
+          c.restore();
+        }
+        c.globalAlpha *= e.style ? .39 : .75;
         stamp(c, img, 3, 0, 0, e.size * (0.85 + 0.75 * q), e.size * (0.85 + 0.75 * q), q * 0.33);
       }
       c.restore();
@@ -1563,10 +1687,10 @@ export class StageFX {
 
     const p = game.p;
     if (!covered && p.shield > 0) {
-      const parry = p.shield > arts.guard.duration - arts.guard.parry;
+      const parry = p.shield > (p.shieldStart || arts.guard.duration) - arts.guard.parry + 1e-9;
       c.save();
       c.translate(p.x, p.y - 57);
-      c.rotate(v.t * 1.6);
+      c.rotate(v.t * .78);
       v.circle(
         0,
         0,
@@ -1577,7 +1701,8 @@ export class StageFX {
       );
       for (let j = 0; j < 6; j++) {
         c.rotate(tau / 6);
-        crystal(c, 0, 63, parry ? 12 : 7, "#96ffe4");
+        if (ward) c.drawImage(parry ? goldWard : ward, -31, -72, 62, 25);
+        else crystal(c, 0, 63, parry ? 12 : 7, "#96ffe4");
       }
       c.restore();
     }
@@ -1598,20 +1723,26 @@ export class StageFX {
       c.save();
       c.translate(p.x, p.y - 44);
       c.globalAlpha = Math.min(0.85, 0.35 + this.detail * 0.45);
-      c.rotate(v.t * 3.4);
-      v.circle(0, 0, 56, null, "#60f5cf", 1.8, 22);
-      if (this.detail >= 0.45) {
-        for (let i = 0; i < 4; i++) {
-          const a = v.t * 4.2 + (i * tau) / 4;
-          v.circle(
-            Math.cos(a) * 56,
-            Math.sin(a) * 22,
-            4.5,
-            i % 2 ? "#ffdcf1" : "#60f5cf",
-            "",
-            0,
-            2.2,
-          );
+      c.rotate(-.18 + .14 * Math.sin(v.t * 1.8));
+      const count = this.detail >= .45 ? 5 : 3;
+      for (let i = 0; i < count; i++) {
+        const a = v.t * 3.8 + (i * tau) / count;
+        c.save();
+        const z = Math.sin(a);
+        c.globalAlpha *= .8 + .2 * z;
+        c.scale(1, .39);
+        c.strokeStyle = i % 2 ? "#ffe3b3" : "#9efff6";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(0, 0, 72, a - .89, a);
+        c.stroke();
+        c.restore();
+        if (bellPetal) {
+          c.save();
+          c.translate(Math.cos(a) * 72, z * 28);
+          c.rotate(a + v.t);
+          c.drawImage(bellPetal, -8, -4, 16, 8);
+          c.restore();
         }
       }
       c.restore();
@@ -1629,37 +1760,6 @@ export class StageFX {
       c.lineWidth = 3.5;
       c.arc(0, -40, 26, -Math.PI / 2, -Math.PI / 2 + tau * pct);
       c.stroke();
-      c.restore();
-    }
-    if (!covered && p.starSwords > 0) {
-      const cnt = p.starSwords;
-      const baseAng = p.starAngle || 0;
-      c.save();
-      for (let i = 0; i < cnt; i++) {
-        const a = baseAng + (i * tau) / cnt;
-        const sx = p.x + Math.cos(a) * 62;
-        const sy = p.y - 50 + Math.sin(a) * 24;
-        c.save();
-        c.translate(sx, sy);
-        c.rotate(a + Math.PI / 2);
-        c.fillStyle = "#6086ff";
-        c.beginPath();
-        c.moveTo(0, -16);
-        c.lineTo(4.2, 2);
-        c.lineTo(0, 12);
-        c.lineTo(-4.2, 2);
-        c.closePath();
-        c.fill();
-        c.fillStyle = "#eceeff";
-        c.beginPath();
-        c.moveTo(0, -16);
-        c.lineTo(2, 0);
-        c.lineTo(0, 6);
-        c.lineTo(-2, 0);
-        c.closePath();
-        c.fill();
-        c.restore();
-      }
       c.restore();
     }
 
@@ -1701,6 +1801,22 @@ export class StageFX {
       p.vx *= Math.exp(-4 * dt);
       if (covered || !v.inView(p.x, p.y, 40)) continue;
       c.globalAlpha = t * (this.lite ? 0.48 : 1);
+      if (p.shape === "shard" || p.shape === "petal") {
+        c.save();
+        c.translate(p.x,p.y);
+        c.rotate(p.width*2+t*6);
+        if(p.shape==="shard") {
+          crystal(c,0,0,p.width*4.8*Math.sqrt(t),p.hue);
+        } else {
+          c.scale(p.width*Math.sqrt(t),p.width*Math.sqrt(t)*(.55+.4*Math.sin(t*11)));
+          c.fillStyle=p.hue;
+          c.beginPath();c.moveTo(-3,0);
+          c.quadraticCurveTo(-1,-3,3,-1);c.lineTo(2,0);c.lineTo(3,1);
+          c.quadraticCurveTo(-1,3,-3,0);c.fill();
+        }
+        c.restore();
+        continue;
+      }
       if (p.shape === "frost" || p.shape === "night") {
         crystal(
           c,

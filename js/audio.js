@@ -519,6 +519,14 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     return { layers, duck, pan, tag, minGap };
   }
 
+  if (type === "unsheathe" || type === "ascend") {
+    const rise = type === "ascend";
+    layers.push({ cat: rise ? "fx_air" : "fx_sheathe", gain: rise ? .57 : .34,
+      delay: 0, pitchScale: rise ? .79 : 1.16, priority: 2 });
+    layers.push({ cat: "fx_bell", gain: .23, delay: .04, pitchScale: 1.1, priority: 1 });
+    return { layers, duck, pan, tag: type, minGap: .15 };
+  }
+
   if (type === "sheathe") {
     tag = "sheathe";
     minGap = 0.2;

@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':55398107b98f02';
+const name = 'bellvale:' + self.registration.scope + ':7d3bc222abe641';
 const files = [
   "./battle.html",
   "./index.html",
@@ -150,9 +150,11 @@ const files = [
   "./js/nightfall.js",
   "./js/nightfallFilm.js",
   "./js/perf.js",
+  "./js/resonance.js",
   "./js/rig.js",
   "./js/settings.js",
   "./js/soundscape.js",
+  "./js/starBlades.js",
   "./js/starDragon.js",
   "./js/story.js",
   "./js/swordMotion.js",

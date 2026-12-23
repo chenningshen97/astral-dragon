@@ -260,7 +260,8 @@ export function clearDodge(p) {
 export function resetWeaponState(p) {
   if (!p) return;
   clearDodge(p);
-  p.pendingStar = p.quickCharge = 0;
+  p.pendingStar = p.quickCharge = p.starGuard = p.starPulse = 0;
+  if (p.blades) for (const b of p.blades) b.age = 0;
   p.quickCharging = false;
   p.bellDance = 0;
   p.bellStreak = 0;
