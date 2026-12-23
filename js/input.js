@@ -339,6 +339,10 @@ export class MultiTouchController {
     this.opts.onAwaken?.();
     if (this.opts.isBlocked?.()) return;
     if (e.pointerId === this.stickPointer) return;
+    // A second finger on the same held sword isn't a release-and-press.
+    if (btn.id === "attack") {
+      for (const held of this.buttonPointers.values()) if (held.id === "attack") return;
+    }
     btn.setPointerCapture?.(e.pointerId);
     btn.classList?.add("pressed");
     this.buttonPointers.set(e.pointerId, {

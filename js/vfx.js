@@ -622,6 +622,11 @@ export class StageFX {
       case "reverse":
       case "followCut": {
         if (o.bossDive) break;
+        if (type === "followCut" && o.follow === "air" && d === 3) {
+          this.add("foot", x, o.y, .31, {zone:0, size:1.55});
+          this.add("ring", x, o.y, .26, {r:128, hue:"#f3dca5"});
+          this.scatter(x, o.y-3, 11, "#edd9c5", -1.57, 227, "dust");
+        }
         const a = Math.atan2(o.aim.y, o.aim.x);
         const k = type === "reverse" ? 3 : type === "cut" ? o.combo
           : o.follow === "execute" ? 2 : d === 3 ? 4 : d;
@@ -638,7 +643,9 @@ export class StageFX {
       }
       case "unsheathe":
       case "sheathe":
-        this.scatter(x - (o.face||1)*37,y,7,o.style?.edge || "#fff3b6",-1.57,130,"night");
+        if (type === "sheathe" && o.attack > 0) break;
+        this.scatter(x + (o.face||1)*23,y,7,"#cab1ff",-1.57,113,"night");
+        this.scatter(x + (o.face||1)*23,y,4,"#ffe3a0",-1.42,83,"bell");
         break;
       case "ascend":
         if (!this.lite) this.slow = Math.max(this.slow,.14);
@@ -665,6 +672,7 @@ export class StageFX {
         }
         break;
       case "rupture":
+        if (!this.lite) this.add("crack", x, o.y, .44, {a:o.angle || 0, hue:"#ffdd93"});
         this.add("ring", x, y, 0.28, { r: 108, hue: "#ffe7a3" });
         this.add("cross", x, y, 0.24, { a: -0.72, size: 152 });
         this.scatter(x, y, 22, "#ffcf69", null, 410, "armor");
@@ -743,6 +751,7 @@ export class StageFX {
               finisher: !!meta.finisher,
               chargeTier: meta.chargeTier || 0,
               beat: meta.beat,
+              counter: !meta.blocked && meta.counter,
               weight: meta.weight || 1,
               heavyBlade: !!meta.heavyBlade,
             });
@@ -774,7 +783,8 @@ export class StageFX {
           line.a = Math.cos(o.angle || 0) < 0 ? 0.43 : -0.43;
           line.d = d;
         } else if (meta.counter) {
-          this.add("cross", x, y, 0.28, { a: o.angle || 0, size: 195 });
+          this.add("cross", x, y, 0.24, { a: (o.angle || 0) - .42, size: 195 });
+          this.scatter(x,y,8,"#ffe9a6",o.angle || 0,315,"bell");
         }
         if (meta.precise && !meta.blocked) {
           this.add("precision", x, y, 0.135).a = (o.angle || 0) - 0.51;
@@ -923,22 +933,26 @@ export class StageFX {
       case "perfect":
         this.slow = 0.26;
         this.zoom = this.lite ? 0 : 0.062;
-        this.dark = this.lite ? 0.09 : 0.42;
+        this.dark = this.lite ? 0.06 : 0.26;
         this.refract = this.lite ? 0 : 0.35;
         this.add("seal", x, o.y, 0.55, { size: 245 });
         this.add("ring", x, o.y, 0.36, { r: 190, hue: "#d19cff" });
         this.scatter(x, y, 26, "#c796ff");
         break;
-      case "warp":
-        this.add("ghost", o.x, o.y, 0.24, {
-          face: o.face || 1,
-          id: 12,
-          style: o.style,
-          violet: true,
-        });
+      case "warp": {
+        const n = !d || this.lite ? 1 : this.detail > .7 ? 3 : 2;
+        for (let i = 0; i < n; i++) {
+          const u = i / n;
+          const e = this.add("ghost", o.x + (d ? d.x-o.x : 0)*u, o.y + (d ? d.y-o.y : 0)*u, .15 + i * .037);
+          e.face = d && d.x !== o.x ? Math.sign(d.x-o.x) : o.face || 1;
+          e.id = 12;
+          e.style = o.style;
+          e.violet = true;
+        }
         this.add("ring", o.x, o.y, 0.24, { r: 95, hue: "#d49eff" });
         this.scatter(o.x, o.y - 36, 16, "#cf9bff", null, 340);
         break;
+      }
       case "dash":
         this.scatter(x, y, 15, "#b7a2ff", Math.atan2(-o.leap.y, -o.leap.x));
         break;

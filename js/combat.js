@@ -202,6 +202,7 @@ export function computeHitStop({
   weight = 1,
   heavyBlade = false,
   beat = -1,
+  counter = false,
 } = {}) {
   if (
     source === "pet" ||
@@ -220,6 +221,7 @@ export function computeHitStop({
   if (source === "parry") return 0.076;
   if (source === "execute") return 0.09;
   if (source === "plunge") return 0.074;
+  if (source === "sword" && counter) return 0.062;
   if (source === "aircut") return 0.01;
   if (source === "return") return 0.012;
   if (source === "sword" && beat === 3) return 0.01;
@@ -373,14 +375,17 @@ export function selectTarget(p, mobs, dir, manualInput = false) {
 }
 
 // Validate a safe landing point for perfect-dodge counter-warp so Lumi never clips into obstacles or through enemies.
-export function computeCounterWarp(p, target, zone, walkFn) {
+export function computeCounterWarp(p, target, zone, walkFn, mobs) {
   if (!target || target.hp <= 0) return null;
   const dx = target.x - p.x;
   const dy = target.y - p.y;
   const d = Math.hypot(dx, dy);
-  if (d < 1 || d > 250) return null;
-  const ux = dx / d;
-  const uy = dy / d;
+  if (d > 250) return null;
+  // A perfect dodge and the dragon's afterimage knockback can finish on
+  // the same pixel. Continue along the dodge instead of aiming at noise.
+  const heading = d < 1 ? Math.hypot(p.dir?.x || 0, p.dir?.y || 0) : 0;
+  const ux = d >= 1 ? dx / d : heading ? p.dir.x / heading : (p.face || 1);
+  const uy = d >= 1 ? dy / d : heading ? p.dir.y / heading : 0;
   const standOff = 68 + target.size * 0.16;
   const cand = [
     { x: target.x + ux * standOff, y: target.y + uy * standOff },
@@ -390,6 +395,8 @@ export function computeCounterWarp(p, target, zone, walkFn) {
   ];
   for (const pt of cand) {
     if (!walkFn(zone, pt.x, pt.y)) continue;
+    if (mobs && mobs.some(other => other !== target && other.hp > 0 &&
+        Math.hypot(other.x - pt.x, other.y - pt.y) < 12 + other.size * .19)) continue;
     const steps = Math.ceil(Math.hypot(pt.x-p.x, pt.y-p.y)/5);
     let clear = true;
     for(let i=1;i<steps;i++) {

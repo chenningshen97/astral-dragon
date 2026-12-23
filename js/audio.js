@@ -575,11 +575,13 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
       cat: matCat,
       gain: isHeavy ? 0.82 : 0.68,
       delay: 0,
-      pitchScale: isHeavy ? 0.95 : 1.0,
+      pitchScale: meta.blocked ? 1.17 : isHeavy ? 0.95 : 1.0,
       priority: 3,
     });
 
-    if (meta.precise && !meta.blocked && src === "sword") {
+    if (meta.counter && !meta.blocked && src === "sword") {
+      layers.push({ cat: "fx_parry", gain: 0.32, delay: 0.018, pitchScale: 1.18, priority: 2, duration: 0.16 });
+    } else if (meta.precise && !meta.blocked && src === "sword") {
       layers.push({ cat: "fx_sheathe", gain: 0.28, delay: 0.006, pitchScale: 1.34, priority: 2, duration: 0.095 });
     }
 

@@ -1,6 +1,7 @@
+import { lessons, setupLesson, tickLesson, recordLessonHit, tutorTurn } from "./trials.js";
 import { makeFormation, updateFormation } from "./starBlades.js";
 import { newRating, rate, tickRating, interruptRating, rewardStyle, tickWeapon } from "./resonance.js";
-import {brace, applyPoise, updateReaction, giant, actionable, startFollow, advanceFollow, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
+import {brace, applyPoise, updateReaction, giant, actionable, startFollow, advanceFollow, extendAir, counterMark, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_IDS,
@@ -285,6 +286,7 @@ export class Game {
       flash: 0,
       blades: makeFormation(), rating: newRating(), drawn: 0, peace: 3, finishPose: false, salute: 0,
       buff: 0,
+      counterTarget: null,
     };
     initFighter(this.p);
     cancelFollow(this.p);
@@ -845,8 +847,32 @@ export class Game {
     };
   }
 
+  startLesson(id) {
+    const def = lessons.find(item => item.id === id);
+    if (!this.arena || !def) return false;
+    const preview = this.arena.preview;
+    this.spar("dummy");
+    this.arena.preview = preview;
+    this.onWeaponChange();
+    setupLesson(this, def);
+    return true;
+  }
+
+  restartArena() {
+    const a = this.arena;
+    if (!a) return false;
+    return a.lesson ? this.startLesson(a.lesson.id) : this.setArenaMode(a.mode);
+  }
+
   setArenaMode(mode) {
     if (!this.arena || !ARENA_MODES[mode]) return false;
+    if (this.arena.lesson) {
+      const preview = this.arena.preview;
+      this.spar(mode);
+      this.arena.preview = preview;
+      this.onWeaponChange();
+      return true;
+    }
     this.arena.mode = mode;
     this.arena.wave = 0;
     this.arena.count = 0;
@@ -2233,6 +2259,7 @@ export class Game {
   command(name, dir) {
     const p = this.p;
     if (this.ko || this.arena?.finished) return;
+    if (this.arena?.lesson && name === "heal") return false;
     if (name === "ultimate") {
       if (p.energy < 100) return this.note("断夜需要 100 龙息");
       name = "skill";
@@ -2390,6 +2417,7 @@ export class Game {
     if (name === "chargeStart") {
       if (
         this.activeWeaponStyle().id !== "flame" ||
+        p.follow ||
         p.dash ||
         p.cast ||
         p.art ||
@@ -2439,6 +2467,7 @@ export class Game {
     if (name === "skill" && p.art) return;
     if (name === "attack") {
       if (p.charging) return;
+      if (p.follow === "air") return extendAir(p);
       const opportunity = actionable(this);
       if (opportunity) {
         clearDodge(p);
@@ -2874,7 +2903,8 @@ export class Game {
       d = Math.round(d * 1.65);
     }
 
-    o.hp -= d;
+    // The tutor keeps a live hurtbox without any kills, loot or phase skips.
+    if (!o.tutor) o.hp -= d;
     if (this.arena?.stats && d > 0) {
       const stA = this.arena.stats;
       stA.started = true;
@@ -2958,6 +2988,7 @@ export class Game {
     }
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
+    if (o.tutor && d > 0) recordLessonHit(this,o);
     // Interrupt Boss Phase 4 finisher charge via poise break, parry, or weak-point break
     if (wasFinisherWind && o.hp > 0) {
       if (o.broken > 0 || source === "parry") {
@@ -3029,6 +3060,7 @@ export class Game {
     }
 
     // Check Boss phase transitions while still alive
+    if (o.tutor) return;
     if (o.type === 3 && o.hp > 0) {
       this.checkBossPhase(o);
     }
@@ -3207,6 +3239,7 @@ export class Game {
         const st = stats(s);
         clearDodge(p);
         p.buff = 2.5;
+        p.counterTarget = attacker && this.mobs.includes(attacker) ? attacker : null;
         p.energy = Math.min(100, p.energy + 32 + (st.moonwing4 ? 15 : 0));
         p.perfect = 0.65;
         p.skill = Math.max(0, p.skill - 3);
@@ -3415,22 +3448,24 @@ export class Game {
         : p.attackAimDir || null;
     p.attackAimDir = null;
     if (manualVec) p.dir = manualVec;
-    const m = selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
+    const marked = counterMark(this);
+    const m = marked || selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
     this.buf = 0;
     this.stop();
     cancelFollow(p);
     p.airRaid = p.chargeRelease = p.counterAnim = 0;
     p.hitTimer = p.knockbackTimer = 0;
     // Perfect-dodge counter-warp: safely blink near target if walkable and unobstructed.
-    if (p.buff > 0 && m) {
-      const warpPt = computeCounterWarp(p, m, this.s.zone, walk);
+    if (marked) {
+      const warpPt = computeCounterWarp(p, m, this.s.zone, walk, this.mobs);
       if (warpPt) {
-        this.emit("fx", "warp", { x: p.x, y: p.y, face: p.face, style: p.style });
+        this.emit("fx", "warp", { x: p.x, y: p.y, face: p.face, style: p.style }, warpPt);
         p.x = warpPt.x;
         p.y = warpPt.y;
         p.counterWarp = 0.18;
       }
     }
+    p.counterTarget = null;
     this.syncWeaponStyle();
     const weapon = this.activeWeapon();
     p.style = weaponStyle(weapon);
@@ -3607,6 +3642,7 @@ export class Game {
     }
     if ((boss || o.type === 8) && o.phaseInv > 0) return;
     if (o.stun > 0) return;
+    if (o.tutor) return tutorTurn(this,o,dt);
 
     // Dedicated Awakening Boss 「镜渊星影」 (type 8) 4-Phase AI
     if (o.type === 8) {
@@ -4340,6 +4376,7 @@ export class Game {
     if (this.arena) {
       const a = this.arena;
       a.elapsed += dt;
+      if (a.lesson && tickLesson(this, dt)) return;
       if (a.stats?.started) {
         a.stats.combatTime += dt;
         a.stats.maxCombo = Math.max(a.stats.maxCombo, p.maxCombo || 0, p.comboHits || 0);
@@ -4528,7 +4565,7 @@ export class Game {
       this.beginArt(p.queuedArt, p.queuedDir);
     const thrust = p.art === "pierce";
     this.updateArts(dt, st);
-    advanceFollow(this, dt, st, x, y);
+    advanceFollow(this, dt, st, x, y, input.attack);
     if (
       !p.art &&
       !p.charging &&

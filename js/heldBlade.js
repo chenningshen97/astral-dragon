@@ -205,34 +205,28 @@ function bakeEdge(id, curved, emission = false) {
   return c.canvas;
 }
 
-function bakeHilt(id) {
-  const c = surface(72,60,46,30);
-  const [ink,shade,light,tip] = palettes[id];
-  c.fillStyle=ink;
-  c.fill(new Path2D("M-45 0L-35 -8L-29 -5H-4L-12 -25Q8 -24 17 -4L25 0L17 4Q8 24 -12 25L-4 5H-29L-35 8Z"));
-  c.fillStyle="#ffdc92";
-  c.fill(new Path2D("M-42 0L-35 -6L-29 -3L0 -3L-8 -22Q6 -19 15 -4L22 0L15 4Q6 19 -8 22L0 3H-29L-35 6Z"));
-  c.fillStyle=shade;
-  c.fill(new Path2D("M-30 -2H-4V2H-30Z M-7 0L6 -10L17 0L6 10Z"));
-  c.fillStyle=light;
-  c.fill(new Path2D("M-3 0L6 -7L13 0L6 7Z M-40 0L-35 -4L-31 0L-35 4Z"));
-  c.fillStyle=tip;
-  c.fill(new Path2D("M0 0L6 -6L7 0L6 4Z"));
-  return c.canvas;
-}
-
 export function bakeHeldBlades() {
   if (blades.size) return;
   gold = glint("#ffb52b");
   silver = glint("#a5eaff");
   for (const id of Object.keys(palettes)) {
     blades.set(id, {
-      hilt: bakeHilt(id),
       straight: bakeEdge(id, false),
       curved: bakeEdge(id, true),
       fire: id === "flame" ? bakeEdge(id, false, true) : null,
     });
   }
+}
+
+// A small moving point of light covers the last few pixels of the dissolving edge.
+export function bladeGlint(c, b, reach, f, lite) {
+  if (!silver || lite) return;
+  c.save();
+  c.translate(b.x + reach * Math.cos(b.angle), b.y + reach * Math.sin(b.angle));
+  c.globalAlpha *= Math.sin(f * Math.PI) * .88;
+  c.drawImage(silver, -23, -23, 46, 46);
+  c.drawImage(gold, -13, -13, 26, 26);
+  c.restore();
 }
 
 export function drawHeldBlade(c, sheet, index, style, p, lite = false) {
@@ -276,31 +270,4 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false) {
     c.drawImage(gold, pose.x - r, pose.y - r, r * 2, r * 2);
     c.restore();
   }
-}
-
-// During exploration the illustrated blade is masked in drawLumiCell. Move one
-// cached sword between a floating scabbard socket and the frame's measured hand.
-export function drawRestBlade(c, i, style, p, lite) {
-  const b = bladePose("lumi", i);
-  const edge = blades.get(style?.id) || blades.get("frost");
-  if (!edge) return;
-  const f = p.drawn, k = f*f*(3-2*f), side = i < 4 || i >= 8 ? 1 : -1;
-  const t = p.starAngle, sweep = Math.sin(k * Math.PI);
-  const rest = side < 0 ? 2.04 : i < 4 ? 2.74 : 1.12;
-  const a = rest + Math.atan2(Math.sin(b.angle-rest), Math.cos(b.angle-rest))*k;
-  const x = i < 4 ? 101 : side < 0 ? 38 : 278;
-  const y = (i < 4 ? 155 : 129) + Math.sin(t*2)*6;
-  c.save();
-  c.translate(x+(b.x-x)*k + side*sweep*36,y+(b.y-y)*k-sweep*46);
-  c.rotate(a + .045*Math.sin(t)*(1-k));
-  c.scale((122+(b.length-122)*k)/132,1);
-  c.imageSmoothingQuality = "medium";
-  c.drawImage(edge.straight,-4,-26,144,72);
-  c.drawImage(edge.hilt,-46,-30,72,60);
-  if(!lite && silver) {
-    const q = t / (2*Math.PI);
-    c.globalAlpha *= .28 + sweep*.66;
-    c.drawImage(silver,12+q*86,-18,36,36);
-  }
-  c.restore();
 }

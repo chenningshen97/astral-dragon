@@ -2,6 +2,46 @@
 import { dist, move, walk } from "./world.js";
 export const AIR_BEATS = [0.095, 0.215, 0.345, 0.56];
 export const AIR_DURATION = 0.76;
+export const AIR_INTERVAL = 0.12;
+export const AIR_LIMIT = 2;
+const DESCENT = 0.39;
+
+// A new press queues one extra beat. Held inputs go through advanceFollow only.
+export function extendAir(p) {
+  if (p.follow !== "air" || p.airExtra >= AIR_LIMIT || p.airDive ||
+      !(p.followTarget?.hp > 0) ||
+      p.followAge >= DESCENT + AIR_INTERVAL * p.airExtra) return false;
+  p.airExtra++;
+  p.total += AIR_INTERVAL;
+  p.attack += AIR_INTERVAL;
+  return true;
+}
+
+// Replay the crossing sword track for each extra cut, then rejoin the dive.
+export function airPoseTime(p) {
+  const age = p.followAge, extra = p.airExtra || 0;
+  if (!extra || age < AIR_BEATS[2]) return age;
+  const offset = age - AIR_BEATS[2];
+  if (offset >= extra * AIR_INTERVAL) return age - extra * AIR_INTERVAL;
+  const u = (offset % AIR_INTERVAL) / AIR_INTERVAL;
+  return AIR_BEATS[1] + u * (AIR_BEATS[2] - AIR_BEATS[1]);
+}
+
+export function counterMark(g) {
+  const p = g.p;
+  if (!p.buff) return null;
+  const preferred = p.counterTarget;
+  let target = null, range = 250;
+  for (const m of g.mobs) {
+    if (m.hp <= 0 || m.phaseInv > 0 || m.type === 7) continue;
+    const d = dist(p, m);
+    if (d > 250 || (m !== preferred && d > range) || !visible(g.s.zone, p, m)) continue;
+    if (m === preferred) return m;
+    target = m;
+    range = d;
+  }
+  return target;
+}
 export const EXECUTE_TIME = 0.125;
 export const BOSS_IMPACT = .50;
 export const BOSS_EXECUTE = .82;
@@ -17,7 +57,7 @@ export function brace(m, poiseOverride = null) {
         : resolve[m.type] || 0;
   m.poise = m.poiseMax = base;
   m.broken = m.resist = m.stagger = m.landing = m.launch = 0;
-  m.hitJitter = m.jitterAngle = 0;
+  m.hitJitter = m.jitterAngle = m.rebound = 0;
   m.breakChain = 0;
   m.breakChainDecay = 0;
   m.spinId = -1;
@@ -116,6 +156,8 @@ export function actionable(g) {
     : null;
 }
 export function cancelFollow(p) {
+  p.airExtra = p.airHold = 0;
+  p.airDive = false;
   p.bossDive = false;
   p.follow = p.launchTarget = p.followTarget = null;
   p.followStep = p.followAge = p.airPeak = p.airLift = 0;
@@ -182,7 +224,7 @@ function chase(g, m, dt) {
   const step = Math.min(Math.max(d - 65, 0), dt * 1120);
   move(g.s.zone, p, p.aim.x * step, p.aim.y * step);
 }
-export function advanceFollow(g, dt, st, x = 0, y = 0) {
+export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
   const p = g.p;
   if (!p.follow) return;
   if (!p.attack || p.cast || p.dash || p.art || p.flying || p.dragonForm) {
@@ -191,7 +233,23 @@ export function advanceFollow(g, dt, st, x = 0, y = 0) {
   }
   const execute = p.follow === "execute",
     m = p.followTarget;
-  const t = (p.followAge = p.total - p.attack);
+  let t = (p.followAge = p.total - p.attack);
+  const delay = AIR_INTERVAL * p.airExtra;
+  if (!execute) {
+    if (!p.airDive && (!g.mobs.includes(m) || m.hp <= 0)) {
+      p.attack = 0;
+      cancelFollow(p);
+      return;
+    }
+    p.airHold = held ? p.airHold + dt : 0;
+    // Commit to a downward strike once. Jump only over unscheduled hang time.
+    if (!p.airDive && p.airHold >= .21 && t < DESCENT + delay) {
+      p.followStep = 3 + p.airExtra;
+      t = p.followAge = DESCENT + delay;
+      p.attack = p.total - t;
+    }
+    if (t >= DESCENT + delay) p.airDive = true;
+  }
   if (p.bossDive && !p.followStep) {
     // Never carry the plunge into the next boss phase or across a lost target.
     if (sealed(m) || !m.broken || !g.mobs.includes(m) || dist(p, m) > 165 ||
@@ -207,30 +265,38 @@ export function advanceFollow(g, dt, st, x = 0, y = 0) {
   }
   if (m.hp > 0 && p.followStep === 0) chase(g, m, dt);
   if (!execute) {
-    // After the initial chase, steer at most 27px before the slam.
-    if (p.followStep && t < AIR_BEATS[3] && (x || y)) {
-      const drift = (dt * 56) / Math.max(1, Math.hypot(x, y));
+    // Keep displacement bounded even at the maximum hang time.
+    if (p.followStep && t < AIR_BEATS[3] + delay && (x || y)) {
+      const drift = (dt * 56 * .465 / (.465 + delay)) / Math.max(1, Math.hypot(x, y));
       move(g.s.zone, p, x * drift, y * drift);
     }
     // Rise on the wing beat, suspend for two crossing cuts and dive on beat four.
     p.airLift =
       64 *
       Math.min(1, Math.sin((Math.min(t / 0.23, 1) * Math.PI) / 2)) *
-      (1 - Math.min(1, Math.max(0, (t - 0.39) / 0.17)) ** 2);
+      (1 - Math.min(1, Math.max(0, (t - DESCENT - delay) / 0.17)) ** 2);
   }
   p.airPeak = Math.max(p.airPeak, p.airLift, m.lift || 0);
   const k = p.followStep;
-  if (execute ? k > 0 || t < (p.bossDive ? BOSS_IMPACT : EXECUTE_TIME) : k >= 4 || t < AIR_BEATS[k]) return;
+  const end = !execute && k === 3 + p.airExtra;
+  if (execute) {
+    if (k > 0 || t < (p.bossDive ? BOSS_IMPACT : EXECUTE_TIME)) return;
+  } else {
+    if (k > 3 + p.airExtra) return;
+    const at = end ? AIR_BEATS[3] + delay
+      : k < 3 ? AIR_BEATS[k] : AIR_BEATS[2] + (k - 2) * AIR_INTERVAL;
+    if (t + 1e-9 < at) return;
+  }
   if (p.bossDive) {
     p.inv = Math.max(p.inv, .115);
     p.airLift = 0;
     g.emit("fx","diveImpact",m,p.face);
   }
-  const end = k === 3;
+  const beat = end ? 3 : k < 3 ? k : 1 + (k - 3);
   p.followStep++;
   g.swingSerial++;
   const src = execute ? "execute" : end ? "plunge" : "aircut";
-  g.emit("fx", "followCut", p, k);
+  g.emit("fx", "followCut", p, beat);
   for (const o of g.mobs) {
     if (o.hp <= 0 || dist(p, o) > (end ? 164 : 136) || !visible(g.s.zone, p, o))
       continue;
@@ -244,6 +310,7 @@ export function advanceFollow(g, dt, st, x = 0, y = 0) {
       o.lift = 0;
       o.liftV = 0;
       o.landing = 0.22;
+      if (o.type === 0) o.rebound = .32;
       o.rollDuration = 0;
     }
     g.damage(o, Math.round(st.atk * st.power * power), execute || end, src, 0, {
@@ -252,7 +319,7 @@ export function advanceFollow(g, dt, st, x = 0, y = 0) {
       finisher: execute || end,
       hitStun: end ? 0.35 : 0.18,
       knockMult: end ? 1.45 : 0.16,
-      beat: k,
+      beat,
       height: end ? p.airPeak : 0,
     });
     if (!execute && !end && o.hp > 0) {
@@ -269,6 +336,7 @@ export function updateReaction(g, m, dt) {
     m.breakChainDecay = Math.max(0, m.breakChainDecay - dt);
     if (m.breakChainDecay <= 0) m.breakChain = 0;
   }
+  m.rebound = Math.max(0, (m.rebound || 0) - dt);
   m.landing = Math.max(0, m.landing - dt);
   m.slashKick = (m.slashKick || 0)*Math.exp(-dt*18);
   if (m.rollDuration) {
@@ -283,6 +351,7 @@ export function updateReaction(g, m, dt) {
     if (!m.lift) {
       if (m.liftV < -135) {
         m.landing = 0.14;
+        if (m.type === 0) m.rebound = .32;
         g.emit("fx", "touchdown", m);
       }
       m.liftV = 0;

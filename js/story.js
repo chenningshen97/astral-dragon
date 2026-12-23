@@ -1,3 +1,4 @@
+import { trialRecord } from "./trials.js";
 import { fullNet } from "./fishing.js";
 import { createGearState, sanitizeGearState, gearBonuses } from "./gear.js";
 import { createBountyState, sanitizeBountyState } from "./bounty.js";
@@ -154,6 +155,7 @@ export function fresh() {
   return {
     version: 1,
     side: sideState(),
+    swordTrials: trialRecord(),
     fish: [0, 0, 0, 0, 0],
     meals: 0,
     zone: 0,
@@ -303,6 +305,7 @@ export function needsMigration(raw) {
         !x.talentTree ||
         !x.companion ||
         !x.awakening ||
+        !x.swordTrials ||
         !x.soundscape)
     );
   } catch {
@@ -373,6 +376,7 @@ export function parseSave(raw) {
   }
   // Safe additive migration for 1.1.0 -> 1.5.0 saves: fill missing new fields before returning.
   x.side = sideState(x.side);
+  x.swordTrials = trialRecord(x.swordTrials);
   x.gear = sanitizeGearState(x.gear);
   x.explored =
     x.explored && typeof x.explored === "object" && !Array.isArray(x.explored)

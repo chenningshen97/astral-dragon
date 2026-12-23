@@ -1,8 +1,7 @@
 import { bakeStarBlades, drawFormation, drawStarShot } from "./starBlades.js";
 import { bakeSwordWaves, drawSwordWave } from "./swordWave.js";
 import { SteelTrace } from "./swordMotion.js";
-import { actionable } from "./impact.js";
-import { selectTarget } from "./combat.js";
+import { actionable, counterMark } from "./impact.js";
 import { styles } from "./gear.js";
 import { StageFX, bake, bakeEffects, bakeMoon } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
@@ -275,7 +274,18 @@ export class View {
     const c = this.c,
       k = 1 - o.wind / o.duration;
     c.save();
-    if (o.mode === "rush" || o.mode === "pounce") {
+    if (o.mode === "lesson") {
+      // The contracting circle ends exactly on the real strike tick.
+      c.translate(o.x, o.y);
+      const cue = o.wind <= .16;
+      c.fillStyle = cue ? "#ffcc5338" : "#df395329";
+      c.strokeStyle = cue ? "#ffeca1" : "#f46677";
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(0, 0, o.radius, 0, tau); c.fill(); c.stroke();
+      c.lineWidth = cue ? 5 : 3;
+      c.beginPath(); c.arc(0, 0, 16 + (o.radius-16)*(1-k), 0, tau); c.stroke();
+      if (cue) this.text("闪避 / 护盾", 0, -o.size-24, 16, "#ffec93");
+    } else if (o.mode === "rush" || o.mode === "pounce") {
       const len = o.mode === "pounce" ? 235 : 390;
       const halfW = o.mode === "pounce" ? 36 : 73;
       c.translate(o.x, o.y);
@@ -588,8 +598,7 @@ export class View {
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = actionable(game);
-    const marked = p.buff && !p.attack ? selectTarget(p, game.mobs, p.dir) : null;
-    const mark = marked && Math.hypot(marked.x-p.x, marked.y-p.y)<=250 ? marked : null;
+    const mark = !p.attack ? counterMark(game) : null;
     const bossCam = game.mobs.find((m) => m.type === 3 || m.type === 8);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
     const camGoalX =
@@ -1158,11 +1167,13 @@ export class View {
           o.type === 0 && o.mode === "leap" && o.wind > 0
             ? 0.34 * (1 - o.wind / (o.duration || 0.58))
             : 0;
+        const rebound = o.rebound > 0 ? Math.sin(Math.PI * Math.min(1, o.rebound / .22)) : 0;
+        const kneel = isGiant && o.broken > 0 ? Math.min(1, o.broken * 5, (2 - o.broken) * 7) : 0;
         const press = Math.min(
           0.42,
-          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly + slimeWindSquash,
+          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly + slimeWindSquash - rebound * .085 + kneel * .15,
         );
-        const brokenSway = o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0;
+        const brokenSway = isGiant ? (o.face || 1) * kneel * .095 : o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0;
         const bend = (o.pushX || 0) * recoil * (isGiant ? 0.45 : 1.55) + brokenSway;
         const tremorX =
           !fx.lite && !o.hitJitter && isGiant && o.tremor > 0
@@ -1175,7 +1186,10 @@ export class View {
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
         c.save();
-        c.translate(x + tremorX, y - liftY + tremorY);
+        const toss = (o.type === 1 || o.type === 4) && liftY > 0
+          ? Math.min(1, liftY / 42) * (o.rollSide || 1) * (fx.lite ? .09 : .25) : 0;
+        c.translate(x + tremorX + toss * 14, y - liftY + tremorY - rebound * 6);
+        c.rotate(toss + (isGiant ? recoil * (o.pushX || 0) * .62 : 0));
         if (o.hitJitter > 0) translateImpact(c, o, isGiant, fx.lite);
         c.scale(1 + press * 0.62, 1 - press + recoil * (o.pushY || 0) * 0.32);
         c.rotate(bend + (o.slashKick || 0)*weight*(fx.lite ? .34 : 1));
@@ -1231,12 +1245,24 @@ export class View {
           c.save();
           c.translate(x,y-liftY-o.size*.52);
           c.rotate(Math.PI/4);
-          c.lineWidth=2.2;c.strokeStyle=o===mark?"#8fffea":o.broken?"#ffde7c":"#aaf3ff";
+          c.lineWidth=2.2;c.strokeStyle=o===mark?"#ffdb76":o.broken?"#ffde7c":"#aaf3ff";
           for(let j=0;j<4;j++){
             c.rotate(Math.PI/2);
             c.beginPath();c.moveTo(r-10,r);c.lineTo(r,r);c.lineTo(r,r-10);c.stroke();
           }
           c.restore();
+          if (o === mark) {
+            c.save();
+            c.translate(x, y-liftY-o.size-13);
+            this.localGlow(0, 0, 17, "#ffcc6655");
+            c.beginPath();
+            c.moveTo(0, -10); c.lineTo(6, 0); c.lineTo(0, 10); c.lineTo(-6, 0);
+            c.closePath();
+            c.strokeStyle = "#633b55"; c.lineWidth = 3; c.stroke();
+            c.fillStyle = "#ffe299"; c.fill();
+            c.fillStyle = "#fff"; c.fillRect(-1, -5, 2, 8);
+            c.restore();
+          }
           if (o === priority && !o.broken && o.launch > 0) {
             fx.airCue(c, x + (x < p.x ? -1 : 1) * (o.size * 0.46 + 12), y - liftY - o.size * 0.56);
           }

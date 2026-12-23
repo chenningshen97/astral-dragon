@@ -1,4 +1,4 @@
-import {bakeHeldBlades, drawHeldBlade, drawRestBlade} from "./heldBlade.js";
+import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
 import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
@@ -16,19 +16,38 @@ export function prepareLumi(assets) {
 // outer wing tips must not appear a second time during a downstroke. Keep
 // these vector clip paths separate from the original atlas and its VFX echoes.
 const silhouettes = [];
-let trimLeft, trimFlight, restSide, restFront, restBack;
+let trimLeft, trimFlight, frontCurl;
+const bare = [], guards = [];
+// Trace the outside of each fist, never the face. In the four forward cells
+// the illustrated weapon overlaps a curl. Borrow the opposite curl and cuff.
+const grips = [
+  "M232 178Q244 181 242 189Q234 203 228 199L223 196L215 209",
+  "M232 179Q244 183 241 192Q234 203 229 201L223 198L215 211",
+  "M231 183Q245 188 242 196Q238 205 234 206L225 205L220 215",
+  "M235 190Q248 195 246 202Q243 210 236 213L226 212L219 221",
+  "", "", "", "",
+  "M223 177Q234 178 232 189Q227 199 222 198L211 193L208 199L219 206",
+  "M222 177Q235 179 231 190Q227 200 220 198L210 194L206 200L216 206",
+  "M224 177Q236 180 233 189Q229 199 223 198L211 193L208 199L219 206",
+  "M226 177Q239 179 235 189Q230 198 223 197L213 192L212 199L222 206",
+];
 function prepareSilhouettes() {
   if (silhouettes.length) return;
+  frontCurl = new Path2D("M0 0H314V314H0Z M97 114L82 96L15 91V146L46 145Q65 122 90 147L104 139Z M223 114L238 96L305 91V146L274 145Q255 122 230 147L216 139Z");
   // The preceding thrust crosses into the next cell in both source sheets.
   trimLeft = new Path2D("M21 0H314V314H21Z");
   // The short curved point sits below the new flying blade's concave edge.
   trimFlight = new Path2D("M21 70H105V0H314V314H21Z");
   const cell = "M0 0H314V314H0Z ";
-  // Clip only the exposed blade on the run cycles. In front poses the blade
-  // crosses the hair, so restore that curl and glove from the other side.
-  restSide = new Path2D("M0 0H300V92H253L226 161L245 183V216H314V314H0Z");
-  restBack = new Path2D("M0 0H314V97H233L216 162L235 184L251 201H314V314H0Z");
-  restFront = new Path2D("M62 106L89 107L113 145L131 164L127 199L104 205L81 172L61 139Z");
+  for (let i = 0; i < 12; i++) {
+    const side = i < 4, front = i >= 4 && i < 8;
+    const path = front ? "M42 106H93L113 129L134 143L134 174L122 190L117 200L92 200L69 177L46 169Z"
+      : grips[i] + (side
+        ? "L314 227V111H266L250 153L232 166Z"
+        : "L314 216V114H249L227 156L225 165Z");
+    bare.push(new Path2D(cell + path));
+    guards.push(new Path2D(path));
+  }
   for (let i = 0; i < 4; i++) {
     const brow = [142,144,153,145][i];
     silhouettes.push(new Path2D(cell +
@@ -58,24 +77,54 @@ export function drawLumiCell(c, image, sheet, index, echo = false, style, player
   let clip = !echo && sheet === "lumi" && silhouettes[index];
   if (sheet === "combat" && index === 3) clip = trimLeft;
   if (sheet === "lumi" && index === 15) clip = trimFlight;
+  const reveal = clip && sheet === "lumi" && index < 12 && player?.drawn < 1 && bare[index];
+  const front = reveal && index >= 4 && index < 8;
   if (clip) {
     c.save();
-    c.clip(clip, "evenodd");
+    c.clip(front ? frontCurl : clip, "evenodd");
   }
-  const rest = !echo && sheet === "lumi" && index < 12 && player?.drawn < 1;
-  if (rest && (index < 4 || index >= 8)) c.clip(index < 4 ? restSide : restBack);
+  if (reveal && !front) c.clip(reveal, "evenodd");
   c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
-  if (rest && index >= 4 && index < 8) {
-    c.save();
-    c.clip(restFront);
-    c.translate(320,0);
-    c.scale(-1,1);
+  if (front) {
+    c.clip(guards[index]);
+    c.translate(320, 0);
+    c.scale(-1, 1);
     c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
-    c.restore();
   }
   if (clip) c.restore();
-  if (rest) drawRestBlade(c, index, style, player, lite);
-  else drawHeldBlade(c, sheet, index, style, player, lite);
+  if (reveal) {
+    const f = player.drawn;
+    if (f <= 0) return;
+    // Draw the original gem and enhanced blade through one moving edge.
+    // The current path survives restore(), so the reveal stays in hand space
+    // while the next image uses the original atlas coordinates.
+    const b = bladePose(sheet, index);
+    const reach = (b.length + 8) * f * f * (3 - 2 * f);
+    c.save();
+    c.save();
+    c.translate(b.x, b.y);
+    c.rotate(b.angle);
+    c.beginPath();
+    c.moveTo(-50, -48);
+    c.lineTo(reach - 20, -48);
+    c.lineTo(reach - 20, -14);
+    c.lineTo(reach, 0);
+    c.lineTo(reach - 20, 14);
+    c.lineTo(reach - 20, 48);
+    c.lineTo(-50, 48);
+    c.closePath();
+    c.restore();
+    c.clip();
+    c.globalAlpha *= Math.min(1, f * 2);
+    c.save();
+    c.clip(clip, "evenodd");
+    c.clip(guards[index]);
+    c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
+    c.restore();
+    drawHeldBlade(c, sheet, index, style, player, lite);
+    c.restore();
+    bladeGlint(c, b, reach, f, lite);
+  } else drawHeldBlade(c, sheet, index, style, player, lite);
 }
 
 // Preserved from the previous rig:

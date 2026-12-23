@@ -148,7 +148,7 @@ export function tickWeapon(g, dt) {
     p.dragonForm;
   if (danger || busy) {
     if (p.drawn < 0.01 && !p.dragonForm) g.emit("fx", "unsheathe", p);
-    p.drawn = busy ? 1 : Math.min(1, p.drawn + dt * 5.5);
+    p.drawn = busy ? 1 : Math.min(1, p.drawn + dt / 0.15);
     p.peace = 0;
     if (danger || (busy && p.salute > 0)) {
       p.salute = 0;
@@ -165,16 +165,16 @@ export function tickWeapon(g, dt) {
       p.salute += dt;
       if (p.salute < 0.42) return;
       p.finishPose = false;
+      p.peace = p.salute;
       p.salute = 0;
-      p.peace = 3;
     }
   }
   p.peace += dt;
   if (p.peace < 3 && p.drawn > 0 && p.drawn < 1) {
-    p.drawn = Math.min(1, p.drawn + dt * 5.5);
+    p.drawn = Math.min(1, p.drawn + dt / 0.15);
   }
   if (p.peace >= 3 && p.drawn > 0) {
     if (p.drawn === 1) g.emit("fx", "sheathe", p);
-    p.drawn = Math.max(0, p.drawn - dt * 3.6);
+    p.drawn = Math.max(0, p.drawn - dt / 0.22);
   }
 }

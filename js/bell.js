@@ -1,5 +1,6 @@
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
+import { lessons, lessonProgress, lessonHint, awardLesson } from "./trials.js";
 import { ranks } from "./resonance.js";
 import { arts, artIds } from "./combat.js";
 import { Game, ARENA_MODES, ARENA_MODE_IDS } from "./engine.js";
@@ -520,6 +521,8 @@ function start(i, replace) {
               localStorage.setItem(pre150, raw);
             else if (localStorage.getItem(backup + ".pre130") === null)
               localStorage.setItem(backup + ".pre130", raw);
+            else if (localStorage.getItem(backup + ".pre157") === null)
+              localStorage.setItem(backup + ".pre157", raw);
           }
         } catch {
           note("空间不足，未能备份，已保留原档");
@@ -606,6 +609,7 @@ function events(event, ...args) {
   }
   if (event === "talk") talk(...args);
   if (event === "panel") {
+    if (args[0] === "score" && awardLesson(s, game.arena)) save();
     if (args[0] === "score" && game.arena.won && !game.arena.claimed && game.arena.mode === "waves") {
       game.arena.claimed = true;
       gain(s, 24, 32);
@@ -648,6 +652,7 @@ function show(page, html) {
 }
 
 function close() {
+  if (storyGame && active === "practice" && game.arena?.finished) return panel("score");
   if (active === "score" && storyGame) {
     game = storyGame;
     storyGame = null;
@@ -1073,7 +1078,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.6 · 星穹剑舞",
+      "失声的星钟　1.5.7 · 星刃归鞘",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1240,6 +1245,10 @@ function panel(id, key) {
     case "hero":
       title = "露弥养成 · Lv." + s.level;
       body = renderHeroHub(s, uiState);
+      if (lessons.some(l => s.swordTrials[l.id])) {
+        body += '<div class="section-h">剑技称号</div><p class="sword-titles">' +
+          lessons.filter(l => s.swordTrials[l.id]).map(l => "✦ " + l.title).join("　") + "</p>";
+      }
       break;
     case "bag":
       title = "旅人行囊";
@@ -1411,6 +1420,7 @@ function panel(id, key) {
         "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
         "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
         "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
+        "1.5.7「星刃归鞘」　脱战 3 秒后主剑隐去。挑空后再按普攻追击，空中点按追加最多两斩，按住提前下劈，闪避中断。星庭试剑点左侧武器名，挑战风起、镜闪和断星，首通领取称号。",
         "1.5.6「星穹剑舞」　守夜星剑会在背后列阵，第五刀依次追敌。敌近自动拔剑，脱战收剑。首领破韧后靠近点按普攻可腾空处决。交替使用空追、精准连斩、星反、瞬反和技能冲击 SSS。受伤降分，3.4 秒未接招会重置。S / SS / SSS 击杀野怪额外获得 5% / 9% / 12% 经验和 1 / 2 / 3 星矿。",
         "1.5.5「深渊觉醒」　怪物与 Boss 全面接入动态成长（基于等级基准与 45% 装备阻尼，生成时锁定不实时变血）；设置新增四档世界难度（休闲/冒险/困难/噩梦，默认困难，战斗中锁定防刷）；六类普通怪升级专属 AI 与群体进攻协同；噬音星龙与镜渊星影重构四阶段机制（龙爪二连、扇形龙息扫射、深渊狂暴带缺口环形星弹、16% 以下可打断终结蓄力与 3 秒终结窗口）；Lv.8 起野外普通怪有 15% 概率变异为带 1~2 个词缀的精英（狂暴/坚甲/雷鸣/冰霜/分裂/星火）；星庭试剑新增普通怪/精英怪/Boss/无限木桩训练与实时 DPS 统计面板。",
         "1.5.4「星刃回响」　前四刀出手后闪避，0.45 秒内可接下一刀。闪避收尾按攻击可冲刺斩。上挑后见青色风环再按攻击可空追，推方向轻调落点。星反可叠两层寒霜、刷新铃舞和闪避、加快 3 秒内的下一次蓄力或补三把星剑。",
@@ -1462,6 +1472,19 @@ function panel(id, key) {
     case "score": {
       const a = game.arena;
       const dps = game.arenaDps();
+      if (a.lesson) {
+        const q = a.lesson, def = lessons.find(l => l.id === q.id);
+        title = def.name + (a.won ? " · 试炼通过" : " · 再试一次");
+        const next = lessons[lessons.indexOf(def) + 1];
+        body = '<div class="lesson-result"><small>剑技试炼　' + a.elapsed.toFixed(1) + ' 秒</small>' +
+          '<h3>' + lessonProgress(q) + '</h3><p>' +
+          (q.rewarded ? "解锁称号「" + def.title + "」　+" + def.coins + " 金币 · +" + def.ore + " 星矿"
+            : a.won ? "已获得「" + def.title + "」 · 本次为复练"
+            : (q.timer <= 0 ? "时间到。 " : "体力耗尽。 ") + def.tip) + '</p></div>' +
+          options(a.won && next ? btn("lesson:" + next.id, "下一课 · " + next.name, true) : "",
+            btn("arenaReset", "重新挑战", !a.won || !next), btn("practice", "试炼目录"), btn("leave", "返回冒险"));
+        break;
+      }
       const isWaves = a.mode === "waves";
       title = a.won ? "试剑完成" : "试剑结束";
       body =
@@ -1486,13 +1509,23 @@ function panel(id, key) {
       const curDiff = getDifficultyPreset(game.difficulty || settings.difficulty);
       title = "星庭试剑";
       body =
-        '<div class="section-h">试剑目标（训练模式不获得正式存档奖励）</div>' +
+        '<div class="section-h">剑技试炼　' + lessons.filter(l => s.swordTrials[l.id]).length + '/3</div>' +
+        '<div class="lessons">' + lessons.map((l, i) => {
+          const cleared = s.swordTrials[l.id];
+          return btn("lesson:" + l.id,
+            '<span class="lesson-seal">' + (cleared ? "✓" : "壹贰叁"[i]) + '</span>' +
+            '<span><b>' + l.name + '</b>　' + l.goal + '<small>' + l.tip + '</small>' +
+            '<em>' + (cleared ? "已获「" + l.title + "」 · 复练" :
+              "首通「" + l.title + "」 · " + l.coins + " 金币 · " + l.ore + " 星矿") + '</em></span><strong>›</strong>',
+            false, false, "lesson" + (cleared ? " cleared" : ""));
+        }).join("") + '</div><p class="lesson-note">每课 90 秒 · 不消耗药水 · 重试或换课会重置本局进度</p>' +
+        '<div class="section-h">试剑目标</div>' +
         options(
           ...ARENA_MODE_IDS.map((mid) =>
-            btn("arenaMode:" + mid, ARENA_MODES[mid].name, curMode === mid, false, "sm"),
+            btn("arenaMode:" + mid, ARENA_MODES[mid].name, !game.arena.lesson && curMode === mid, false, "sm"),
           ),
         ) +
-        `<p style="margin:4px 0 8px;color:#c9d8f4;font-size:12px">${curModeDef.desc}</p>` +
+        `<p style="margin:4px 0 8px;color:#c9d8f4;font-size:12px">${game.arena.lesson ? '试炼中 · 可随时切换到普通试剑' : curModeDef.desc}</p>` +
         '<div class="section-h">试剑难度（实时同步深渊成长）</div>' +
         options(
           ...DIFFICULTY_IDS.map((dId) =>
@@ -1624,7 +1657,7 @@ function act(id) {
     applySettingsToRuntime(true);
     const dp = getDifficultyPreset(nextDiff);
     if (inArena) {
-      game.setArenaMode(game.arena.mode || "waves");
+      game.restartArena();
       note(`试剑难度已切换为「${dp.name}」（已重新生成目标）`);
       hud(true);
       return panel("practice");
@@ -1690,6 +1723,14 @@ function act(id) {
     hud(true);
     return panel("practice");
   }
+  if (storyGame && id.startsWith("lesson:")) {
+    if (game.startLesson(id.slice(7))) {
+      active = "";
+      close();
+      hud(true);
+    }
+    return;
+  }
   if (storyGame && id.startsWith("arenaMode:")) {
     const modeId = id.slice(10);
     if (game.setArenaMode(modeId)) {
@@ -1700,10 +1741,9 @@ function act(id) {
     return;
   }
   if (storyGame && id === "arenaReset") {
-    const curMode = game.arena?.mode || "waves";
     active = "";
     close();
-    game.setArenaMode(curMode);
+    game.restartArena();
     hud(true);
     return;
   }
@@ -2299,7 +2339,7 @@ const inputCtrl = new MultiTouchController({
   buttons: [...document.querySelectorAll("[data-game]")],
   getSettings: () => settings,
   isBlocked: () => !ready || !!active,
-  canCharge: () => !scene.running && game?.activeWeaponStyle?.().id === "flame",
+  canCharge: () => !scene.running && !game?.p.follow && game?.activeWeaponStyle?.().id === "flame",
   onCommand: (cmd, dir) => {
     if (!scene.running) game?.command(cmd, dir || direction());
   },
@@ -2390,7 +2430,8 @@ let lastMini = 0;
 function updateOpening(player) {
   el("attack").classList.toggle("recover", !!player.preciseReady);
   const opening = view.opening;
-  const label = opening ? (opening.broken ? "处决" : "追击")
+  const label = player.follow === "air" && !player.airDive ?
+    (player.airExtra >= 2 ? "下劈" : "加斩") : opening ? (opening.broken ? "处决" : "追击")
     : player.buff && !player.cast && !player.attack && !player.dash && !player.flying && !player.dragonForm ? "瞬反" : "";
   const badge = el("opening");
   if (badge.textContent !== label) {
@@ -2532,8 +2573,8 @@ function hud(force = false) {
 
   const dpsBox = el("dps-hud");
   if (dpsBox) {
-    dpsBox.hidden = !a1;
-    if (a1) {
+    dpsBox.hidden = !a1 || !!a1.lesson;
+    if (a1 && !a1.lesson) {
       const d = game.arenaDps();
       const dpsHtml = `DPS <b>${d.dps}</b> · 最高 <b>${d.maxHit}</b> · 连击 <b>${d.maxCombo}</b> · <b>${d.combatTime.toFixed(1)}s</b> <button class="dps-reset" data-action="resetDps" type="button">↺</button>`;
       if (dpsBox.dataset.sig !== dpsHtml) {
@@ -2550,7 +2591,11 @@ function hud(force = false) {
     boss = game.mobs.find((m) => m.type === 3 || m.type === 8),
     mailCnt = sCur.gear?.mailbox?.length || 0;
 
+  const lesson = a1?.lesson;
+  const progress = lesson && lessonProgress(lesson);
+  const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
+    lesson?.id, lesson && Math.ceil(lesson.timer), progress, hint,
     sCur.zone,
     sCur.hp,
     a.max,
@@ -2686,15 +2731,22 @@ function hud(force = false) {
       text("chapter", "自由探索 · " + chapters[chapter(n)]);
       text("objective", "自由探索 · 委托板已开放");
     }
+    el("task").dataset.action = a1 ? "practice" : "guide";
+    document.body.classList.toggle("in-lesson", !!lesson);
+    el("heal").disabled = !!lesson;
     el("blade").hidden = !a1;
     if (a1) {
       const style = weaponStyle(a1.preview),
         r = RARITIES[a1.preview?.rarity] || RARITIES[0],
         modeId = a1.mode || "waves",
         modeDef = ARENA_MODES[modeId] || ARENA_MODES.waves;
-      text("blade", r.badge + " " + style.name + " · " + modeDef.name + " ›");
+      text("blade", lesson ? style.name + " · 换课 ›" : r.badge + " " + style.name + " · " + modeDef.name + " ›");
       el("blade").style.color = r.color;
-      if (modeId === "waves") {
+      if (lesson) {
+        const def = lessons.find(l => l.id === lesson.id);
+        text("chapter", def.name + " · " + Math.ceil(lesson.timer) + " 秒");
+        text("objective", progress + "\n" + hint);
+      } else if (modeId === "waves") {
         text("chapter", "星庭试剑 · " + a1.wave + " / 3");
         text("objective", a1.wave === 1 ? "第二剑挑空后再按普攻追击"
           : a1.wave === 2 ? "打空金条 · 靠近按普攻处决"
@@ -2756,6 +2808,7 @@ function hud(force = false) {
       const phaseLabel =
         boss.broken && boss.executionReserved ? (player.bossDive ? "星穹斩 · 破韧处决" : "破韧 · 虚弱") :
         boss.broken ? "破韧 · 靠近按普攻处决" :
+        boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
         boss.type === 8

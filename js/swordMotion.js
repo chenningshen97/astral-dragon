@@ -7,6 +7,7 @@ import { strikes } from "./combat.js";
 import {
   BOSS_IMPACT,
   BOSS_EXECUTE,
+  airPoseTime,
   AIR_BEATS,
   AIR_DURATION,
   EXECUTE_TIME,
@@ -305,7 +306,7 @@ function cursor(p, k, u) {
       : segment(u, strikes[p.combo].hit / strikes[p.combo].span, 1, 4, 11);
   }
   if (k === 8) {
-    const t = p.followAge;
+    const t = airPoseTime(p);
     const [a, b, c, d] = AIR_BEATS;
     return t < a
       ? segment(t, 0, a, 0, 1.99)

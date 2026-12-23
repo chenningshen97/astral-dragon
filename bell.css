@@ -3781,3 +3781,63 @@ body.modal #toast {
   #chain {top:calc(var(--top) + 43px)}
   .duelling #king {width:27%;left:48%}
 }
+
+/* Sword school shares the trial-ground dialog and the existing touch controls. */
+.lessons {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+}
+.lessons .btn.lesson {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  text-align: left;
+  min-height: 0;
+  height: auto;
+  padding: 14px;
+  white-space: normal;
+  color: #eee8ff;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid #c5abfc75;
+  border-radius: 5px 20px 5px 5px;
+  background: radial-gradient(ellipse at 15% 0%,#644fa4aa,transparent 68%),#201f41;
+}
+.lessons .lesson:nth-child(2) {background: radial-gradient(ellipse at 15% 0%,#347285ba,transparent 68%),#16283e}
+.lessons .lesson:nth-child(3) {background: radial-gradient(ellipse at 15% 0%,#99526aaa,transparent 68%),#331f3b}
+.lessons .btn.lesson:is(.cleared,:hover,:focus-visible) {border-color:#ffdb86}
+.lessons .lesson-seal {
+  color: #ffe4aa;
+  font: bold 17px serif;
+  text-align: center;
+  line-height: 34px;
+  height: 36px;
+  width: 36px;
+  border: 1px solid #ffdf927a;
+  box-shadow: 0 0 0 3px #ffeda414, inset 0 0 10px #ffda9529;
+  border-radius: 50%;
+  margin: 0 0 9px;
+}
+.lessons .lesson b {font-size:17px;color:#fff4d5}
+.lessons .lesson strong {position:absolute; right:14px; top:10px; font-size:24px;color:#ffdb91}
+.lessons .lesson small, .lesson-note {display:block;color:#d1d6ee;font-size:12px;line-height:1.55;margin:6px 0}
+.lessons .lesson em {display:block;font-size:12px;color:#ffda94;font-style:normal}
+.lesson-result {text-align:center;padding:1em;border-block:1px solid #ffda9459;background:linear-gradient(90deg,transparent,#7d5bd629,transparent)}
+.lesson-result h3, .sword-titles {color:var(--gold)}
+.in-lesson #objective {white-space:pre-line;line-height:1.45;display:block}
+.in-lesson #chapter {font-variant-numeric:tabular-nums}
+.in-lesson #heal {visibility:hidden}
+@media(max-width:760px),(max-height:560px){
+  .lessons {grid-template-columns:1fr}
+  .lessons .btn.lesson {grid-template-columns:auto 1fr;grid-template-rows:auto;gap:12px;align-items:center;padding:10px 24px 10px 12px}
+  .lessons .lesson-seal {margin:0;font-size:14px;height:28px;width:28px;line-height:26px}
+  .lessons .lesson strong {right:9px}
+  .lessons .lesson small {margin:2px 0}
+  .in-lesson #task {min-width:0;font-size:13px;padding:6px 9px}
+  .in-lesson #task i, .in-lesson #task strong {display:none}
+  .in-lesson #chapter {font-size:14px;line-height:1.25}
+}
+.in-lesson #king .bar:not(.resolve-bar) {display:none}
+.in-lesson #king .bar.resolve-bar {height:9px;margin-top:5px}
