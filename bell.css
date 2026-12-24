@@ -3635,7 +3635,110 @@ body.modal #toast {
   pointer-events: none;
 }
 
-/* 1.5.5 – Practice Arena live DPS telemetry strip */
+/* 1.5.8 – Dedicated Star Vault Slash (星穹斩) execution button */
+#execute {
+  right: 188px;
+  bottom: 84px;
+  font-size: 62px;
+  border-color: #ffe399;
+  background: radial-gradient(circle at 46% 32%, #a678ff, #4c2685 62%, #1d103c);
+  box-shadow:
+    0 0 0 2px #2c184c,
+    0 0 18px rgba(208, 152, 255, 0.72),
+    inset 0 0 14px rgba(255, 224, 138, 0.52);
+  z-index: 4;
+  overflow: visible;
+}
+#execute[hidden] {
+  display: none !important;
+  pointer-events: none !important;
+}
+#execute::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(
+    #fff7cf 0deg,
+    #f5c55a var(--exec-ring, 360deg),
+    rgba(24, 16, 48, 0.55) var(--exec-ring, 360deg) 360deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 66%, #000 68%);
+  mask: radial-gradient(circle, transparent 66%, #000 68%);
+  pointer-events: none;
+}
+#execute::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 248, 210, 0.32), transparent 55%, rgba(200, 146, 255, 0.28));
+  pointer-events: none;
+  animation: execPulse 1.15s ease-in-out infinite alternate;
+}
+#execute .exec-crest {
+  width: 68%;
+  height: 68%;
+  filter: drop-shadow(0 2px 5px rgba(20, 8, 42, 0.78));
+  pointer-events: none;
+}
+#execute .exec-label {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(24, 14, 48, 0.94);
+  border: 1px solid #ffe08d;
+  color: #fff2be;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(10, 6, 28, 0.65);
+}
+#execute.exec-pop {
+  animation: execPop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+@keyframes execPop {
+  0% { transform: scale(0.55); opacity: 0.35; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes execPulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+.reduced #execute::after,
+.reduced #execute.exec-pop {
+  animation: none;
+}
+.reduced #execute {
+  box-shadow: 0 0 0 2px #ffe399;
+}
+@media (orientation: portrait) {
+  #execute {
+    right: 144px;
+    bottom: 222px;
+    font-size: 60px;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  #execute {
+    right: 138px;
+    bottom: 214px;
+    font-size: 56px;
+  }
+}
+@media (orientation: landscape) and (max-height: 450px) {
+  #execute {
+    right: 184px;
+    bottom: 82px;
+    font-size: 58px;
+  }
+}
 #dps-hud {
   display: inline-flex;
   align-items: center;

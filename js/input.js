@@ -335,13 +335,29 @@ export class MultiTouchController {
     }
   }
 
+  releaseButton(id) {
+    let releasedCharge = false;
+    for (const [pid, rec] of this.buttonPointers.entries()) {
+      if (rec.id !== id) continue;
+      rec.el?.classList?.remove("pressed", "charging");
+      if (rec.charging) releasedCharge = true;
+      this.buttonPointers.delete(pid);
+    }
+    if (id === "attack") this.holdingAttack = false;
+    for (const b of this.opts.buttons || []) {
+      if (b?.id === id) b.classList?.remove("pressed", "charging");
+    }
+    if (releasedCharge) this.opts.onCommand?.("chargeCancel");
+  }
+
   onButtonDown(btn, e) {
     this.opts.onAwaken?.();
     if (this.opts.isBlocked?.()) return;
+    if (btn?.hidden) return;
     if (e.pointerId === this.stickPointer) return;
-    // A second finger on the same held sword isn't a release-and-press.
-    if (btn.id === "attack") {
-      for (const held of this.buttonPointers.values()) if (held.id === "attack") return;
+    // A second finger on the same held sword or execute button isn't a new trigger.
+    if (btn.id === "attack" || btn.id === "execute") {
+      for (const held of this.buttonPointers.values()) if (held.id === btn.id) return;
     }
     btn.setPointerCapture?.(e.pointerId);
     btn.classList?.add("pressed");
@@ -444,6 +460,7 @@ export class MultiTouchController {
 
 export const combatKeys = Object.freeze({
   KeyJ: "attack",
+  KeyY: "execute",
   KeyK: "skill",
   KeyL: "chargeStart",
   Space: "dash",

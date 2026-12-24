@@ -30,7 +30,7 @@ export const lessons = Object.freeze([
     coins: 80,
     ore: 3,
     goal: "破韧 · 腾空处决 · 达到 S",
-    tip: "打空龙影的金色韧条，贴近点按普攻完成处决。穿插星反、精准剑和技能维持 S 评价。",
+    tip: "打空龙影的金色韧条，点击「星穹斩」或按 Y 完成处决。穿插星反、精准剑和技能维持 S 评价。",
   },
 ]);
 
@@ -146,7 +146,7 @@ export function lessonHint(q, p, m) {
   if (p.follow === "air") return p.airDive ? "下劈落地" : "点按加斩 · 按住下劈";
   if (p.buff) return "立即普攻 · 瞬反";
   if (q.id === "wind") return "第二刀后松开再点";
-  if (m?.broken) return "贴近点按普攻处决";
+  if (m?.broken) return "点击星穹斩 / 按 Y 处决";
   if (q.id === "star") return q.executed ? "交替技能冲击 S" : "击破金色韧条";
   if (m?.wind > 0 && m.wind < 0.16) return "现在闪避或护盾！";
   return q.counters < 3 ? "金圈时闪避再普攻" : "金圈时点护盾";

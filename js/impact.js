@@ -56,7 +56,7 @@ export function brace(m, poiseOverride = null) {
         ? m.poiseMax
         : resolve[m.type] || 0;
   m.poise = m.poiseMax = base;
-  m.broken = m.resist = m.stagger = m.landing = m.launch = 0;
+  m.broken = m.brokenMax = m.resist = m.stagger = m.landing = m.launch = 0;
   m.hitJitter = m.jitterAngle = m.rebound = 0;
   m.breakChain = 0;
   m.breakChainDecay = 0;
@@ -70,6 +70,8 @@ function sealed(m) {
 export function clearBreak(m) {
   m.poise = m.poiseMax;
   m.broken = 0;
+  m.brokenMax = 0;
+  m.executionReserved = false;
   // Prevent infinite Boss stunlock: repeated breaks within 12s extend recovery immunity
   const chain = giant(m) ? Math.min(3, m.breakChain || 0) : 0;
   m.resist = 2.4 + chain * 0.8;
@@ -107,7 +109,7 @@ export function applyPoise(g, m, blocked) {
   m.poise = Math.max(0, m.poise - n);
   if (m.poise) return;
   m.executionReserved = false;
-  m.broken = giant(m) ? 2.0 : 1.8;
+  m.broken = m.brokenMax = giant(m) ? 2.0 : 1.8;
   m.stun = Math.max(m.stun, m.broken);
   m.wind = m.rush = m.retreat = m.pounce = 0;
   m.safeZone = null;
@@ -117,7 +119,41 @@ export function applyPoise(g, m, blocked) {
   }
   g.emit("fx", "rupture", m);
 }
-export function actionable(g) {
+// Dedicated execution target selector: never coupled to normal attack / aerial chase.
+// Prefers the currently locked valid target (p.focus), then the nearest valid broken target.
+export function executable(g) {
+  const p = g.p;
+  if (
+    (p.hit && p.attack) ||
+    p.dash ||
+    p.charging ||
+    p.cast ||
+    p.art ||
+    p.flying ||
+    p.dragonForm ||
+    p.follow
+  )
+    return null;
+  let chosen = null,
+    best = 155;
+  const preferred = p.focus;
+  for (const m of g.mobs) {
+    if (m.broken > 0 && !m.executionReserved && !sealed(m)) {
+      const d = dist(p, m);
+      if (d <= 155 && visible(g.s.zone, p, m)) {
+        if (m === preferred) return m;
+        if (d <= best) {
+          chosen = m;
+          best = d;
+        }
+      }
+    }
+  }
+  return chosen;
+}
+
+// Aerial launcher pursuit target selector (strictly separate from poise-break execution).
+export function pursueTarget(g) {
   const p = g.p;
   if (
     p.timed ||
@@ -132,18 +168,6 @@ export function actionable(g) {
     p.buff
   )
     return null;
-  let chosen = null,
-    best = 155;
-  for (const m of g.mobs) {
-    if (m.broken > 0 && !m.executionReserved && !sealed(m)) {
-      const d = dist(p, m);
-      if (d <= best && visible(g.s.zone, p, m)) {
-        chosen = m;
-        best = d;
-      }
-    }
-  }
-  if (chosen) return chosen;
   const a = p.launchTarget;
   return a &&
     a.launch > 0 &&
@@ -155,6 +179,11 @@ export function actionable(g) {
     ? a
     : null;
 }
+
+// Legacy alias kept strictly for aerial pursuit so normal attack never triggers execution.
+export function actionable(g) {
+  return pursueTarget(g);
+}
 export function cancelFollow(p) {
   p.airExtra = p.airHold = 0;
   p.airDive = false;
@@ -163,9 +192,23 @@ export function cancelFollow(p) {
   p.followStep = p.followAge = p.airPeak = p.airLift = 0;
   p.returnPending = false;
 }
-export function startFollow(g, m) {
+export function startFollow(g, m, forceExecute = null) {
   const p = g.p;
-  const execute = m.broken > 0;
+  if (!m) return false;
+  const execute = forceExecute !== null ? !!forceExecute : m.broken > 0;
+  if (execute) {
+    if (
+      !(m.broken > 0) ||
+      m.executionReserved ||
+      sealed(m) ||
+      !g.mobs.includes(m) ||
+      dist(p, m) > 155 ||
+      !visible(g.s.zone, p, m)
+    )
+      return false;
+  } else if (!(m.hp > 0) || !(m.launch > 0)) {
+    return false;
+  }
   cancelFollow(p);
   p.bossDive = execute && giant(m);
   p.follow = execute ? "execute" : "air";
@@ -189,11 +232,12 @@ export function startFollow(g, m) {
   if (execute) {
     // Honour the input on the last tick of the opening, without carrying
     // vulnerability beyond a phase change or a newly raised shield.
+    m.executionReserved = true;
     if (p.bossDive) {
-      m.executionReserved = true;
       p.shield = 0;
     }
     m.broken = Math.max(m.broken, (p.bossDive ? BOSS_IMPACT : EXECUTE_TIME) + 0.02);
+    m.brokenMax = Math.max(m.brokenMax || 0, m.broken);
     m.stun = Math.max(m.stun, m.broken);
   } else {
     m.lift = Math.max(m.lift, 19);
@@ -250,18 +294,26 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
     }
     if (t >= DESCENT + delay) p.airDive = true;
   }
-  if (p.bossDive && !p.followStep) {
-    // Never carry the plunge into the next boss phase or across a lost target.
-    if (sealed(m) || !m.broken || !g.mobs.includes(m) || dist(p, m) > 165 ||
-        !visible(g.s.zone, p, m)) {
+  if (execute && !p.followStep) {
+    // Never carry any execution into a phase change, shield, dead or escaped target.
+    if (
+      sealed(m) ||
+      !m.broken ||
+      !g.mobs.includes(m) ||
+      dist(p, m) > 165 ||
+      !visible(g.s.zone, p, m)
+    ) {
+      if (m) m.executionReserved = false;
       p.attack = 0;
       cancelFollow(p);
       return;
     }
-    p.inv = Math.max(p.inv, .045);
-    const up = Math.min(1, Math.max(0, (t-.045)/.235));
-    const down = Math.max(0, (t-.355)/(BOSS_IMPACT-.355));
-    p.airLift = 109 * (1-(1-up)**3) * Math.max(0, 1-down*down);
+    if (p.bossDive) {
+      p.inv = Math.max(p.inv, 0.045);
+      const up = Math.min(1, Math.max(0, (t - 0.045) / 0.235));
+      const down = Math.max(0, (t - 0.355) / (BOSS_IMPACT - 0.355));
+      p.airLift = 109 * (1 - (1 - up) ** 3) * Math.max(0, 1 - down * down);
+    }
   }
   if (m.hp > 0 && p.followStep === 0) chase(g, m, dt);
   if (!execute) {

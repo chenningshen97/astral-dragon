@@ -219,6 +219,37 @@
           ><kbd id="spellKey">K</kbd>
         </button>
         <button
+          id="execute"
+          class="action"
+          data-game="execute"
+          aria-label="星穹斩"
+          title="星穹斩 · 破韧处决 (Y)"
+          hidden
+        >
+          <svg class="exec-crest" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="execBladeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fffef6" />
+                <stop offset="35%" stop-color="#e5c8ff" />
+                <stop offset="100%" stop-color="#9e6cff" />
+              </linearGradient>
+              <linearGradient id="execGoldGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fff4c4" />
+                <stop offset="55%" stop-color="#f2c464" />
+                <stop offset="100%" stop-color="#b87638" />
+              </linearGradient>
+            </defs>
+            <path d="M32 6 L37 18 L34.5 40 L29.5 40 L27 18 Z" fill="url(#execBladeGrad)" stroke="#331c54" stroke-width="1.6" />
+            <path d="M32 10 L33.5 36 L30.5 36 Z" fill="#ffffffcc" />
+            <path d="M18 38 Q32 45 46 38 L42 44 Q32 48 22 44 Z" fill="url(#execGoldGrad)" stroke="#3b2248" stroke-width="1.4" />
+            <rect x="29.8" y="43" width="4.4" height="10" rx="1.6" fill="url(#execGoldGrad)" />
+            <polygon points="32,57 27.5,52.5 32,49 36.5,52.5" fill="#fff3bd" stroke="#6f4324" stroke-width="1.1" />
+            <path d="M12 20 L15 24 L19 25 L15 26 L12 30 L11 26 L7 25 L11 24 Z" fill="#fff2b8" />
+            <path d="M51 15 L53 18 L56 19 L53 20 L51 23 L50 20 L47 19 L50 18 Z" fill="#d9c0ff" />
+          </svg>
+          <span class="exec-label">星穹斩</span><kbd>Y</kbd>
+        </button>
+        <button
           id="attack"
           class="action"
           data-game="attack"

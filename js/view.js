@@ -1,7 +1,7 @@
 import { bakeStarBlades, drawFormation, drawStarShot } from "./starBlades.js";
 import { bakeSwordWaves, drawSwordWave } from "./swordWave.js";
 import { SteelTrace } from "./swordMotion.js";
-import { actionable, counterMark } from "./impact.js";
+import { actionable, executable, pursueTarget, counterMark } from "./impact.js";
 import { styles } from "./gear.js";
 import { StageFX, bake, bakeEffects, bakeMoon } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
@@ -597,7 +597,8 @@ export class View {
     this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom + dive*.135));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
-    const priority = this.opening = actionable(game);
+    const priority = this.opening = pursueTarget(game);
+    const execT = this.execTarget = executable(game);
     const mark = !p.attack ? counterMark(game) : null;
     const bossCam = game.mobs.find((m) => m.type === 3 || m.type === 8);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
@@ -1018,13 +1019,11 @@ export class View {
             this.circle(x, y - dLift - 48, 30, "#ffffffcc", "", 0, 34);
             c.restore();
           }
-          if (o === priority) {
-            if (!o.broken && o.launch > 0) {
-              fx.airCue(c, x + (x < p.x ? -1 : 1) * 52, y - dLift - 52);
-            }
-            if (o.broken > 0) {
-              this.text("✦ 处决 [J]", x, y - dLift - o.size - 28, 15, "#ffe680");
-            }
+          if (o === priority && o.launch > 0) {
+            fx.airCue(c, x + (x < p.x ? -1 : 1) * 52, y - dLift - 52);
+          }
+          if (o === execT && o.broken > 0) {
+            this.text("✦ 星穹斩 [Y]", x, y - dLift - o.size - 28, 15, "#ffe680");
           }
           if (o.poiseMax) {
             const top = y - o.size - 5 - dLift;
@@ -1240,12 +1239,12 @@ export class View {
           );
           c.restore();
         }
-        if(o===mark || o===priority) {
+        if(o===mark || o===priority || o===execT) {
           const r=18+2*Math.sin(t*11);
           c.save();
           c.translate(x,y-liftY-o.size*.52);
           c.rotate(Math.PI/4);
-          c.lineWidth=2.2;c.strokeStyle=o===mark?"#ffdb76":o.broken?"#ffde7c":"#aaf3ff";
+          c.lineWidth=2.2;c.strokeStyle=o===execT?"#ffde7c":o===mark?"#ffdb76":"#aaf3ff";
           for(let j=0;j<4;j++){
             c.rotate(Math.PI/2);
             c.beginPath();c.moveTo(r-10,r);c.lineTo(r,r);c.lineTo(r,r-10);c.stroke();
@@ -1263,11 +1262,11 @@ export class View {
             c.fillStyle = "#fff"; c.fillRect(-1, -5, 2, 8);
             c.restore();
           }
-          if (o === priority && !o.broken && o.launch > 0) {
+          if (o === priority && o.launch > 0) {
             fx.airCue(c, x + (x < p.x ? -1 : 1) * (o.size * 0.46 + 12), y - liftY - o.size * 0.56);
           }
-          if (o === priority && o.broken > 0) {
-            this.text("✦ 处决 [J]", x, y - liftY - o.size - 24, 15, "#ffe680");
+          if (o === execT && o.broken > 0 && o.type !== 3 && o.type !== 8) {
+            this.text("✦ 星穹斩 [Y]", x, y - liftY - o.size - 24, 15, "#ffe680");
           }
         }
         if(o.poiseMax && o.type!==3 && o.type!==8){
@@ -1275,11 +1274,11 @@ export class View {
           c.fillStyle="#2d173c";
           c.fillRect(x-27,top,54,5);
           c.fillStyle=o.broken?"#fff9d4":"#ffca67";
-          c.fillRect(x-26,top+1,52*(o.broken?o.broken/1.8:o.poise/o.poiseMax),3);
+          c.fillRect(x-26,top+1,52*(o.broken?o.broken/(o.brokenMax||1.8):o.poise/o.poiseMax),3);
         }
-        let hasTopStatus = o === priority && o.broken > 0;
+        let hasTopStatus = o === execT && o.broken > 0;
         if (o.broken && o.type!==3 && o.type!==8) {
-          if (o !== priority) {
+          if (o !== execT) {
             this.text("失衡",x,y-o.size-22-liftY,15,"#ffed9a");
             hasTopStatus = true;
           }
@@ -1361,7 +1360,7 @@ export class View {
         } else {
           if (o.finisherReady)
             this.text("✦ 终结之机 · 释放断夜 / 重击", x, y - o.size - 26, 17, "#ffe97a");
-          if (o.broken) this.text(o.executionReserved ? "破鳞 · 虚弱" : "破鳞 · 可处决", x, y-o.size, 18, "#ffda75");
+          if (o.broken) this.text(o.executionReserved ? "破鳞 · 虚弱" : o === execT ? "✦ 星穹斩 [Y]" : "破鳞 · 可处决", x, y-o.size, 18, "#ffda75");
           else if (o.breathPunish > 0)
             this.text("反击破绽", x, y - o.size, 22, "#9cffda");
           else if (o.stun) this.text("虚弱", x, y - o.size, 22, "#ffe058");

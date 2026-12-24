@@ -1,7 +1,7 @@
 import { lessons, setupLesson, tickLesson, recordLessonHit, tutorTurn } from "./trials.js";
 import { makeFormation, updateFormation } from "./starBlades.js";
 import { newRating, rate, tickRating, interruptRating, rewardStyle, tickWeapon } from "./resonance.js";
-import {brace, applyPoise, updateReaction, giant, actionable, startFollow, advanceFollow, extendAir, counterMark, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
+import {brace, applyPoise, updateReaction, giant, actionable, executable, pursueTarget, startFollow, advanceFollow, extendAir, counterMark, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
 import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY_IDS,
@@ -2465,13 +2465,20 @@ export class Game {
       return this.beginArt(name, dir);
     }
     if (name === "skill" && p.art) return;
+    if (name === "execute") {
+      if (p.charging) return false;
+      const target = executable(this);
+      if (!target) return false;
+      clearDodge(p);
+      return startFollow(this, target, true);
+    }
     if (name === "attack") {
       if (p.charging) return;
       if (p.follow === "air") return extendAir(p);
-      const opportunity = actionable(this);
+      const opportunity = pursueTarget(this);
       if (opportunity) {
         clearDodge(p);
-        return startFollow(this, opportunity);
+        return startFollow(this, opportunity, false);
       }
       if (p.dash && p.dash <= 0.055) p.dashSlashQueued = true;
       const baseBuf = Math.min(0.15, Math.max(0.1, p.attackBufferSec || 0.13));

@@ -319,7 +319,7 @@ function play(id, weapon) {
     } else {
       if (m.wind > 0 && m.wind < 0.14 && !p.shield && !p.cooldowns.guard)
         g.command("guard");
-      if (m.broken > 0 && !p.hit && !p.follow) g.command("attack");
+      if (m.broken > 0 && !p.hit && !p.follow) g.command("execute");
       held = !p.follow && !m.wind && !m.broken && !p.shield;
     }
     step(1, held);

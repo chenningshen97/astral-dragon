@@ -7,6 +7,7 @@ import { walk } from "../js/world.js";
 import { sampleSword } from "../js/swordMotion.js";
 import {
   actionable,
+  executable,
   updateReaction,
   BOSS_IMPACT,
   BOSS_EXECUTE,
@@ -312,8 +313,8 @@ function dive(type = 3) {
   a.m.poise = 1;
   a.g.damage(a.m, 2, false, "sword");
   a.m.broken = dt;
-  assert.equal(actionable(a.g), a.m);
-  a.g.command("attack");
+  assert.equal(executable(a.g), a.m);
+  a.g.command("execute");
   return a;
 }
 test("1.5.6 • both bosses: last-tick input launches, freezes at the apex, lands once, restores poise", () => {

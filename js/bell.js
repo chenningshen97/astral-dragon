@@ -2425,13 +2425,14 @@ const mini = el("miniMap").getContext("2d");
 let lastHudKey = "";
 let lastMini = 0;
 
-// The launcher window can be shorter than 200 ms. Bypass the normal 65 ms
-// HUD throttle and only write to the DOM on a transition.
+// The launcher and execute windows can be shorter than 200 ms. Bypass the normal 65 ms
+// HUD throttle and only write to the DOM on state/ring changes.
+let lastExecRingDeg = -1;
 function updateOpening(player) {
   el("attack").classList.toggle("recover", !!player.preciseReady);
   const opening = view.opening;
   const label = player.follow === "air" && !player.airDive ?
-    (player.airExtra >= 2 ? "下劈" : "加斩") : opening ? (opening.broken ? "处决" : "追击")
+    (player.airExtra >= 2 ? "下劈" : "加斩") : opening ? "追击"
     : player.buff && !player.cast && !player.attack && !player.dash && !player.flying && !player.dragonForm ? "瞬反" : "";
   const badge = el("opening");
   if (badge.textContent !== label) {
@@ -2439,6 +2440,30 @@ function updateOpening(player) {
     badge.hidden = !label;
     el("attack").classList.toggle("opportunity", !!label);
     el("attack").setAttribute("aria-label", label || "普通攻击");
+  }
+  const execBtn = el("execute");
+  if (execBtn) {
+    const execT = !scene.running ? view.execTarget : null;
+    const showExec = !!execT;
+    if (execBtn.hidden === showExec) {
+      execBtn.hidden = !showExec;
+      if (!showExec) {
+        lastExecRingDeg = -1;
+        inputCtrl.releaseButton("execute");
+      } else if (!settings.reducedFx) {
+        execBtn.classList.remove("exec-pop");
+        void execBtn.offsetWidth;
+        execBtn.classList.add("exec-pop");
+      }
+    }
+    if (showExec) {
+      const ratio = Math.max(0, Math.min(1, execT.broken / (execT.brokenMax || 2)));
+      const deg = Math.round(ratio * 360);
+      if (deg !== lastExecRingDeg) {
+        lastExecRingDeg = deg;
+        execBtn.style.setProperty("--exec-ring", deg + "deg");
+      }
+    }
   }
 }
 
@@ -2749,7 +2774,7 @@ function hud(force = false) {
       } else if (modeId === "waves") {
         text("chapter", "星庭试剑 · " + a1.wave + " / 3");
         text("objective", a1.wave === 1 ? "第二剑挑空后再按普攻追击"
-          : a1.wave === 2 ? "打空金条 · 靠近按普攻处决"
+          : a1.wave === 2 ? "打空金条 · 点星穹斩或按 Y 处决"
           : full ? "点紫星释放断夜" : "按住剑蓄龙息 · 满后放断夜");
       } else {
         text("chapter", "试剑训练 · " + modeDef.name);
@@ -2807,7 +2832,7 @@ function hud(force = false) {
       el("resolve").style.width = (100 * boss.poise / (boss.poiseMax || 1)) + "%";
       const phaseLabel =
         boss.broken && boss.executionReserved ? (player.bossDive ? "星穹斩 · 破韧处决" : "破韧 · 虚弱") :
-        boss.broken ? "破韧 · 靠近按普攻处决" :
+        boss.broken ? "破韧 · 点星穹斩 / 按 Y 处决" :
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :

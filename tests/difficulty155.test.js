@@ -14,7 +14,7 @@ import {
 import { fresh, stats, parseSave, needsMigration } from "../js/story.js";
 import { defaultSettings, sanitizeSettings, loadSettings, SETTINGS_KEY } from "../js/settings.js";
 import { rollGear, equipItem, addGearToBag, ensureGear } from "../js/gear.js";
-import { actionable, startFollow } from "../js/impact.js";
+import { actionable, executable, startFollow } from "../js/impact.js";
 import { FIXED_DT, FramePacer } from "../js/perf.js";
 
 function step(g, sec, input = {}, hz = 120) {
@@ -499,8 +499,8 @@ test("1.5.5-9: Practice Arena training modes, infinite dummy (launch/freeze/pois
   dummy.poise = 10;
   g.damage(dummy, 100, true, "parry");
   assert.ok(dummy.broken > 0, "Dummy can be poise-broken");
-  assert.equal(actionable(g), dummy);
-  startFollow(g, dummy);
+  assert.equal(executable(g), dummy);
+  assert.equal(g.command("execute"), true);
   assert.equal(g.p.follow, "execute");
   step(g, 0.45);
   assert.equal(dummy.hp, dummy.max, "Dummy stays alive after execute");

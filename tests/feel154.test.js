@@ -298,7 +298,7 @@ test("处决持续 0.42s，切线在 220ms 后原位复用为一次伤害数字�
   const { game, p, m, run, fx } = fight("night", 2);
   m.poise = 1;
   game.damage(m, 2, false, "sword");
-  game.command("attack");
+  game.command("execute");
   assert.equal(p.attack, 0.42);
   run(16);
   const line = fx.items.find((e) => e.kind === "iaido");
