@@ -10,6 +10,7 @@ const palettes = [
   ["#24184d", "#5741b6", "#9dcaff", "#ffe7ad"],
 ];
 const materials = [];
+let starMembrane = null;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const feathers = [
   // length beyond wrist, elevation, breadth, socket along upper wing
@@ -164,7 +165,36 @@ function makeWeb(stage) {
   return cv;
 }
 
+function makeStarMembrane() {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 192;
+  const c = cv.getContext("2d");
+  c.scale(192, 192);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(1, 0);
+  c.quadraticCurveTo(0.36, 0.35, 0, 1);
+  c.closePath();
+  c.clip();
+  const g = c.createLinearGradient(0, 0, 0.72, 0.72);
+  g.addColorStop(0, "rgba(186, 126, 255, 0.32)");
+  g.addColorStop(0.55, "rgba(128, 92, 232, 0.16)");
+  g.addColorStop(1, "rgba(255, 224, 140, 0.36)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, 1, 1);
+  for (let i = 1; i < 42; i++) {
+    c.fillStyle = i % 3 === 0 ? "#ffeaa8" : "#eef2ff";
+    c.beginPath();
+    c.arc((i * 0.418) % 0.88, (i * 0.691) % 0.88, 0.006 + (i % 3) * 0.004, 0, Math.PI * 2);
+    c.fill();
+  }
+  return cv;
+}
+
 export function bakeWings(assets) {
+  if (!starMembrane && typeof document !== "undefined") {
+    starMembrane = makeStarMembrane();
+  }
   for (let i = 1; i <= 5; i++) {
     if (materials[i]) continue;
     const art = assets["lumi_aura_stage" + i];
@@ -308,20 +338,20 @@ export class WingRig {
         (0.92 + 0.13 * Math.cos(a + this.wrist) - 0.22 * this.fold);
     }
   }
-  draw(c, stage, front, lite, time) {
+  draw(c, stage, front, lite, time, styleRank = -1) {
     const set = materials[stage];
     if (!set) return;
     const first = this.left.depth < this.right.depth ? this.left : this.right;
     const last = first === this.left ? this.right : this.left;
-    if (first.front === front) paint(c, first, set, stage, lite, time);
-    if (last.front === front) paint(c, last, set, stage, lite, time);
+    if (first.front === front) paint(c, first, set, stage, lite, time, styleRank);
+    if (last.front === front) paint(c, last, set, stage, lite, time, styleRank);
   }
 }
 export function wingsReady(stage) {
   return !!materials[stage];
 }
 
-function paint(c, w, set, stage, lite, t) {
+function paint(c, w, set, stage, lite, t, styleRank = -1) {
   const q = w.joints;
   const [dark, , light, rim] = palettes[stage];
   c.save();
@@ -357,6 +387,11 @@ function paint(c, w, set, stage, lite, t) {
         q[1],
       );
       c.drawImage(set, 0, 0, 1, 1);
+      if (styleRank >= 4 && !lite && starMembrane) {
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha *= 0.42 + 0.16 * Math.sin(t * 3.1 + k);
+        c.drawImage(starMembrane, 0, 0, 1, 1);
+      }
       c.restore();
     }
     for (let k = 0; k < 25; k += 5) {
@@ -406,6 +441,50 @@ function paint(c, w, set, stage, lite, t) {
   c.lineWidth = 1;
   c.strokeStyle = rim;
   c.stroke();
+  // SS-rank (Astral Vault Awakening): purple-gold flowing light along live wing bones
+  // & subtle twinkling starry nebula shimmer inside the live projected wing span.
+  if (styleRank >= 4 && !lite) {
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const flowPulse = 0.56 + 0.24 * Math.sin(t * 5.2);
+    // Flowing violet-gold aura along humerus -> wrist -> primary tip
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(w.rootX, w.rootY);
+    c.quadraticCurveTo((w.rootX + q[0]) / 2, w.rootY - 3, q[0], q[1]);
+    c.lineTo(q[2], q[3]);
+    c.strokeStyle = "rgba(214, 152, 255, " + (0.64 * flowPulse).toFixed(2) + ")";
+    c.lineWidth = stage < 3 ? 3.2 : 4.2;
+    c.stroke();
+    c.strokeStyle = "rgba(255, 228, 148, " + (0.78 * flowPulse).toFixed(2) + ")";
+    c.lineWidth = 1.4;
+    c.stroke();
+    // Moving golden star-bead gliding along the leading bone
+    const u = (t * 0.9 + (w.sign > 0 ? 0.5 : 0)) % 1;
+    const bx = u < 0.35 ? w.rootX + (q[0] - w.rootX) * (u / 0.35) : q[0] + (q[2] - q[0]) * ((u - 0.35) / 0.65);
+    const by = u < 0.35 ? w.rootY + (q[1] - w.rootY) * (u / 0.35) : q[1] + (q[3] - q[1]) * ((u - 0.35) / 0.65);
+    c.fillStyle = "#fff4c6";
+    c.globalAlpha = Math.sin(u * Math.PI) * 0.92;
+    c.beginPath();
+    c.arc(bx, by, 2.8, 0, Math.PI * 2);
+    c.fill();
+    // Subtle twinkling nebula stars inside projected primary feathers (stage >= 3)
+    if (stage >= 3) {
+      for (let i = 0; i < 6; i++) {
+        const k = i * 5;
+        const frac = 0.35 + ((i * 0.29 + t * 0.14) % 0.52);
+        const sx = q[k] + (q[k + 2] - q[k]) * frac;
+        const sy = q[k + 1] + (q[k + 3] - q[k + 1]) * frac;
+        const tw = 0.5 + 0.5 * Math.sin(t * 4.4 + i * 2.1);
+        c.globalAlpha = tw * 0.72;
+        c.fillStyle = i % 2 ? "#ffe89e" : "#e2c8ff";
+        c.beginPath();
+        c.arc(sx, sy, 1.3 + tw * 1.1, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
   if (stage >= 3) {
     // Overlapping coverts sheath the wrist so the joint stays attached on a bank.
     const reach = q[0] - w.rootX,

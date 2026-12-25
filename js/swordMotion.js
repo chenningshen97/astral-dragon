@@ -650,7 +650,7 @@ export class SteelTrace {
   // L3 Soft Pre-baked Glow (moderate additive highlight at leading tip)
   // L4 High-Speed Air Shear Lines (velocity-gated crisp speed streaks)
   // L5 Elemental Tip Debris (emitted directly from live world-space blade tip into VFX pool)
-  draw(c, w, lite = false, tier = null, view = null, vfx = null, detail = 1.0, dt = 0) {
+  draw(c, w, lite = false, tier = null, view = null, vfx = null, detail = 1.0, dt = 0, styleRank = -1) {
     if (!w || this.count < 2) return;
     const rank = tier?.rank || 0;
     const { weapon, rarity } = getBladeVisualConfig(w.id, rank);
@@ -791,6 +791,18 @@ export class SteelTrace {
           165 + Math.min(180, sp[0] * 0.16),
           weapon.debrisShape,
         );
+        // S-rank+: fine golden stardust trailing off the blade tip
+        if (styleRank >= 3 && count > 2) {
+          vfx.scatter(
+            tx[Math.min(2, count - 1)],
+            ty[Math.min(2, count - 1)],
+            1,
+            "#ffe696",
+            dirAng + Math.PI,
+            120,
+            "night",
+          );
+        }
       }
     }
 

@@ -205,6 +205,24 @@ function bakeEdge(id, curved, emission = false) {
   return c.canvas;
 }
 
+function bakeShimmer(id) {
+  const [, , light, tip] = palettes[id];
+  const c = surface(144, 72, 4, 26);
+  const g = c.createLinearGradient(8, -10, 130, 8);
+  g.addColorStop(0, light + "00");
+  g.addColorStop(0.25, light + "99");
+  g.addColorStop(0.65, tip + "dd");
+  g.addColorStop(1, "#ffeaa6cc");
+  c.strokeStyle = g;
+  c.lineWidth = 2.4;
+  c.lineCap = "round";
+  c.stroke(new Path2D("M12 -7 Q72 -12 128 0 Q72 12 12 7"));
+  c.strokeStyle = "#fff9dc99";
+  c.lineWidth = 1.1;
+  c.stroke(new Path2D("M18 0 L125 0"));
+  return c.canvas;
+}
+
 export function bakeHeldBlades() {
   if (blades.size) return;
   gold = glint("#ffb52b");
@@ -214,6 +232,7 @@ export function bakeHeldBlades() {
       straight: bakeEdge(id, false),
       curved: bakeEdge(id, true),
       fire: id === "flame" ? bakeEdge(id, false, true) : null,
+      shimmer: bakeShimmer(id),
     });
   }
 }
@@ -258,6 +277,21 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false) {
       const u = (clock / Math.PI) % 1;
       c.globalAlpha = alpha * Math.sin(u * Math.PI);
       c.drawImage(silver, pose.length * (0.2 + u * 0.79) - 18, -19, 36, 38);
+    }
+    // S-rank (Dragon Song Awakening) purely visual weapon edge shimmer + moving spine glint
+    const styleRank = p.rating?.rank ?? -1;
+    if (styleRank >= 3 && cached.shimmer) {
+      const pulse = 0.36 + 0.2 * Math.sin(clock * 4.6);
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = alpha * pulse;
+      c.drawImage(cached.shimmer, -4 * scale, -26, 144 * scale, 72);
+      const ridgeU = (clock * 0.58) % 1;
+      const ridgeGlint = styleRank >= 5 || key === "flame" ? gold : silver;
+      if (ridgeGlint) {
+        c.globalAlpha = alpha * Math.sin(ridgeU * Math.PI) * 0.85;
+        c.drawImage(ridgeGlint, pose.length * (0.14 + ridgeU * 0.8) - 16, -16, 32, 32);
+      }
+      c.globalCompositeOperation = "source-over";
     }
     c.globalAlpha = alpha;
   }

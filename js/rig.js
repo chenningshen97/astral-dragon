@@ -1623,6 +1623,7 @@ export class LumiRig {
       atlas = null,
       stageAura = null,
       lite = false,
+      styleRank = -1,
     } = opts;
     const sp = this.sprite;
     const image = atlas && atlas[sp.sheet];
@@ -1649,6 +1650,37 @@ export class LumiRig {
       c.restore();
     }
 
+    // S-rank+: occasional translucent golden-violet star crest underfoot (purely visual).
+    if (styleRank >= 3 && !lite && !preview) {
+      const crestPulse = Math.sin(t * 1.85);
+      if (crestPulse > 0.32) {
+        const ca = clamp((crestPulse - 0.32) / 0.68, 0, 1) * (styleRank >= 5 ? 0.62 : 0.46);
+        const cr = (38 + (styleRank >= 4 ? 6 : 0)) * s;
+        c.save();
+        c.scale(1, 0.34);
+        c.rotate(t * 0.48);
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha *= ca;
+        c.strokeStyle = styleRank >= 5 ? "#e6c6ff" : "#ffe08e";
+        c.lineWidth = 1.6 * s;
+        c.beginPath();
+        c.arc(0, 0, cr, 0, Math.PI * 2);
+        c.stroke();
+        c.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          const r = i % 2 === 0 ? cr * 0.96 : cr * 0.38;
+          if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        c.closePath();
+        c.strokeStyle = "#fff2c2";
+        c.lineWidth = 1.2 * s;
+        c.stroke();
+        c.restore();
+      }
+    }
+
     // Everything below follows the character's lift (hover / flight / aerial).
     c.save();
     c.translate(sp.shift || 0, -sp.lift);
@@ -1659,7 +1691,7 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    this.wings.draw(c, stg, false, lite, t);
+    this.wings.draw(c, stg, false, lite, t, styleRank);
     c.restore();
     c.save();
     c.rotate(sp.tilt);
@@ -1679,7 +1711,7 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    this.wings.draw(c, stg, true, lite, t);
+    this.wings.draw(c, stg, true, lite, t, styleRank);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, this.blinkAmount);
 

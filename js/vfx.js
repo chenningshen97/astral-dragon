@@ -441,8 +441,129 @@ export class StageFX {
     this.bossFinishTarget = null;
     this.execCam = 0;
     this.execTarget = null;
+    this.styleRank = -1;
+    this.lowQuality = false;
+    this.dragonSpirit = {
+      mode: "none",
+      timer: 0,
+      max: 0.8,
+      cooldown: 0,
+      x: 0,
+      y: 0,
+      angle: 0,
+      face: 1,
+      ambientAlpha: 0,
+      lastRank: -1,
+    };
     for (const p of this.pool) p.left = 0;
     for (const o of this.orbs) o.left = 0;
+  }
+
+  // Track style awakening visual state (purely cosmetic, zero combat modifiers).
+  syncStyleRank(rank, p, dt, lowQuality = false, dead = false) {
+    this.styleRank = rank;
+    this.lowQuality = !!lowQuality;
+    const ds = this.dragonSpirit;
+    ds.cooldown = Math.max(0, ds.cooldown - dt);
+    const eligible = rank >= 5 && !lowQuality && !dead && p && !(p.dragonForm > 0);
+    if (!eligible) {
+      if (ds.mode !== "none") {
+        ds.timer = Math.max(0, Math.min(ds.timer, 0.14) - dt);
+        if (ds.timer <= 0) ds.mode = "none";
+      }
+      ds.ambientAlpha = Math.max(0, ds.ambientAlpha - dt * 4.5);
+      ds.lastRank = rank;
+      return;
+    }
+    // Entering SSS: manifest the Astral Dragon Spirit behind Lumi for ~0.8s.
+    if (ds.lastRank < 5) {
+      ds.mode = "summon";
+      ds.timer = ds.max = 0.8;
+      ds.face = p.face || 1;
+      ds.x = p.x;
+      ds.y = p.y - 68;
+      ds.angle = 0;
+    }
+    ds.lastRank = rank;
+    if (ds.mode !== "none") {
+      ds.timer = Math.max(0, ds.timer - dt);
+      if (ds.mode === "summon") {
+        ds.x = p.x;
+        ds.y = p.y - 68 - (p.airLift || 0);
+        ds.face = p.face || 1;
+      }
+      if (ds.timer <= 0) ds.mode = "none";
+      ds.ambientAlpha = Math.max(0, ds.ambientAlpha - dt * 3);
+    } else {
+      ds.ambientAlpha = Math.min(1, ds.ambientAlpha + dt * 2.2);
+    }
+  }
+
+  // Trigger directional dragon-spirit sweep on SSS 5th hit, counter, or execute (>= 1.2s throttle).
+  triggerDragonSweep(x, y, angle = 0) {
+    const ds = this.dragonSpirit;
+    if (this.styleRank < 5 || this.lite || this.lowQuality || ds.cooldown > 0) return false;
+    ds.mode = "sweep";
+    ds.timer = ds.max = 0.54;
+    ds.cooldown = 1.25;
+    ds.x = x;
+    ds.y = y;
+    ds.angle = angle;
+    ds.face = Math.cos(angle) < 0 ? -1 : 1;
+    this.scatter(x, y, 10, "#e2c2ff", angle, 280, "night");
+    return true;
+  }
+
+  // Drawn behind Lumi so the astral dragon never obscures her face or enemy telegraphs.
+  drawDragonSpirit(v, art, p) {
+    if (this.lowQuality || !p || p.dragonForm > 0) return;
+    const ds = this.dragonSpirit;
+    const c = v.c;
+    const img = art.dragon_spirit || art.lumi_dragon;
+    if (ds.mode !== "none" && ds.timer > 0) {
+      const u = clamp(1 - ds.timer / Math.max(0.05, ds.max), 0, 1);
+      const enter = clamp(u / 0.2, 0, 1);
+      const exit = clamp((1 - u) / 0.34, 0, 1);
+      const alpha = Math.min(enter, exit) * (this.lite ? 0.34 : 0.72);
+      if (alpha > 0.01 && img && img.width > 0) {
+        c.save();
+        if (ds.mode === "summon") {
+          const rise = (1 - fade(enter)) * 22 + Math.sin(v.t * 4.5) * 4;
+          const sc = 0.92 + 0.1 * fade(enter);
+          c.translate(ds.x - ds.face * 22, ds.y - 36 - rise);
+          c.scale(ds.face * sc, sc);
+          c.globalAlpha = alpha;
+          c.drawImage(img, -145, -86, 290, 172);
+        } else {
+          // Sweep along actual attack direction, gracefully elongating and dissipating
+          const travel = -48 + fade(u) * 188;
+          const sx = ds.x + Math.cos(ds.angle) * travel;
+          const sy = ds.y + Math.sin(ds.angle) * travel;
+          const flipY = Math.cos(ds.angle) < 0 ? -1 : 1;
+          c.translate(sx, sy);
+          c.rotate(ds.angle);
+          c.scale(1.06 + u * 0.12, flipY * (0.96 - u * 0.14));
+          c.globalAlpha = alpha * 0.88;
+          c.drawImage(img, -138, -82, 276, 164);
+        }
+        c.restore();
+      }
+    }
+    // Low-intensity ambient stardust accompaniment while SSS holds
+    if (ds.ambientAlpha > 0.04 && !this.lite) {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const baseX = p.x;
+      const baseY = p.y - 64 - (p.airLift || 0);
+      for (let i = 0; i < 5; i++) {
+        const a = v.t * 1.9 + (i * tau) / 5;
+        const ox = Math.cos(a) * (44 + (i % 2) * 12);
+        const oy = Math.sin(a * 1.3) * 24 - 10;
+        c.globalAlpha = ds.ambientAlpha * (0.35 + 0.35 * Math.sin(v.t * 4 + i * 1.7));
+        crystal(c, baseX + ox, baseY + oy, i % 2 ? 3.4 : 2.5, i % 2 ? "#ffe8a3" : "#d4a8ff");
+      }
+      c.restore();
+    }
   }
 
   get slow() {
@@ -698,6 +819,9 @@ export class StageFX {
           style: o.style || styles[0],
           tier: o.tier || weaponTier(0),
         });
+        if (type === "cut" && k === 4) {
+          this.triggerDragonSweep(x, y - 16, a);
+        }
         break;
       }
       case "unsheathe":
@@ -721,6 +845,7 @@ export class StageFX {
         this.add("crack", x, o.y, 0.64, { a: d < 0 ? Math.PI : 0, hue: "#ffe1a0", vertical: true });
         this.scatter(x, o.y - 8, 16, "#cab5ab", -1.57, 340, "stone");
         this.scatter(x, o.y - 16, 16, "#e8d6ff", -1.57, 426, "night");
+        this.triggerDragonSweep(x, o.y - 72, Math.PI * 0.5);
         break;
       case "pursue":
         this.scatter(x, o.y, 10, "#a7eeff", -1.57, 178, "bell");
@@ -861,9 +986,14 @@ export class StageFX {
           const line = this.add("iaido", x, y, 0.22);
           line.a = Math.cos(o.angle || 0) < 0 ? 0.43 : -0.43;
           line.d = d;
+          this.triggerDragonSweep(x, y, o.angle || 0);
         } else if (meta.counter) {
           this.add("cross", x, y, 0.24, { a: (o.angle || 0) - .42, size: 195 });
           this.scatter(x,y,8,"#ffe9a6",o.angle || 0,315,"bell");
+          this.triggerDragonSweep(x, y, o.angle || 0);
+        }
+        if (heavyHit && !meta.blocked && this.styleRank >= 4 && !this.lite) {
+          this.add("starArc", x, y, 0.28, { a: o.angle || 0, r: isExec ? 110 : 84 });
         }
         if (meta.precise && !meta.blocked) {
           this.add("precision", x, y, 0.135).a = (o.angle || 0) - 0.51;
@@ -1032,9 +1162,25 @@ export class StageFX {
         this.scatter(o.x, o.y - 36, 16, "#cf9bff", null, 340);
         break;
       }
-      case "dash":
-        this.scatter(x, y, 15, "#b7a2ff", Math.atan2(-o.leap.y, -o.leap.x));
+      case "dash": {
+        const backAng = Math.atan2(-o.leap.y, -o.leap.x);
+        this.scatter(x, y, 15, "#b7a2ff", backAng);
+        // SS-rank+: two crisp brief crystal afterimages along dash origin
+        if ((o.rating?.rank ?? this.styleRank) >= 4 && !this.lite) {
+          const lx = o.leap?.x || o.face || 1;
+          const ly = o.leap?.y || 0;
+          for (let i = 0; i < 2; i++) {
+            const g = this.add("ghost", o.x - lx * (12 + i * 20), o.y - ly * (12 + i * 20), 0.13 + i * 0.05);
+            g.face = o.face || 1;
+            g.id = 12;
+            g.style = o.style;
+            g.hue = "#e6b8ff";
+            g.violet = true;
+          }
+          this.scatter(x, y, 6, "#f2d8ff", backAng, 260, "shard");
+        }
         break;
+      }
       case "rustle":
         this.scatter(o.x, o.y - 12, 6, "#a6eb9c", -1.57, 130);
         break;
@@ -1746,6 +1892,24 @@ export class StageFX {
         beam(c, 0, 0, len, width, e.a + 0.68, "#fda7ff");
         beam(c, 0, 0, len, width, e.a - 0.68, "#ffc54c");
         crystal(c, 0, 0, 12 * (1 - t), "#fff7c5");
+      } else if (e.kind === "starArc") {
+        // SS-rank+ heavy-hit star-orbit arc (purely visual, zero allocations)
+        const rad = (e.r || 84) * (0.68 + 0.38 * q);
+        c.rotate(e.a);
+        c.scale(1, 0.56);
+        c.globalCompositeOperation = "lighter";
+        c.strokeStyle = "#d9a6ff";
+        c.lineWidth = 3.2 * (1 - t);
+        c.beginPath();
+        c.arc(0, 0, rad, -1.45 + t * 0.7, 1.35 + t * 0.7);
+        c.stroke();
+        c.strokeStyle = "#ffe596";
+        c.lineWidth = 1.5 * (1 - t);
+        c.beginPath();
+        c.arc(0, 0, rad * 0.86, -1.1 + t * 0.9, 1.05 + t * 0.9);
+        c.stroke();
+        const tipA = 1.35 + t * 0.7;
+        crystal(c, Math.cos(tipA) * rad, Math.sin(tipA) * rad, 6.5 * (1 - t), "#fff5cc");
       } else if (e.kind === "finish") {
         const r = e.size;
         if (t < 0.7) {

@@ -141,6 +141,16 @@ export const ASSET_REGISTRY = Object.freeze({
     size: "560×440",
     purpose: "五阶限时「星龙化身」星界巨龙形态（独立透明真龙立绘；缺失时回退 rig.js 程序化真龙）",
   },
+  dragon_spirit: {
+    key: "dragon_spirit",
+    file: "art/dragon_spirit.webp",
+    available: true,
+    fallback: "art/lumi_dragon.webp",
+    canvasPreload: true,
+    transparent: true,
+    size: "600×352",
+    purpose: "SSS 级「永夜龙魂」半透明东方星龙虚影（纯视觉表现）",
+  },
   boss_mirror: {
     key: "boss_mirror",
     file: "art/boss_mirror.webp",

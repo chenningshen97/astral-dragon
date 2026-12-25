@@ -588,6 +588,16 @@ export class View {
       z = s.zone;
     const fx = this.vfx;
     fx.update(dt);
+    const styleRank = p.rating?.rank ?? -1;
+    const lowQuality = this.preset.id === "low";
+    fx.syncStyleRank(styleRank, p, dt, lowQuality, s.hp <= 0);
+    if (styleRank >= 4 && p.run && !fx.lite && !lowQuality && p.dragonForm <= 0 && dt > 0) {
+      this._runDustT = (this._runDustT || 0) + dt;
+      if (this._runDustT >= 0.095) {
+        this._runDustT = 0;
+        fx.scatter(p.x - (p.vx || 0) * 0.04, p.y - 14, 1, "#e2c4ff", Math.atan2(-(p.vy || 0), -(p.vx || 1)), 65, "night");
+      }
+    }
     const bladeDt = fx.bladeDelta(dt, stopped);
     for (const m of game.mobs) {
       if (m.hitJitter > 0) m.hitJitter = fx.lite ? 0 : Math.min(m.hitJitter, this.freeze);
@@ -894,12 +904,13 @@ export class View {
         } else {
           // Atlas-driven Lumi rig: original lumi.webp / combat.webp frames, grounded
           // at the feet, with stage aura and zero duplicate procedural anatomy.
+          fx.drawDragonSpirit(this, assets, p);
           if (p.bossDive) fx.drawDive(c,p);
           if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
-          this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt);
+          this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
           this.rig.draw(c, x, y, {
             atlas: assets,
-            lite: fx.lite || this.preset.id === "low",
+            lite: fx.lite || lowQuality,
             face: p.face || 1,
             scale: 1.08,
             appearance,
@@ -911,6 +922,7 @@ export class View {
             buff: p.buff > 0,
             lowHp,
             drawShadow: this.preset.shadows,
+            styleRank,
           });
           if (s.hp > 0) drawFormation(c, p, t, true, fx.detail);
           if (p.flying) {
