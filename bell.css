@@ -4214,13 +4214,22 @@ body.modal #toast {
 .reduced #hint-banner.hint-in { animation: none; }
 .modal #hint-banner { opacity: 0; }
 .duelling #hint-banner { top: calc(var(--top) + 114px); }
-@media (max-width: 520px), (max-height: 460px) {
+@media (orientation: landscape) and (max-height: 480px) {
   #hint-banner {
-    font-size: 12px;
-    padding: 5px 12px;
+    font-size: 11.5px;
+    padding: 4px 12px;
     top: calc(var(--top) + 6px);
   }
-  .duelling #hint-banner { top: calc(var(--top) + 118px); }
+  .duelling #hint-banner { top: calc(var(--top) + 48px); }
+}
+@media (orientation: portrait) and (max-width: 520px) {
+  #hint-banner {
+    font-size: 11px;
+    padding: 4px 10px;
+    max-width: calc(100vw - 24px);
+    top: calc(var(--top) + 86px);
+  }
+  .duelling #hint-banner { top: calc(var(--top) + 266px); }
 }
 
 /* 1.5.8 Boss Battle Summary Card (Starry Fantasy RPG theme, skippable roll animation) */

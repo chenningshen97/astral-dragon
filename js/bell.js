@@ -1212,7 +1212,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.7 · 星刃归鞘",
+      "失声的星钟　1.5.8 · 星辉觉醒",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +

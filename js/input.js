@@ -355,6 +355,7 @@ export class MultiTouchController {
     if (this.opts.isBlocked?.()) return;
     if (btn?.hidden) return;
     if (e.pointerId === this.stickPointer) return;
+    if (this.buttonPointers.has(e.pointerId)) return;
     // A second finger on the same held sword or execute button isn't a new trigger.
     if (btn.id === "attack" || btn.id === "execute") {
       for (const held of this.buttonPointers.values()) if (held.id === btn.id) return;
@@ -373,8 +374,12 @@ export class MultiTouchController {
 
   onButtonMove(btn, e) {
     const rec = this.buttonPointers.get(e.pointerId);
-    if (!rec || rec.el !== btn || rec.id !== "attack" || rec.charging) return;
-    if (this.opts.isBlocked?.()) return;
+    if (!rec || rec.el !== btn) return;
+    if (this.opts.isBlocked?.() || btn.hidden) {
+      this.onButtonUp(btn, e, true);
+      return;
+    }
+    if (rec.id !== "attack" || rec.charging) return;
     const dy = rec.startY - (e.clientY ?? rec.startY);
     if (dy >= 26 && this.opts.canCharge?.()) {
       rec.charging = true;
@@ -453,6 +458,16 @@ export class MultiTouchController {
       b.addEventListener("lostpointercapture", (e) =>
         this.onButtonUp(b, e, true),
       );
+    }
+    if (typeof window !== "undefined") {
+      const onGlobalEnd = (e) => {
+        if (this.stickPointer === e.pointerId) this.onStickUp(e, false);
+        if (this.scenePointer?.id === e.pointerId) this.scenePointer = null;
+        const rec = this.buttonPointers.get(e.pointerId);
+        if (rec) this.onButtonUp(rec.el, e, e.type === "pointercancel");
+      };
+      window.addEventListener("pointerup", onGlobalEnd);
+      window.addEventListener("pointercancel", onGlobalEnd);
     }
     this.refreshLayoutCache();
   }
