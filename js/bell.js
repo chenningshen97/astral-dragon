@@ -523,6 +523,8 @@ function start(i, replace) {
               localStorage.setItem(backup + ".pre130", raw);
             else if (localStorage.getItem(backup + ".pre157") === null)
               localStorage.setItem(backup + ".pre157", raw);
+            else if (localStorage.getItem(backup + ".pre158") === null)
+              localStorage.setItem(backup + ".pre158", raw);
           }
         } catch {
           note("空间不足，未能备份，已保留原档");
@@ -569,8 +571,128 @@ function contactHaptics(cue, enemy) {
   try { navigator.vibrate(cue === "parry" ? 18 : 26); } catch {}
 }
 
+let hintQueue = [];
+let hintTimer = 0;
+function showNextHint() {
+  const box = el("hint-banner");
+  if (!box) return;
+  if (!hintQueue.length) {
+    box.hidden = true;
+    return;
+  }
+  const msg = hintQueue.shift();
+  box.textContent = "✦ " + msg;
+  box.hidden = false;
+  if (!settings.reducedFx) {
+    box.classList.remove("hint-in");
+    void box.offsetWidth;
+    box.classList.add("hint-in");
+  }
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => {
+    if (hintQueue.length) showNextHint();
+    else box.hidden = true;
+  }, 3800);
+}
+function queueHint(msg) {
+  if (!msg) return;
+  const box = el("hint-banner");
+  if (!box) return;
+  if (box.hidden) {
+    hintQueue.push(msg);
+    showNextHint();
+  } else {
+    if (!hintQueue.includes(msg)) hintQueue.push(msg);
+  }
+}
+
+let bossRollState = null;
+function startBossRoll() {
+  const nodes = Array.from(popup.querySelectorAll("[data-roll]"));
+  if (!nodes.length) {
+    bossRollState = null;
+    return;
+  }
+  if (settings.reducedFx) {
+    for (const n of nodes) n.textContent = n.dataset.final || n.dataset.roll;
+    bossRollState = null;
+    return;
+  }
+  bossRollState = {
+    start: performance.now(),
+    dur: 680,
+    nodes: nodes.map((n) => ({
+      el: n,
+      target: Number(n.dataset.roll) || 0,
+      decimals: Number(n.dataset.decimals) || 0,
+      suffix: n.dataset.suffix || "",
+      final: n.dataset.final || n.dataset.roll,
+    })),
+  };
+}
+function skipBossRoll() {
+  if (!bossRollState) return;
+  for (const item of bossRollState.nodes) item.el.textContent = item.final;
+  bossRollState = null;
+}
+function updateBossRoll(now) {
+  if (!bossRollState) return;
+  const t = Math.min(1, (now - bossRollState.start) / bossRollState.dur);
+  const eased = 1 - (1 - t) ** 3;
+  for (const item of bossRollState.nodes) {
+    if (t >= 1) {
+      item.el.textContent = item.final;
+    } else {
+      const val = item.target * eased;
+      item.el.textContent =
+        (item.decimals > 0 ? val.toFixed(item.decimals) : Math.round(val).toString()) +
+        item.suffix;
+    }
+  }
+  if (t >= 1) bossRollState = null;
+}
+
+function renderBossSummaryHtml(rep) {
+  const grade = rep.bestRank >= 0 && ranks[rep.bestRank] ? ranks[rep.bestRank] : null;
+  const gradeTxt = grade ? `${grade[0]} · ${grade[1]}` : "未定级";
+  const durStr = rep.duration.toFixed(1) + "s";
+  const rewardsHtml = (rep.rewards || []).length
+    ? rep.rewards.map((r) => `<span class="boss-reward-chip">${r}</span>`).join("")
+    : `<span class="boss-reward-chip">战斗记录已保存</span>`;
+  return (
+    `<div class="boss-card" data-action="skipRoll" title="点击跳过数字滚动动画">` +
+      `<div class="boss-card-hero">` +
+        `<img class="boss-card-art" src="${rep.art || "art/lumi_dragon.webp"}" alt="" draggable="false" />` +
+        `<div class="boss-card-head">` +
+          `<span class="boss-card-eyebrow">✦ 首领讨伐战绩 ✦</span>` +
+          `<h3>${rep.name}</h3>` +
+          (rep.noHit
+            ? `<span class="nohit-badge">✦ 无伤征服</span>`
+            : `<span class="boss-card-rank">最高风格评级　<b>${gradeTxt}</b></span>`) +
+        `</div>` +
+      `</div>` +
+      (rep.noHit
+        ? `<div class="boss-card-subrank">最高风格评级　<b>${gradeTxt}</b></div>`
+        : "") +
+      `<div class="boss-stat-grid">` +
+        `<div class="boss-stat"><small>战斗耗时</small><b data-roll="${rep.duration}" data-decimals="1" data-suffix="s" data-final="${durStr}">${durStr}</b></div>` +
+        `<div class="boss-stat"><small>实际伤害</small><b data-roll="${Math.round(rep.damage)}" data-final="${Math.round(rep.damage)}">${Math.round(rep.damage)}</b></div>` +
+        `<div class="boss-stat"><small>最高连击</small><b data-roll="${rep.maxCombo}" data-final="${rep.maxCombo}">${rep.maxCombo}</b></div>` +
+        `<div class="boss-stat"><small>完美闪避</small><b data-roll="${rep.perfectDodges}" data-final="${rep.perfectDodges}">${rep.perfectDodges}</b></div>` +
+        `<div class="boss-stat"><small>星反次数</small><b data-roll="${rep.parries}" data-final="${rep.parries}">${rep.parries}</b></div>` +
+        `<div class="boss-stat"><small>破韧次数</small><b data-roll="${rep.breaks}" data-final="${rep.breaks}">${rep.breaks}</b></div>` +
+        `<div class="boss-stat"><small>处决次数</small><b data-roll="${rep.executions}" data-final="${rep.executions}">${rep.executions}</b></div>` +
+        `<div class="boss-stat"><small>受到攻击</small><b data-roll="${rep.hitsTaken}" data-final="${rep.hitsTaken}">${rep.hitsTaken}</b></div>` +
+      `</div>` +
+      `<div class="boss-rewards"><small>本次实际奖励</small><div class="boss-reward-list">${rewardsHtml}</div></div>` +
+      `<p class="boss-card-tip">点击成绩卡可立即跳过数值滚动</p>` +
+    `</div>`
+  );
+}
+
 function events(event, ...args) {
   if (event === "note") note(...args);
+  if (event === "hint") queueHint(args[1]);
   if (event === "fx") {
     view.fx(...args);
     if (args[0] === "hit" || args[0] === "parry") contactHaptics(args[0], args[1]);
@@ -659,9 +781,11 @@ function show(page, html) {
   mountModalNote();
   const nextDlg = popup.querySelector(".dialog");
   if (nextDlg && keepTop > 0) nextDlg.scrollTop = keepTop;
+  startBossRoll();
 }
 
 function close() {
+  bossRollState = null;
   if (storyGame && active === "practice" && game.arena?.finished) return panel("score");
   if (active === "score" && storyGame) {
     game = storyGame;
@@ -1419,23 +1543,20 @@ function panel(id, key) {
       body = renderSettingsPanel();
       break;
     case "help":
-      title = "冒险指南";
+      title = "冒险与战斗指南";
       body = [
-        "点击地面移动，点击角色、地标或宝箱自动走近互动。点左上方任务自动带路。手记里能追踪其他任务。",
-        "左下支持浮动/固定双模式摇杆（设置可调死区、灵敏度与大小），支持三指同时移动、连斩与放技能。",
-        "长按剑或 J 自动五段连斩：横斩 → 紫月上挑 → 贯穿突刺 → 双环回旋 → 龙翼重斩。护手金星与剑钮金边亮起时点按下一刀，伤害提高 35%，削韧提高 25%。",
-        "羽毛 / 空格闪避。命中瞬间闪避触发慢动作与紫影瞬身反击（双倍伤害并减少 3 秒星落冷却）。满龙息点紫星释放「星龙·断夜」。",
-        "U 星辉护盾 · 免费，冷却 6 秒。1.4 秒减伤 75%，前 0.2 秒星反，震开 160 范围的敌人并回 24 龙息。",
-        "I 寒霜新星 · 25 龙息，冷却 7 秒。冰波扩至 225，打断蓄力并减速。O 龙影突袭 · 15 龙息，冷却 4.5 秒。推摇杆定向贯穿 210，松开时自动追敌。",
-        "闪避可打断这三招，消耗不返还。按 R 满龙息释放断夜，H 喝药。手记里可切换追踪主线和支线。",
-        "设置内可切换「自动（最高 120）/ 120 / 90 / 60 / 30 FPS」与四档画质，并可开启实时 FPS 与性能面板。",
-        "底部「装备」支持 8 部位 6 品质、强化精炼、3 套快捷配装与满包待领取。",
-        "1.5.7「星刃归鞘」　脱战 3 秒后主剑隐去。挑空后再按普攻追击，空中点按追加最多两斩，按住提前下劈，闪避中断。星庭试剑点左侧武器名，挑战风起、镜闪和断星，首通领取称号。",
-        "1.5.6「星穹剑舞」　守夜星剑会在背后列阵，第五刀依次追敌。敌近自动拔剑，脱战收剑。首领破韧后靠近点按普攻可腾空处决。交替使用空追、精准连斩、星反、瞬反和技能冲击 SSS。受伤降分，3.4 秒未接招会重置。S / SS / SSS 击杀野怪额外获得 5% / 9% / 12% 经验和 1 / 2 / 3 星矿。",
-        "1.5.5「深渊觉醒」　怪物与 Boss 全面接入动态成长（基于等级基准与 45% 装备阻尼，生成时锁定不实时变血）；设置新增四档世界难度（休闲/冒险/困难/噩梦，默认困难，战斗中锁定防刷）；六类普通怪升级专属 AI 与群体进攻协同；噬音星龙与镜渊星影重构四阶段机制（龙爪二连、扇形龙息扫射、深渊狂暴带缺口环形星弹、16% 以下可打断终结蓄力与 3 秒终结窗口）；Lv.8 起野外普通怪有 15% 概率变异为带 1~2 个词缀的精英（狂暴/坚甲/雷鸣/冰霜/分裂/星火）；星庭试剑新增普通怪/精英怪/Boss/无限木桩训练与实时 DPS 统计面板。",
-        "1.5.4「星刃回响」　前四刀出手后闪避，0.45 秒内可接下一刀。闪避收尾按攻击可冲刺斩。上挑后见青色风环再按攻击可空追，推方向轻调落点。星反可叠两层寒霜、刷新铃舞和闪避、加快 3 秒内的下一次蓄力或补三把星剑。",
-        "1.5.3「剑影交响」　战斗音效全面升级为多层真实拟音（挥空破风与受击材质严格分层，支持声像定位与重击压低音乐，设置内可独立调节音乐与音效音量）；挥剑升级为剑柄至剑尖五层真刃动态轨迹，四武器与六档品质层次分明且不遮挡角色与敌人预警。",
-        "1.5.2「剑鸣」　长按普攻打出五连斩。第二剑挑空后，松开再按普攻即可空中追击。金色韧性条归零时，靠近再按普攻处决。精准闪避后按普攻瞬反。星龙冲锋后贴身避开红环，破坏三颗星核，进入青圈或精准格挡暗夜吐息。五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；养成页集成三系 24 节点天赋树与铃谷回响收藏。",
+        "【1.5.8 星辉觉醒 · 核心战斗机制】",
+        "✦ 独立处决「星穹斩」：敌人金色韧性条归零破韧后，右侧弹出限时「星穹斩」紫金按钮（桌面按 Y 键）。普通攻击点按与长按均不会误触处决，可自由选择继续连招或主动处决。",
+        "✦ 空中追击连招：第二剑「逆月上挑」挑飞普通敌人后，出现青色风环时松开普攻再点按即可升空追击；空中继续点按最多追加两斩，长按可提前下劈，闪避随时取消。",
+        "✦ 完美闪避与瞬反：受击瞬间按羽毛/空格闪避触发慢动作、空间折射与原地紫影；攻击者头顶亮起「✦ 瞬反」且普攻钮亮起紫金边时点按普攻，瞬身掠过并留剑痕打出双倍交叉反击。",
+        "✦ 星辉护盾与星反：U 键开启护盾（免费，冷却 6 秒），前 0.2 秒精准格挡触发「星反」，震退敌人、回 24 龙息并激活当前武器专属强化（叠霜/铃舞重置闪避/快速蓄力/补三把星剑）。",
+        "✦ 战斗风格评分（C→SSS）与觉醒视觉：交替使用精准连斩、挑空、瞬反、星反、技能与处决并保持无伤可提升评分（3.4 秒未接招重置，受击扣分）。达 S 级激活「龙吟觉醒」武器流光与脚下星纹；达 SS 级激活「星穹觉醒」动态翼骨紫金流光与星空翼膜；达 SSS 级唤醒「永夜龙魂」星龙虚影（纯视觉表现，不破坏平衡）。S/SS/SSS 击杀野怪额外获 5%/9%/12% 经验与 1/2/3 星矿。",
+        "✦ Boss 破韧与战绩结算：打空 Boss 金色韧性条触发中心碎裂与短暂电影慢镜，击败首领后展示本次真实战绩卡（统计耗时、实际伤害、连击、闪避、星反、破韧、处决与受击，全程零伤获「无伤征服」金徽）。",
+        "【基础操作与系统】",
+        "点击地面移动，点击角色、地标或宝箱自动走近互动。左下支持浮动/固定双模式摇杆，支持三指同时移动、连斩与放技能。",
+        "长按剑或 J 五段连斩，护手金星亮起时精准衔接增伤 35%、削韧 +25%。I 寒霜新星（打断减速）、O 龙影突袭（推摇杆定向贯穿）、R 满龙息释放 2.5 秒「星龙·断夜」、H 喝药。",
+        "五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；设置可切换四档世界难度、画质、帧率（最高 120 FPS）、减弱特效与独立音乐/音效音量。",
+        "星庭试剑点左上武器名可切换武器、品质、难度、四类训练目标（含无限血木桩与实时 DPS）及「风起 / 镜闪 / 断星」三项剑技试炼。",
       ]
         .map((x) => "<p>" + x + "</p>")
         .join("");
@@ -1497,19 +1618,39 @@ function panel(id, key) {
       }
       const isWaves = a.mode === "waves";
       title = a.won ? "试剑完成" : "试剑结束";
+      if (a.won && game.lastBossReport) {
+        body =
+          renderBossSummaryHtml(game.lastBossReport) +
+          row(
+            8,
+            `试剑总 DPS ${dps.dps} · 最高单伤 ${dps.maxHit}`,
+            `总击败 ${a.count} 只 · 全程用时 ${a.elapsed.toFixed(1)} 秒`,
+          ) +
+          options(btn("arenaReset", "再战", true), btn("practice", "切换目标"), btn("leave", "返回冒险"));
+      } else {
+        body =
+          row(
+            8,
+            `实时 DPS ${dps.dps} · 最高单伤 ${dps.maxHit}`,
+            `最大连击 ${dps.maxCombo} 次 · 击败 ${a.count} 只 · 用时 ${a.elapsed.toFixed(1)} 秒`,
+          ) +
+          (game.p.rating.best >= 0 ? "<p>最高评价　" + ranks[game.p.rating.best].slice(0, 2).join(" · ") + "</p>" : "") +
+          (isWaves && a.won
+            ? "<p>获得 24 经验、32 金币和 1 星矿，已放入冒险存档。</p>"
+            : !isWaves
+              ? "<p>训练模式不计入正式存档奖励，可在试剑设置中随时切换训练目标与难度。</p>"
+              : "<p>避开红色预警，再趁星龙冲锋后的虚弱期进攻。试剑不消耗冒险中的药水和生命。</p>") +
+          options(btn("arenaReset", "再战", true), btn("practice", "切换目标"), btn("leave", "返回冒险"));
+      }
+      break;
+    }
+    case "bossSummary": {
+      const rep = key || game.lastBossReport;
+      if (!rep) return;
+      title = "讨伐战绩　·　" + rep.name;
       body =
-        row(
-          8,
-          `实时 DPS ${dps.dps} · 最高单伤 ${dps.maxHit}`,
-          `最大连击 ${dps.maxCombo} 次 · 击败 ${a.count} 只 · 用时 ${a.elapsed.toFixed(1)} 秒`,
-        ) +
-        (game.p.rating.best >= 0 ? "<p>最高评价　"+ranks[game.p.rating.best].slice(0,2).join(" · ")+"</p>" : "") +
-        (isWaves && a.won
-          ? "<p>获得 24 经验、32 金币和 1 星矿，已放入冒险存档。</p>"
-          : !isWaves
-            ? "<p>训练模式不计入正式存档奖励，可在试剑设置中随时切换训练目标与难度。</p>"
-            : "<p>避开红色预警，再趁星龙冲锋后的虚弱期进攻。试剑不消耗冒险中的药水和生命。</p>") +
-        options(btn("arenaReset", "再战", true), btn("practice", "切换目标"), btn("leave", "返回冒险"));
+        renderBossSummaryHtml(rep) +
+        options(btn("close", "继续冒险", true));
       break;
     }
     case "practice": {
@@ -1614,6 +1755,10 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id === "skipRoll") {
+    skipBossRoll();
+    return;
+  }
 
   // Settings & FPS actions
   if (id === "haptic") {
@@ -3025,6 +3170,7 @@ function frame(now) {
   if (active === "hero" && uiState.heroTab === "overview") {
     drawHeroStage(dt);
   }
+  if (bossRollState) updateBossRoll(now);
   if (scene.running && !active) {
     const cue = scene.sync(game.p, stepInfo.alpha * FIXED_DT);
     if (cue) fxAudio(cue);

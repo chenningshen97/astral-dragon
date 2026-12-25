@@ -151,6 +151,40 @@ export const bonds = [
 ];
 export const petNames = ["小满", "青羽"];
 
+export const HINT_KEYS = [
+  "break",
+  "air",
+  "perfect",
+  "rating",
+  "rankS",
+  "rankSSS",
+];
+export const HINT_TEXTS = {
+  break: "敌人已破韧，点击星穹斩发动处决",
+  air: "挑飞后松开普攻，再次点按即可追击",
+  perfect: "闪避成功，立即普攻发动瞬反",
+  rating: "交替使用不同招式，保持无伤可提升战斗评价",
+  rankS: "龙吟觉醒，武器流光已激活",
+  rankSSS: "永夜龙魂已觉醒",
+};
+export function createHintState() {
+  return {
+    break: false,
+    air: false,
+    perfect: false,
+    rating: false,
+    rankS: false,
+    rankSSS: false,
+  };
+}
+export function sanitizeHintState(raw) {
+  const out = createHintState();
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    for (const k of HINT_KEYS) out[k] = !!raw[k];
+  }
+  return out;
+}
+
 export function fresh() {
   return {
     version: 1,
@@ -188,6 +222,7 @@ export function fresh() {
     companion: createCompanionState(),
     awakening: createAwakeningState(),
     soundscape: createSoundscapeState(),
+    hints: createHintState(),
   };
 }
 
@@ -306,7 +341,8 @@ export function needsMigration(raw) {
         !x.companion ||
         !x.awakening ||
         !x.swordTrials ||
-        !x.soundscape)
+        !x.soundscape ||
+        !x.hints)
     );
   } catch {
     return false;
@@ -397,6 +433,7 @@ export function parseSave(raw) {
   x.companion = sanitizeCompanionState(x.companion, x);
   x.awakening = sanitizeAwakeningState(x.awakening);
   x.soundscape = sanitizeSoundscapeState(x.soundscape, x);
+  x.hints = sanitizeHintState(x.hints);
   return x;
 }
 

@@ -102,6 +102,8 @@ import {
   taleKeys,
   activeTale,
   postGameSide,
+  HINT_TEXTS,
+  sanitizeHintState,
 } from "./story.js";
 import {
   findBountyDef,
@@ -318,6 +320,8 @@ export class Game {
     this.puzzleSeq = 0;
     this.trial = false;
     this.ko = false;
+    this.bossReport = null;
+    this.lastBossReport = null;
     this.refresh();
     if (zone === 1)
       for (const [type, x, y] of [
@@ -583,6 +587,9 @@ export class Game {
       m.isAwakeningBoss = true;
     }
     brace(m, snap.poiseMax);
+    if ((type === 3 || type === 8) && !extra?.tutor) {
+      this.startBossReport(m);
+    }
     this.mobs.push(m);
     return m;
   }
@@ -812,6 +819,7 @@ export class Game {
         started: false,
       },
     };
+    this.clearBossReport();
     this.objects = [];
     this.mobs = [];
     s.hp = stats(s).max;
@@ -832,6 +840,92 @@ export class Game {
     this.p.rating = newRating();
     this.p.maxCombo = 0;
     this.p.streak = 0;
+    this.clearBossReport();
+  }
+
+  // ===== 1.5.8 Boss Battle Summary Telemetry & First-Time Mechanic Hints =====
+  clearBossReport() {
+    this.bossReport = null;
+    this.lastBossReport = null;
+  }
+
+  startBossReport(boss) {
+    if (!boss || (boss.type !== 3 && boss.type !== 8) || boss.tutor) return null;
+    const isMirror = boss.type === 8;
+    const name = isMirror
+      ? "镜渊星影"
+      : this.trial
+        ? `噬音星龙 · 第 ${(this.s.trial || 0) + 1} 重`
+        : this.evoTrial
+          ? `觉醒试炼 · ${this.evoTrial.name}`
+          : "噬音星龙";
+    this.bossReport = {
+      bossType: boss.type,
+      name,
+      art: isMirror ? "art/boss_mirror.webp" : "art/lumi_dragon.webp",
+      mode: this.arena
+        ? "arena"
+        : this.evoTrial
+          ? "evoTrial"
+          : this.trial
+            ? "trial"
+            : isMirror
+              ? "awakening"
+              : "story",
+      startTime: this.time,
+      duration: 0,
+      damage: 0,
+      maxCombo: 0,
+      bestRank: -1,
+      perfectDodges: 0,
+      parries: 0,
+      breaks: 0,
+      executions: 0,
+      hitsTaken: 0,
+      noHit: true,
+      rewards: [],
+      finalized: false,
+    };
+    this.lastBossReport = null;
+    return this.bossReport;
+  }
+
+  syncBossStats() {
+    const r = this.bossReport;
+    if (!r || r.finalized) return;
+    if ((this.p.comboHits || 0) > r.maxCombo) r.maxCombo = this.p.comboHits;
+    if ((this.p.rating?.rank ?? -1) > r.bestRank) r.bestRank = this.p.rating.rank;
+  }
+
+  finalizeBossReport(rewards = []) {
+    const r = this.bossReport;
+    if (!r || r.finalized) return this.lastBossReport;
+    this.syncBossStats();
+    r.duration = Math.max(0.1, Math.round((this.time - r.startTime) * 10) / 10);
+    r.noHit = r.hitsTaken === 0;
+    r.rewards = Array.isArray(rewards) ? rewards.filter(Boolean) : [];
+    r.finalized = true;
+    const snap = { ...r, rewards: r.rewards.slice() };
+    this.lastBossReport = snap;
+    this.bossReport = null;
+    return snap;
+  }
+
+  triggerHint(id) {
+    if (!HINT_TEXTS[id]) return false;
+    this.s.hints = sanitizeHintState(this.s.hints);
+    if (this.s.hints[id]) return false;
+    this.s.hints[id] = true;
+    this.emit("hint", id, HINT_TEXTS[id]);
+    if (!this.arena) this.save();
+    return true;
+  }
+
+  checkRatingHints() {
+    const rank = this.p?.rating?.rank ?? -1;
+    if (rank >= 0) this.triggerHint("rating");
+    if (rank >= 3) this.triggerHint("rankS");
+    if (rank >= 5) this.triggerHint("rankSSS");
   }
 
   arenaDps() {
@@ -962,7 +1056,10 @@ export class Game {
     if (!a || a.finished) return;
     a.finished = true;
     a.won = won;
-    if (!won) resetWeaponState(this.p);
+    if (!won) {
+      resetWeaponState(this.p);
+      this.clearBossReport();
+    }
     if (won) this.p.victory = 1.8;
     this.emit("panel", "score");
   }
@@ -2911,7 +3008,13 @@ export class Game {
     }
 
     // The tutor keeps a live hurtbox without any kills, loot or phase skips.
+    const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
+    const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
+    if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8) && realDmg > 0) {
+      this.bossReport.damage += realDmg;
+      if (source === "execute") this.bossReport.executions++;
+    }
     if (this.arena?.stats && d > 0) {
       const stA = this.arena.stats;
       stA.started = true;
@@ -2992,9 +3095,18 @@ export class Game {
         : source === "spell" || source === "nova" || source === "breath" || source === "foxCombo"
           ? this.time : o.hitMeta.swingSerial;
       rate(this.p.rating, source, serial, o.hitMeta);
+      this.syncBossStats();
+      this.checkRatingHints();
     }
+    const wasBroken = o.broken > 0;
     this.emit("fx", "hit", o, d, crit);
     applyPoise(this,o,blockedFront);
+    if (!wasBroken && o.broken > 0) {
+      this.triggerHint("break");
+      if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8)) {
+        this.bossReport.breaks++;
+      }
+    }
     if (o.tutor && d > 0) recordLessonHit(this,o);
     // Interrupt Boss Phase 4 finisher charge via poise break, parry, or weak-point break
     if (wasFinisherWind && o.hp > 0) {
@@ -3011,6 +3123,7 @@ export class Game {
       o.rollSide = Math.abs(o.pushX) > .2 ? Math.sign(o.pushX) : this.p.face;
       o.rollDuration = o.type === 5 ? .25 : .42;
       if (!this.p.launchTarget || dist(o,this.p)<dist(this.p.launchTarget,this.p)) this.p.launchTarget=o;
+      this.triggerHint("air");
     }
 
     // 星蚀法师: interruptible channel
@@ -3115,6 +3228,13 @@ export class Game {
     }
     if (this.arena) {
       this.arena.count++;
+      if (o.type === 3 || o.type === 8) {
+        const arenaRewards =
+          this.arena.mode === "waves"
+            ? ["经验 +24", "金币 +32", "星矿 +1"]
+            : ["训练模式 · 不计入正式存档奖励"];
+        this.finalizeBossReport(arenaRewards);
+      }
       return;
     }
     if (this.evoTrial) {
@@ -3123,11 +3243,20 @@ export class Game {
         const tr = this.evoTrial;
         this.evoTrial = null;
         completeEvolutionTrial(s, tr.trialId);
-        grantMaterial(s, tr.stageId >= 4 ? "soulcore" : tr.stageId === 3 ? "moonscale" : "starlight", 2);
+        const matKey = tr.stageId >= 4 ? "soulcore" : tr.stageId === 3 ? "moonscale" : "starlight";
+        const matLabel = matKey === "soulcore" ? "龙魂核心" : matKey === "moonscale" ? "月华龙鳞" : "星辉结晶";
+        grantMaterial(s, matKey, 2);
         this.p.victory = 1.8;
         this.reward(160, 220);
         this.note(`觉醒试炼通过 · 已解锁「${tr.name}」进化资格！`);
+        const rep = this.finalizeBossReport([
+          `解锁「${tr.name}」进化资格`,
+          `${matLabel} +2`,
+          "经验 +160",
+          "金币 +220",
+        ]);
         this.save();
+        if (rep) this.emit("panel", "bossSummary", rep);
       }
       return;
     }
@@ -3143,14 +3272,31 @@ export class Game {
       completeEvolutionTrial(s, "trial_astral");
       if (aw.step === 18) {
         const node = AWAKENING_NODES[18];
-        this.emit("talk", node.lines, () => this.advanceAwakening(18));
+        const rep = this.finalizeBossReport([
+          "觉醒篇章推进",
+          "星界龙魂试炼达成",
+        ]);
+        this.emit("talk", node.lines, () => {
+          this.advanceAwakening(18);
+          if (rep) this.emit("panel", "bossSummary", rep);
+        });
       } else {
         grantMaterial(s, "soulcore", 2);
         grantMaterial(s, "moonscale", 1);
         grantMaterial(s, "starlight", 1);
-        this.reward(rewardStyle(this, o, 220), 280);
-        this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
+        const xpPaid = rewardStyle(this, o, 220);
+        this.reward(xpPaid, 280);
+        const dropped = this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
         this.note("击败镜渊星影 · 龙魂核心 +2  月华龙鳞 +1");
+        const rep = this.finalizeBossReport([
+          `经验 +${xpPaid}`,
+          "金币 +280",
+          "龙魂核心 +2",
+          "月华龙鳞 +1",
+          "星辉结晶 +1",
+          dropped ? `装备「${dropped.name}」` : null,
+        ]);
+        if (rep) this.emit("panel", "bossSummary", rep);
       }
       this.sayBanter("bossKill");
       this.checkSoundscape();
@@ -3160,6 +3306,7 @@ export class Game {
     }
     if (o.type === 3) {
       this.p.victory = 1.6;
+      const wasTrial = !!this.trial;
       if (this.trial) {
         s.trial++;
         this.trial = false;
@@ -3176,8 +3323,18 @@ export class Game {
       this.sayBanter("bossKill");
       this.checkSoundscape();
       this.refresh();
-      this.reward(rewardStyle(this, o, 130), 180);
-      this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
+      const xpPaid = rewardStyle(this, o, 130);
+      this.reward(xpPaid, 180);
+      const dropped = this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
+      const rep = this.finalizeBossReport([
+        `经验 +${xpPaid}`,
+        "金币 +180",
+        "星矿 +5",
+        wasTrial ? "月华龙鳞 +1" : "星辉结晶 +2",
+        wasTrial ? "龙魂核心 +1" : null,
+        dropped ? `装备「${dropped.name}」` : null,
+      ]);
+      if (rep) this.emit("panel", "bossSummary", rep);
     } else {
       if (o.isSplitChild) return;
       if (!o.isMirrorClone) {
@@ -3253,6 +3410,10 @@ export class Game {
         if (this.activeWeaponStyle().id === "bell") p.bellGrace = true;
         this.addAvatarCharge(15);
         rate(p.rating, "perfect", this.time);
+        if (this.bossReport && !this.bossReport.finalized) this.bossReport.perfectDodges++;
+        this.syncBossStats();
+        this.triggerHint("perfect");
+        this.checkRatingHints();
         this.emit("fx", "perfect", p);
         // Stage 2: Perfect-dodge Starlight Afterimage counter-burst
         if (st.dragon?.starAfterimage) {
@@ -3298,6 +3459,9 @@ export class Game {
         this.swingSerial++;
         this.addAvatarCharge(15);
         rate(p.rating, "parry", this.swingSerial);
+        if (this.bossReport && !this.bossReport.finalized) this.bossReport.parries++;
+        this.syncBossStats();
+        this.checkRatingHints();
         p.starGuard = .42;
         this.emit("fx", "parry", p);
         const parryRange =
@@ -3388,7 +3552,12 @@ export class Game {
     }
     interruptRating(p.rating);
     p.streak = 0;
+    const prevPlayerHp = s.hp;
     s.hp = Math.max(0, s.hp - d);
+    if (s.hp < prevPlayerHp && this.bossReport && !this.bossReport.finalized) {
+      this.bossReport.hitsTaken++;
+      this.bossReport.noHit = false;
+    }
     // Bluebird danger auto-shield when HP drops below 40%
     if (
       s.stage >= 7 &&
@@ -3433,6 +3602,7 @@ export class Game {
     if (s.hp === 0) {
       if (this.arena) return this.finishArena(false);
       resetWeaponState(p);
+      this.clearBossReport();
       this.ko = true;
       this.emit("panel", "ko");
     }
@@ -4052,6 +4222,9 @@ export class Game {
               p.inv = 0.4;
               p.energy = Math.min(100, p.energy + 24);
               rate(p.rating, "parry", this.time);
+              if (this.bossReport && !this.bossReport.finalized) this.bossReport.parries++;
+              this.syncBossStats();
+              this.checkRatingHints();
               p.starGuard = .42;
               this.emit("fx", "parry", p);
             }

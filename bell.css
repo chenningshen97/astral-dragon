@@ -4180,3 +4180,188 @@ body.modal #toast {
 }
 .in-lesson #king .bar:not(.resolve-bar) {display:none}
 .in-lesson #king .bar.resolve-bar {height:9px;margin-top:5px}
+
+/* 1.5.8 First-time mechanic hint banner (non-pausing, non-blocking, clear of joystick & buttons) */
+#hint-banner {
+  position: fixed;
+  top: calc(var(--top) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: linear-gradient(120deg, rgba(18, 16, 46, 0.9), rgba(40, 26, 76, 0.88));
+  border: 1px solid rgba(255, 224, 148, 0.72);
+  box-shadow: 0 6px 20px rgba(8, 6, 28, 0.55), inset 0 0 12px rgba(196, 142, 255, 0.22);
+  color: #fff3cf;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: center;
+  line-height: 1.35;
+  text-shadow: 0 1px 3px rgba(12, 8, 30, 0.92);
+}
+#hint-banner[hidden] { display: none !important; }
+#hint-banner.hint-in {
+  animation: hintSlideIn 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+@keyframes hintSlideIn {
+  0% { transform: translate(-50%, -10px) scale(0.95); opacity: 0; }
+  100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+.reduced #hint-banner.hint-in { animation: none; }
+.modal #hint-banner { opacity: 0; }
+.duelling #hint-banner { top: calc(var(--top) + 114px); }
+@media (max-width: 520px), (max-height: 460px) {
+  #hint-banner {
+    font-size: 12px;
+    padding: 5px 12px;
+    top: calc(var(--top) + 6px);
+  }
+  .duelling #hint-banner { top: calc(var(--top) + 118px); }
+}
+
+/* 1.5.8 Boss Battle Summary Card (Starry Fantasy RPG theme, skippable roll animation) */
+.boss-card {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 222, 142, 0.65);
+  background:
+    radial-gradient(ellipse at 88% 12%, rgba(168, 108, 255, 0.24), transparent 58%),
+    linear-gradient(155deg, rgba(16, 19, 46, 0.96), rgba(28, 20, 62, 0.94));
+  box-shadow:
+    0 12px 32px rgba(6, 4, 22, 0.65),
+    inset 0 0 0 1px rgba(204, 168, 255, 0.24);
+  padding: 14px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.boss-card-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.boss-card-art {
+  width: 78px !important;
+  height: 78px !important;
+  object-fit: contain;
+  flex: none;
+  border-radius: 12px;
+  background: radial-gradient(circle, rgba(174, 128, 255, 0.28), rgba(14, 14, 38, 0.65));
+  border: 1px solid rgba(255, 224, 142, 0.45);
+  padding: 4px;
+  filter: drop-shadow(0 4px 10px rgba(8, 4, 24, 0.7));
+}
+.boss-card-head {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.boss-card-eyebrow {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #e6c6ff;
+}
+.boss-card-head h3 {
+  margin: 2px 0 6px;
+  font-size: 19px;
+  color: #fff3cf;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+}
+.nohit-badge {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffe79a, #ffb94e);
+  color: #2c1444;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 0 14px rgba(255, 220, 120, 0.68);
+}
+.boss-card-rank,
+.boss-card-subrank {
+  font-size: 12.5px;
+  color: #d8d4f4;
+}
+.boss-card-subrank {
+  margin: 0 0 8px;
+  text-align: left;
+}
+.boss-card-rank b,
+.boss-card-subrank b {
+  color: #ffe494;
+}
+.boss-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.boss-stat {
+  background: rgba(12, 14, 36, 0.68);
+  border: 1px solid rgba(196, 168, 255, 0.25);
+  border-radius: 8px;
+  padding: 7px 6px;
+  text-align: center;
+}
+.boss-stat small {
+  display: block;
+  font-size: 11px;
+  color: #b7c2e2;
+  margin-bottom: 3px;
+}
+.boss-stat b {
+  display: block;
+  font-size: 16px;
+  color: #fff4ce;
+  font-variant-numeric: tabular-nums;
+}
+.boss-rewards {
+  text-align: left;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 224, 148, 0.22);
+}
+.boss-rewards small {
+  display: block;
+  font-size: 11px;
+  color: #ccb8f0;
+  margin-bottom: 6px;
+}
+.boss-reward-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.boss-reward-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(54, 34, 92, 0.78);
+  border: 1px solid rgba(255, 224, 142, 0.45);
+  color: #ffedb3;
+  font-size: 12px;
+  font-weight: 600;
+}
+.boss-card-tip {
+  margin: 8px 0 0 !important;
+  font-size: 11px !important;
+  color: #9ea8cc !important;
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .boss-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .boss-card-art {
+    width: 62px !important;
+    height: 62px !important;
+  }
+  .boss-card-head h3 {
+    font-size: 16px;
+  }
+}
