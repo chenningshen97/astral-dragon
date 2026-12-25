@@ -594,7 +594,7 @@ export class View {
     }
     const dive = p.bossDive && !fx.lite
       ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
-    this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom + dive*.135));
+    this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = pursueTarget(game);
@@ -1237,6 +1237,43 @@ export class View {
             0,
             o.size * 0.4,
           );
+          c.restore();
+        }
+        if (isGiant && o.breakFlash > 0 && !fx.lite) {
+          // Brief gold-white fracture lines flashing across Boss silhouette on poise break.
+          const frac = clamp(o.breakFlash / 0.45, 0, 1);
+          const cy = y - liftY - o.size * 0.5;
+          const rad = o.size * 0.46;
+          c.save();
+          c.translate(x, cy);
+          c.globalCompositeOperation = "lighter";
+          c.lineCap = "round";
+          c.lineJoin = "round";
+          c.globalAlpha = frac * 0.92;
+          c.strokeStyle = "#ffe382";
+          c.lineWidth = 3.2 * frac + 1;
+          for (let k = 0; k < 5; k++) {
+            const ang = -2.2 + k * 1.15;
+            const mx = Math.cos(ang + 0.16) * rad * 0.48;
+            const my = Math.sin(ang + 0.16) * rad * 0.48;
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.lineTo(mx, my);
+            c.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            c.stroke();
+          }
+          c.strokeStyle = "#ffffff";
+          c.lineWidth = 1.4;
+          for (let k = 0; k < 5; k++) {
+            const ang = -2.2 + k * 1.15;
+            const mx = Math.cos(ang + 0.16) * rad * 0.48;
+            const my = Math.sin(ang + 0.16) * rad * 0.48;
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.lineTo(mx, my);
+            c.lineTo(Math.cos(ang) * rad * 0.86, Math.sin(ang) * rad * 0.86);
+            c.stroke();
+          }
           c.restore();
         }
         if(o===mark || o===priority || o===execT) {

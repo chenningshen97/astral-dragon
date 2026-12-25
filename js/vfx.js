@@ -45,7 +45,7 @@ function stamp(c, img, id, x, y, w, h, angle, alpha = 1) {
 const beams = new Map(),
   pillars = [],
   ribbons = new Map();
-let shade, focalMask, windRing, moonEdge, ward, goldWard, bellPetal;
+let shade, focalMask, edgeVignette, windRing, moonEdge, ward, goldWard, bellPetal;
 function surface(w, h) {
   const cv = document.createElement("canvas");
   cv.width = w;
@@ -69,6 +69,11 @@ export function bakeEffects() {
     "#fff4be",
     "#ffaa44",
     "#ffe896",
+    "#b782ff",
+    "#ffdf8c",
+    "#d9c2ff",
+    "#ffe27a",
+    "#ffffff",
   ]);
   for (const w of styles) {
     colorSet.add(w.hue);
@@ -158,6 +163,28 @@ export function bakeEffects() {
     mask.stroke();
   }
   focalMask = mask.canvas;
+  // Pre-baked screen-edge vignette for Boss poise-break emphasis (zero per-frame gradient).
+  const vig = surface(256, 256);
+  const vg = typeof vig.createRadialGradient === "function"
+    ? vig.createRadialGradient(128, 128, 66, 128, 128, 168)
+    : null;
+  if (vg) {
+    vg.addColorStop(0, "rgba(10, 6, 28, 0)");
+    vg.addColorStop(0.68, "rgba(12, 8, 34, 0.22)");
+    vg.addColorStop(1, "rgba(6, 4, 20, 0.82)");
+    vig.fillStyle = vg;
+    vig.fillRect(0, 0, 256, 256);
+  } else {
+    vig.translate(128, 128);
+    vig.lineWidth = 8;
+    for (let i = 10; i < 22; i++) {
+      vig.beginPath();
+      vig.arc(0, 0, i * 8, 0, tau);
+      vig.strokeStyle = "rgba(8,5,24," + ((i - 9) / 14 * 0.65).toFixed(3) + ")";
+      vig.stroke();
+    }
+  }
+  edgeVignette = vig.canvas;
 
   const ring = surface(108, 124);
   ring.translate(54, 64);
@@ -397,7 +424,13 @@ export class StageFX {
     this.dark = 0;
     this.nightfall.stop();
     this.frost = 0;
-    this.slow = 0;
+    this.bossKillSlow = 0;
+    this.breakSlow = 0;
+    this.dodgeSlow = 0;
+    this.ascendSlow = 0;
+    this._manualSlow = 0;
+    this.breakVignette = 0;
+    this.breakBanner = null;
     this.refract = 0;
     this.stopCount = this.stopHead = this.hitStopAccum = 0;
     this.lastCamSwing = -1;
@@ -412,10 +445,36 @@ export class StageFX {
     for (const o of this.orbs) o.left = 0;
   }
 
+  get slow() {
+    return Math.max(
+      this.bossKillSlow,
+      this.breakSlow,
+      this.dodgeSlow,
+      this.ascendSlow,
+      this._manualSlow,
+    );
+  }
+
+  set slow(v) {
+    const val = Math.max(0, Number(v) || 0);
+    if (val === 0) {
+      this.bossKillSlow = this.breakSlow = this.dodgeSlow = this.ascendSlow = this._manualSlow = 0;
+    } else {
+      this._manualSlow = val;
+    }
+  }
+
+  // Prioritized time-scale stack so concurrent slow-mo sources never overwrite or strand recovery:
+  // 1. Nightfall video cut-in -> 2. Boss kill cam -> 3. Boss poise break -> 4. Perfect dodge
+  // -> 5. Execute launch -> 6. Nightfall illustrated fallback -> 7. Normal (1.0).
   get timeScale() {
     if (this.nightfall.running && this.nightfall.film.active)
       return this.nightfall.duration / IMPACT;
-    if (this.slow > 0) return this.bossFinishCam > 0 ? 0.25 : 0.36;
+    if (this.bossKillSlow > 0) return 0.25;
+    if (this.breakSlow > 0) return 0.34;
+    if (this.dodgeSlow > 0) return 0.36;
+    if (this.ascendSlow > 0) return 0.36;
+    if (this._manualSlow > 0) return this.bossFinishCam > 0 ? 0.25 : 0.36;
     return this.nightfall.running ? 0.42 : 1;
   }
 
@@ -648,16 +707,20 @@ export class StageFX {
         this.scatter(x + (o.face||1)*23,y,4,"#ffe3a0",-1.42,83,"bell");
         break;
       case "ascend":
-        if (!this.lite) this.slow = Math.max(this.slow,.14);
-        this.scatter(x,o.y,14,"#cfa8ff",-1.57,260,"night");
+        if (!this.lite) this.ascendSlow = Math.max(this.ascendSlow, 0.14);
+        this.add("ring", x, o.y, 0.34, { r: 112, hue: "#d9c2ff" });
+        if (!this.lite) this.add("ring", x, o.y, 0.24, { r: 68, hue: "#fff3c4" });
+        this.scatter(x, o.y - 4, 16, "#dfc0ff", -1.57, 270, "night");
+        this.scatter(x, o.y - 2, 8, "#ffe79b", -1.57, 210, "bell");
         break;
       case "diveImpact":
-        this.add("lunar", x, o.y, .235, {face:d});
-        this.add("ring",x,o.y,.4,{r:174,hue:"#c5c8ff"});
-        this.add("ring",x,o.y,.27,{r:118,hue:"#ffe7aa"});
-        this.add("crack",x,o.y,.62,{a:d<0?Math.PI:0,hue:"#ffe1a0",vertical:true});
-        this.scatter(x,o.y-8,16,"#cab5ab",-1.57,340,"stone");
-        this.scatter(x,o.y-16,14,"#aef7ff",-1.57,426,"night");
+        this.add("lunar", x, o.y, 0.235, { face: d });
+        this.add("cross", x, o.y - 38, 0.24, { a: d < 0 ? 0.32 : -0.32, size: 225 });
+        this.add("ring", x, o.y, 0.42, { r: 192, hue: "#c9a6ff" });
+        this.add("ring", x, o.y, 0.28, { r: 124, hue: "#ffe7aa" });
+        this.add("crack", x, o.y, 0.64, { a: d < 0 ? Math.PI : 0, hue: "#ffe1a0", vertical: true });
+        this.scatter(x, o.y - 8, 16, "#cab5ab", -1.57, 340, "stone");
+        this.scatter(x, o.y - 16, 16, "#e8d6ff", -1.57, 426, "night");
         break;
       case "pursue":
         this.scatter(x, o.y, 10, "#a7eeff", -1.57, 178, "bell");
@@ -671,14 +734,30 @@ export class StageFX {
           this.kick = Math.max(this.kick, 2.6 * this.shakeScale);
         }
         break;
-      case "rupture":
-        if (!this.lite) this.add("crack", x, o.y, .44, {a:o.angle || 0, hue:"#ffdd93"});
-        this.add("ring", x, y, 0.28, { r: 108, hue: "#ffe7a3" });
-        this.add("cross", x, y, 0.24, { a: -0.72, size: 152 });
-        this.scatter(x, y, 22, "#ffcf69", null, 410, "armor");
-        this.scatter(x, y, 10, "#fff5cc", null, 340, "frost");
-        this.kick = Math.max(this.kick, 4.4 * this.shakeScale);
+      case "rupture": {
+        const isBoss = o.type === 3 || o.type === 8;
+        if (!this.lite) this.add("crack", x, o.y, isBoss ? 0.56 : 0.44, { a: o.angle || 0, hue: "#ffdd93" });
+        if (isBoss) {
+          // Boss poise-break cinematic beat: single-trigger 0.19s slow-mo (~34% speed),
+          // ground golden burst, 16 directional crystal shards, subtle edge vignette & gold emblem.
+          this.breakSlow = Math.max(this.breakSlow, 0.19);
+          this.breakVignette = this.lite ? 0.08 : 0.32;
+          this.breakBanner = { timer: 0.78, max: 0.78 };
+          this.add("ring", x, o.y, 0.42, { r: 172, hue: "#ffe27a" });
+          this.add("ring", x, o.y, 0.28, { r: 96, hue: "#fff6cc" });
+          this.add("cross", x, y, 0.26, { a: -0.68, size: 174 });
+          this.scatter(x, y, 16, "#ffe896", o.angle != null ? o.angle : 0, 470, "shard", 0.14);
+          this.scatter(x, o.y - 10, 14, "#fff2b5", -1.57, 290, "bell");
+          this.kick = Math.max(this.kick, 6.2 * this.shakeScale);
+        } else {
+          this.add("ring", x, y, 0.28, { r: 108, hue: "#ffe7a3" });
+          this.add("cross", x, y, 0.24, { a: -0.72, size: 152 });
+          this.scatter(x, y, 22, "#ffcf69", null, 410, "armor");
+          this.scatter(x, y, 10, "#fff5cc", null, 340, "frost");
+          this.kick = Math.max(this.kick, 4.4 * this.shakeScale);
+        }
         break;
+      }
       case "hurt":
       case "hit": {
         const hurt = type === "hurt",
@@ -728,7 +807,7 @@ export class StageFX {
               : hurt
                 ? 0.018
                 : isExec
-                  ? 0.068
+                  ? 0.048
                   : meta.chargeTier >= 3
                     ? 0.058
                     : meta.finisher || isPlunge
@@ -854,7 +933,7 @@ export class StageFX {
       case "pop":
         if (o.type === 3 || o.type === 8) {
           view.freeze = Math.max(view.freeze, 0.12);
-          this.slow = 0.4;
+          this.bossKillSlow = 0.4;
           this.bossFinishCam = 0.4;
           this.bossFinishTarget = { x: o.x, y: o.y - 40 };
           this.zoom = this.lite ? 0 : 0.092;
@@ -931,7 +1010,7 @@ export class StageFX {
         if (type === "heal" && d > 0) this.addNumber(x, y, d, { heal: true });
         break;
       case "perfect":
-        this.slow = 0.26;
+        this.dodgeSlow = Math.max(this.dodgeSlow, 0.26);
         this.zoom = this.lite ? 0 : 0.062;
         this.dark = this.lite ? 0.06 : 0.26;
         this.refract = this.lite ? 0 : 0.35;
@@ -1208,10 +1287,18 @@ export class StageFX {
   }
 
   update(dt) {
-    for (const k of ["zoom", "kick", "light", "dark", "frost", "refract"])
-      this[k] *= Math.exp(-dt * (k === "dark" ? 5 : 12));
+    for (const k of ["zoom", "kick", "light", "dark", "frost", "refract", "breakVignette"])
+      this[k] *= Math.exp(-dt * (k === "dark" ? 5 : k === "breakVignette" ? 4.2 : 12));
 
-    this.slow = Math.max(0, this.slow - dt);
+    this.bossKillSlow = Math.max(0, this.bossKillSlow - dt);
+    this.breakSlow = Math.max(0, this.breakSlow - dt);
+    this.dodgeSlow = Math.max(0, this.dodgeSlow - dt);
+    this.ascendSlow = Math.max(0, this.ascendSlow - dt);
+    this._manualSlow = Math.max(0, this._manualSlow - dt);
+    if (this.breakBanner) {
+      this.breakBanner.timer -= dt;
+      if (this.breakBanner.timer <= 0) this.breakBanner = null;
+    }
     this.clock += dt;
     while (this.stopCount && this.stops[3 * this.stopHead] <= this.clock) {
       this.hitStopAccum -= this.stops[3 * this.stopHead + 1];
@@ -1421,27 +1508,63 @@ export class StageFX {
     if (--this.parryFrames === 0) this.parryLeft = 0;
   }
 
-  drawDive(c,p) {
+  drawDive(c, p) {
     if (!p.bossDive || !moonEdge || p.followStep) return;
-    const m = p.followTarget, t = p.followAge;
-    const power = clamp((t-.06)/.3,0,1), fall = clamp((t-.35)/.15,0,1);
+    const m = p.followTarget,
+      t = p.followAge;
+    const power = clamp((t - 0.06) / 0.28, 0, 1),
+      fall = clamp((t - 0.34) / 0.16, 0, 1);
+    const face = p.face || 1;
+    // 1. Aerial hover purple-gold weapon convergence right around Lumi's elevated blade grip.
+    if (!this.lite && power > 0.05 && fall < 0.85) {
+      const charge = power * (1 - fall * 0.72);
+      const wx = p.x + face * 24;
+      const wy = p.y - (p.airLift || 0) - 62;
+      c.save();
+      c.translate(wx, wy);
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = 0.72 * charge;
+      beam(c, 0, 0, 74 * charge, 6.5, -0.55 * face, "#b782ff");
+      beam(c, 0, 0, 56 * charge, 3.6, 0.95 * face, "#ffdf8c");
+      for (let j = 0; j < 6; j++) {
+        const a = j * 1.047 + t * 5.2;
+        const distR = 46 * (1 - charge * 0.55) + 8;
+        crystal(
+          c,
+          Math.cos(a) * distR,
+          Math.sin(a) * distR * 0.65,
+          3.2 + (j % 2) * 1.6,
+          j % 2 ? "#ffe896" : "#d9c2ff",
+        );
+      }
+      c.restore();
+    }
+    // 2. Plunge vertical fading purple-gold slash streak + refined lunar cleave.
     c.save();
     c.translate(m.x, m.y);
-    c.scale(p.face,1);
-    if (!this.lite) {
-      c.globalAlpha = .68*power;
-      beam(c, -21, -142, 156, 8, Math.PI/2, "#9983ff");
-      beam(c, -21, -184, 92, 4, 0, "#ffe896");
-      for(let j=0;j<7;j++){
-        const a=j*2.39+t;
-        crystal(c,-21+65*Math.cos(a),-188+39*Math.sin(a), 4+2*(j%3),"#ffdc93");
-      }
+    c.scale(face, 1);
+    if (fall > 0.05) {
+      const plungeAlpha = fall * (this.lite ? 0.45 : 0.92);
+      const streakH = 210 * fall;
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.globalAlpha = plungeAlpha * 0.76;
+      beam(c, -22, -streakH * 0.58, streakH, 16 * (0.4 + 0.6 * fall), Math.PI / 2, "#b782ff");
+      c.globalAlpha = plungeAlpha * 0.86;
+      beam(c, -22, -streakH * 0.54, streakH * 0.86, 7.5, Math.PI / 2, "#ffdf8c");
+      c.globalAlpha = plungeAlpha;
+      beam(c, -22, -streakH * 0.5, streakH * 0.72, 2.6, Math.PI / 2, "#ffffff");
+      c.restore();
+    } else if (!this.lite) {
+      c.globalAlpha = 0.52 * power;
+      beam(c, -21, -150, 128, 6, Math.PI / 2, "#9983ff");
+      beam(c, -21, -182, 76, 3.2, 0, "#ffe896");
     }
-    c.globalAlpha = power * (this.lite?.36:.88);
-    c.translate(-25,-124);
-    c.rotate(-1.2*(1-fall));
-    c.scale(.38+fall*.62,.48+fall*.52);
-    c.drawImage(moonEdge,-89,-154,202,285);
+    c.globalAlpha = power * (this.lite ? 0.36 : 0.86);
+    c.translate(-25, -124);
+    c.rotate(-1.2 * (1 - fall));
+    c.scale(0.38 + fall * 0.62, 0.48 + fall * 0.52);
+    c.drawImage(moonEdge, -89, -154, 202, 285);
     c.restore();
   }
 
@@ -1932,6 +2055,56 @@ export class StageFX {
       h = v.h;
     c.save();
     c.translate(v.x, v.y);
+    if (this.breakVignette > 0.01 && edgeVignette) {
+      c.save();
+      c.globalAlpha = Math.min(0.65, this.breakVignette);
+      c.drawImage(edgeVignette, 0, 0, w, h);
+      c.restore();
+    }
+    if (this.breakBanner && this.breakBanner.timer > 0) {
+      const b = this.breakBanner;
+      const p = clamp(1 - b.timer / b.max, 0, 1);
+      const enter = clamp(p / 0.16, 0, 1);
+      const exit = clamp((1 - p) / 0.28, 0, 1);
+      const alpha = Math.min(enter, exit);
+      const scale = this.lite ? 1 : 0.86 + 0.14 * fade(enter) + (1 - enter) * 0.16;
+      const cx = w * 0.5;
+      const cy = Math.max(108, h * 0.24);
+      c.save();
+      c.translate(cx, cy);
+      c.scale(scale, scale);
+      c.globalAlpha = alpha;
+      // Ornate golden hairline wings & diamond emblem
+      const wingW = 78 * enter;
+      c.strokeStyle = "#ffe28a";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(-wingW - 36, 0);
+      c.lineTo(-38, 0);
+      c.moveTo(38, 0);
+      c.lineTo(wingW + 36, 0);
+      c.stroke();
+      c.fillStyle = "#fff5cc";
+      for (const sx of [-42, 42]) {
+        c.beginPath();
+        c.moveTo(sx, -5);
+        c.lineTo(sx + 5, 0);
+        c.lineTo(sx, 5);
+        c.lineTo(sx - 5, 0);
+        c.closePath();
+        c.fill();
+      }
+      c.font = '900 26px "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif';
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.lineWidth = 4.2;
+      c.lineJoin = "round";
+      c.strokeStyle = "#2b163e";
+      c.strokeText("破 韧", 0, 0);
+      c.fillStyle = "#ffecaa";
+      c.fillText("破 韧", 0, 0);
+      c.restore();
+    }
     if (this.refract > 0.02 && !this.lite) {
       c.strokeStyle = `rgba(198,146,255,${this.refract * 0.7})`;
       c.lineWidth = 10;

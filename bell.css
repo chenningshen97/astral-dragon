@@ -496,6 +496,45 @@ aside {
 #boss {
   background: linear-gradient(#ff969e, #bf1e56);
 }
+#king .resolve-bar {
+  position: relative;
+  overflow: visible;
+}
+#king .resolve-bar.shattered::before,
+#king .resolve-bar.shattered::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  height: calc(100% + 2px);
+  width: 50%;
+  background: linear-gradient(90deg, #fff5c8, #ffca52, #ffe998);
+  border-radius: 3px;
+  box-shadow: 0 0 8px rgba(255, 224, 128, 0.85);
+  pointer-events: none;
+}
+#king .resolve-bar.shattered::before {
+  left: 0;
+  transform-origin: right center;
+  animation: resolveSplitLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+#king .resolve-bar.shattered::after {
+  right: 0;
+  transform-origin: left center;
+  animation: resolveSplitRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes resolveSplitLeft {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-22px, -5px) rotate(-9deg); opacity: 0; }
+}
+@keyframes resolveSplitRight {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(22px, 5px) rotate(9deg); opacity: 0; }
+}
+.reduced #king .resolve-bar.shattered::before,
+.reduced #king .resolve-bar.shattered::after {
+  animation: none;
+  opacity: 0;
+}
 /* Floating joystick capture area in bottom-left safe zone */
 #stick-zone {
   position: fixed;

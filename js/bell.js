@@ -596,6 +596,16 @@ function events(event, ...args) {
       note("星反 · 龙息 +24 · " + reward);
     }
     if (args[0] === "perfect") note("完美闪避 · 瞬身双倍反击");
+    if (args[0] === "rupture" && (args[1]?.type === 3 || args[1]?.type === 8)) {
+      const rBar = $("#king .resolve-bar");
+      if (rBar) {
+        rBar.classList.remove("shattered");
+        if (!settings.reducedFx) {
+          void rBar.offsetWidth;
+          rBar.classList.add("shattered");
+        }
+      }
+    }
     if (!settings.reducedFx && args[0] === "hit" && args[1].source !== "pet")
       el("style-hits").animate?.([{ scale: "1.12" }, { scale: "1" }], {
         duration: 142,
@@ -2830,6 +2840,10 @@ function hud(force = false) {
     if (boss) {
       el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
       el("resolve").style.width = (100 * boss.poise / (boss.poiseMax || 1)) + "%";
+      const rBar = $("#king .resolve-bar");
+      if (rBar && boss.poise > 0 && rBar.classList.contains("shattered")) {
+        rBar.classList.remove("shattered");
+      }
       const phaseLabel =
         boss.broken && boss.executionReserved ? (player.bossDive ? "星穹斩 · 破韧处决" : "破韧 · 虚弱") :
         boss.broken ? "破韧 · 点星穹斩 / 按 Y 处决" :

@@ -56,7 +56,7 @@ export function brace(m, poiseOverride = null) {
         ? m.poiseMax
         : resolve[m.type] || 0;
   m.poise = m.poiseMax = base;
-  m.broken = m.brokenMax = m.resist = m.stagger = m.landing = m.launch = 0;
+  m.broken = m.brokenMax = m.breakFlash = m.resist = m.stagger = m.landing = m.launch = 0;
   m.hitJitter = m.jitterAngle = m.rebound = 0;
   m.breakChain = 0;
   m.breakChainDecay = 0;
@@ -110,6 +110,7 @@ export function applyPoise(g, m, blocked) {
   if (m.poise) return;
   m.executionReserved = false;
   m.broken = m.brokenMax = giant(m) ? 2.0 : 1.8;
+  m.breakFlash = giant(m) ? 0.45 : 0.24;
   m.stun = Math.max(m.stun, m.broken);
   m.wind = m.rush = m.retreat = m.pounce = 0;
   m.safeZone = null;
@@ -396,6 +397,7 @@ export function updateReaction(g, m, dt) {
     if (m.rollAge >= m.rollDuration || !m.lift && m.liftV <= 0) m.rollDuration = 0;
   }
   m.launch = Math.max(0, m.launch - dt);
+  if (m.breakFlash > 0) m.breakFlash = Math.max(0, m.breakFlash - dt);
   if (m.broken > 0 && ((m.broken -= dt) <= 0 || sealed(m))) clearBreak(m);
   if (m.lift > 0 || m.liftV > 0) {
     m.lift = Math.max(0, m.lift + (m.liftV || 0) * dt);
