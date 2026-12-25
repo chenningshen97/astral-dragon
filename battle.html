@@ -54,10 +54,17 @@
       <div id="perf-panel" hidden></div>
       <div id="chain" hidden>
         <div id="style-grade" hidden>
-          <b id="style-letter"></b><span id="style-name"></span>
-          <i><em id="style-fill"></em></i>
+          <div class="style-head">
+            <b id="style-letter"></b>
+            <div class="style-meta">
+              <span id="style-name"></span>
+              <i><em id="style-fill"></em></i>
+            </div>
+          </div>
+          <span class="style-decay-track"><em id="style-decay"></em></span>
         </div>
         <span id="style-hits"><b id="comboNum"></b> 连击</span>
+        <div id="style-feed" hidden></div>
         <small id="style-bonus" hidden></small>
       </div>
       <button id="location" data-action="map"><span id="town"></span></button>

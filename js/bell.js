@@ -1,7 +1,7 @@
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
 import { lessons, lessonProgress, lessonHint, awardLesson } from "./trials.js";
-import { ranks } from "./resonance.js";
+import { ranks, STYLE_DECAY_SECONDS, formatRatingFeed } from "./resonance.js";
 import { arts, artIds } from "./combat.js";
 import { Game, ARENA_MODES, ARENA_MODE_IDS } from "./engine.js";
 import {
@@ -2477,6 +2477,8 @@ function updateOpening(player) {
   }
 }
 
+let lastRankEventId = -1;
+let lastFeedId = -1;
 function hud(force = false) {
   const sCur = game.s;
   const player = game.p,
@@ -2486,24 +2488,61 @@ function hud(force = false) {
   // Immediate combat-critical indicators
   const r = player.rating, grade = ranks[r.rank];
   const combo = player.comboHits > 1 && player.streak > 0;
-  el("chain").hidden = !grade && !combo && !r.bonusTime;
+  const chainEl = el("chain");
+  const gradeEl = el("style-grade");
+  chainEl.hidden = !grade && !combo && !r.bonusTime && !r.feed;
   el("style-hits").hidden = !combo;
-  el("style-grade").hidden = !grade;
+  gradeEl.hidden = !grade;
   if (grade) {
     if (el("style-letter").textContent !== grade[0]) {
       text("style-letter", grade[0]);
       text("style-name", grade[1]);
-      el("chain").dataset.grade = grade[0];
-      if (!settings.reducedFx) el("style-grade").animate?.(
-        [{transform:"translateX(6px) scale(1.18)"},{transform:"none"}], {duration:210});
+      chainEl.dataset.grade = grade[0];
     }
-    const next = ranks[r.rank+1];
-    const portion = next ? (r.points-grade[2])/(next[2]-grade[2]) : 1;
-    el("style-fill").style.transform = "scaleX("+portion.toFixed(2)+")";
-    el("style-grade").style.opacity = String(Math.min(1,.4+r.life));
+    if (r.rankEventId !== lastRankEventId) {
+      lastRankEventId = r.rankEventId;
+      if (!settings.reducedFx) {
+        gradeEl.classList.remove("style-up", "style-awaken", "style-drop");
+        void gradeEl.offsetWidth;
+        if (r.rankDelta < 0) gradeEl.classList.add("style-drop");
+        else if (r.rank >= 3) gradeEl.classList.add("style-awaken");
+        else gradeEl.classList.add("style-up");
+      }
+    }
+    const next = ranks[r.rank + 1];
+    const portion = next ? Math.max(0, Math.min(1, (r.points - grade[2]) / (next[2] - grade[2]))) : 1;
+    el("style-fill").style.transform = "scaleX(" + portion.toFixed(3) + ")";
+    const decayEl = el("style-decay");
+    if (decayEl) {
+      const lifeRatio = Math.max(0, Math.min(1, r.life / STYLE_DECAY_SECONDS));
+      decayEl.style.transform = "scaleX(" + lifeRatio.toFixed(3) + ")";
+      decayEl.classList.toggle("low", r.life < 1.15);
+    }
+    const fadeOp = r.life < 1.2 ? Math.max(0.28, 0.28 + (r.life / 1.2) * 0.72) : 1;
+    gradeEl.style.opacity = fadeOp.toFixed(2);
+  } else {
+    lastRankEventId = r.rankEventId || 0;
+  }
+  const feedEl = el("style-feed");
+  if (feedEl) {
+    feedEl.hidden = !r.feed;
+    if (r.feed) {
+      if (r.feed.id !== lastFeedId) {
+        lastFeedId = r.feed.id;
+        feedEl.textContent = formatRatingFeed(r.feed);
+        feedEl.classList.toggle("hurt", r.feed.delta < 0);
+        feedEl.classList.toggle("high", r.feed.delta >= 12);
+        if (!settings.reducedFx) {
+          feedEl.classList.remove("feed-pop");
+          void feedEl.offsetWidth;
+          feedEl.classList.add("feed-pop");
+        }
+      }
+      feedEl.style.opacity = Math.min(1, r.feed.timer * 1.4).toFixed(2);
+    }
   }
   el("style-bonus").hidden = !r.bonusTime;
-  if (r.bonusTime) text("style-bonus", "经验 +"+r.bonus+" · 星矿 +"+r.ore);
+  if (r.bonusTime) text("style-bonus", "经验 +" + r.bonus + " · 星矿 +" + r.ore);
   text("comboNum", player.comboHits);
   el("skill").classList.toggle("charged", full);
   el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");

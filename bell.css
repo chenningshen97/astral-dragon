@@ -3826,102 +3826,288 @@ body.modal #toast {
   }
 }
 
-/* 星穹剑舞 · non-interactive combat calligraphy */
+/* 1.5.8 星辉觉醒 · Fantasy RPG Combat Style Rating Emblem */
 #chain {
-  --ink: #b9eaff;
+  --ink: #cfd8e8;
+  --ink2: #eef4ff;
+  --ink-rim: rgba(206, 218, 238, 0.48);
+  --ink-glow: rgba(196, 212, 236, 0.3);
   pointer-events: none;
   width: max-content;
-  max-width: 145px;
+  max-width: 196px;
   text-align: right;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   font-size: 12px;
   font-style: normal;
-  filter: drop-shadow(0 2px 3px #10082d88);
+  filter: drop-shadow(0 2px 5px rgba(10, 6, 28, 0.65));
 }
-#chain[data-grade="B"] { --ink: #82ffe5 }
-#chain[data-grade="A"] { --ink: #edbcff }
-#chain[data-grade^="S"] { --ink: #ffda87 }
-#chain[data-grade="SSS"] { --ink: #ff9abc }
+#chain[data-grade="C"] {
+  --ink: #cfd8e8;
+  --ink2: #ffffff;
+  --ink-rim: rgba(206, 218, 238, 0.45);
+  --ink-glow: rgba(196, 212, 236, 0.28);
+}
+#chain[data-grade="B"] {
+  --ink: #72e8ff;
+  --ink2: #d8fbff;
+  --ink-rim: rgba(114, 232, 255, 0.56);
+  --ink-glow: rgba(94, 222, 255, 0.4);
+}
+#chain[data-grade="A"] {
+  --ink: #d99eff;
+  --ink2: #f4dcff;
+  --ink-rim: rgba(217, 158, 255, 0.64);
+  --ink-glow: rgba(196, 124, 255, 0.48);
+}
+#chain[data-grade="S"] {
+  --ink: #ffe08e;
+  --ink2: #fff6cf;
+  --ink-rim: rgba(255, 224, 142, 0.78);
+  --ink-glow: rgba(255, 212, 110, 0.62);
+}
+#chain[data-grade="SS"] {
+  --ink: #f5beff;
+  --ink2: #ffd87c;
+  --ink-rim: rgba(255, 214, 142, 0.86);
+  --ink-glow: rgba(235, 168, 255, 0.72);
+}
+#chain[data-grade="SSS"] {
+  --ink: #ffffff;
+  --ink2: #cda3ff;
+  --ink-rim: rgba(255, 240, 198, 0.94);
+  --ink-glow: rgba(212, 168, 255, 0.88);
+}
 #style-grade {
   position: relative;
   isolation: isolate;
   display: flex;
-  justify-content: end;
-  align-items: baseline;
-  padding: 1px 9px 5px 27px;
-  gap: 7px;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 5px 12px 6px 24px;
   color: var(--ink);
-  text-shadow: 0 1px 2px #140c31;
+  text-shadow: 0 1px 3px rgba(14, 8, 34, 0.9);
+  border-top: 1px solid var(--ink-rim);
+  border-bottom: 1px solid var(--ink-rim);
+  border-right: 2px solid var(--ink);
+  border-radius: 2px 6px 6px 2px;
+  background: linear-gradient(
+    108deg,
+    rgba(16, 14, 38, 0) 0%,
+    rgba(20, 16, 48, 0.56) 28%,
+    rgba(26, 18, 60, 0.82) 100%
+  );
+  box-shadow: inset -4px 0 14px -6px var(--ink-glow), 0 0 14px -4px var(--ink-glow);
+  overflow: hidden;
+  transition: opacity 0.14s linear;
 }
-#style-grade::before {
+#style-grade::after {
   content: "";
-  position:absolute;
-  inset: 24% 1px 0 0;
-  background: linear-gradient(105deg, transparent 5%,#1913379c 32%,#1a1239db);
-  clip-path: polygon(15% 26%,100% 0,96% 100%,0 100%);
-  z-index:-1;
+  position: absolute;
+  inset: -40% -20%;
+  background: linear-gradient(108deg, transparent 42%, rgba(255, 255, 255, 0.36) 50%, transparent 58%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.style-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.style-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 62px;
 }
 #style-letter {
-  font: italic 900 clamp(32px, 4vw, 48px)/1 Georgia, serif;
+  font: italic 900 clamp(32px, 4.2vw, 48px) / 0.94 Georgia, serif;
   letter-spacing: -3px;
-  background: linear-gradient(#fff 25%,var(--ink) 68%,#f6ca90);
-  background-clip:text;
-  color:transparent;
-  text-shadow:none;
-  filter:drop-shadow(0 2px 1px #231342);
+  background: linear-gradient(180deg, #ffffff 12%, var(--ink) 56%, var(--ink2) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 3px rgba(24, 12, 48, 0.9)) drop-shadow(0 0 8px var(--ink-glow));
+}
+#chain[data-grade="SSS"] #style-letter {
+  background: linear-gradient(135deg, #ffffff 0%, #fff0b8 38%, #d4a6ff 72%, #ffffff 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+#style-name {
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink2);
+  letter-spacing: 1.5px;
+  white-space: nowrap;
 }
 #style-grade i {
-  position:absolute;
-  bottom:0;
-  right:6%;
-  width:80%;
-  height:3px;
-  background:#1d1836de;
-  transform:skewX(-32deg);
+  display: block;
+  width: 68px;
+  height: 4px;
+  background: rgba(18, 14, 38, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transform: skewX(-28deg);
+  overflow: hidden;
 }
 #style-grade em {
-  display:block;width:100%;height:100%;
-  background:linear-gradient(90deg,var(--ink),white);
-  transform-origin:left;
-  box-shadow:0 0 6px var(--ink);
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--ink), #ffffff);
+  transform-origin: left;
+  box-shadow: 0 0 6px var(--ink-glow);
 }
-#style-hits, #style-bonus { display:block; padding-right:10px }
-#style-bonus { font-size:11px; color:#fff6c3; letter-spacing:0 }
-#comboNum { font-size:clamp(23px,3vw,34px); font-variant-numeric:tabular-nums }
-#chain [hidden] { display:none !important }
-@media (orientation:portrait) {
-  #chain {top:33%; right:var(--right)}
-  .duelling #chain {top:calc(var(--top) + 157px)}
+.style-decay-track {
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-top: 4px;
+  background: rgba(16, 12, 34, 0.65);
+  overflow: hidden;
+}
+#style-decay {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: right;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.3), var(--ink));
+  transition: background-color 0.16s;
+}
+#style-decay.low {
+  background: linear-gradient(90deg, #ff7e96, #ffd480);
+}
+#style-grade.style-up {
+  animation: styleRankUp 0.24s cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+#style-grade.style-up::after {
+  animation: styleSheen 0.38s ease-out;
+}
+#style-grade.style-awaken {
+  animation: styleRankAwaken 0.34s cubic-bezier(0.2, 1.45, 0.34, 1);
+}
+#style-grade.style-awaken::after {
+  animation: styleSheen 0.52s ease-out;
+}
+#style-grade.style-drop {
+  animation: styleRankDrop 0.3s ease-out;
+}
+@keyframes styleRankUp {
+  0% { transform: translateX(8px) scale(1.14); }
+  100% { transform: none; }
+}
+@keyframes styleRankAwaken {
+  0% { transform: translateX(10px) scale(1.26); filter: brightness(1.35); }
+  55% { transform: translateX(-2px) scale(0.97); filter: brightness(1.1); }
+  100% { transform: none; filter: none; }
+}
+@keyframes styleRankDrop {
+  0% { transform: translateX(-5px) skewX(-10deg) scale(0.92); opacity: 0.55; }
+  45% { transform: translateX(5px) skewX(7deg) scale(1.04); opacity: 0.78; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes styleSheen {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(120%); }
+}
+#style-hits,
+#style-bonus {
+  display: block;
+  padding-right: 10px;
+}
+#style-hits {
+  margin-top: 2px;
+  color: #fff6e0;
+  text-shadow: 0 1px 4px rgba(18, 10, 42, 0.92);
+}
+#style-feed {
+  margin-top: 3px;
+  padding: 2px 9px 2px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: #f6ebff;
+  background: linear-gradient(90deg, transparent, rgba(24, 18, 52, 0.72) 26%, rgba(30, 22, 64, 0.82));
+  border-right: 2px solid var(--ink);
+  text-shadow: 0 1px 2px rgba(10, 6, 26, 0.95);
+  white-space: nowrap;
+}
+#style-feed.high {
+  color: #ffea9c;
+}
+#style-feed.hurt {
+  color: #ff99ac;
+  border-right-color: #ff6b85;
+}
+#style-feed.feed-pop {
+  animation: styleFeedPop 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+@keyframes styleFeedPop {
+  0% { transform: translateY(-4px) translateX(8px); opacity: 0.35; }
+  100% { transform: none; opacity: 1; }
+}
+.reduced #style-grade.style-up,
+.reduced #style-grade.style-awaken,
+.reduced #style-grade.style-drop,
+.reduced #style-grade::after,
+.reduced #style-feed.feed-pop {
+  animation: none;
+}
+#style-bonus {
+  font-size: 11px;
+  color: #fff6c3;
+  letter-spacing: 0;
+  margin-top: 2px;
+}
+#comboNum {
+  font-size: clamp(23px, 3vw, 34px);
+  font-variant-numeric: tabular-nums;
+}
+#chain [hidden] {
+  display: none !important;
+}
+@media (orientation: portrait) {
+  #chain { top: 33%; right: var(--right); max-width: 170px; }
+  .duelling #chain { top: calc(var(--top) + 157px); }
   .duelling #king {
-    left:auto; right:var(--right); top:calc(var(--top) + 61px);
-    transform:none; width:41%; font-size:clamp(12px, 3.25vw, 15px);
-    line-height:1.35; text-wrap:balance;
+    left: auto; right: var(--right); top: calc(var(--top) + 61px);
+    transform: none; width: 41%; font-size: clamp(12px, 3.25vw, 15px);
+    line-height: 1.35; text-wrap: balance;
   }
-  .duelling #king .bar {height:10px; margin-top:4px}
-  .duelling #king .resolve-bar {height:4px; margin-top:2px}
-  .duelling #map {width:65px; height:65px}
-  .duelling #map b {display:none}
-  #style-letter {font-size:30px}
-  #style-grade {font-size:11px;letter-spacing:0;padding-left:16px}
+  .duelling #king .bar { height: 10px; margin-top: 4px; }
+  .duelling #king .resolve-bar { height: 4px; margin-top: 2px; }
+  .duelling #map { width: 65px; height: 65px; }
+  .duelling #map b { display: none; }
+  #style-letter { font-size: 30px; }
+  #style-grade { font-size: 11px; letter-spacing: 0; padding: 4px 9px 5px 16px; }
+  #style-name { font-size: 11px; }
+  #style-grade i { width: 54px; }
+  #style-feed { font-size: 10px; padding: 2px 7px 2px 10px; }
 }
-@media (orientation:landscape) and (max-height:540px) {
-  #chain {right:var(--right);top:calc(var(--top) + 48px)}
-  #map {width:62px;height:62px}
-  #map b {display:none}
-  .sparring #dps-hud {display:flex; margin-top:6px; width:fit-content}
-  .duelling #king {font-size:13px;line-height:1.25; text-wrap:balance}
-  .duelling #king .bar {height:10px;margin-top:3px}
-  .duelling #king .resolve-bar {height:4px;margin-top:2px}
-  #style-grade {font-size:10px;padding-left:14px}
-  #style-letter {font-size:26px}
-  #comboNum {font-size:21px}
+@media (orientation: landscape) and (max-height: 540px) {
+  #chain { right: var(--right); top: calc(var(--top) + 48px); max-width: 170px; }
+  #map { width: 62px; height: 62px; }
+  #map b { display: none; }
+  .sparring #dps-hud { display: flex; margin-top: 6px; width: fit-content; }
+  .duelling #king { font-size: 13px; line-height: 1.25; text-wrap: balance; }
+  .duelling #king .bar { height: 10px; margin-top: 3px; }
+  .duelling #king .resolve-bar { height: 4px; margin-top: 2px; }
+  #style-grade { font-size: 10px; padding: 3px 8px 4px 12px; }
+  #style-letter { font-size: 26px; }
+  #style-name { font-size: 11px; }
+  #style-grade i { width: 50px; }
+  #style-feed { font-size: 10px; }
+  #comboNum { font-size: 21px; }
 }
-@media (orientation:landscape) and (max-height:370px) {
-  #style-name {display:none}
-  #style-hits {font-size:10px; padding-right:4px}
-  #style-bonus {font-size:10px; padding-right:2px}
-  #chain {top:calc(var(--top) + 43px)}
-  .duelling #king {width:27%;left:48%}
+@media (orientation: landscape) and (max-height: 370px) {
+  #style-name { display: none; }
+  #style-feed { display: none; }
+  #style-hits { font-size: 10px; padding-right: 4px; }
+  #style-bonus { font-size: 10px; padding-right: 2px; }
+  #chain { top: calc(var(--top) + 43px); }
+  .duelling #king { width: 27%; left: 48%; }
 }
 
 /* Sword school shares the trial-ground dialog and the existing touch controls. */

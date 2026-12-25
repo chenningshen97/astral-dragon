@@ -28,6 +28,40 @@ const values = {
   dragon_tail: 7,
   dragon_breath: 9,
 };
+export const STYLE_DECAY_SECONDS = 3.4;
+export const MOVE_LABELS = {
+  sword: "连斩",
+  precision: "精准连斩",
+  counter: "瞬身反击",
+  perfect: "完美闪避",
+  parry: "星反",
+  aircut: "空中追击",
+  plunge: "空中下劈",
+  execute: "破韧处决",
+  charge: "龙焰蓄力",
+  pierce: "龙影突袭",
+  frost: "寒霜新星",
+  spell: "星落",
+  nova: "星龙·断夜",
+  airRaid: "空中突袭",
+  breath: "龙息吐息",
+  foxCombo: "星火狐鸣",
+  dragon_claw: "星龙爪击",
+  dragon_tail: "星龙摆尾",
+  dragon_breath: "星龙吐息",
+};
+export function formatRatingFeed(feed) {
+  if (!feed) return "";
+  const countTag = feed.count > 1 ? `×${feed.count}` : "";
+  const pts =
+    feed.delta > 0
+      ? ` +${Number.isInteger(feed.delta) ? feed.delta : feed.delta.toFixed(1)}`
+      : feed.delta < 0
+        ? ` ${Number.isInteger(feed.delta) ? feed.delta : feed.delta.toFixed(1)}`
+        : " 维持";
+  const extras = feed.tags?.length ? " · " + feed.tags.join(" · ") : "";
+  return `${feed.label}${countTag}${pts}${extras}`;
+}
 export function newRating() {
   return {
     points: 0,
@@ -41,29 +75,58 @@ export function newRating() {
     bonus: 0,
     ore: 0,
     bonusTime: 0,
+    rankEventId: 0,
+    rankDelta: 0,
+    lastRank: -1,
+    feedSeq: 0,
+    feed: null,
   };
 }
 function setPoints(r, n) {
+  const prevRank = r.rank;
   r.points = Math.min(124, Math.max(0, n));
   let i = r.points ? 0 : -1;
   while (i >= 0 && i + 1 < ranks.length && r.points >= ranks[i + 1][2]) i++;
   r.rank = i;
   r.best = Math.max(r.best, i);
+  if (i !== prevRank) {
+    r.lastRank = prevRank;
+    r.rankDelta = i > prevRank ? 1 : -1;
+    r.rankEventId = (r.rankEventId || 0) + 1;
+  }
 }
 export function tickRating(r, dt) {
   r.bonusTime = Math.max(0, r.bonusTime - dt);
+  if (r.feed) {
+    r.feed.timer = Math.max(0, r.feed.timer - dt);
+    if (r.feed.timer === 0) r.feed = null;
+  }
   if (r.rank < 0) return;
   r.life = Math.max(0, r.life - dt);
   if (r.life === 0) {
     setPoints(r, 0);
     r.clean = r.repeats = 0;
     r.last = "";
+    r.feed = null;
   }
 }
 export function interruptRating(r) {
+  const before = r.points;
   r.clean = 0;
   r.life = Math.min(r.life, 1.6);
   setPoints(r, r.points * 0.48);
+  const lost = Math.round((before - r.points) * 10) / 10;
+  if (lost > 0) {
+    r.feed = {
+      id: ++r.feedSeq,
+      move: "hurt",
+      label: "受击破势",
+      delta: -lost,
+      tags: [],
+      count: 1,
+      timer: 1.45,
+    };
+  }
 }
 export function rate(r, source, action, meta) {
   if (meta?.blocked || !values[source]) return;
@@ -78,7 +141,7 @@ export function rate(r, source, action, meta) {
         : source;
   r.repeats = move === r.last ? r.repeats + 1 : 0;
   r.last = move;
-  r.life = 3.4;
+  r.life = STYLE_DECAY_SECONDS;
   r.clean++;
   const variety = !r.repeats && r.clean > 1 ? 2 : 0;
   const bonus = Math.min(1.3, 1 + Math.floor(r.clean / 5) * 0.1);
@@ -87,6 +150,7 @@ export function rate(r, source, action, meta) {
       ? Math.max(0.1, 1 - r.repeats * 0.2)
       : Math.max(0.45, 1 - r.repeats * 0.15);
   const earned = (values[move] + variety) * decay * bonus;
+  const before = r.points;
   // A held ground combo can maintain a high grade but cannot earn S by itself.
   setPoints(
     r,
@@ -95,6 +159,28 @@ export function rate(r, source, action, meta) {
         ? Math.min(earned, Math.max(0, 40 - r.points))
         : earned),
   );
+  const applied = Math.round((r.points - before) * 10) / 10;
+  const tags = [];
+  if (variety > 0) tags.push("招式变化");
+  if (bonus > 1) tags.push("连续无伤");
+  // Merge consecutive basic attacks to avoid UI spam while displaying exact real delta.
+  if (move === "sword" && r.feed && r.feed.move === "sword" && r.feed.timer > 0.45) {
+    r.feed.count++;
+    r.feed.delta = Math.round((r.feed.delta + applied) * 10) / 10;
+    r.feed.timer = 1.65;
+    r.feed.tags = tags;
+    r.feed.id = ++r.feedSeq;
+  } else {
+    r.feed = {
+      id: ++r.feedSeq,
+      move,
+      label: MOVE_LABELS[move] || move,
+      delta: applied,
+      tags,
+      count: 1,
+      timer: 1.85,
+    };
+  }
 }
 export function rewardStyle(g, m, xp) {
   const r = g.p.rating;
