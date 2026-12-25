@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':9e645fd05a64c4';
+const name = 'bellvale:' + self.registration.scope + ':b6511c9fbb9b31';
 const files = [
   "./battle.html",
   "./index.html",
@@ -124,6 +124,7 @@ const files = [
   "./art/mat_moonscale.webp",
   "./art/mat_soulcore.webp",
   "./art/mat_starlight.webp",
+  "./art/moonrise.webp",
   "./art/oath.webp",
   "./art/palace.webp",
   "./art/portrait.webp",
@@ -132,6 +133,7 @@ const files = [
   "./art/talent_sword.webp",
   "./art/thrust.webp",
   "./art/village.webp",
+  "./js/actors.js",
   "./js/assets150.js",
   "./js/audio.js",
   "./js/awakening.js",
@@ -143,10 +145,12 @@ const files = [
   "./js/dragon.js",
   "./js/engine.js",
   "./js/fishing.js",
+  "./js/garden.js",
   "./js/gear.js",
   "./js/heldBlade.js",
   "./js/impact.js",
   "./js/input.js",
+  "./js/moonrise.js",
   "./js/motion.js",
   "./js/nightfall.js",
   "./js/nightfallFilm.js",
@@ -154,6 +158,8 @@ const files = [
   "./js/resonance.js",
   "./js/rig.js",
   "./js/settings.js",
+  "./js/showcase.js",
+  "./js/silk.js",
   "./js/soundscape.js",
   "./js/starBlades.js",
   "./js/starDragon.js",

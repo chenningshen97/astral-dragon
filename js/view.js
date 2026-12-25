@@ -1,3 +1,6 @@
+import { bakeGarden, garden, windPetal } from "./garden.js";
+import { prepareActors, drawBoss, drawFriend } from "./actors.js";
+import { cutInPhase, drawCutIn } from "./moonrise.js";
 import { bakeStarBlades, drawFormation, drawStarShot } from "./starBlades.js";
 import { bakeSwordWaves, drawSwordWave } from "./swordWave.js";
 import { SteelTrace } from "./swordMotion.js";
@@ -85,6 +88,8 @@ export async function preload() {
     }),
   );
   prepareLumi(assets);
+  prepareActors(assets);
+  bakeGarden();
 }
 
 const tau = Math.PI * 2;
@@ -202,6 +207,11 @@ export class View {
     c.translate(x, y);
     c.rotate(angle);
     c.scale(flip, scaleY);
+    if (img === "folk" && id >= 0 && id <= 2 && !this.vfx.lite && this.preset.id !== "low"
+      && drawFriend(c, id, size, this.t)) {
+      c.restore();
+      return;
+    }
     if (img === "lumi" || img === "combat" || img === "follow") {
       c.translate(-size / 2, -size);
       c.scale(size / 314, size / 314);
@@ -522,6 +532,7 @@ export class View {
       }
       c.restore();
     }
+    garden(this, z, t);
     // Animated water / bay waves / waterfall shimmer
     if (z === 3) {
       for (let j = 0; j < 32; j++) {
@@ -581,6 +592,7 @@ export class View {
 
   draw(game, dt, stopped = Math.min(dt, this.freeze)) {
     if (!assets.lumi) return;
+    this.inExecution = false;
     this.t += dt;
     const c = this.c,
       t = this.t,
@@ -1145,24 +1157,8 @@ export class View {
           this.circle(x, y, 56, "#2c115e44", "#d69bff", 2.6, 18);
           this.circle(x, y - 66, 52 + Math.sin(t * 5) * 4, null, o.phase >= 2 ? "#ffe384cc" : "#b87cffaa", 2.2);
         }
-        if ((o.type === 3 || o.type === 8) && o.finalPhase && !fx.lite) {
-          // Phase 4 expanded abyssal spectral wings silhouette
-          const flap = Math.sin(t * 4.8) * 14;
-          c.save();
-          c.translate(x, y - o.size * 0.55);
-          c.fillStyle = "rgba(130, 36, 224, 0.28)";
-          c.strokeStyle = "rgba(222, 148, 255, 0.72)";
-          c.lineWidth = 2.4;
-          for (const side of [-1, 1]) {
-            c.beginPath();
-            c.moveTo(side * 22, 8);
-            c.quadraticCurveTo(side * 105, -56 - flap, side * 148, -14 - flap * 0.6);
-            c.quadraticCurveTo(side * 102, 20, side * 34, 34);
-            c.closePath();
-            c.fill();
-            c.stroke();
-          }
-          c.restore();
+        if ((o.type === 3 || o.type === 8) && o.finalPhase && !fx.lite && !lowQuality) {
+          this.glow(x, y - o.size * .58, o.size * (.7 + .06*Math.sin(4.8*t)), "#862dffd3");
         }
         // Preserve planted feet, push torso in real impact direction, with slime jelly wobble,
         // giant boss local tremor (weighty feel), and broken-poise imbalance sway.
@@ -1213,7 +1209,11 @@ export class View {
         }
         c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
-        if (o.type === 8 && assets.boss_mirror) {
+        const articulated = isGiant && !fx.lite && !lowQuality &&
+          drawBoss(c, o, x, y-liftY+(o.type === 8 ? 1.4 : 1)*bob,
+            o.type === 8 ? 192 : o.size*(1+.064*wind), t,
+            o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009));
+        if (!articulated && o.type === 8 && assets.boss_mirror) {
           // Awakening boss 480×480 illustration: feet stay on the ground anchor at y and
           // the figure is centred on x, flipped by face, with lift/bob preserved. 192px
           // keeps the wings readable without crowding the HUD or leaving the arena.
@@ -1222,7 +1222,7 @@ export class View {
           c.scale(o.face, 1);
           c.drawImage(assets.boss_mirror, -96, -192, 192, 192);
           c.restore();
-        } else {
+        } else if (!articulated) {
           this.sprite(
             "folk",
             o.sprite,
@@ -1582,7 +1582,9 @@ export class View {
         y = z === 0 ? (i * 197 + t * 18) % H : H - ((i * 376.28 + t * 16) % H);
       if (!this.inView(x, y, 24)) continue;
       c.globalAlpha = 0.55 + Math.sin(i + t * 2.2) * 0.35;
-      if (z === 0 && i % 3 === 0) {
+      if (z === 0 && !lowQuality && !fx.lite && i % 2 === 0) {
+        windPetal(c,x,y,t,i);
+      } else if (z === 0 && i % 3 === 0) {
         this.circle(x, y, 3.2, "#ffd9ec", "", 0, 1.8);
       } else {
         if (i % 4 === 0) this.glow(x, y, 11, "#ffea8ea8");
@@ -1639,5 +1641,8 @@ export class View {
       c.restore();
     }
     fx.overlay(this, assets);
+    const phase = cutInPhase(p, lowQuality, fx.lite, fx.nightfall.running);
+    this.inExecution = phase > 0 && !!assets.moonrise;
+    if (this.inExecution) drawCutIn(c, assets.moonrise, this.canvas.width, this.canvas.height, phase, p.face, this.dpr);
   }
 }

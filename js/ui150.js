@@ -146,6 +146,7 @@ export function renderHeroHub(s, uiState) {
         <canvas id="hero-stage" aria-label="露弥动态展示"></canvas>
         <div class="rpg-stage-sub" data-line="${esc(pokeLine)}" aria-live="polite">${esc(pokeLine)}</div>
         <small class="rpg-stage-tip">✦ 点击露弥可触发随机互动姿态</small>
+        <button type="button" class="reel-start" data-action="moonrise" title="观看露弥演武"><span>星穹斩 · 演武</span></button>
       </div>
       <div class="rpg-hero-info">
         <div class="rpg-name-head">

@@ -82,6 +82,7 @@ import {
   MultiTouchController,
 } from "./input.js";
 import { explorationDefs } from "./world.js";
+import { Showcase, reelHtml } from "./showcase.js";
 import { View, assets, maps, preload } from "./view.js";
 import {
   sound,
@@ -261,7 +262,10 @@ function pickPokeLine(gesture, appearance, petIdx, hasPet = false) {
 // Backing store = CSS size × min(devicePixelRatio, 2.5); all drawing uses CSS px.
 // ---------------------------------------------------------------------------
 const HERO_CELL = 128;
+let reel = null;
+let reelFromHero = false;
 const previewPose = {
+  drawn: 0,
   vx: 0,
   vy: 0,
   face: 1,
@@ -275,10 +279,11 @@ const previewPose = {
     rebound: 0,
     turn: 0,
   },
-  idleSec: 5,
+  idleSec: 0,
 };
 const heroAtlas = { lumi: null, combat: null };
 const heroDrawOpts = {
+  player: previewPose,
   atlas: heroAtlas,
   face: 1,
   scale: 1,
@@ -764,6 +769,7 @@ function resetInput() {
 }
 
 function show(page, html) {
+  if (page !== "moonrise") reel = null;
   hideGearTip();
   resetInput();
   const prevDlg = popup.querySelector(".dialog");
@@ -785,6 +791,12 @@ function show(page, html) {
 }
 
 function close() {
+  if (active === "moonrise") {
+    reel = null;
+    if (location.hash === "#moonrise")
+      history.replaceState(history.state, "", location.pathname + location.search);
+    if (reelFromHero) return panel("hero");
+  }
   bossRollState = null;
   if (storyGame && active === "practice" && game.arena?.finished) return panel("score");
   if (active === "score" && storyGame) {
@@ -1212,7 +1224,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.8 · 星辉觉醒",
+      "失声的星钟　1.5.9 · 月下演武",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1545,7 +1557,9 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
-        "【1.5.8 星辉觉醒 · 核心战斗机制】",
+        "【1.5.9 月下演武】",
+        "在养成 → 角色总览点击「星穹斩 · 演武」，可暂停、重播。实战中对破韧首领发动星穹斩时会触发短特写。低画质或减弱特效会隐藏实战特写，减弱特效下演武只展示原画。",
+        "【星辉觉醒 · 核心战斗机制】",
         "✦ 独立处决「星穹斩」：敌人金色韧性条归零破韧后，右侧弹出限时「星穹斩」紫金按钮（桌面按 Y 键）。普通攻击点按与长按均不会误触处决，可自由选择继续连招或主动处决。",
         "✦ 空中追击连招：第二剑「逆月上挑」挑飞普通敌人后，出现青色风环时松开普攻再点按即可升空追击；空中继续点按最多追加两斩，长按可提前下劈，闪避随时取消。",
         "✦ 完美闪避与瞬反：受击瞬间按羽毛/空格闪避触发慢动作、空间折射与原地紫影；攻击者头顶亮起「✦ 瞬反」且普攻钮亮起紫金边时点按普攻，瞬身掠过并留剑痕打出双倍交叉反击。",
@@ -1755,6 +1769,16 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id === "moonrise") {
+    reelFromHero = active === "hero";
+    show("moonrise", reelHtml);
+    reel = new Showcase(popup, assets, s.dragon?.appearance || 1, game.activeWeaponStyle(),
+      view.preset.id === "low", settings.reducedFx, fxAudio);
+    return;
+  }
+  if (id === "moonBack") return close();
+  if (id === "moonReplay") return reel?.replay();
+  if (id === "moonHold") return reel?.pause();
   if (id === "skipRoll") {
     skipBossRoll();
     return;
@@ -3122,6 +3146,7 @@ function updatePerfDisplay(now) {
 
 let wasCinematic = false;
 let loopRunning = false;
+let inExecution = false;
 function frame(now) {
   requestAnimationFrame(frame);
   scene.film.update(now, !!active || document.hidden);
@@ -3137,6 +3162,10 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if (active === "moonrise" && reel) {
+    if (!document.hidden) reel.tick(dt);
+    return;
+  }
   let stopped = Math.min(dt, view.freeze);
   if (!active && !document.hidden) {
     view.freeze = Math.max(0, view.freeze - dt);
@@ -3180,6 +3209,10 @@ function frame(now) {
     document.body.classList.toggle("cutin", wasCinematic);
   }
   view.draw(game, active === "ko" ? dt : active ? 0 : dt, stopped);
+  if (inExecution !== view.inExecution) {
+    inExecution = view.inExecution;
+    document.body.classList.toggle("in-execution", !!inExecution);
+  }
   if (!active) updateOpening(game.p);
   if (now - lastUI > 65) {
     lastUI = now;
@@ -3187,6 +3220,15 @@ function frame(now) {
   }
   updatePerfDisplay(now);
 }
+
+// A link can also be opened in a running tab. Don't interrupt dialogue,
+// a KO, a trial, an ultimate or an attack already in progress.
+function openShowcaseLink() {
+  if (location.hash !== "#moonrise" || !ready || game.arena || scene.running ||
+      game.p.attack || (active && active !== "hero")) return;
+  act("moonrise");
+}
+window.addEventListener("hashchange", openShowcaseLink);
 
 async function run() {
   paintIcons();
@@ -3211,6 +3253,7 @@ async function run() {
   }
   ready = true;
   if (location.pathname.endsWith("/battle.html") && !active) act("spar");
+  else openShowcaseLink();
   music(() => s.zone, () => s.soundscape?.unlocked);
   hud(true);
   if (!loopRunning) {

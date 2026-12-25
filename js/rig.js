@@ -1,5 +1,6 @@
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
+import { Streamer, drawExpression } from "./silk.js";
 import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
 // Primary art: art/lumi.webp (locomotion / idle / action poses) and art/combat.webp
@@ -16,7 +17,14 @@ export function prepareLumi(assets) {
 // outer wing tips must not appear a second time during a downstroke. Keep
 // these vector clip paths separate from the original atlas and its VFX echoes.
 const silhouettes = [];
+// The authored combat cels already carry a folded pair over hair and cuffs.
+// Only the cut-out travel cels have sockets for the extended jointed wings.
+export function usesWingRig(sheet,index) {
+  return sheet === "lumi" && (index < 12 || index === 15);
+}
 let trimLeft, trimFlight, frontCurl;
+const wisps = [];
+const roots = [39,37,35,36];
 const bare = [], guards = [];
 // Trace the outside of each fist, never the face. In the four forward cells
 // the illustrated weapon overlaps a curl. Borrow the opposite curl and cuff.
@@ -37,8 +45,9 @@ function prepareSilhouettes() {
   // The preceding thrust crosses into the next cell in both source sheets.
   trimLeft = new Path2D("M21 0H314V314H21Z");
   // The short curved point sits below the new flying blade's concave edge.
-  trimFlight = new Path2D("M21 70H105V0H314V314H21Z");
+  trimFlight = new Path2D("M21 70H105V0H314V314H21Z M26 78L110 70L149 120L171 129L144 142Q117 125 93 116V103L55 94H26Z M247 110L263 99H310V155H223L240 129Z");
   const cell = "M0 0H314V314H0Z ";
+  for (const y of roots) wisps.push(new Path2D(cell + "M138 0H184V"+y+"H138Z"));
   for (let i = 0; i < 12; i++) {
     const side = i < 4, front = i >= 4 && i < 8;
     const path = front ? "M42 106H93L113 129L134 143L134 174L122 190L117 200L92 200L69 177L46 169Z"
@@ -468,7 +477,10 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     // plus small grounded shifts and light accents; no body parts are invented.
     const name = gesture || "lookAround";
     if (name === "yawn") {
-      pickFrame(o, "combat", 14);
+      if (p.drawn < 1) {
+        pickFrame(o, "lumi", 5);
+        blink = true;
+      } else pickFrame(o, "combat", 14);
       lift = 1 + env * 2;
       tilt = 0.02 * env;
       fx = "yawn";
@@ -568,6 +580,15 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     squashY = 1 + (clamp(g.stretch || 1, 0.9, 1.1) - 1) * 0.55;
     fx = "run";
     clip = state.toLowerCase();
+  } else if ((state === "Stop" || state === "Turn") && p.drawn < 1) {
+    const dir = resolveMoveDirection(p);
+    const turning = state === "Turn";
+    row = dir.row;
+    useFace = dir.face;
+    pickFrame(o, "lumi", ROW_FRAMES[row][turning ? 1 : 0]);
+    tilt = (turning ? .064 : -.065) * face * Math.exp(-stateTime*11);
+    squashY = 1 - .05*Math.exp(-stateTime*12);
+    fx = turning ? "turn" : "brake";
   } else if (state === "Stop") {
     pickFrame(o, "combat", 4);
     useFace = face;
@@ -1132,34 +1153,6 @@ function drawStageFront(c, stg, s, t, preview, fx, blinkAmount) {
   }
 }
 
-// Blink overlay drawn in atlas cell coordinates over the front idle frames only.
-// This is an eyelid accent (not hair / wing / limb / tail) and is fully reversible.
-function drawBlinkOverlay(c, amount) {
-  const a = clamp(amount, 0, 1);
-  if (a <= 0.04) return;
-  c.save();
-  c.globalAlpha *= a;
-  for (const ex of [143.5, 181.5]) {
-    c.fillStyle = "#fcebe7";
-    c.beginPath();
-    c.ellipse(ex, 119.2, 11.6, 7.2, 0, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#4a285f";
-    c.lineWidth = 2.5;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(ex - 11, 116.5);
-    c.quadraticCurveTo(ex - 1, 123.5, ex + 11, 115.8);
-    c.stroke();
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.moveTo(ex + 10.2, 116.2);
-    c.lineTo(ex + 13.4, 113.4);
-    c.stroke();
-  }
-  c.restore();
-}
-
 export class LumiRig {
   constructor() {
     this.state = "Idle";
@@ -1179,6 +1172,8 @@ export class LumiRig {
     this.dead = false;
     this.appearance = 1;
     this.wings = new WingRig();
+    this.silkLeft = new Streamer(-1);
+    this.silkRight = new Streamer(1);
     this.sprite = {
       sheet: "lumi",
       index: 4,
@@ -1244,6 +1239,8 @@ export class LumiRig {
     this.manualGestureTimer = 0;
     this.dead = false;
     this.wings.reset();
+    this.silkLeft.reset();
+    this.silkRight.reset();
     for (const sp of Object.values(this.springs)) sp.reset();
   }
 
@@ -1602,6 +1599,8 @@ export class LumiRig {
     this.springs.tail.step(P.tailWag - vxNorm * 0.25, h);
     this.springs.wing.step(P.wingFlap - speedNorm * 0.14, h);
     this.wings.update(p, this.sprite, this.state, h, this.springs.wing.value, this.appearance);
+    this.silkLeft.update(p, this.sprite, t, h);
+    this.silkRight.update(p, this.sprite, t, h);
     this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6, h);
     this.springs.ribbon.step(-vxNorm * 0.46 + Math.sin(t * 3.8) * 0.14, h);
     this.springs.charm.step(-vxNorm * 0.5 - P.weaponAngle * 0.25, h);
@@ -1691,7 +1690,12 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    this.wings.draw(c, stg, false, lite, t, styleRank);
+    const extended = usesWingRig(sp.sheet, sp.index);
+    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank);
+    if (!lite && !this.dead && wingsReady(stg)) {
+      this.silkLeft.draw(c, t, stg, sp.motion >= 0);
+      this.silkRight.draw(c, t, stg, sp.motion >= 0);
+    }
     c.restore();
     c.save();
     c.rotate(sp.tilt);
@@ -1699,11 +1703,23 @@ export class LumiRig {
     c.translate(-sp.ax, -sp.ay);
     if (flash > 0.04) c.globalAlpha *= 0.72;
     if (sp.alpha < 1) c.globalAlpha *= sp.alpha;
+    const lock = sp.sheet === "lumi" ? sp.index - 4 : -1;
+    const curl = !lite && wisps[lock];
+    if (curl) { c.save(); c.clip(curl, "evenodd"); }
     drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite);
-
-    // Eyelid accent for natural blinking on front idle frames only.
-    if (sp.blink && this.blinkAmount > 0.04 && sp.sheet === "lumi" && sp.index >= 4 && sp.index <= 7) {
-      drawBlinkOverlay(c, this.blinkAmount);
+    if (curl) {
+      c.restore();
+      const y0 = roots[lock];
+      c.save();
+      c.translate(151, y0 + 1);
+      c.rotate(.052 * Math.sin(t * 3.6) + this.springs.hair.value*.38);
+      const w = image.width / 4, h = image.height / 4;
+      c.drawImage(image, (lock+138/314)*w, h, 46*w/314, y0*h/314, -13, -y0, 46, y0);
+      c.restore();
+    }
+    if (sp.blink && lock >= 0 && lock <= 3) {
+      const shut = sp.fx === "yawn" ? Math.sin(this._sampleOpts.actionProgress * Math.PI) : 0;
+      drawExpression(c, sp.index, Math.max(this.blinkAmount, shut), t);
     }
     c.restore();
 
@@ -1711,7 +1727,7 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    this.wings.draw(c, stg, true, lite, t, styleRank);
+    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, this.blinkAmount);
 
