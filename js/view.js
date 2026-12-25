@@ -1300,16 +1300,23 @@ export class View {
           }
           c.restore();
           if (o === mark) {
+            const pulse = 1 + 0.14 * Math.sin(t * 14);
             c.save();
-            c.translate(x, y-liftY-o.size-13);
-            this.localGlow(0, 0, 17, "#ffcc6655");
+            c.translate(x, y - liftY - o.size - 16);
+            this.localGlow(0, 0, 22 * pulse, "#d69bff66");
+            c.strokeStyle = "#ffe599";
+            c.lineWidth = 1.6;
             c.beginPath();
-            c.moveTo(0, -10); c.lineTo(6, 0); c.lineTo(0, 10); c.lineTo(-6, 0);
+            c.arc(0, 0, 12 * pulse, t * 3, t * 3 + Math.PI * 1.35);
+            c.stroke();
+            c.beginPath();
+            c.moveTo(0, -11); c.lineTo(7, 0); c.lineTo(0, 11); c.lineTo(-7, 0);
             c.closePath();
-            c.strokeStyle = "#633b55"; c.lineWidth = 3; c.stroke();
-            c.fillStyle = "#ffe299"; c.fill();
-            c.fillStyle = "#fff"; c.fillRect(-1, -5, 2, 8);
+            c.strokeStyle = "#48226b"; c.lineWidth = 3; c.stroke();
+            c.fillStyle = "#ffe699"; c.fill();
+            c.fillStyle = "#ffffff"; c.fillRect(-1, -5, 2, 8);
             c.restore();
+            this.text("✦ 瞬反", x, y - liftY - o.size - 32, 13.5, "#ffe99e");
           }
           if (o === priority && o.launch > 0) {
             fx.airCue(c, x + (x < p.x ? -1 : 1) * (o.size * 0.46 + 12), y - liftY - o.size * 0.56);

@@ -2449,6 +2449,7 @@ function updateOpening(player) {
     badge.textContent = label;
     badge.hidden = !label;
     el("attack").classList.toggle("opportunity", !!label);
+    el("attack").classList.toggle("counter-ready", label === "瞬反");
     el("attack").setAttribute("aria-label", label || "普通攻击");
   }
   const execBtn = el("execute");

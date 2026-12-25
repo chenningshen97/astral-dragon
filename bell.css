@@ -3741,6 +3741,17 @@ body.modal #toast {
 #execute.exec-pop {
   animation: execPop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
+#attack.counter-ready {
+  box-shadow:
+    0 0 0 2px rgba(214, 152, 255, 0.9),
+    0 0 18px rgba(255, 224, 138, 0.72),
+    inset 0 0 14px rgba(214, 152, 255, 0.45);
+}
+#attack.counter-ready #opening {
+  background: linear-gradient(135deg, #3c1c6e, #7b42c4);
+  color: #fff3b8;
+  border-color: #ffe399;
+}
 @keyframes execPop {
   0% { transform: scale(0.55); opacity: 0.35; }
   70% { transform: scale(1.12); opacity: 1; }

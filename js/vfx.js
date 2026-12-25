@@ -988,8 +988,10 @@ export class StageFX {
           line.d = d;
           this.triggerDragonSweep(x, y, o.angle || 0);
         } else if (meta.counter) {
-          this.add("cross", x, y, 0.24, { a: (o.angle || 0) - .42, size: 195 });
-          this.scatter(x,y,8,"#ffe9a6",o.angle || 0,315,"bell");
+          this.add("cross", x, y, 0.26, { a: (o.angle || 0) - 0.42, size: 228 });
+          this.add("precision", x, y, 0.16).a = (o.angle || 0) + 0.36;
+          this.scatter(x, y, 14, "#ffe9a6", o.angle || 0, 385, "bell");
+          this.scatter(x, y, 8, "#d8a2ff", (o.angle || 0) + Math.PI * 0.15, 340, "shard");
           this.triggerDragonSweep(x, y, o.angle || 0);
         }
         if (heavyHit && !meta.blocked && this.styleRank >= 4 && !this.lite) {
@@ -1139,27 +1141,55 @@ export class StageFX {
         this.scatter(x, y, 20, type === "heal" ? "#7dffb3" : "#ffec9e", -1.57);
         if (type === "heal" && d > 0) this.addNumber(x, y, d, { heal: true });
         break;
-      case "perfect":
+      case "perfect": {
         this.dodgeSlow = Math.max(this.dodgeSlow, 0.26);
-        this.zoom = this.lite ? 0 : 0.062;
-        this.dark = this.lite ? 0.06 : 0.26;
-        this.refract = this.lite ? 0 : 0.35;
-        this.add("seal", x, o.y, 0.55, { size: 245 });
-        this.add("ring", x, o.y, 0.36, { r: 190, hue: "#d19cff" });
-        this.scatter(x, y, 26, "#c796ff");
+        this.zoom = this.lite ? 0 : 0.048;
+        this.dark = this.lite ? 0 : 0.1;
+        this.refract = 0;
+        // Brief purple residual silhouette left at Lumi's graze origin
+        this.add("ghost", o.x, o.y, 0.32, {
+          face: o.face || 1,
+          id: 12,
+          sheet: "combat",
+          style: o.style,
+          hue: "#c98eff",
+          violet: true,
+        });
+        // Localized spatial refraction wave at graze point (disabled on low quality / reduced FX)
+        if (!this.lite && !this.lowQuality) {
+          this.add("refractWave", x, y, 0.34, { r: 138 });
+        }
+        // 2-3 directional luminous filaments aligned along dodge vector
+        const dodgeAng = Math.atan2(o.leap?.y || 0, o.leap?.x || o.face || 1);
+        const filCount = this.lite ? 2 : 3;
+        for (let i = 0; i < filCount; i++) {
+          const offset = (i - (filCount - 1) * 0.5) * 18;
+          this.add("filament", x - Math.sin(dodgeAng) * offset, y + Math.cos(dodgeAng) * offset, 0.26 + i * 0.03, {
+            a: dodgeAng + (i - 1) * 0.08,
+            len: 92 + i * 24,
+            hue: i === 1 ? "#fff4cc" : "#d49eff",
+          });
+        }
+        this.add("ring", x, o.y, 0.32, { r: 148, hue: "#d19cff" });
+        this.scatter(x, y, 18, "#c796ff", dodgeAng, 340);
         break;
+      }
       case "warp": {
-        const n = !d || this.lite ? 1 : this.detail > .7 ? 3 : 2;
+        const n = !d || this.lite ? 1 : this.detail > 0.7 ? 3 : 2;
         for (let i = 0; i < n; i++) {
           const u = i / n;
-          const e = this.add("ghost", o.x + (d ? d.x-o.x : 0)*u, o.y + (d ? d.y-o.y : 0)*u, .15 + i * .037);
-          e.face = d && d.x !== o.x ? Math.sign(d.x-o.x) : o.face || 1;
+          const e = this.add("ghost", o.x + (d ? d.x - o.x : 0) * u, o.y + (d ? d.y - o.y : 0) * u, 0.15 + i * 0.037);
+          e.face = d && d.x !== o.x ? Math.sign(d.x - o.x) : o.face || 1;
           e.id = 12;
           e.style = o.style;
           e.violet = true;
         }
+        if (d) {
+          // Fading violet-gold blade trail connecting warp origin to counter landing point
+          this.add("warpTrail", o.x, o.y - 46, 0.28, { tx: d.x, ty: d.y - 46 });
+        }
         this.add("ring", o.x, o.y, 0.24, { r: 95, hue: "#d49eff" });
-        this.scatter(o.x, o.y - 36, 16, "#cf9bff", null, 340);
+        this.scatter(o.x, o.y - 36, 16, "#cf9bff", d ? Math.atan2(d.y - o.y, d.x - o.x) : null, 340);
         break;
       }
       case "dash": {
@@ -1910,6 +1940,64 @@ export class StageFX {
         c.stroke();
         const tipA = 1.35 + t * 0.7;
         crystal(c, Math.cos(tipA) * rad, Math.sin(tipA) * rad, 6.5 * (1 - t), "#fff5cc");
+      } else if (e.kind === "refractWave") {
+        // Localized perfect-dodge spatial refraction ripple (no full-screen tint)
+        const r = (e.r || 138) * (0.28 + 0.78 * q);
+        c.globalCompositeOperation = "lighter";
+        c.lineWidth = Math.max(1, 4.4 * (1 - t));
+        c.strokeStyle = "#c992ff";
+        c.globalAlpha *= (1 - t) * 0.85;
+        c.beginPath();
+        c.ellipse(0, 0, r, r * 0.86, 0.2, 0, tau);
+        c.stroke();
+        c.lineWidth = Math.max(0.8, 2.2 * (1 - t));
+        c.strokeStyle = "#a8f2ff";
+        c.beginPath();
+        c.ellipse(3 * (1 - t), -2 * (1 - t), r * 0.88, r * 0.76, -0.15, 0, tau);
+        c.stroke();
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 1.2 * (1 - t);
+        c.beginPath();
+        c.arc(0, 0, r * 0.94, -0.7 + t * 1.4, 0.5 + t * 1.4);
+        c.stroke();
+      } else if (e.kind === "filament") {
+        // Directional luminous thread emitted on perfect dodge graze
+        const len = (e.len || 100) * (0.45 + 0.75 * q);
+        c.rotate(e.a);
+        c.globalCompositeOperation = "lighter";
+        c.globalAlpha *= 1 - t;
+        c.strokeStyle = e.hue || "#d49eff";
+        c.lineWidth = 2.6 * (1 - t) + 0.5;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(-len * 0.4, 0);
+        c.quadraticCurveTo(len * 0.1, -7 * Math.sin(t * Math.PI), len * 0.65, 0);
+        c.stroke();
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 1.1 * (1 - t);
+        c.stroke();
+      } else if (e.kind === "warpTrail") {
+        // Fading counter-warp blade scar from origin (0,0) to landing point (dx,dy)
+        const wx = (e.tx ?? e.x) - e.x;
+        const wy = (e.ty ?? e.y) - e.y;
+        const distW = Math.hypot(wx, wy);
+        if (distW > 4) {
+          const ang = Math.atan2(wy, wx);
+          c.globalCompositeOperation = "lighter";
+          c.globalAlpha *= (1 - t) * (this.lite ? 0.58 : 0.95);
+          beam(c, wx * 0.5, wy * 0.5, distW * 1.06, (1 - t) * 14 + 2, ang, "#b782ff");
+          beam(c, wx * 0.5, wy * 0.5, distW * 0.96, (1 - t) * 6 + 1, ang, "#ffdf8c");
+          c.strokeStyle = "#ffffff";
+          c.lineWidth = Math.max(0.8, 2.2 * (1 - t));
+          c.beginPath();
+          c.moveTo(wx * t * 0.35, wy * t * 0.35);
+          c.lineTo(wx, wy);
+          c.stroke();
+          if (!this.lite) {
+            crystal(c, wx * 0.35, wy * 0.35, 5.5 * (1 - t), "#e8ccff");
+            crystal(c, wx * 0.72, wy * 0.72, 6.5 * (1 - t), "#fff2b8");
+          }
+        }
       } else if (e.kind === "finish") {
         const r = e.size;
         if (t < 0.7) {
