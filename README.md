@@ -4,8 +4,9 @@
 
 ## 1.5.9 · 月下演武
 
-[观看露弥演武](https://chenningshen97.github.io/astral-dragon/play.html#moonrise)　·　[进入星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
+[鉴赏五阶羽翼](https://chenningshen97.github.io/astral-dragon/play.html#wings)　·　[观看露弥演武](https://chenningshen97.github.io/astral-dragon/play.html#moonrise)　·　[进入星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
+- **养成 → 角色总览 → 羽翼鉴赏**。在星空露台切换正面、左飞、背面、右飞和悬停，观察「永夜星神」的星云羽片、金色翼骨和紫晶吊坠随转身摆动。未解锁五阶也能预览，退出后保留原外观。
 - **养成 → 角色总览 → 星穹斩 · 演武**。露弥在星空露台迎战星龙。5.6 秒的实时演出跟随当前外观和武器风格，可暂停、转屏、重播。返回后继续原来的进度。
 - **实战处决**。打空首领的金色韧性条，再按 Y 或点「星穹斩」。眼神特写在落刀前退场。普攻、空追和普通怪处决不会触发。原有 R 键「星龙·断夜」视频保留。
 - **动态美术**。观察露弥转身时的衣带、米菈的帽坠与发辫、小满的双尾和青羽的拍翼。星龙在蓄力时收翼，破防后垂首。镜渊星影的三枚浮镜会随蓄力移动。

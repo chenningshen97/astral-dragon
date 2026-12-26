@@ -82,6 +82,7 @@ import {
   MultiTouchController,
 } from "./input.js";
 import { explorationDefs } from "./world.js";
+import { WingGallery, wingHtml } from "./wingGallery.js";
 import { Showcase, reelHtml } from "./showcase.js";
 import { View, assets, maps, preload } from "./view.js";
 import {
@@ -793,7 +794,7 @@ function show(page, html) {
 function close() {
   if (active === "moonrise") {
     reel = null;
-    if (location.hash === "#moonrise")
+    if (location.hash === "#moonrise" || location.hash === "#wings")
       history.replaceState(history.state, "", location.pathname + location.search);
     if (reelFromHero) return panel("hero");
   }
@@ -1769,6 +1770,13 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id === "wings") {
+    reelFromHero = active === "hero";
+    show("moonrise", wingHtml);
+    reel = new WingGallery(popup, assets, view.preset.id === "low", settings.reducedFx);
+    return;
+  }
+  if (id.startsWith("wing:")) return reel?.select?.(Number(id.slice(5)));
   if (id === "moonrise") {
     reelFromHero = active === "hero";
     show("moonrise", reelHtml);
@@ -3224,9 +3232,10 @@ function frame(now) {
 // A link can also be opened in a running tab. Don't interrupt dialogue,
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
-  if (location.hash !== "#moonrise" || !ready || game.arena || scene.running ||
+  const link = location.hash;
+  if ((link !== "#moonrise" && link !== "#wings") || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
-  act("moonrise");
+  act(link.slice(1));
 }
 window.addEventListener("hashchange", openShowcaseLink);
 

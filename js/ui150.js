@@ -167,7 +167,7 @@ export function renderHeroHub(s, uiState) {
           <div class="rpg-meter-label"><span>经验</span><b>${s.xp} / ${st.next}</b></div>
           <div class="rpg-bar xp"><i style="width:${xpPct}%"></i></div>
         </div>
-        <div class="rpg-sec-title">外观切换 · 当前「${appDef.name}」</div>
+        <div class="rpg-sec-title">外观切换 · 当前「${appDef.name}」<button type="button" class="wing-open" data-action="wings">羽翼鉴赏 ›</button></div>
         <div class="rpg-pill-row">${appearancePillsHtml(d)}</div>
         <small class="rpg-app-hint">已解锁 ${d.unlockedAppearances.length}/5 形态 · 切换外观不改变战斗能力，立绘、头像与对白立即更新。</small>
         <div class="rpg-stat-grid">
