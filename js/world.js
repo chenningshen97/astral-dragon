@@ -1,3 +1,4 @@
+import { ECHOES, echoVisible } from "./encounters.js";
 export const W = 1536,
   H = 1024;
 export const dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -143,6 +144,10 @@ export const birdPatrol = [
   pos(340, 466),
   pos(391, 432),
 ];
+
+// After sunset, Mira tends the garden lane and Blue keeps watch on the bank.
+export const miraEvening = [pos(556, 437), pos(585, 508), pos(649, 569), pos(681, 478)];
+export const birdEvening = [pos(337, 451), pos(394, 505), pos(464, 493), pos(420, 431)];
 
 export const explorationDefs = {
   secret0: {
@@ -439,6 +444,7 @@ export function places(s, now = Date.now()) {
     if (s.stage < 3) add("fox", 1150, 492, "小满", 1, 76);
     add("forest", 1438, 430, "萤火月林", -1);
     add("bed", 803, 267, "旅店", -1);
+    add("cottage", 934, 478, "龙娘的小屋", -8, 77);
     if (s.stage >= 11) add("board", 720, 420, "委托板", -4);
     add(
       "garden",
@@ -467,6 +473,10 @@ export function places(s, now = Date.now()) {
     add("back", 763, 870, "萤火月林", -1);
     if (s.stage !== 8)
       add("dragon", 751, 455, s.stage === 9 ? "晚安" : "星龙试炼（自选）", 6, 155);
+  }
+  if (echoVisible(s)) {
+    const d = ECHOES[z];
+    add("echo" + z, d.x, d.y, d.anchor, -9, [81, 72, 86, 129][z]);
   }
   if (z === 3 && s.side?.tide.step === 1) add("shell", 1090, 424, "回音螺", -4);
   if (z === 1 && s.bounties?.active?.id === "lost" && s.bounties.active.status === "active")

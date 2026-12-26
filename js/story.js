@@ -1,3 +1,5 @@
+import { createCottage, sanitizeCottage } from "./cottage.js";
+import { createEchoes, sanitizeEchoes } from "./encounters.js";
 import { trialRecord } from "./trials.js";
 import { fullNet } from "./fishing.js";
 import { createGearState, sanitizeGearState, gearBonuses } from "./gear.js";
@@ -223,6 +225,8 @@ export function fresh() {
     awakening: createAwakeningState(),
     soundscape: createSoundscapeState(),
     hints: createHintState(),
+    cottage: createCottage(),
+    echoes: createEchoes(),
   };
 }
 
@@ -342,7 +346,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints)
+        !x.hints || !x.cottage || !x.echoes)
     );
   } catch {
     return false;
@@ -434,6 +438,8 @@ export function parseSave(raw) {
   x.awakening = sanitizeAwakeningState(x.awakening);
   x.soundscape = sanitizeSoundscapeState(x.soundscape, x);
   x.hints = sanitizeHintState(x.hints);
+  x.cottage = sanitizeCottage(x.cottage, x);
+  x.echoes = sanitizeEchoes(x.echoes);
   return x;
 }
 

@@ -1,4 +1,5 @@
-import { bakeGarden, garden, windPetal } from "./garden.js";
+import { bakeWeather, weatherAt, paintWeather, weatherReaction } from "./weather.js";
+import { bakeGarden, garden, windPetal, drawLandmark, SHIP_LIFT } from "./garden.js";
 import { prepareActors, drawBoss, drawFriend } from "./actors.js";
 import { cutInPhase, drawCutIn } from "./moonrise.js";
 import { bakeStarBlades, drawFormation, drawStarShot } from "./starBlades.js";
@@ -10,7 +11,7 @@ import { StageFX, bake, bakeEffects, bakeMoon } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
-import { LumiRig, drawDragonAvatar, drawLumiCell, prepareLumi } from "./rig.js";
+import { LumiRig, drawDragonAvatar, drawLumiCell, prepareLumi, usesWingRig } from "./rig.js";
 import { readyCanvasAssetEntries } from "./assets150.js";
 import { ELITE_AFFIXES } from "./difficulty.js";
 
@@ -90,6 +91,7 @@ export async function preload() {
   prepareLumi(assets);
   prepareActors(assets);
   bakeGarden();
+  bakeWeather();
 }
 
 const tau = Math.PI * 2;
@@ -510,15 +512,15 @@ export class View {
     c.restore();
   }
 
-  drawEnvironment(z, t, clock, soundUnlocked = null) {
+  drawEnvironment(z, t, climate, soundUnlocked = null) {
     const c = this.c;
     // World Sound Restoration visual resonance (floating musical notes & warm shimmer)
-    const sc = soundUnlocked || {};
-    const zoneSoundOn =
+    const sc = soundUnlocked;
+    const zoneSoundOn = sc && (
       (z === 0 && sc.chimes) ||
       (z === 1 && (sc.birds || sc.cicadas)) ||
       (z === 2 && sc.anthem) ||
-      (z === 3 && sc.waves);
+      (z === 3 && sc.waves));
     if (zoneSoundOn && !this.vfx.lite && this.preset.id !== "low") {
       c.save();
       c.font = "bold 15px system-ui, sans-serif";
@@ -532,7 +534,7 @@ export class View {
       }
       c.restore();
     }
-    garden(this, z, t);
+    garden(this, z, t, climate);
     // Animated water / bay waves / waterfall shimmer
     if (z === 3) {
       for (let j = 0; j < 32; j++) {
@@ -553,40 +555,6 @@ export class View {
       // Moon Grove glowing spring & waterfall mist
       this.glow(790, 170, 120 + Math.sin(t * 2) * 19, "#67efff80");
       this.glow(960, 440, 68 + Math.sin(t * 2.5) * 8, "#8cf6ff55");
-    }
-
-    // Subtle day/night & weather cycle driven by game clock (smooth, non-intrusive)
-    if (!this.preset.weather) return;
-    const phase = (clock % 240) / 240; // 4-minute full day/dusk/night/dawn cycle
-    let tint = "";
-    if (phase > 0.35 && phase < 0.55) {
-      tint = "rgba(255,172,96,0.06)"; // golden dusk
-    } else if (phase >= 0.55 && phase < 0.85) {
-      tint = "rgba(18,28,74,0.12)"; // starry night
-    }
-    if (tint) {
-      c.fillStyle = tint;
-      c.fillRect(this.x, this.y, this.w, this.h);
-    }
-
-    // Weather cycles: clear / gentle rain (grove/bay) / soft mist
-    const weatherSlot = Math.floor(clock / 90) % 3;
-    if (weatherSlot === 1 && (z === 1 || z === 3)) {
-      c.save();
-      c.strokeStyle = "rgba(190,230,255,0.28)";
-      c.lineWidth = 1.2;
-      c.beginPath();
-      for (let i = 0; i < 32; i++) {
-        const rx = this.x + ((i * 193 + t * 140) % this.w);
-        const ry = this.y + ((i * 277 + t * 520) % this.h);
-        c.moveTo(rx, ry);
-        c.lineTo(rx - 7, ry + 18);
-      }
-      c.stroke();
-      c.restore();
-    } else if (weatherSlot === 2 && z !== 2) {
-      c.fillStyle = "rgba(210,230,255,0.05)";
-      c.fillRect(this.x, this.y, this.w, this.h);
     }
   }
 
@@ -677,7 +645,9 @@ export class View {
       c.drawImage(mapImg, dx0 * rx, dy0 * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
     }
 
-    this.drawEnvironment(z, t, s.clock || 0, s.soundscape?.unlocked);
+    const climate = game.arena ? null : weatherAt(s);
+    if (climate) paintWeather(this, s, t);
+    this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
 
@@ -834,7 +804,8 @@ export class View {
     if (p.bossDive) people.push(p);
     for (const o of people) {
       const { x, y } = o;
-      if (o !== p && !this.inView(x, y, 160)) continue;
+      const labelLift = o.id === "echo3" ? SHIP_LIFT : 0;
+      if (o !== p && !this.inView(x, y, 160 + labelLift)) continue;
       const bob = Math.sin(t * 3 + x * 0.02) * 3;
       if (this.preset.shadows && (o.sprite >= 0 || o === pet)) {
         // Airborne enemies keep their shadow firmly planted on the ground and shrink with lift altitude
@@ -856,7 +827,8 @@ export class View {
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
         this.rig.hasFollowAtlas=!!assets.follow;
-        this.rig.update(p, bladeDt, appearance, s.stage >= 3, petSide, s.hp <= 0);
+        const reacting = climate && !lowQuality && !fx.lite && !p.dragonForm ? climate : null;
+        this.rig.update(p, bladeDt, appearance, s.stage >= 3, petSide, s.hp <= 0, reacting);
         this.trace.record(this.rig.sprite, p, bladeDt);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
         if (combat && p.dragonForm <= 0) {
@@ -936,6 +908,9 @@ export class View {
             drawShadow: this.preset.shadows,
             styleRank,
           });
+          if (reacting && (this.rig.state === "Idle" || this.rig.state === "Blink")
+              && usesWingRig(this.rig.sprite.sheet, this.rig.sprite.index))
+            weatherReaction(this,p,this.rig,reacting);
           if (s.hp > 0) drawFormation(c, p, t, true, fx.detail);
           if (p.flying) {
             // Subtle flight stamina arc above Lumi (clears the atlas sprite and halo)
@@ -1192,6 +1167,17 @@ export class View {
             : 0;
         const wind = o.wind > 0 ? Math.sin((o.wind / o.duration) * Math.PI) : 0;
         const liftY = o.lift || 0;
+        if (o.nightEcho) {
+          this.glow(x, y - liftY - 46, 65 + bob, "#67efff80");
+          this.circle(x, y, 24, "#5adfdb56", "#b3ffff", 1.55, 7);
+          if (!fx.lite && !lowQuality) {
+            for (let j = 0; j < 5; ++j) {
+              const u = (t * .65 + j * .2) % 1;
+              const dx = Math.sin(t*2 + j*8) * 33;
+              this.circle(x + dx,y-liftY-u*80,2*Math.sin(Math.PI*u),"#c1ffff");
+            }
+          }
+        }
         c.save();
         const toss = (o.type === 1 || o.type === 4) && liftY > 0
           ? Math.min(1, liftY / 42) * (o.rollSide || 1) * (fx.lite ? .09 : .25) : 0;
@@ -1427,7 +1413,9 @@ export class View {
           }
         }
       } else {
-        if (o.sprite < 0) {
+        if (o.sprite === -8 || o.sprite === -9) {
+          drawLandmark(this, o, t, climate);
+        } else if (o.sprite < 0) {
           this.glow(
             x,
             y - 35,
@@ -1524,11 +1512,11 @@ export class View {
               o.sprite === 0 ? bob * 0.007 : 0,
             );
         }
-        if (o.label && y - o.size - this.y > 28)
-          this.text(o.label, x, y - o.size - 7, sz);
+        if (o.label && y - o.size - labelLift - this.y > 28)
+          this.text(o.label, x, y - o.size - labelLift - 7, sz);
       }
       if (goal && goal.id && goal.id === o.id) {
-        const cy = y - o.size - (o.label ? 54 : 32) + bob * 1.6;
+        const cy = y - o.size - labelLift - (o.label ? 54 : 32) + bob * 1.6;
         this.glow(x, cy, 46, "#fff882c9");
         c.save();
         c.translate(x, cy);
@@ -1576,13 +1564,18 @@ export class View {
     fx.paint(this, assets, bladeDt, game, false, dt);
 
     // Ambient fireflies & drifting petals (time-driven, scaled by quality preset, culled to viewport)
-    const amb = fx.lite ? 10 : this.preset.ambientCount;
+    const wet = climate && (climate.weather === "rain" || climate.weather === "storm" || climate.weather === "snow");
+    const amb = fx.lite ? 0 : wet ? 6 : this.preset.ambientCount;
     for (let i = 0; i < amb; i++) {
       const x = (37 + i * 211 + t * 14) % W,
         y = z === 0 ? (i * 197 + t * 18) % H : H - ((i * 376.28 + t * 16) % H);
       if (!this.inView(x, y, 24)) continue;
       c.globalAlpha = 0.55 + Math.sin(i + t * 2.2) * 0.35;
-      if (z === 0 && !lowQuality && !fx.lite && i % 2 === 0) {
+      if (climate?.night && !lowQuality) {
+        const r = 1.6 + .6*Math.sin(i*2 + t*1.8);
+        this.glow(x, y, r*6, z===1 ? "#67efff80" : "#ffea8ea8");
+        this.circle(x, y, r, z===1 ? "#c0fff8" : "#fff5ab");
+      } else if (z === 0 && !lowQuality && !fx.lite && i % 2 === 0) {
         windPetal(c,x,y,t,i);
       } else if (z === 0 && i % 3 === 0) {
         this.circle(x, y, 3.2, "#ffd9ec", "", 0, 1.8);

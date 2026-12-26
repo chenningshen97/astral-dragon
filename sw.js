@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':947513ac984b40';
+const name = 'bellvale:' + self.registration.scope + ':827cda7bba2d7c';
 const files = [
   "./battle.html",
   "./index.html",
@@ -84,6 +84,9 @@ const files = [
   "./art/cleave.webp",
   "./art/combat.webp",
   "./art/combo_icons.webp",
+  "./art/cottage.webp",
+  "./art/cottage_items.webp",
+  "./art/cottage_lumi.webp",
   "./art/dragon_spirit.webp",
   "./art/duanye.mp4",
   "./art/eq_body.webp",
@@ -142,12 +145,15 @@ const files = [
   "./js/bounty.js",
   "./js/combat.js",
   "./js/companions.js",
+  "./js/cottage.js",
   "./js/difficulty.js",
   "./js/dragon.js",
+  "./js/encounters.js",
   "./js/engine.js",
   "./js/fishing.js",
   "./js/garden.js",
   "./js/gear.js",
+  "./js/hearth.js",
   "./js/heldBlade.js",
   "./js/impact.js",
   "./js/input.js",
@@ -158,6 +164,7 @@ const files = [
   "./js/perf.js",
   "./js/resonance.js",
   "./js/rig.js",
+  "./js/room.js",
   "./js/settings.js",
   "./js/showcase.js",
   "./js/silk.js",
@@ -172,6 +179,7 @@ const files = [
   "./js/ui150.js",
   "./js/vfx.js",
   "./js/view.js",
+  "./js/weather.js",
   "./js/wingGallery.js",
   "./js/wings.js",
   "./js/world.js"

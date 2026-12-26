@@ -1,3 +1,5 @@
+import { ECHOES, echoVisible, advanceEcho, echoWait } from "./encounters.js";
+import { weatherAt } from "./weather.js";
 import { lessons, setupLesson, tickLesson, recordLessonHit, tutorTurn } from "./trials.js";
 import { makeFormation, updateFormation } from "./starBlades.js";
 import { newRating, rate, tickRating, interruptRating, rewardStyle, tickWeapon } from "./resonance.js";
@@ -140,6 +142,8 @@ import {
   grassPatches,
   miraPatrol,
   birdPatrol,
+  miraEvening,
+  birdEvening,
   exitToward,
 } from "./world.js";
 
@@ -1549,7 +1553,7 @@ export class Game {
     const prevMira = this.mira,
       prevBird = this.bird;
     this.objects = places(this.s).filter(
-      (o) => !this.trial || o.id !== "dragon",
+      (o) => (!this.trial || o.id !== "dragon") && (!(this.trial || this.evoTrial) || o.sprite > -8),
     );
     this.mira = this.objects.find((o) => o.id === "mira");
     if (this.mira) {
@@ -1741,6 +1745,75 @@ export class Game {
     this.target = null;
   }
 
+  // Only advance the sky. Harvest, bounty and combat clocks keep their real
+  // deadlines. A waypoint can be cancelled with the normal movement controls.
+  seekEcho(zone) {
+    const s = this.s, d = ECHOES[zone];
+    if (!d || !s.echoes || !s.cottage || s.stage < d.unlock || s.echoes.won[zone]) return false;
+    if (zone !== s.zone) {
+      const exit = this.objects.find(o => o.id === exitToward(s.zone, zone));
+      if (!exit) return false;
+      this.go({ ...exit, echoTo: zone });
+      return true;
+    }
+    if (!s.echoes.step[zone]) {
+      const wait = echoWait(s);
+      if (wait) {
+        s.cottage.offset = (s.cottage.offset + wait) % 1200;
+        this.note(d.forecast + " · " + d.anchor + "出现了");
+        this.save();
+      }
+    }
+    this.refresh();
+    const marker = this.objects.find(o => o.id === "echo" + zone);
+    if (!marker) return false;
+    this.go(marker);
+    return true;
+  }
+
+  echoAction(action) {
+    const s = this.s, z = s.zone, d = ECHOES[z];
+    if (!s.echoes || this.ko || this.arena || this.trial || this.evoTrial) return;
+    if (action === "echo:back") return "travel";
+    if (action === "echo:album") return "cottage";
+    if (this.mobs.some(o => (o.nightEcho || o.type === 3 || o.type === 8) && o.hp > 0)) {
+      this.note("先结束眼前的战斗吧");
+      return;
+    }
+    if (/^echo:go:[0-3]$/.test(action)) return this.seekEcho(Number(action.at(-1))) ? "travel" : "cottage";
+    // Actions sent by an obsolete panel or from another zone are inert.
+    if (!d || dist(this.p, d) > 110 || !echoVisible(s)) return;
+    const result = advanceEcho(s, action);
+    if (result === "fight") {
+      if (this.p.flying) this.command("fly");
+      s.cottage.offset = (s.cottage.offset + echoWait(s, 45)) % 1200;
+      const foe = this.spawn(1, this.p.x < d.x ? 1125 : 938, this.p.x < d.x ? 422 : 451, { noMutate: true });
+      foe.nightEcho = true;
+      foe.isElite = true;
+      foe.displayName = "雾影 · 守灯人";
+      foe.size = 103;
+      // An opening sword + stardrop combo should still leave time to see
+      // the blink and dodge the undertow. Keep normal bat damage.
+      foe.hp = foe.max = Math.round(foe.max * 5.5);
+      foe.blinkCool = 0;
+      this.emit("fx", "rush", foe);
+      this.note("守灯人现身 · 闪避回潮圈，黎明前驱散雾影");
+      this.save();
+      return "travel";
+    }
+    if (result === "won") {
+      const pantry = s.cottage.pantry;
+      pantry[d.ingredient] = Math.min(999, pantry[d.ingredient] + 2);
+      this.emit("fx", "loot", this.p);
+      this.refresh();
+      this.reward(d.xp, d.coins);
+    } else if (result) {
+      if (result === "retry") this.note(z === 1 ? "叶桥没能合拢，重新铺一座吧" : "顺序不对，重新试试吧");
+      this.save();
+    }
+    return "echo";
+  }
+
   interact(o = this.nearby()) {
     if (!o) return;
     const s = this.s,
@@ -1755,6 +1828,25 @@ export class Game {
       (id !== "gate" || s.stage >= 7)
     )
       this.guiding = true;
+    if (id === "cottage" && !this.arena && !this.evoTrial && !this.trial && s.zone === 0)
+      return this.emit("panel", "cottage");
+    if (Number.isInteger(o.echoTo) && id === exitToward(s.zone, o.echoTo) &&
+        !this.arena && !this.trial && !this.evoTrial && s.stage >= ECHOES[o.echoTo]?.unlock) {
+      const from = s.zone;
+      this.change(id === "bay" ? 3 : id === "gate" ? 2 : id === "town" ? 0 : 1);
+      if (from !== s.zone) this.seekEcho(o.echoTo);
+      return;
+    }
+    if (id === "echo" + s.zone) {
+      if (this.arena || this.trial || this.evoTrial || !echoVisible(s) || dist(this.p, ECHOES[s.zone]) > 110)
+        return this.note("天色已变 · 可从小屋的奇遇手记重新寻路");
+      if (this.mobs.some(m => m.nightEcho && m.hp > 0)) return this.note("先驱散雾中的守灯人吧");
+      if (!s.echoes.step[s.zone]) {
+        s.echoes.step[s.zone] = 1;
+        this.save();
+      }
+      return this.emit("panel", "echo");
+    }
     const talk = (lines, fn) => this.emit("talk", lines, fn);
     const done = (stage, xp, coins) => {
       s.stage = stage;
@@ -1931,6 +2023,15 @@ export class Game {
         if (state.step === tales[key].steps.length)
           return talk([["m", tales[key].feedback[state.choice]]]);
       }
+      const watch = weatherAt(s);
+      if (watch.night && s.echoes?.won[3])
+        return talk([["m", s.echoes.choice[3] === 0
+          ? "今天有人从老码头寄来一只纸船。打开一看，写着两个人的名字。"
+          : "以前，灯塔下总有位婆婆站到天明。昨晚她终于肯回家睡觉了。"]]);
+      if (watch.phase === "dawn" && s.echoes?.won[0])
+        return talk([["m", s.echoes.choice[0] === 0
+          ? "早呀！今天小伞一听见你的脚步声，就自己撑开了。"
+          : "我和小伞要去散步。你也来吗？它今天想去花田。"]]);
       if (s.soundscape?.unlocked?.chimes && n >= 3) {
         const echoLines = [["m", WORLD_SOUNDS[0].npcLine]];
         if (s.soundscape.unlocked.anthem) echoLines.push(["m", "星钟完整的主题曲又在风里回荡，每个人脸上都带着笑意。"]);
@@ -1948,6 +2049,10 @@ export class Game {
     }
     if (id === "blue") {
       const step = s.side.vigil.step;
+      if (!step && s.echoes?.won[1] && weatherAt(s).phase === "dusk")
+        return talk([["b", s.echoes.choice[1] === 0
+          ? "不用担心萤火迷路。你家的窗台，早就是它们的第二个家了。"
+          : "我数过啦，那三束光正好照亮了从你的小屋到森林的路！"]]);
       return talk([
         [
           "b",
@@ -3260,6 +3365,18 @@ export class Game {
       }
       return;
     }
+    if (o.nightEcho) {
+      // This foe is bound to its tale: no normal respawn, drops, bounty
+      // credit or accidental progress on the grove's early battle tutorial.
+      this.hazards = this.hazards.filter(h => !h.nightEcho);
+      if (s.zone === 3 && s.echoes?.step[3] === 3) {
+        s.echoes.step[3] = 4;
+        this.save();
+        this.note("海雾散去 · 回到幽船，点亮归航灯");
+        if (dist(this.p, ECHOES[3]) <= 110) this.emit("panel", "echo");
+      }
+      return;
+    }
     if (o.type === 8) {
       // Dedicated Awakening Boss 「镜渊星影」 defeated
       for (const m of this.mobs) if (m.isMirrorClone) m.hp = 0;
@@ -4137,11 +4254,17 @@ export class Game {
           this.emit("fx", "rush", o);
           return;
         } else if (o.mode === "blink") {
+          // The keeper leaves a delayed, telegraphed undertow at its old
+          // position. Dodging through the slash is safe toward the shore.
+          if (o.nightEcho) this.hazards.push({
+            kind: "sigil", nightEcho: true, x: o.x, y: o.y, r: 64,
+            delay: 1.25, maxDelay: 1.25, dmg: Math.round(o.dmg * .8),
+          });
           if (o.mark && walk(z, o.mark.x, o.mark.y)) {
             o.x = o.mark.x;
             o.y = o.mark.y;
           }
-          o.blinkCool = 3.8 * (o.cadence || 1);
+          o.blinkCool = (o.nightEcho ? 2.4 : 3.8) * (o.cadence || 1);
           // Follow blink with a clearly telegraphed flank slash (never zero-warning damage)
           o.mode = "smash";
           o.aim = toward(o, p);
@@ -4495,18 +4618,20 @@ export class Game {
         o.strafeTimer = 1.25;
       }
       if (o.cool <= 0 && d < 245 && this.canStartMeleeAttack(o)) {
-        if (o.blinkCool <= 0 && d > 85) {
+        if (o.blinkCool <= 0 && (d > 85 || o.nightEcho)) {
           const flankSide = o.strafeDir || 1;
           const backPt = pos(
             p.x - (p.face || 1) * 76 + -u.y * 28 * flankSide,
             p.y + u.x * 28 * flankSide,
           );
           const sidePt = pos(p.x + -u.y * 80 * flankSide, p.y + u.x * 80 * flankSide);
+          // Both flanks may be water on the narrow pier. The shadow can
+          // then target Lumi's last footprint, with the same warning window.
           const dest = walk(z, backPt.x, backPt.y)
             ? backPt
             : walk(z, sidePt.x, sidePt.y)
               ? sidePt
-              : null;
+              : o.nightEcho ? pos(p.x, p.y) : null;
           if (dest) {
             o.mode = "blink";
             o.aim = u;
@@ -4582,6 +4707,14 @@ export class Game {
     }
 
     s.clock += dt;
+    const sky = weatherAt(s);
+    if (s.zone === 3 && !sky.night && !this.arena) {
+      for (const o of this.mobs) if (o.nightEcho && o.hp > 0) {
+        o.hp = 0;
+        this.hazards = this.hazards.filter(h => !h.nightEcho);
+        this.note("守灯人隐入晨光 · 回到幽船即可再战");
+      }
+    }
     this.time += dt;
     tickRating(p.rating, dt);
     if (!this.arena && tickBountyTimer(s, dt)) {
@@ -5086,9 +5219,10 @@ export class Game {
         if (this.miraWait > 0) {
           this.miraWait -= dt;
         } else {
-          const wp = miraPatrol[this.miraIdx % miraPatrol.length];
+          const route = sky.night || sky.phase === "dusk" ? miraEvening : miraPatrol;
+          const wp = route[this.miraIdx % route.length];
           if (dist(mira, wp) < 8) {
-            this.miraIdx = (this.miraIdx + 1) % miraPatrol.length;
+            this.miraIdx = (this.miraIdx + 1) % route.length;
             this.miraWait = 2.6;
           } else {
             const u = toward(mira, wp);
@@ -5105,11 +5239,12 @@ export class Game {
       const x = bird.x,
         y = bird.y;
       if (dist(p, bird) > 128) {
-        const target = birdPatrol[bird.waypoint];
+        const route = sky.night || sky.phase === "dusk" ? birdEvening : birdPatrol;
+        const target = route[bird.waypoint];
         if (bird.wait > 0) bird.wait -= dt;
         else if (dist(bird, target) < 6) {
           bird.wait = 1.8;
-          bird.waypoint = (bird.waypoint + 1) % birdPatrol.length;
+          bird.waypoint = (bird.waypoint + 1) % route.length;
         } else {
           const u = toward(bird, target);
           move(s.zone, bird, u.x * 60 * dt, u.y * 60 * dt);
@@ -5169,10 +5304,8 @@ export class Game {
         } else if ((p.idleSec || 0) > 14) {
           this.sayBanter("idleLong");
         } else {
-          const wSlot = Math.floor((s.clock || 0) / 90) % 3;
-          const dayPhase = ((s.clock || 0) % 240) / 240;
-          if (wSlot === 1 && (s.zone === 1 || s.zone === 3)) this.sayBanter("rain");
-          else if (dayPhase >= 0.55 && dayPhase < 0.85) this.sayBanter("night");
+          if (sky.weather === "rain" || sky.weather === "storm") this.sayBanter("rain");
+          else if (sky.night) this.sayBanter("night");
         }
       }
     } else {

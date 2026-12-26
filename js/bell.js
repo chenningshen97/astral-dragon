@@ -1,3 +1,6 @@
+import { Hearth, hearthHtml, homeReady } from "./hearth.js";
+import { weatherAt } from "./weather.js";
+import { echoPanel } from "./encounters.js";
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
 import { lessons, lessonProgress, lessonHint, awardLesson } from "./trials.js";
@@ -265,6 +268,7 @@ function pickPokeLine(gesture, appearance, petIdx, hasPet = false) {
 const HERO_CELL = 128;
 let reel = null;
 let reelFromHero = false;
+let hearth = null;
 const previewPose = {
   drawn: 0,
   vx: 0,
@@ -442,6 +446,7 @@ function paintIcons() {
 
 function mountModalNote() {
   if (!modalNoteText || performance.now() > modalNoteUntil) return;
+  if (active === "cottage" && hearth) return hearth.say(modalNoteText);
   const dlg = popup.querySelector(".dialog");
   if (!dlg) return;
   let node = dlg.querySelector(".dialog-note");
@@ -522,15 +527,22 @@ function start(i, replace) {
           if (localStorage.getItem(backup) === null)
             localStorage.setItem(backup, raw);
           else if (localStorage.getItem(backup) !== raw) {
-            const pre150 = backup + ".pre150";
-            if (localStorage.getItem(pre150) === null)
-              localStorage.setItem(pre150, raw);
-            else if (localStorage.getItem(backup + ".pre130") === null)
-              localStorage.setItem(backup + ".pre130", raw);
-            else if (localStorage.getItem(backup + ".pre157") === null)
-              localStorage.setItem(backup + ".pre157", raw);
-            else if (localStorage.getItem(backup + ".pre158") === null)
-              localStorage.setItem(backup + ".pre158", raw);
+            // Keep all historic backups. Always retain the last pre-cottage slot.
+            const old = JSON.parse(raw);
+            if (!old.cottage || !old.echoes) {
+              if (localStorage.getItem(backup + ".pre170") === null)
+                localStorage.setItem(backup + ".pre170", raw);
+            } else {
+              const pre150 = backup + ".pre150";
+              if (localStorage.getItem(pre150) === null)
+                localStorage.setItem(pre150, raw);
+              else if (localStorage.getItem(backup + ".pre130") === null)
+                localStorage.setItem(backup + ".pre130", raw);
+              else if (localStorage.getItem(backup + ".pre157") === null)
+                localStorage.setItem(backup + ".pre157", raw);
+              else if (localStorage.getItem(backup + ".pre158") === null)
+                localStorage.setItem(backup + ".pre158", raw);
+            }
           }
         } catch {
           note("空间不足，未能备份，已保留原档");
@@ -771,6 +783,7 @@ function resetInput() {
 
 function show(page, html) {
   if (page !== "moonrise") reel = null;
+  if (page !== "cottage") hearth = null;
   hideGearTip();
   resetInput();
   const prevDlg = popup.querySelector(".dialog");
@@ -792,6 +805,12 @@ function show(page, html) {
 }
 
 function close() {
+  if (active === "cottage") {
+    hearth = null;
+    if (location.hash === "#home" || location.hash === "#echoes")
+      history.replaceState(history.state, "", location.pathname + location.search);
+    hud(true);
+  }
   if (active === "moonrise") {
     reel = null;
     if (location.hash === "#moonrise" || location.hash === "#wings")
@@ -1225,7 +1244,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.5.9 · 月下演武",
+      "失声的星钟　1.7.0 · 龙娘的小屋",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("help", "操作"),
     ) +
@@ -1350,6 +1369,23 @@ function panel(id, key) {
     (n === 4 ? " " + s.kills + "/4" : n === 1 ? " " + s.flowers + "/2" : "");
   let title, body;
   switch (id) {
+    case "cottage":
+      if (!ready || game.arena || game.ko || scene.running) return;
+      if (game.trial || game.evoTrial || game.mobs.some(m=>m.nightEcho && m.hp>0) ||
+          (active !== 'echo' && game.mobs.length && (game.p.attack || game.p.streak || game.p.chain))) {
+        note("战斗结束后再回小屋吧");
+        return;
+      }
+      game.stop();
+      clearModalNote();
+      show(id, hearthHtml);
+      hearth = new Hearth(popup, s, assets, view.preset.id === "low", settings.reducedFx,
+        () => { game.refresh(); save(); }, key);
+      return;
+    case "echo":
+      title = "沿途奇遇";
+      body = echoPanel(s);
+      break;
     case "gear":
       title = "龙裔装备";
       body = renderGearPanel();
@@ -1558,6 +1594,10 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
+        "【1.7.0 龙娘的小屋】",
+        "点底部「小屋」或按 P。先温暖龙蛋，再到田园播种；收获和做料理会缩短孵化时间。破壳后用作物喂养雾铃。购买家具后，点屋里的位置摆放。轻触露弥、家具和来作客的伙伴，看看他们的反应。",
+        "【1.6.0 万物有灵】",
+        "地名下方显示时段与天气。到「小屋 → 奇遇」追踪当地传闻，完成四地故事，带回纪念物。休息能改变天色，不推进作物、龙蛋和委托倒计时。",
         "【1.5.9 月下演武】",
         "在养成 → 角色总览点击「星穹斩 · 演武」，可暂停、重播。实战中对破韧首领发动星穹斩时会触发短特写。低画质或减弱特效会隐藏实战特写，减弱特效下演武只展示原画。",
         "【星辉觉醒 · 核心战斗机制】",
@@ -1770,6 +1810,20 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id.startsWith("home:")) {
+    if (active === "cottage" && hearth) hearth.act(id.slice(5));
+    return;
+  }
+  if (id.startsWith("echo:")) {
+    if (active !== "cottage" && active !== "echo") return;
+    const result = game.echoAction(id);
+    if (result === "travel") close();
+    else if (result === "cottage") {
+      if (active === "cottage") hearth.refresh();
+      else panel("cottage", "echoes");
+    } else if (result === "echo") panel("echo");
+    return;
+  }
   if (id === "wings") {
     reelFromHero = active === "hero";
     show("moonrise", wingHtml);
@@ -2559,6 +2613,7 @@ window.onkeydown = (e) => {
       {
         KeyF: "use",
         KeyM: "map",
+        KeyP: "cottage",
         KeyB: "bag",
         KeyC: "hero",
         KeyE: "gear",
@@ -2843,10 +2898,13 @@ function hud(force = false) {
     boss = game.mobs.find((m) => m.type === 3 || m.type === 8),
     mailCnt = sCur.gear?.mailbox?.length || 0;
 
+  const sky = weatherAt(sCur);
+  if (!a1) el("home-dot").hidden = !homeReady(sCur.cottage);
   const lesson = a1?.lesson;
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
+    sky.phase, sky.weather,
     lesson?.id, lesson && Math.ceil(lesson.timer), progress, hint,
     sCur.zone,
     sCur.hp,
@@ -2889,6 +2947,7 @@ function hud(force = false) {
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
     text("town", zones[sCur.zone]);
+    text("sky-now", sky.phaseName + " · " + sky.weatherName);
     text("hp", sCur.hp + " / " + a.max);
     text("level", "Lv. " + sCur.level);
     text("gold", sCur.coins);
@@ -3030,6 +3089,7 @@ function hud(force = false) {
           watch: "查看灯火",
           chest: "打开宝箱",
           bed: "休息",
+          cottage: "回到小屋",
           garden: o.label,
           dragon: o.label,
           gate: n < 7 ? "调查星门" : "进入王庭",
@@ -3041,7 +3101,7 @@ function hud(force = false) {
           aw_altar: "激活龙魂法阵",
           aw_starsand: "收集星砂",
         }[o.id] ||
-          (o.id.startsWith("sky")
+          (o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
             ? "御风开启 · " + o.label
             : explorationDefs[o.id]
             ? "探索 · " + explorationDefs[o.id].label
@@ -3170,6 +3230,10 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if (active === "cottage" && hearth) {
+    if (!document.hidden) hearth.tick(dt);
+    return;
+  }
   if (active === "moonrise" && reel) {
     if (!document.hidden) reel.tick(dt);
     return;
@@ -3233,9 +3297,11 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings") || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#home" && link !== "#echoes") || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
-  act(link.slice(1));
+  if (link === "#home" || link === "#echoes")
+    panel("cottage", link === "#echoes" ? "echoes" : "room");
+  else act(link.slice(1));
 }
 window.addEventListener("hashchange", openShowcaseLink);
 

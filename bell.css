@@ -4535,3 +4535,244 @@ body.modal #toast {
   .wing-gallery .reel-top h2 { font-size: 21px }
   .wing-gallery .reel-end { bottom: max(var(--bottom), 8px) }
 }
+
+/* 1.7 · 铃兰居 */
+#sky-now {
+  display:block; font:600 12px/1.6 system-ui,sans-serif;
+  color:#ffe7ab; letter-spacing:1px; white-space:nowrap;
+}
+#home-open svg {
+  display:block; width:54px; height:54px; margin:-11px auto 1px;
+  filter:drop-shadow(0 3px 4px #1d122baa);
+}
+#home-dot,.hearth-tab.waiting::after {
+  content:""; position:absolute; top:4px; right:13%;
+  width:9px; height:9px; border:1px solid #fff2c0; border-radius:50%;
+  background:#ff796c; box-shadow:0 0 6px #f7b25b;
+}
+@media(orientation:portrait) and (max-width:440px) {
+  #menu {zoom:1; width:100%; padding:0 1vw 3px; gap:0}
+  #menu button {flex:1; min-width:0; font-size:12px; min-height:48px}
+  #menu i {font-size:min(12vw,49px); margin:-5px auto 1px}
+  #home-open svg {width:min(12vw,49px); height:min(12vw,49px); margin:-5px auto 1px}
+  #sky-now {font-size:11px}
+}
+#popup.cottage {
+  --cream:#fff1ce; --plum:#412854; --line:#cab3a0; --muted:#775c65;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 25% 14%,#40245194,#0e0b21cb);
+  backdrop-filter:blur(6px);
+  grid-template-rows:minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
+}
+.hearth {
+  width:min(1110px,100%); height:min(596px,100%);
+  display:grid; grid-template:54px minmax(0,1fr) / minmax(0,1.65fr) minmax(343px,1fr);
+  background:linear-gradient(130deg,#312140,#221a36 59%,#3c254a);
+  border:1.5px solid #e1b578; border-radius:22px;
+  box-shadow:0 25px 90px #0806177d,inset 0 0 0 4px #251733, inset 0 0 0 5px #73505f;
+  padding:4px 12px 12px; overflow:hidden; color:var(--cream);
+}
+.hearth button,.echo-card button,.echo-options button {text-shadow:none; min-height:42px; font-weight:650}
+.hearth-head {
+  grid-column:1/-1; display:flex; align-items:center; padding:0 0 0 6px; gap:11px;
+}
+.hearth-head > svg {width:23px; height:23px; color:#f9d284}
+.hearth-head h2 {margin:0; color:#ffdfaa; font-size:22px; letter-spacing:.13em}
+.hearth-head button {
+  font-size:26px; width:42px; min-width:42px; font-weight:400;
+  border-radius:50%; background:radial-gradient(circle,#bd95c921 46%,#d8a7758c 49%, transparent 53%);
+}
+.purse {
+  display:flex; align-items:center; padding-right:12px; margin-left:auto;
+  border-radius:19px; box-shadow:inset 0 1px 5px #120c24; background:#160c264f;
+  font-size:14px; font-variant-numeric:tabular-nums;
+}
+.purse i {font-size:31px}
+.parlour {
+  display:grid; align-content:center; justify-items:center; min-width:0;
+  min-height:0; padding-right:12px;
+}
+.house-window {
+  width:100%; position:relative; aspect-ratio:1.5; overflow:hidden; border-radius:13px;
+  box-shadow:0 4px 18px #130c244d; background:#4c3443;
+}
+.house-window::after {
+  content:""; position:absolute; inset:0; border-radius:inherit;
+  box-shadow:inset 0 0 0 1px #d69e61,inset 0 0 0 4px #38224530,inset 0 0 0 5px #fff0c258,inset 0 0 25px #39153944;
+  pointer-events:none;
+}
+#home-stage {width:100%; height:100%; display:block; pointer-events:none}
+#home-sky,#home-tip {
+  display:flex; align-items:center; gap:5px; position:absolute; pointer-events:none;
+  border:1px solid #eac584cf; background:#241834db; color:#fff4d7;
+  box-shadow:0 2px 10px #52294b42; font-size:13px; padding:5px 12px;
+  border-radius:18px; line-height:1.45; font-weight:550;
+}
+#home-sky {top:11px; left:11px; letter-spacing:1px}
+#home-sky svg {height:17px;width:17px; color:#ffdf92}
+#home-tip {bottom:12px;left:50%; transform:translateX(-50%); width:max-content; max-width:93%; text-align:center}
+#home-rail {position:absolute; top:9px; right:9px; display:flex; pointer-events:none}
+#home-rail :is(svg,img){width:33px;height:33px;filter:drop-shadow(0 2px 2px #311330a3)}
+.hearth-notes {text-align:center; color:#e6d3e7; padding:13px 0 2px; font-size:13px}
+.hearth-notes::before,.hearth-notes::after {content:"✦"; margin:0 10px; color:#ddac6c}
+#home-items button {position:absolute; transform:translate(-50%,-50%)}
+#home-items .socket {
+  min-width:40px; width:8%; aspect-ratio:1; border-radius:50%;
+  background:#402344e6; border:2px solid #ffedb9; color:#ffe499;
+  box-shadow:0 2px 5px #5b3144,0 0 14px #ffd078,inset 0 0 0 3px #efba6a69;
+}
+.touch-prop {width:15%; height:22%; border-radius:25%}
+.touch-guest {width:14%; height:20%; left:29.55%; top:68%; border-radius:50%}
+#home-items button:not(.socket):focus-visible {outline:2px solid #fff7a7; box-shadow:0 0 12px #f5a551}
+@media (hover:hover) {
+  #home-items button:not(.socket):hover {background:#fff4bd22; border-radius:45%; box-shadow:0 0 15px #fff3bf26}
+}
+.touch-egg {width:17%; height:23%; left:67%;top:66%}
+.touch-lumi {width:23%; height:35%; left:48%;top:57%}
+.hearth-book {
+  min-height:0; min-width:0; overflow:hidden; display:grid;
+  grid-template-rows:auto minmax(0,1fr); border-radius:14px;
+  background:linear-gradient(155deg,#fffbf1,#fbedd9 68%,#f7e6d7);
+  box-shadow:inset 0 0 0 1px #ecc796; color:var(--plum);
+}
+.hearth-tabs {
+  display:flex; border-bottom:1px solid #d7bd98; background:linear-gradient(#f4ded1,#edd6c6);
+}
+.hearth-tab {
+  display:flex; flex:1; flex-direction:column; gap:2px;
+  justify-content:center; align-items:center; height:59px;
+  color:#75546a; font-size:13px; border-bottom:3px solid transparent;
+}
+.hearth-tab svg {width:22px; height:22px}
+.hearth-tab[aria-pressed=true] {
+  color:#5e326d; background:#fffaea; border-color:#b4784a;
+}
+.hearth-tab.waiting::after {top:8px; right:18%}
+#home-page {
+  padding:17px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  touch-action:pan-y; scrollbar-color:#9367996b transparent; min-width:0;
+  font-size:14px; font-variant-numeric:tabular-nums;
+}
+#home-page button {touch-action:pan-y}
+#home-page h3,#home-page h4 {letter-spacing:.03em; display:flex; align-items:center; gap:4px; margin:0}
+#home-page h3 {font:bold 19px/1.4 "Songti SC","STSong",serif}
+#home-page h4 {font-size:15px}
+#home-page > h4 {margin:16px 0 8px}
+#home-page > h4::before {content:"✦";color:#b67942;font-size:13px}
+#home-page small,#home-page p {color:var(--muted); font-size:12px; font-weight:500; line-height:1.62}
+#home-page p {margin:5px 0}
+#home-page :is(h3,h4) small {margin-left:auto; letter-spacing:0}
+#home-page button:not(.text-link,.curios button) {
+  border:1px solid #d2b896; border-radius:12px; padding:6px;
+  background:#fffdf690; color:#55395d; font-size:13px;
+}
+#home-page button.honey,#home-page .echo-card button,.echo-options button {
+  background:linear-gradient(145deg,#845697,#593e77); color:#fffae8;
+  border:1px solid #744983; border-radius:22px; box-shadow:inset 0 0 0 2px #fff2d52e,0 2px 4px #5d316029;
+  flex:none; padding-inline:13px;
+}
+#home-page button.current {background:#f9e0b0; border-color:#bf8152; color:#563148; box-shadow:inset 0 0 0 2px #fff2d5}
+#home-page .nest-art {display:block; width:54px; height:54px; margin:0 auto; flex:none; overflow:hidden}
+.hearth-feature,.recipes > div,.beds > div,.echo-card {
+  display:flex; gap:10px; align-items:center;
+}
+.hearth-feature {
+  background:linear-gradient(130deg,#f0dfef,#ffedd0);
+  border:1px solid #dfbeaa; border-radius:14px; padding:12px;
+}
+:is(.hearth-feature,.beds,.recipes,.echo-card) div {min-width:0;flex:1}
+#home-page .hearth-feature h3 {font-size:17px}
+#home-page .hearth-feature p {margin:3px 0 0}
+#home-page .hearth-feature .nest-art {width:60px; height:66px}
+.rests,.visitors,.curios,.seed-grid,.deco-grid,.place-actions,.home-toggles,.larder {
+  display:flex; gap:6px; align-items:stretch;
+}
+:is(.rests,.visitors,.curios,.seed-grid,.place-actions,.home-toggles) button { flex:1; min-width:0 }
+.visitors button,.larder span {display:flex; align-items:center; gap:7px; justify-content:center}
+#home-page .visitors small {display:block; font-size:11px}
+.home-friend {
+  flex:none; display:block; width:45px; height:45px;
+  background:url(art/folk.webp) 50% 0/300% 300% no-repeat;
+}
+.friend-1 {background-position:100% 0}
+.curios button {font-size:11px; white-space:nowrap}
+.curios :is(svg,img) {display:block; margin:0 auto 4px; width:39px; height:39px}
+.curios .locked :is(svg,img) {opacity:.44; filter:grayscale(1)}
+.place-actions,.deco-grid {margin-top:10px}
+.deco-grid,.seed-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#home-page .deco-grid button {display:grid; justify-items:center;gap:2px;padding:8px 0}
+#home-page .deco-grid button:not(.owned) small {color:#a25d28}
+#home-page .seed-grid b,#home-page .seed-grid small {display:block}
+#home-page .seed-grid .nest-art {width:39px;height:39px}
+.larder {border-block:1px solid #d4b993ab; margin:14px 0; padding-block:7px; font-size:12px}
+.larder span {flex:1;gap:3px;white-space:nowrap}
+#home-page .larder .nest-art {width:23px;height:23px;margin:0}
+.beds {margin:10px 0 7px}
+.beds>div,.recipes>div,.echo-card {padding:9px 0;border-bottom:1px solid #d8c1a6}
+.beds>div>b {font:italic 20px Georgia,serif;color:#a66148}
+.beds span {display:flex;justify-content:space-between}
+#home-page .beds button,#home-page .recipes button {min-width:74px}
+.care-meter {height:6px;background:#e2cec4;border-radius:6px;overflow:hidden;margin-top:5px}
+.care-meter i {display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#785297,#da8c84,#eba34c)}
+.dragon-book {text-align:center;margin-bottom:12px}
+#home-page .dragon-book .nest-art {width:114px;height:105px; margin:4px auto 10px}
+#home-page .dragon-book h3 {justify-content:center}
+.dragon-book b {display:block;margin-top:7px; color:#7e4f75; font-size:13px}
+.dragon-book .care-meter {margin:15px auto 4px;width:82%;height:8px}
+.nest-main,.text-link {width:100%}
+#home-page .text-link {color:#794678; font-size:13px}
+#home-page .echo-card {gap:8px}
+#home-page .echo-card button {font-size:12px;padding:5px 8px; max-width:84px}
+.echo-card .echo-icon {width:43px;height:43px;flex:none}
+#home-page .echo-card h4 {font-size:16px;margin:2px 0}
+#home-page .echo-card p {margin:1px 0 4px}
+#home-page .echo-card small {font-size:11px; color:#885234}
+#home-page .echo-card[data-won=true] button {color:#5e3c28; background:#f5d193;border-color:#c1863e;opacity:1}
+#popup.echo .dialog {background:radial-gradient(ellipse at 50% 6%,#65466a,#1e192f 68%);width:min(465px,98%)}
+.echo-scene {text-align:center;display:grid;justify-items:center; gap:9px}
+.echo-scene .echo-icon {width:84px; height:84px; filter:drop-shadow(0 4px 14px #fcd38459)}
+.echo-scene h4 {font:bold 24px/1.4 "Songti SC","STSong",serif; letter-spacing:.1em;margin:0}
+.echo-scene p {text-align:left;white-space:pre-line}
+.echo-scene small {color:#ffde9e}
+.echo-options {display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:11px 0 2px}
+.echo-options button {background:linear-gradient(#ffedbb,#e6b678);color:#372137;font-size:14px;min-width:70px;padding:8px 17px}
+@media (orientation:portrait),(max-width:609px) and (min-height:540px) {
+  #popup.cottage {padding:max(5px,env(safe-area-inset-top)) 5px max(5px,env(safe-area-inset-bottom))}
+  .hearth {height:100%;width:min(690px,100%); grid-template:48px auto minmax(0,1fr)/100%;padding:2px 7px 7px}
+  .parlour {padding:0 0 7px}
+  .house-window {width:min(100%,57dvh)}
+  .hearth-notes {display:none}
+  .hearth-head h2 {font-size:18px}
+  .hearth-head {gap:7px}
+  .hearth-tab {height:52px}
+  #home-page {padding:13px}
+}
+@media (orientation:landscape) and (max-height:690px) {
+  .hearth {grid-template:43px minmax(0,1fr)/minmax(0,1.56fr) minmax(292px,1fr);padding:1px 7px 7px;height:100%;width:min(100%,165dvh + 326px)}
+  .house-window {width:min(100%, 150dvh - 125px)}
+  .hearth-notes {display:none}
+  .hearth-head h2 {font-size:18px}
+  .hearth-tab {height:43px;font-size:12px; flex-direction:row;gap:3px}
+  .hearth-tab svg {width:17px;height:17px}
+  #home-page {padding:10px}
+  #home-sky {font-size:11px; top:7px; left:7px; padding:4px 6px}
+}
+@media (max-width:365px),(orientation:landscape) and (max-height:540px) {
+  #home-page {padding:10px}
+  #home-page .hearth-feature {padding:8px;gap:6px}
+  #home-page .hearth-feature .nest-art {width:47px;height:53px}
+  #home-page .hearth-feature h3 {font-size:15px}
+  #home-page .larder .nest-art {width:17px; height:17px}
+  #home-page .larder {font-size:11px}
+  #home-page .deco-grid {gap:5px}
+  #home-page .visitors button {gap:1px}
+  #home-page .visitors small {font-size:10px}
+  .hearth-head h2 {font-size:17px}
+  #home-tip {font-size:11px; bottom:7px}
+}
+@media (max-height:400px) and (orientation:landscape) {
+  #popup.cottage {padding:max(2px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(2px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+  .hearth {grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr)}
+  .house-window {width:min(100%, 150dvh - 110px)}
+}

@@ -1159,6 +1159,7 @@ export class LumiRig {
     this.prevState = "Idle";
     this.stateTime = 0;
     this.time = 0;
+    this.shelter = 0;
     this.blinkTimer = 2.6;
     this.blinkProgress = 0;
     this.blinkDuration = 0.16;
@@ -1231,6 +1232,7 @@ export class LumiRig {
     this.prevState = "Idle";
     this.stateTime = 0;
     this.time = 0;
+    this.shelter = 0;
     this.blinkProgress = 0;
     this.blinkAmount = 0;
     this.idleAction = null;
@@ -1294,7 +1296,7 @@ export class LumiRig {
     return "Idle";
   }
 
-  update(p, dt, appearance = 1, hasPet = false, petSide = -1, dead = false) {
+  update(p, dt, appearance = 1, hasPet = false, petSide = -1, dead = false, climate = null) {
     const h = Math.min(0.05, Math.max(0, dt));
     this.time += h;
     this.appearance = clamp(Number(appearance) || 1, 1, 5);
@@ -1568,6 +1570,21 @@ export class LumiRig {
       }
     }
 
+    // A slight hunch and higher wing carriage in showers. Animate the
+    // existing wing bones and the single idle cel, never a second wing pair.
+    const idle = st === "Idle" || st === "Blink";
+    const wet = climate?.weather === "rain" || climate?.weather === "storm";
+    this.shelter += ((idle && wet ? 1 : 0) - this.shelter) * (1 - Math.exp(-6*h));
+    if (idle && this.shelter > .001) {
+      const shelter = this.shelter;
+      wingFlap += shelter * (.51+.05*Math.sin(t*5));
+      this.sprite.squashY *= 1 - shelter*.032;
+      this.sprite.tilt -= shelter*.042;
+    } else if (idle && climate?.weather === "snow") {
+      const shiver = Math.max(0, Math.cos(t*1.8)) ** 10 * Math.sin(t*31);
+      this.sprite.tilt += shiver*.018;
+      wingFlap += shiver*.06;
+    }
     // Fast snap for combat states, smooth blend for locomotion/idle.
     const snap = st.startsWith("Attack") || st === "ChargeAttack" || st === "Dash" || st === "Guard" || st === "Hit" || st === "Knockback" || st === "Aerial";
     const alpha = snap ? 1 - Math.exp(-h * 38) : 1 - Math.exp(-h * 18);

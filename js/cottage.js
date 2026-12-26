@@ -1,0 +1,288 @@
+// The cottage belongs to a story slot. Only the weather uses offset (seconds).
+// Crops and the egg use real deadlines (milliseconds) so they grow offline.
+// Querying their state never pays out a reward or modifies the save.
+import { ensureCompanion, isCompanionUnlocked } from "./companions.js";
+import { grantMaterial } from "./dragon.js";
+
+export const CROPS = [
+  { id: "berry", name: "绯星莓", seconds: 36 },
+  { id: "wheat", name: "金铃麦", seconds: 60 },
+  { id: "mint", name: "月薄荷", seconds: 84 },
+];
+export const RECIPES = [
+  { id: "jam", name: "绯莓果酱", needs: { berry: 2 }, effect: "绯红药水 ×1", output: "potions" },
+  { id: "bread", name: "铃兰花蜜糕", needs: { wheat: 2, berry: 1 }, effect: "小满喜爱的礼物 ×1", output: "honey_cake" },
+  { id: "tea", name: "晨露星茶", needs: { mint: 2, berry: 1 }, effect: "青羽喜爱的礼物 ×1", output: "dew_tea" },
+];
+export const FURNITURE = [
+  { id: "lamp", name: "月盏灯", price: 0 },
+  { id: "shelf", name: "旧时书架", price: 0 },
+  { id: "chair", name: "云朵椅", price: 0 },
+  { id: "desk", name: "樱木书桌", price: 36 },
+  { id: "planter", name: "铃兰花盆", price: 28 },
+  { id: "globe", name: "银轨星仪", price: 60 },
+  { id: "harp", name: "风弦竖琴", price: 78 },
+  { id: "bed", name: "星纱小床", price: 72 },
+  { id: "pond", name: "镜月小池", price: 96 },
+];
+export const ANCHORS = [
+  "后排左", "后排中", "后排右",
+  "中排左", "中排中", "中排右",
+  "前排左", "前排中", "前排右",
+];
+
+const INCUBATION = 120000;
+const WARM_INTERVAL = 20000;
+const FEEDS = [0, 3, 5, 0];
+const INVENTORY_CAP = 999;
+const MAX_TIME = 1e14;
+const cropById = (id) => CROPS.find((crop) => crop.id === id);
+const furnitureById = (id) => FURNITURE.find((item) => item.id === id);
+const record = (value) => value != null && typeof value === "object" && !Array.isArray(value);
+const int = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
+const secondsLeft = (until, now) => Math.max(0, Math.ceil((until - now) / 1000));
+const win = (msg) => ({ ok: true, msg });
+const fail = (msg) => ({ ok: false, msg });
+
+function egg() {
+  return { startedAt: null, readyAt: 0, warmedAt: null, level: 0, feeds: 0 };
+}
+export function createCottage() {
+  return {
+    offset: 0,
+    plots: [null, null, null],
+    pantry: { berry: 2, wheat: 1, mint: 1 },
+    dragon: egg(),
+    owned: ["lamp", "chair", "shelf"],
+    layout: ["shelf", null, "lamp", "chair", null, null, null, null, null],
+    guest: -1,
+  };
+}
+
+export function canInvite(s, index) {
+  return (index === 0 || index === 1) && isCompanionUnlocked(s, index);
+}
+export function hasTrophy(s) {
+  return s.stage >= 9 || s.trial > 0;
+}
+
+function cleanPlot(plot) {
+  const crop = cropById(plot?.crop);
+  if (!crop || !int(plot.plantedAt, MAX_TIME)) return null;
+  const watered = plot.watered === true;
+  // Rebuild the deadline from known crop rules; malformed deadlines cannot
+  // lock a bed forever or turn an unplanted bed into a ripe crop.
+  const readyAt = plot.plantedAt + crop.seconds * 1000 * (watered ? 2 / 3 : 1);
+  return { crop: crop.id, plantedAt: plot.plantedAt, watered, readyAt };
+}
+export function sanitizeCottage(raw, saveContext = null) {
+  const c = createCottage();
+  if (!record(raw)) return c;
+  if (Number.isFinite(raw.offset) && raw.offset >= 0 && raw.offset <= MAX_TIME)
+    c.offset = raw.offset;
+  if (Array.isArray(raw.plots))
+    c.plots = c.plots.map((_, i) => cleanPlot(raw.plots[i]));
+  if (record(raw.pantry)) {
+    for (const { id } of CROPS) {
+      const n = raw.pantry[id];
+      c.pantry[id] = int(n, Number.MAX_SAFE_INTEGER) ? Math.min(n, INVENTORY_CAP) : 0;
+    }
+  }
+  const d = raw.dragon;
+  if (record(d) && int(d.level, 3)) {
+    if (d.level > 0) {
+      c.dragon.level = d.level;
+      if (int(d.feeds, FEEDS[d.level] - 1)) c.dragon.feeds = d.feeds;
+    } else if (int(d.startedAt, MAX_TIME)) {
+      c.dragon.startedAt = d.startedAt;
+      const end = d.startedAt + INCUBATION;
+      c.dragon.readyAt = int(d.readyAt, end) && d.readyAt >= d.startedAt ? d.readyAt : end;
+      c.dragon.warmedAt = int(d.warmedAt, c.dragon.readyAt) && d.warmedAt >= d.startedAt
+        ? d.warmedAt : d.startedAt;
+    }
+  }
+  if (Array.isArray(raw.owned)) {
+    for (const id of raw.owned) {
+      if (furnitureById(id) && !c.owned.includes(id)) c.owned.push(id);
+    }
+  }
+  if (Array.isArray(raw.layout)) {
+    c.layout = ANCHORS.map((_, i) => {
+      const id = raw.layout[i];
+      return c.owned.includes(id) && raw.layout.indexOf(id) === i ? id : null;
+    });
+  }
+  if (saveContext && canInvite(saveContext, raw.guest)) c.guest = raw.guest;
+  return c;
+}
+
+export function plotStatus(plot, now = Date.now()) {
+  if (!plot) return { ready: false, remaining: 0, progress: 0 };
+  const remaining = secondsLeft(plot.readyAt, now);
+  const elapsed = Math.max(0, now - plot.plantedAt);
+  const progress = Math.min(1, elapsed / (plot.readyAt - plot.plantedAt));
+  return { ready: !remaining, remaining, progress };
+}
+export function dragonStatus(c, now = Date.now()) {
+  const { startedAt, readyAt, warmedAt, level, feeds } = c.dragon;
+  const started = startedAt !== null;
+  const remaining = started ? secondsLeft(readyAt, now) : 0;
+  const ready = started && !remaining;
+  const warmIn = started && !ready ? secondsLeft(warmedAt + WARM_INTERVAL, now) : 0;
+  const needed = FEEDS[level];
+  const progress = level ? (needed ? feeds / needed : 1)
+    : started ? Math.min(1, Math.max(0, 1 - (readyAt - now) / INCUBATION)) : 0;
+  return { level, started, ready, remaining, warmIn, feeds, needed, progress };
+}
+
+// Only deliberate care and completed work warm the egg. Return the savings
+// in the action message so the player can discover the link with cooking.
+function warmBy(c, now, seconds) {
+  const d = c.dragon;
+  if (d.startedAt === null || now < d.startedAt || now >= d.readyAt) return "";
+  const saved = Math.min(d.readyAt - now, seconds * 1000);
+  d.readyAt -= saved;
+  return d.readyAt === now ? " · 可以破壳了" : " · 孵化 −" + seconds + " 秒";
+}
+
+function tend(s, action, bed, seed, now) {
+  const c = s.cottage;
+  const plot = c.plots[bed];
+  if (action === "plant") {
+    const crop = cropById(seed);
+    if (!crop) return fail("没有这种种子");
+    if (plot) return fail("这块地已经播种");
+    c.plots[bed] = {
+      crop: seed, plantedAt: now, readyAt: now + crop.seconds * 1000, watered: false,
+    };
+    return win(crop.name + "已播种");
+  }
+  if (!plot) return fail("先在这块地播种吧");
+  const crop = cropById(plot.crop);
+  if (action === "water") {
+    if (plot.readyAt <= now) return fail("已经成熟，可以采收了");
+    if (plot.watered) return fail("这株已经浇过水了");
+    plot.watered = true;
+    plot.readyAt -= crop.seconds * 1000 / 3;
+    return win(plot.readyAt <= now ? crop.name + "成熟了" : "已浇水 · 生长缩短 " + crop.seconds / 3 + " 秒");
+  }
+  if (now < plot.readyAt) return fail("再等 " + secondsLeft(plot.readyAt, now) + " 秒就能采收");
+  if (c.pantry[crop.id] + 2 > INVENTORY_CAP) return fail("食材罐满了，先做份料理吧");
+  c.plots[bed] = null;
+  c.pantry[crop.id] += 2;
+  s.coins += 3;
+  return win(crop.name + " ×2 · 金币 +3" + warmBy(c, now, 5));
+}
+
+function cook(s, id, now) {
+  const recipe = RECIPES.find((r) => r.id === id);
+  if (!recipe) return fail("找不到这张食谱");
+  const c = s.cottage;
+  const ingredients = Object.entries(recipe.needs);
+  for (const [crop, count] of ingredients) {
+    if (c.pantry[crop] < count)
+      return fail("还缺 " + (count - c.pantry[crop]) + " 份" + cropById(crop).name);
+  }
+  const inventory = recipe.output === "potions" ? s : ensureCompanion(s).gifts;
+  if (inventory[recipe.output] >= INVENTORY_CAP) return fail("背包里已经装满了");
+  for (const [crop, count] of ingredients) c.pantry[crop] -= count;
+  inventory[recipe.output]++;
+  return win(recipe.name + " · " + recipe.effect + warmBy(c, now, 8));
+}
+
+function tendDragon(s, action, id, now) {
+  const c = s.cottage;
+  const d = c.dragon;
+  if (action === "warm") {
+    if (d.level) return fail("雾铃已经破壳了");
+    if (d.startedAt === null) {
+      d.startedAt = d.warmedAt = now;
+      d.readyAt = now + INCUBATION;
+      return win("蛋壳传来微弱的心跳 · 采收与料理也能加快孵化");
+    }
+    const state = dragonStatus(c, now);
+    if (state.ready) return fail("可以破壳了");
+    if (state.warmIn) return fail("再等 " + state.warmIn + " 秒就能温蛋");
+    d.warmedAt = now;
+    return win("龙蛋轻轻晃了晃" + warmBy(c, now, 12));
+  }
+  if (action === "hatch") {
+    if (d.level) return fail("雾铃已经破壳了");
+    if (d.startedAt === null) return fail("先温暖这枚龙蛋吧");
+    if (now < d.readyAt) return fail("蛋壳里传来轻轻的啄击声");
+    c.dragon = { ...egg(), level: 1 };
+    return win("雾铃破壳了！它把你的手心当成了窝");
+  }
+  const crop = cropById(id);
+  if (!crop) return fail("雾铃不吃这种食物");
+  if (!d.level) return fail("等雾铃破壳后再喂食吧");
+  if (d.level === 3) return fail("雾铃已经长大啦");
+  if (!c.pantry[id]) return fail("先去田里收些" + crop.name + "吧");
+  c.pantry[id]--;
+  if (++d.feeds < FEEDS[d.level]) return win("雾铃吃掉了一份" + crop.name);
+  d.feeds = 0;
+  d.level++;
+  if (d.level === 2) {
+    s.coins += 30;
+    return win("雾铃第一次拍动翅膀 · 金币 +30");
+  }
+  grantMaterial(s, "starlight");
+  return win("雾铃衔回了礼物 · 星辉结晶 ×1");
+}
+
+function furnish(s, action, id, slot) {
+  const c = s.cottage;
+  const item = furnitureById(id);
+  if (!item) return fail("找不到这件家具");
+  if (action === "buy") {
+    if (c.owned.includes(id)) return fail("已经拥有" + item.name);
+    if (s.coins < item.price) return fail("金币不足");
+    s.coins -= item.price;
+    c.owned.push(id);
+    return win("已购入" + item.name + " · 选一个位置摆放吧");
+  }
+  if (!c.owned.includes(id)) return fail("还没有这件家具");
+  const old = c.layout.indexOf(id);
+  if (action === "store") {
+    if (old === -1) return fail("这件家具已经收起");
+    c.layout[old] = null;
+    return win("已收起" + item.name);
+  }
+  if (old === slot) return fail("已经摆在这里");
+  // Moving between occupied tiles swaps; placing from storage sends the
+  // displaced item to storage. Neither case creates or destroys furniture.
+  const other = c.layout[slot];
+  if (old !== -1) c.layout[old] = other;
+  c.layout[slot] = id;
+  if (other) return win(old === -1 ? furnitureById(other).name + "已收起" : "两件家具交换了位置");
+  return win(item.name + "已摆在" + ANCHORS[slot]);
+}
+
+// Commands originate from delegated button clicks. Reject unknown IDs,
+// extra arguments and malformed indices before touching the story slot.
+export function cottageAction(s, id, now = Date.now()) {
+  if (typeof id !== "string" || id.length > 40 || !int(now, MAX_TIME))
+    return fail("无法执行这次操作");
+  const args = id.split(":");
+  const [action, a, b] = args;
+  if (args.some((arg) => !arg)) return fail("参数不完整");
+  if (args.length === (action === "plant" ? 3 : 2) && /^[0-2]$/.test(a)
+    && (action === "plant" || action === "water" || action === "harvest"))
+    return tend(s, action, Number(a), b, now);
+  if (args.length === 2 && action === "cook") return cook(s, a, now);
+  if (id === "warm" || id === "hatch" || (args.length === 2 && action === "feed"))
+    return tendDragon(s, action, a, now);
+  if (args.length === 2 && action === "invite" && /^(?:-1|0|1)$/.test(a)) {
+    const index = Number(a);
+    if (index !== -1 && !canInvite(s, index))
+      return fail(index ? "请先重奏星门的旋律" : "请先唤醒小满");
+    if (s.cottage.guest === index) return fail("客厅里已经安排好啦");
+    s.cottage.guest = index;
+    return win(index === -1 ? "伙伴先回去休息了" : (index ? "青羽" : "小满") + "来小屋作客了");
+  }
+  if (args.length === 2 && (action === "buy" || action === "store"))
+    return furnish(s, action, a);
+  if (args.length === 3 && action === "place" && /^[0-8]$/.test(b))
+    return furnish(s, action, a, Number(b));
+  return fail("无法执行这次操作");
+}

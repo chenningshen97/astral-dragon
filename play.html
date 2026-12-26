@@ -68,7 +68,7 @@
         <div id="style-feed" hidden></div>
         <small id="style-bonus" hidden></small>
       </div>
-      <button id="location" data-action="map"><span id="town"></span></button>
+      <button id="location" data-action="map"><span id="town"></span><small id="sky-now"></small></button>
       <aside>
         <button class="mini" id="audio" data-action="audio" aria-label="声音">
           ♫
@@ -95,6 +95,20 @@
         <span>W A S D</span>
       </div>
       <nav id="menu">
+        <button id="home-open" data-action="cottage" title="龙娘的小屋 · P">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <defs><linearGradient id="tiles" x2="0" y2="1"><stop stop-color="#f9daff"/><stop offset=".4" stop-color="#be93f6"/><stop offset="1" stop-color="#6352ad"/></linearGradient></defs>
+            <g stroke="#382149" stroke-width="2.3" stroke-linejoin="round">
+              <path fill="#ffeac0" d="M14 32L32 13l18 19v19l-18 5-18-4z"/>
+              <path fill="#724786" d="M25 54V42a7 7 0 0 1 14 0v12"/>
+              <path fill="url(#tiles)" d="M4 36Q21 28 32 6q11 21 28 30l-10 2-18-16-18 16z"/>
+              <path fill="#ffd469" d="M32 3l2.6 8 7.4 3-7.4 3-2.6 8-2.6-8-7.4-3 7.4-3z"/>
+              <path fill="#90e4c4" d="M23 54Q8 55 8 43q8-2 10 4l4-6q4 6 1 13M41 53q-1-9 7-11l1 5q3-6 9-5-1 12-17 11"/>
+            </g>
+            <path d="M10 35Q23 29 32 18q12 15 22 17" stroke="#ffefaf" fill="none" stroke-width="2"/>
+            <circle cx="35" cy="45" r="2" fill="#ffe29d"/>
+          </svg><span>小屋</span><b id="home-dot" hidden></b>
+        </button>
         <button data-action="hero">
           <i data-i="6"></i><span>养成</span><b id="point" hidden></b>
         </button>
