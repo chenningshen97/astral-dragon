@@ -380,7 +380,7 @@ export class WingRig {
     const velocity = Math.hypot(p.vx || 0, p.vy || 0);
     const moving = sp.fx === "run" || state === "Fly";
     const sidePose =
-      (!moving && sp.row !== "front") ||
+      (!moving && sp.row === "side") ||
       (sp.sheet === "combat" && sp.index < 14);
     const dx = moving && velocity > 6 ? p.vx / velocity : 0;
     const spread = p.bossDive && p.airLift > 25;
@@ -394,7 +394,7 @@ export class WingRig {
     const turn = 1 - Math.exp(-dt * 20);
     const flex = 1 - Math.exp(-dt * 11);
     this.yaw += (side - this.yaw) * turn;
-    this.back += ((sp.row === "back" && moving ? 1 : 0) - this.back) * turn;
+    this.back += ((sp.row === "back" ? 1 : 0) - this.back) * turn;
     this.speed += (Math.min(velocity / 258, 1) - this.speed) * flex;
     this.bank += (clamp(side - this.yaw, -1, 1) - this.bank) * flex;
     this.air += ((p.flying || p.airLift>10 ? 1 : 0) - this.air) * flex;

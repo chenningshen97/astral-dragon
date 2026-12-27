@@ -1,10 +1,24 @@
-# 铃谷纪行 · 失声的星钟｜1.9.0 花灯映岁
+# 铃谷纪行 · 失声的星钟｜1.9.5 春雷惊岁
 
-[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
+[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [春雷惊岁](https://chenningshen97.github.io/astral-dragon/play.html#nian) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
 一款单人手绘风 2D 动作 RPG。扮演龙娘露弥，和小满、青羽找回四境的声音。可以沿主线走向两个结局，也可以在海湾钓鱼，去农场照看庄稼，或在晴朗的夜晚去南广场许愿。
 
 **推荐在电脑上用键盘和鼠标游玩。** 链接打开 GitHub Pages 当前部署的版本。首次进入需要联网，离线游玩需等浏览器完成资源缓存。存档保存在当前设备和浏览器中。
+
+## [春雷惊岁 · 新春番外](https://chenningshen97.github.io/astral-dragon/play.html#nian)
+
+[![灯火下，露弥在镇门前迎战岁焰年兽](art/nianCover.webp)](https://chenningshen97.github.io/astral-dragon/play.html#nian)
+
+镇口的年兽撞了一夜的门。每撞一次，门里就传来一声小小的铃响。
+
+在铃兰小镇按 **F3**，点年集标题下的 **新章**。巡游随时都能玩，守岁首胜后解锁劫火和小年兽的窝。
+
+- **守岁之战**　靠近金色爆竹，等路线锁定，按方向键和空格横闪。撞响爆竹会让年兽破势两秒，趁机冲上去按 **Y** 发动星穹斩。二阶段金轮的内圈安全，三阶段躲过金轮还得闪出圈心。Esc 暂停，也可以从暂停页退出。挑战时用独立的满生命、满星力状态，回到原地图后保留出发时的血量和物品。
+- **养一只小年兽**　点小家伙摸头、给它换名字，或喂食绯星莓、南瓜、小麦。听铃时先看亮起的顺序，再按 **1 / 2 / 3** 或点击铃铛回奏。带它走路和参加巡游也能增加亲密度。30 点亮起星火，90 点穿上守岁金甲。选择「留在窝里」可以暂停跟随。
+- **舞龙巡游**　跟花龙走过五盏灯，回星钟广场接龙珠。点击目标或按 **Enter** 寻路，**Esc** 离队。每段开头的 4.8 秒内可以抢拾一朵梅花。错过梅花仍然能完成巡游，重游时留意另一条拾梅路线。
+- **露弥的新动作**　试试穿上年装侧跑、急停、转身和连斩。五套头饰、衣带和翅膀会随动作摆动，试衣时也能看见新的眨眼和待机表情。
+
 
 ## 花灯映岁
 

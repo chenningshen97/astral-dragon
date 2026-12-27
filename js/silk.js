@@ -1,6 +1,16 @@
 // Two gold-edged silk streamers, simulated in the actor's shoulder space.
 // Angular springs let the tips trail the root through a turn without stretching.
 const COUNT = 11;
+// Woven body, shaded fold, reflected light, crystal and exposed thread.
+// The blade and wing cosmetics never change the color of the dress ribbons.
+const threads = [
+  ["#b495ea","#64479c","#ebd6ff","#984fd2","#ffe399"],
+  ["#f36d8c","#92335c","#ffcbbe","#d42750","#ffdf8c"],
+  ["#448cc7","#23457c","#a8fafa","#28c7d5","#e2fdff"],
+  ["#dc2437","#7b1530","#ff9269","#cf343c","#ffdb71"],
+  ["#12857e","#0b4459","#7cebcf","#1eb499","#ffe39f"],
+];
+const astral = ["#886fc0","#503975","#eacbfc","#925ae8","#ffe299"];
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 export class Streamer {
   constructor(side) {
@@ -16,12 +26,20 @@ export class Streamer {
       this.angle[i] = this.side * (1.34 - i * 0.07);
     this.gust = 0;
     this.lastLift = 0;
+    this.lastShift = 0;
+    this.impulse = 0;
   }
   update(p, sp, t, h) {
     if (!(h > 0)) return;
     const side = this.side,
       dash = p.dash > 0 || p.art === "pierce";
-    const flow = clamp((p.vx || 0) / 260 + (dash ? sp.face : 0), -1, 1);
+    // In-place sword lunges still move the shoulders. Follow their
+    // displacement through the strike, then let the fabric settle.
+    const shift = sp.shift || 0;
+    const surge = sp.motion>=0 ? clamp((shift-this.lastShift)/(h*155),-1,1) : 0;
+    this.impulse += (surge-this.impulse)*(1-Math.exp(-h*22));
+    this.lastShift = shift;
+    const flow = clamp((p.vx || 0)/260 + (dash ? sp.face : 0) + this.impulse*.67,-1,1);
     const f = Math.abs(flow);
     const vertical = clamp(
       (p.vy || 0) / 270 - (sp.lift - this.lastLift) / (h * 330),
@@ -60,6 +78,7 @@ export class Streamer {
   draw(c, t, stage, shine, dress=0) {
     const edge = this.edges,
       side = this.side;
+    const tone = !dress && stage>=4 ? astral : threads[dress] || threads[0];
     let x = side * 6,
       y = -48;
     const length = 4.65 + stage * 0.24;
@@ -83,25 +102,35 @@ export class Streamer {
     }
     c.save();
     c.lineJoin = "round";
-    c.fillStyle = dress===3?"#d92130":dress===4?"#11857e":stage >= 4 ? "#6955a9" : "#b495ea";
+    c.fillStyle = tone[0];
     c.beginPath();
     c.moveTo(edge[0], edge[1]);
     for (let i = 4; i < edge.length; i += 4) c.lineTo(edge[i], edge[i + 1]);
     for (let i = edge.length - 2; i > 1; i -= 4) c.lineTo(edge[i], edge[i + 1]);
     c.closePath();
     c.fill();
-    c.strokeStyle = dress===3?"#6e1a30":dress===4?"#0b4459":"#654680";
+    c.strokeStyle = tone[1];
     c.lineWidth = 1.05;
     c.stroke();
+    // A lit silk fold shifts with each ripple. Both edges share the same
+    // joints, so the glint never detaches during a turn or a dash.
+    c.beginPath();
+    c.moveTo(edge[0],edge[1]);
+    for(let j=4;j<edge.length;j+=4) c.lineTo(edge[j],edge[j+1]);
+    for(let j=4*COUNT;j>=0;j-=4) {
+      const width=.38+.23*Math.cos(t*3.6-j*.31+side*.7);
+      c.lineTo(edge[j]+(edge[j+2]-edge[j])*width,edge[j+1]+(edge[j+3]-edge[j+1])*width);
+    }
+    c.closePath(); c.fillStyle=tone[2]; c.fill();
     c.beginPath();
     c.moveTo(edge[2], edge[3]);
     for (let j = 6; j < edge.length; j += 4) c.lineTo(edge[j], edge[j + 1]);
-    c.strokeStyle = shine ? "#fff5cf" : "#ffe299";
+    c.strokeStyle = shine ? "#fff5cf" : tone[4];
     c.lineWidth = 0.9;
     c.stroke();
     c.translate(x, y);
     c.rotate(-this.angle[COUNT - 1] * 0.64);
-    c.fillStyle = shine ? "#ffeebd" : dress>=3?"#4ce0ca":"#aa75e8";
+    c.fillStyle = shine ? "#ffeebd" : tone[3];
     c.strokeStyle = "#fff1bb";
     c.lineWidth = 0.85;
     c.beginPath();
@@ -112,68 +141,11 @@ export class Streamer {
     c.closePath();
     c.fill();
     c.stroke();
+    c.beginPath();
+    c.moveTo(0,-.1);c.lineTo(-1.5,2);c.lineTo(0,4.2);c.lineTo(.5,2);c.closePath();
+    c.fillStyle = tone[2]; c.fill();
     c.restore();
   }
 }
 
-// The eyes move with the head in the four front cels.
-const anchors = [
-  [146, 121, 183, 116, 208, 81],
-  [145, 117, 181, 116, 209, 78],
-  [145, 113, 181, 112, 207, 74],
-  [139, 115, 177, 117, 206, 78],
-];
-export function drawExpression(c, frame, blink, time) {
-  const a = anchors[frame - 4];
-  if (!a) return;
-  c.save();
-  for (let i = 0; i < 4; i += 2) {
-    c.save();
-    c.translate(a[i], a[i + 1]);
-    c.rotate(Math.atan2(a[3] - a[1], a[2] - a[0]));
-    c.scale(i ? 1 : -1, 1);
-    if (blink > 0.04) {
-      // Rim travels from the upper lash down to the closed pose.
-      const y = -9 + blink * 13;
-      c.beginPath();
-      c.moveTo(-11, -6);
-      c.quadraticCurveTo(1, -15, 13, -10);
-      c.lineTo(12, y - 3);
-      c.quadraticCurveTo(2, y + 5, -11, y);
-      c.closePath();
-      c.fillStyle = "#ffdfdc";
-      c.fill();
-      c.beginPath();
-      c.moveTo(-10, y);
-      c.quadraticCurveTo(1, y + 5, 14, y - 4);
-      c.strokeStyle = "#4e294d";
-      c.lineWidth = 2.7;
-      c.stroke();
-    } else {
-      c.fillStyle = "#ffffffdb";
-      c.beginPath();
-      c.arc(-2, -2, 1.4 + Math.sin(time * 4) * 0.44, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.restore();
-  }
-  const k = Math.pow(Math.max(0, Math.sin(time * 2.47)), 8);
-  if (k > 0.01) {
-    c.globalAlpha *= k;
-    c.fillStyle = "#fff5d4";
-    c.translate(a[4], a[5]);
-    c.rotate(time * 0.25);
-    c.beginPath();
-    c.moveTo(0, -11);
-    c.lineTo(2, -2);
-    c.lineTo(8, 0);
-    c.lineTo(2, 2);
-    c.lineTo(0, 11);
-    c.lineTo(-2, 2);
-    c.lineTo(-8, 0);
-    c.lineTo(-2, -2);
-    c.closePath();
-    c.fill();
-  }
-  c.restore();
-}
+export { drawExpression } from "./expression.js";

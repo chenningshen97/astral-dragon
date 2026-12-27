@@ -1,0 +1,82 @@
+/* Spring thunder · a painted folio, with the companion anchored to the cushion. */
+#lunar[data-art=Cover]{--scene:url("../art/nianCover.webp")}
+#lunar[data-art=Hug]{--scene:url("../art/nianHug.webp")}
+#lunar[data-art=Cover]::after,#lunar[data-art=Hug]::after{
+  background:linear-gradient(90deg,#0b081cfa,#120d25cf 25%,#20132b73 39%,transparent 55%),linear-gradient(0deg,#1d102581,transparent 27%)}
+#lunar[data-art=Den]{--scene:url("../art/nianDen.webp")}
+#lunar[data-art=Den]::after{background:linear-gradient(90deg,#1c0e1bf7,#27091ad9 29%,#280d20aa 37%,transparent 53%)}
+#lunar .ny-portal{display:flex;align-items:center;gap:.85em;font-weight:bold;padding:.32em 1.2em .32em .4em;letter-spacing:.05em;
+  color:#fff0c0;border-block:1px solid #ffc5857d;background:linear-gradient(90deg,#951d1ed9,#8316239c 75%,transparent)}
+.ny-portal b{font:900 .95em var(--book);color:#76211a;background:linear-gradient(135deg,#ffeab7,#e6a440);border-radius:.23em;padding:.16em .45em;text-shadow:none}
+.ny-portal:hover{filter:brightness(1.2)}
+.ny-book{position:absolute;top:52.4%;left:max(5.7%,50% - 47em);width:26em;transform:translateY(-50%)}
+#lunar .ny-book h1{font-size:4.7em}
+.ny-book p,.ny-stop p{margin:.9em 0 1.45em;font:600 1.05em/1.95 var(--book);color:#fff0db;letter-spacing:.035em}
+.ny-tactic{font-size:.94em;padding:.6em 1.2em;margin-bottom:1.65em;line-height:1.92;color:#f8e4cb;
+  border-left:2px solid #ffc579;background:linear-gradient(90deg,#82402f70,transparent)}
+.ny-tactic b{margin-right:.55em;color:#ffd589}
+.ny-tactic kbd{position:static;font:.94em sans-serif;transform:none;color:#fff2ba;border:1px solid #e8bb75;padding:0 .43em;border-radius:.2em;background:#240b16}
+.ny-levels,.ny-routes,.ny-row,.ny-food{display:flex;align-items:center;gap:.9em}
+.ny-routes{margin-top:1.35em;border-top:1px solid #ffdfa34f;padding-top:1.25em}
+#lunar .ny-mode,#lunar .ny-route,#lunar .ny-meal,#lunar .ny-bell{
+  flex:1 0 0;gap:.12em;min-width:0;flex-direction:column;background:linear-gradient(165deg,#482539cc,#1e1b33b8);
+  border:1px solid #ffdba58a;border-radius:.7em;box-shadow:inset 0 0 0 .17em #ffdfa414;}
+#lunar .ny-mode{height:5.25em;border-color:#ffdfa1;background:linear-gradient(170deg,#fff3c8,#ffc06b);color:#67201f;
+  text-shadow:none;box-shadow:inset 0 0 0 .14em #8639194f,0 .3em 1.7em #ef761d40}
+.ny-mode b{font:900 1.37em var(--book);letter-spacing:.08em}
+#lunar .ny-mode.ny-hard{color:#fff0be;background:linear-gradient(160deg,#a72a2b,#621529);text-shadow:0 1px 1px #280715}
+#lunar .ny-route{height:4.8em;font-weight:bold;flex-direction:row;gap:.48em;color:#ffdfa3}
+.ny-route span{display:grid;justify-items:start;gap:.28em}
+.ny-route small{font-weight:400;color:#fff1d6;font-size:.8em}
+.ny-route i{width:4em;height:4em;background:url("../art/paradeHead.webp") no-repeat center/contain;filter:drop-shadow(0 .18em .35em #16081a)}
+.ny-route.ny-nest i{background-image:url("../art/nianCub.webp");background-size:300% 200%;background-position:0 0}
+.ny-sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.ny-sparks i{position:absolute;bottom:-3%;height:.42em;width:.23em;border-radius:90% 0;background:#ffe994;box-shadow:0 0 .5em .09em #ff861a;
+  animation:ny-drift var(--rise) linear infinite;animation-delay:var(--lag)}
+@keyframes ny-drift{0%{opacity:0}20%,70%{opacity:.89}100%{transform:translate(4.4em,-94vh) rotate(240deg);opacity:0}}
+#lunar:not(.sp-reduced) .ny-book:not(.ny-pet){animation:ny-ink .38s ease-out}
+@keyframes ny-ink{from{opacity:0;translate:-.8em 0}}
+#popup.spring:has([data-art=Pause]),#lunar[data-art=Pause]{background:#130e21a6}
+#lunar[data-art=Pause]::after,#lunar[data-art=Pause]::before{display:none}
+.ny-stop{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:2.6em 3em;border:1px solid var(--edge);
+  background:radial-gradient(ellipse at 60% 0,#742632,#281628 79%);border-radius:1.2em;box-shadow:0 .4em 5em #120b23,inset 0 0 0 .3em #d7975626}
+#lunar .ny-stop h1{font-size:3.4em}
+.ny-stop button+button{margin-left:1em}
+.ny-room{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100vw,177.77778vh);aspect-ratio:16/9;pointer-events:none}
+#lunar .ny-cub{position:absolute;left:65%;top:60%;translate:-50% -84%;width:28%;pointer-events:auto}
+#lunar .ny-cub:hover{transform:none}
+.ny-cub canvas{display:block;width:100%;height:auto}
+.ny-cub span{position:absolute;bottom:-19%;background:#3a1019db;border-radius:2em;border:1px solid var(--edge);padding:.4em 1.5em;color:var(--flax)}
+.ny-meter{position:relative;margin:1.15em 0 .56em;height:.62em;border-radius:1em;border:1px solid #ffc95794;background:#1c0b14}
+.ny-meter b{display:block;height:100%;border-radius:1em;background:linear-gradient(90deg,#e62f36,#ffb641 70%,#fff6af);box-shadow:0 0 .7em #fe863f75}
+.ny-meter::after{content:"";height:1.1em;position:absolute;left:33.33%;top:-.32em;width:2px;background:#ffe197}
+.ny-detail{justify-content:space-between;color:var(--flax);font-size:.95em}
+.ny-book .ny-msg{margin:1em 0 1.55em}
+.ny-instruct{font-size:.9em;color:#f9e2c8}
+.ny-food{margin:.75em 0 1.65em}
+#lunar .ny-meal,#lunar .ny-bell{height:8.55em;gap:.3em;background:linear-gradient(150deg,#712529df,#301728da);color:#ffe1a7}
+.ny-meal b{font-size:.92em}
+#lunar .ny-meal:not(:disabled) small{color:#ffefdf}
+#lunar .ny-meal .crop-icon{position:static;display:block;width:3.8em;height:3.65em;filter:drop-shadow(0 .2em .3em #30071cc7)}
+#lunar .ny-bell b{display:grid;place-items:center;width:2.1em;height:2.1em;font:900 2em var(--book);
+  border-radius:2em 2em .5em .5em;border:2px solid #ffd586;background:linear-gradient(95deg,#74301b,#f4a745,#812e16);box-shadow:0 .11em #9d4924,0 .19em #efcd85;margin-bottom:.3em}
+#lunar .ny-bell:nth-child(2) b{background:linear-gradient(95deg,#0a4842,#58c8b4,#092d45)}
+#lunar .ny-bell:nth-child(3) b{background:linear-gradient(95deg,#584068,#b2c4fa,#433455)}
+#lunar .ny-bell.on{box-shadow:0 0 1.3em #ffae28bb;background:#ffd272;outline:3px solid #fff4ab;color:#421425;text-shadow:none}
+#lunar .ny-bell.on b{color:white;filter:brightness(1.28)}
+@media(max-aspect-ratio:4/3){#lunar .ny-cub{left:64%;width:24%}}
+@media(prefers-reduced-motion:reduce){.ny-sparks{display:none}#lunar:not(.sp-reduced) .ny-book{animation:none}}
+/* Two lines for intent and counterplay, anchored below the resolve gauge. */
+#nian-cue,#nian-exit{display:none}
+body.vs-nian #hud :is(#menu,aside,#task,#money,#spring-open,#festival-open,#heal,#location,#spar,#hint-banner,#use,#leave){display:none!important}
+body.vs-nian #hud #king{top:var(--top);left:50%;width:min(34%,520px);font-size:clamp(12px,1vw,16px);line-height:1.3}
+body.vs-nian #hud #nian-cue{display:flex;position:absolute;top:calc(var(--top) + 62px);left:50%;transform:translateX(-50%);
+  justify-content:center;gap:1em;align-items:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#2b0f20da 10%,#2b0f20da 90%,transparent);
+  padding:.42em 2.6em;font-size:clamp(13px,1.02vw,20px);letter-spacing:.02em;color:#fff2d5}
+#nian-cue strong{color:#ffcb7b}
+#nian-cue:is([data-act=lock],[data-act=dash]) strong{color:#ff987c}
+#nian-cue[data-act=open] strong{color:#a8fff1}
+#nian-cue i{position:absolute;bottom:0;height:2px;width:85%;transform-origin:left;background:#ffae54;box-shadow:0 0 6px #ffce83a3}
+body.vs-nian #hud #nian-exit{display:block;position:absolute;top:var(--top);right:var(--right);font-size:15px;
+  background:#251225bf;padding:.52em 1.15em;border:1px solid #ffcc818a;border-radius:1.7em;pointer-events:auto;color:#ffdfa7}
+body.vs-nian:is(.cutin,.modal) #hud :is(#nian-cue,#nian-exit){display:none}

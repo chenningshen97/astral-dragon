@@ -1,3 +1,4 @@
+import { nianState } from "./nian.js";
 import { springState } from "./spring.js";
 import { festivalState } from "./festival.js";
 import { normalizeOutfit } from "./wardrobe.js";
@@ -234,6 +235,7 @@ export function fresh() {
     echoes: createEchoes(),
     festival: festivalState(),
     spring: springState(),
+    nian: nianState(),
     life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
   };
 }
@@ -359,6 +361,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if (needsLifeUpgrade(old)) suffix = ".pre175";
   else if (!old.festival) suffix = ".pre180";
   else if (!old.spring) suffix = ".pre190";
+  else if (!old.nian) suffix = ".pre195";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -393,7 +396,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !x.nian)
     );
   } catch {
     return false;
@@ -489,6 +492,7 @@ export function parseSave(raw) {
   x.echoes = sanitizeEchoes(x.echoes);
   x.festival=festivalState(x.festival);
   x.spring=springState(x.spring);
+  x.nian=nianState(x.nian);
   const life=x.life;
   x.life={
     outfit:normalizeOutfit(life?.outfit),

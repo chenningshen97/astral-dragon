@@ -1,6 +1,10 @@
 import { prepareOutfit } from "./wardrobe.js";
 import { hasShower, wildPanel } from "./wild.js";
 
+import { Parade } from "./parade.js";
+import { NianPage } from "./nianPage.js";
+import { finishNian, bond } from "./nian.js";
+import { followCub } from "./nianArt.js";
 import { SpringView } from "./springView.js";
 import { FestivalView, festivalHtml } from "./festivalView.js";
 import { PhotoStudio, photoHtml } from "./photo.js";
@@ -275,7 +279,58 @@ const HERO_CELL = 128;
 let reel = null;
 let reelFromHero = false;
 let hearth = null;
-let spring=null;
+let spring=null, festivalGame=null, nianOutcome=null;
+function nianPage(screen="hub",result=null){
+  show("spring",'<section id="lunar" role="dialog" aria-label="春雷惊岁"></section>');
+  spring=new NianPage(el("lunar"),s,assets,settings.reducedFx,save,nianAction,screen,result);
+}
+function nianAction(verb,hard=false){
+  close();
+  if(verb==="resume")return;
+  if(verb==="fair")return act("spring");
+  if(verb==="parade"){
+    if(!game.parade){
+      if(s.zone!==0)game.change(0);
+      game.parade=new Parade(game,r=>{
+        const xp=bond(s.nian,10+r.count);
+        if(xp)note("巡游圆满　·　小年兽亲密度 +"+xp);
+        save();
+      });
+    }
+    return;
+  }
+  if(verb==="battle"){
+    if(festivalGame||game.arena||inChallenge())return;
+    game.parade?.cancel();
+    save();
+    festivalGame=game;
+    game.stop();
+    // Keep s bound to the original slot. Periodic and pagehide saves can
+    // never capture the challenge's HP, consumables, spawn or temporary buffs.
+    game=new Game(JSON.parse(JSON.stringify(s)),events,{difficulty:settings.difficulty});
+    game.setAttackBufferMs(settings.attackBufferMs);
+    game.startNian(hard);
+    document.body.classList.add("vs-nian");
+    view.reset();hud(true);
+    fxAudio("nianFuse");
+  } else if(verb==="retire")returnFromNian();
+}
+function returnFromNian(){
+  if(!festivalGame)return;
+  game=festivalGame;
+  festivalGame=null;
+  const r=nianOutcome;
+  nianOutcome=null;
+  scene.stop();
+  view.reset();
+  document.body.classList.remove("vs-nian");
+  resetInput();hud(true);
+  if(r?.won)fxAudio("evolve");
+  nianPage(r?"result":"hub",r);
+}
+function pauseNian(){
+  if(festivalGame&&!active&&!nianOutcome)nianPage("pause",game.nian);
+}
 let festival = null, festivalReturn = null;
 let studio = null;
 let returnTab = "";
@@ -702,6 +757,14 @@ function renderBossSummaryHtml(rep) {
 }
 
 function events(event, ...args) {
+  if(event==="nianEnd" && festivalGame && !nianOutcome){
+    nianOutcome=args[0];
+    nianOutcome.award=finishNian(s,nianOutcome);
+    nianOutcome.wait=nianOutcome.won?.68:.34;
+    if(nianOutcome.won)save();
+    return;
+  }
+  if(festivalGame && event!=="fx" && event!=="zone" && event!=="note")return;
   if (event === "note") note(...args);
   if (event === "hint") queueHint(args[1]);
   if (event === "fx") {
@@ -745,6 +808,7 @@ function events(event, ...args) {
       });
   }
   if (event === "zone") {
+    game?.parade?.cancel();
     view.reset();
     el("toast").hidden = true;
     if (ready && args[0] === 1 && s.stage === 4)
@@ -807,7 +871,7 @@ function close() {
   if(active==="spring"){
     spring?.destroy();
     spring=null;
-    if(location.hash==="#spring") history.replaceState(history.state,"",location.pathname+location.search);
+    if(location.hash==="#spring"||location.hash==="#nian") history.replaceState(history.state,"",location.pathname+location.search);
     hud(true);
   }
   if (active === "festival") {
@@ -1264,7 +1328,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.9.0 · 花灯映岁",
+      "失声的星钟　1.9.5 · 春雷惊岁",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("photo", "拍照") + btn("help", "操作"),
     ) +
@@ -1631,6 +1695,8 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
+        "【1.9.5 春雷惊岁】",
+        "新春年集 → 新章。引年兽撞响爆竹，按空格横闪，破势后贴近按 Y。首胜收养小年兽，带它出游、喂食或跟它玩听铃游戏。舞龙巡游按回车追灯，集齐五盏后回到星钟广场。",
         "【1.9.0 花灯映岁】",
         "小镇按 F3 逛年集。换新衣、答对三道灯谜、写福字、端出三盘饺子、完成一场醒狮，就能拆压岁红包。在烟火台点击夜空，还能制作新春贺卡。年集常驻，年饰可关。",
         "【1.8.0 星灯夜航】",
@@ -1853,14 +1919,20 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
-  if (id==="spring") {
+  if(festivalGame && id!=="audio"){
+    if(id==="settings"||id==="pauseNian")pauseNian();
+    return;
+  }
+  if(id==="nian" || id==="spring") {
     if(!ready || inChallenge() || game.p.attack || active ||
       (game.mobs.length && (game.p.streak||game.p.chain)))return note("战斗结束后再逛年集吧");
     game.stop();
     clearModalNote();
+    if(id==="nian")return nianPage();
     show("spring",'<section id="lunar" role="dialog" aria-label="新春年集"></section>');
     spring=new SpringView(el("lunar"),s,assets,view.preset.id==="low",settings.reducedFx,
       ()=>{game.refresh();save();},close);
+    spring.chapter=()=>nianPage();
     return;
   }
   if (id==="festival") {
@@ -2656,6 +2728,7 @@ function direction() {
 function pick(e) {
   if (active || !ready || scene.running) return;
   const q = view.screen(e.clientX, e.clientY);
+  if(game.parade?.pick(q))return;
   const o = [...game.objects, ...game.mobs].find(
     (o) =>
       Math.abs(q.x - o.x) < o.size * 0.54 &&
@@ -2724,6 +2797,9 @@ window.onkeydown = (e) => {
     } else if (k === "Escape" && active !== "ko" && active !== "talk") close();
     return;
   }
+  if(game.parade?.key(k)){e.preventDefault();return;}
+  if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
+  if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
   if(k==="F3" && !scene.running && s.zone===0){e.preventDefault();return act("spring");}
   if(k==="F2" && !scene.running && s.zone===0) return act("festival");
   if(k==="KeyP" && !scene.running) {
@@ -2762,7 +2838,7 @@ window.onkeyup = (e) => {
     game?.command("chargeRelease", direction());
   }
 };
-window.onblur = resetInput;
+window.onblur = ()=>{resetInput();pauseNian();};
 window.onresize = () => {
   view.resize();
   inputCtrl.refreshLayoutCache();
@@ -2787,6 +2863,7 @@ document.onvisibilitychange = () => {
   resetInput();
   save();
   if (document.hidden) {
+    pauseNian();
     scene.film.pause();
     suspendAudio();
     pacer.resetClock(null);
@@ -2846,11 +2923,24 @@ function updateOpening(player) {
 
 let lastRankEventId = -1;
 let lastFeedId = -1;
+function textNian(cue,n){
+  const name=n.label+"　·　"+Math.ceil(100*n.boss.hp/n.boss.max)+"%";
+  if(cue.firstChild.textContent!==name)cue.firstChild.textContent=name;
+  const hint=n.aligned&&n.action==="aim"?"爆竹已对齐，等红线锁定再闪":n.hint;
+  if(cue.children[1].textContent!==hint)cue.children[1].textContent=hint;
+  cue.lastChild.style.transform="scaleX("+Math.max(0,1-n.progress).toFixed(3)+")";
+  if(cue.dataset.act!==n.action)cue.dataset.act=n.action;
+}
 function hud(force = false) {
   const sCur = game.s;
   const player = game.p,
     a1 = game.arena;
   const full = player.energy >= 100;
+
+  if(game.nian){
+    const n=game.nian, cue=el("nian-cue");
+    textNian(cue,n);
+  }
 
   // Immediate combat-critical indicators
   const r = player.rating, grade = ranks[r.rank];
@@ -3261,6 +3351,7 @@ function hud(force = false) {
         rBar.classList.remove("shattered");
       }
       const phaseLabel =
+        boss.nian ? (game.nian.hard?"劫火":"守岁")+" · 岁焰年兽　"+["","壹","贰","叁"][game.nian.phase]+" 阶" :
         boss.broken && boss.executionReserved ? (player.bossDive ? "星穹斩 · 破韧处决" : "破韧 · 虚弱") :
         boss.broken ? "破韧 · 点星穹斩 / 按 Y 处决" :
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
@@ -3293,7 +3384,7 @@ function hud(force = false) {
 
   // Throttled minimap repaint (~10 Hz)
   const now = performance.now();
-  if (!a1 && (force || now - lastMini > 100)) {
+  if (!game.nian && !a1 && (force || now - lastMini > 100)) {
     lastMini = now;
     const goal = game.goal();
     mini.fillStyle = "#172638";
@@ -3406,7 +3497,15 @@ function frame(now) {
       // Fixed 1/120s logical steps scaled cleanly by slow-mo / hit-freeze
 
       for (let i = 0; i < stepInfo.steps && !active; i++) {
+        const before=game.nian?.action,breaks=game.nian?.breaks;
         game.tick(FIXED_DT, input);
+        if(game.nian){
+          if(before!=="aim"&&game.nian.action==="aim")fxAudio("nianFuse");
+          if(game.nian.breaks>breaks)fxAudio("nianCrackle");
+        }else{
+          game.parade?.tick(FIXED_DT);
+          followCub(game,FIXED_DT);
+        }
         if (view.freeze > 0) {
           stopped += pacer.absorbStop(stepInfo, i + 1, view, speed);
         }
@@ -3416,6 +3515,10 @@ function frame(now) {
       lastSave = now;
       save();
     }
+  }
+  if(nianOutcome && !document.hidden){
+    nianOutcome.wait-=dt;
+    if(nianOutcome.wait<=0)return returnFromNian();
   }
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
@@ -3448,7 +3551,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));

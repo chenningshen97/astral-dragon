@@ -82,7 +82,7 @@ export class SpringView{
       <main class="sp-book">
         <div class="sp-small">铃谷纪行　✦　新春年集</div>
         <div class="sp-brand"><h1>花灯映岁</h1><span>迎<br>春</span></div>
-        <p class="sp-blurb">换新衣，逛年集。等钟声响起，一起去桥上看烟花。</p>
+        <button data-sp="nian" class="sp-blurb ny-portal"><b>新 章</b> 年兽降临　·　幼兽缘　·　舞龙巡游　›</button>
         <div class="sp-flex">${suit(3,"锦鲤迎春")}${suit(4,"青瓷映雪")}
         ${a.prior?btn("restore","换回原装","sp-link"):"<small>点击穿戴</small>"}</div>
         <div class="sp-rule">年集四景</div>
@@ -293,6 +293,7 @@ export class SpringView{
         fxAudio("evolve");
         return this.home(choice?"已换好新衣，点击右下角的露弥可以转身。":"已换回原来的搭配。");
       }
+      if(id==="nian")return this.chapter?.();
       if(id==="turn" && this.display)return this.face();
       if(id==="decor"){
         this.a.decor=!this.a.decor;

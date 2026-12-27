@@ -318,6 +318,20 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 
   if (p && !lite) {
     const alpha = c.globalAlpha;
     const clock = p.starAngle || 0;
+    // Sweep a short specular highlight along the *actual* blade. Timing
+    // comes from attack progress, so hit-stop freezes it on the same edge
+    // and a left-handed swing never flashes on the opposite side.
+    if (p.attack > 0 && p.total > 0 && (p.rating?.rank ?? -1) < 3) {
+      const u = (1 - p.attack / p.total - .10) / .58;
+      if (u > 0 && u < 1) {
+        const glint = weapon === 1 || weapon === 3 || (!weapon && key === "flame") ? gold : silver;
+        const shine = Math.sin(u*Math.PI);
+        const reach = pose.length * (.1 + u*.83);
+        c.globalAlpha = alpha*shine*.78;
+        c.drawImage(glint,reach-16,-19,32,32);
+        c.globalAlpha = alpha;
+      }
+    }
     if (base.fire && p.charging && p.chargeTier > 0) {
       c.globalAlpha =
         alpha * (0.29 * p.chargeTier + 0.08 * Math.sin(clock * 6));

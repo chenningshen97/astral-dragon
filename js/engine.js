@@ -1,3 +1,4 @@
+import { prepareNian, beginNian, finishNian, checkNian, tickNian, nianDamage } from "./nianBattle.js";
 import { WILD_SITES, showerWait, visitWild, wildVisible, wildTarget } from "./wild.js";
 import { ECHOES, echoVisible, advanceEcho, echoWait } from "./encounters.js";
 import { weatherAt } from "./weather.js";
@@ -242,6 +243,7 @@ export class Game {
   }
 
   inCombat() {
+    if (this.nian) return !this.nian.finished;
     if (this.trial || this.evoTrial) return true;
     if (this.arena && !this.arena.finished && this.arena.mode !== "dummy") {
       return this.mobs.some((m) => m.hp > 0 && !m.isDummy);
@@ -266,7 +268,8 @@ export class Game {
     return { ok: true, preset: getDifficultyPreset(id) };
   }
 
-  load(zone, from) {
+  load(zone, from, lunar=false) {
+    this.nian=null;
     this.wildScene = null;
     const s = this.s;
     s.zone = zone;
@@ -340,7 +343,7 @@ export class Game {
         [4, 1020, 380],
       ])
         this.spawn(type, x, y);
-    if (zone === 2 && s.stage === 8) this.spawn(3, 754, 504);
+    if (zone === 2 && s.stage === 8 && !lunar) this.spawn(3, 754, 504);
     if (zone === 2 && this.mobs[0]) this.mobs[0].cool = 1.8;
     this.emit("zone", zone);
   }
@@ -594,7 +597,7 @@ export class Game {
       m.isAwakeningBoss = true;
     }
     brace(m, snap.poiseMax);
-    if ((type === 3 || type === 8) && !extra?.tutor) {
+    if ((type === 3 || type === 8) && !extra?.tutor && !extra?.nian) {
       this.startBossReport(m);
     }
     this.mobs.push(m);
@@ -805,6 +808,23 @@ export class Game {
     }
   }
 
+  // Run on the challenge copy of the player's slot. No story progression,
+  // world objects or automatic journey timers are active in the square.
+  startNian(hard=false) {
+    this.load(2,undefined,true);
+    this.resetArenaPosition();
+    this.objects=[];
+    this.clearBossReport();
+    const p=this.p,hero=stats(this.s);
+    p.x=768;p.y=715;p.dir=pos(0,-1);p.energy=100;
+    this.pet.x=p.x-65;this.pet.y=p.y+20;
+    this.s.hp=hero.max;
+    const boss=this.spawn(3,768,390,{mode:"storyBoss",noMutate:true,nian:true});
+    this.nian=prepareNian(boss,hero,!!hard);
+    beginNian(this);
+    return this.nian;
+  }
+
   spar(mode = "waves") {
     const s = this.s;
     const validMode = ARENA_MODES[mode] ? mode : "waves";
@@ -919,6 +939,7 @@ export class Game {
   }
 
   triggerHint(id) {
+    if (this.nian) return false;
     if (!HINT_TEXTS[id]) return false;
     this.s.hints = sanitizeHintState(this.s.hints);
     if (this.s.hints[id]) return false;
@@ -1549,7 +1570,7 @@ export class Game {
   }
 
   refresh() {
-    if (this.arena) {
+    if (this.arena || this.nian) {
       this.scan = 0;
       return;
     }
@@ -1582,7 +1603,7 @@ export class Game {
   }
 
   save() {
-    this.emit("save");
+    if (!this.nian) this.emit("save");
   }
 
   reward(xp, gold) {
@@ -1611,6 +1632,7 @@ export class Game {
   }
 
   change(z) {
+    if(this.nian) return false;
     const s = this.s;
     if (z === 3) s.bay = true;
     if (z === 1 && s.stage < 3) return this.note("先和小满一起出发吧");
@@ -1718,6 +1740,7 @@ export class Game {
   }
 
   guide(track) {
+    if(this.nian) return false;
     if (track && !this.arena) {
       if (
         track !== "main" &&
@@ -1907,7 +1930,7 @@ export class Game {
   }
 
   interact(o = this.nearby()) {
-    if (!o) return;
+    if (!o || this.nian) return;
     const s = this.s,
       n = s.stage,
       id = o.id;
@@ -2425,6 +2448,7 @@ export class Game {
   }
 
   use(id) {
+    if(this.nian) {this.note("年兽挑战中不能使用道具");return false;}
     const s = this.s;
     if (
       s.stage === 2 &&
@@ -2582,7 +2606,7 @@ export class Game {
 
   command(name, dir) {
     const p = this.p;
-    if (this.ko || this.arena?.finished) return;
+    if (this.ko || this.arena?.finished || this.nian?.finished) return;
     if (this.arena?.lesson && name === "heal") return false;
     if (name === "ultimate") {
       if (p.energy < 100) return this.note("断夜需要 100 龙息");
@@ -3160,7 +3184,7 @@ export class Game {
   }
 
   damage(o, d, crit = false, source = "sword", lift = 0, hitMeta = null) {
-    if (o.hp <= 0) return;
+    if (o.hp <= 0 || this.nian?.finished) return;
     if (o.type === 3 && o.phaseInv > 0) return;
     if (o.type === 8 && o.phaseInv > 0) return;
     const passiveDot = source === "burn";
@@ -3210,7 +3234,10 @@ export class Game {
     }
 
     // Boss modifiers: Star Core damage reduction shield, stun/finisher punish, low-HP finisher bonus
-    if (o.type === 3) {
+    if(o.nian) {
+      d=nianDamage(this.nian,d,source);
+      if(d<=0)return;
+    } else if (o.type === 3) {
       if (o.challenge && !o.coreShield && !o.stun && !o.finisherReady) {
         // Aim locks at telegraph start. Pass behind the telegraph, parry,
         // or perfect dodge to bypass the frontal scales.
@@ -3408,6 +3435,7 @@ export class Game {
 
     // Check Boss phase transitions while still alive
     if (o.tutor) return;
+    if (o.nian) return checkNian(this);
     if (o.type === 3 && o.hp > 0) {
       this.checkBossPhase(o);
     }
@@ -3636,7 +3664,7 @@ export class Game {
   hurt(d, attacker = null) {
     const p = this.p,
       s = this.s;
-    if (this.ko || this.arena?.finished) return;
+    if (this.ko || this.arena?.finished || this.nian?.finished) return;
     if (p.inv > 0) {
       if (p.dash > 0 && p.buff <= 0) {
         const st = stats(s);
@@ -3839,6 +3867,7 @@ export class Game {
     if (d >= Math.max(18, stats(s).max * 0.12)) p.knockbackTimer = 0.28;
     this.emit("fx", "hurt", p, d);
     if (s.hp === 0) {
+      if (this.nian) return finishNian(this,false);
       if (this.arena) return this.finishArena(false);
       resetWeaponState(p);
       this.clearBossReport();
@@ -4056,6 +4085,7 @@ export class Game {
       if (o.frozen <= 0) o.frostStacks = 0;
       return;
     }
+    if (o.nian) return tickNian(this,dt);
     if ((boss || o.type === 8) && o.phaseInv > 0) return;
     if (o.stun > 0) return;
     if (o.tutor) return tutorTurn(this,o,dt);
@@ -4799,7 +4829,7 @@ export class Game {
   tick(dt, input = {}) {
     const s = this.s,
       p = this.p;
-    if (this.ko || this.arena?.finished) return;
+    if (this.ko || this.arena?.finished || this.nian?.finished) return;
     if (this.arena) {
       const a = this.arena;
       a.elapsed += dt;
@@ -4828,7 +4858,10 @@ export class Game {
       }
     }
 
-    s.clock += dt;
+    if (this.nian) {
+      this.nian.elapsed += dt;
+      this.nian.impact.age += dt;
+    } else s.clock += dt;
     const sky = weatherAt(s);
     if (s.zone === 3 && !sky.night && !this.arena) {
       for (const o of this.mobs) if (o.nightEcho && o.hp > 0) {
@@ -4839,7 +4872,7 @@ export class Game {
     }
     this.time += dt;
     tickRating(p.rating, dt);
-    if (!this.arena && tickBountyTimer(s, dt)) {
+    if (!this.arena && !this.nian && tickBountyTimer(s, dt)) {
       this.note("限时战斗委托已超时 · 可在委托板重新接取");
       this.save();
     }
@@ -5386,7 +5419,7 @@ export class Game {
     pet.y += (t.y - pet.y) * dt * 5;
 
     // Companion Exploration Assist & Contextual Banter checks (throttled ~1 Hz)
-    if (s.stage >= 3 && !this.arena) {
+    if (s.stage >= 3 && !this.arena && !this.nian) {
       pet.scanCool = (pet.scanCool || 0) - dt;
       if (pet.scanCool <= 0) {
         pet.scanCool = 0.9;
@@ -5453,7 +5486,8 @@ export class Game {
         this.addComboCharge(10);
         if (s.pet) {
           const prevHp = s.hp;
-          const healAmt = Math.round((7 + bondLvl * 2) * st.healMult);
+          const healAmt = Math.min(Math.round((7 + bondLvl * 2) * st.healMult),
+            this.nian?Math.ceil(st.max*(this.nian.hard ? .009 : .018)):Infinity);
           s.hp = Math.min(st.max, s.hp + healAmt);
           if (bondLvl >= 5) {
             p.cool = 0;

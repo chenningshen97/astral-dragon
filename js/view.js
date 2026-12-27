@@ -1,3 +1,6 @@
+import { paintNian, paintCub } from "./nianArt.js";
+import { stageOf } from "./nian.js";
+import { drawNianBattle } from "./nianBattleArt.js";
 import { bakeSpring, drawFair, springTown } from "./springTown.js";
 import { costumeSheet } from "./wardrobe.js";
 import { prepareLife } from "./lifeArt.js";
@@ -56,6 +59,7 @@ export async function preload() {
   await Promise.all(
     [
       ...maps,
+      "nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
       "lumi",
@@ -594,7 +598,9 @@ export class View {
     }
     const dive = p.bossDive && !fx.lite
       ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
-    this.scale = this.baseScale * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055));
+    // Include the charge lane, its two end points and the floor markers.
+    const framing = game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
+    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = pursueTarget(game);
@@ -641,7 +647,7 @@ export class View {
       fx.overlay(this, assets);
       return;
     }
-    const mapImg = assets[maps[z]];
+    const mapImg = game.nian ? assets.nianCourt : assets[maps[z]];
     const pad = 28;
     const dx0 = clamp(Math.floor(this.x - pad), 0, W);
     const dy0 = clamp(Math.floor(this.y - pad), 0, H);
@@ -655,15 +661,15 @@ export class View {
       c.drawImage(mapImg, dx0 * rx, dy0 * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
     }
 
-    const climate = game.arena ? null : weatherAt(s);
+    const climate = game.arena || game.nian ? null : weatherAt(s);
     if (climate) paintWeather(this, s, t);
-    this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (!game.nian) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
     if (climate) drawShower(this,t,game);
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
 
-    const goal = game.goal(),
+    const goal = game.nian || game.parade ? null : game.goal(),
       path = game.path,
       sz = Math.max(16, 13 / this.scale);
     if (path.length) {
@@ -794,14 +800,22 @@ export class View {
         c.fill();
         c.restore();
       }
-      this.warning(o);
+      if(!o.nian)this.warning(o);
     }
 
+    if(game.nian)drawNianBattle(c,game,lowQuality,fx.lite);
     const people = this.people;
     people.length = 0;
     for (const o of game.objects) people.push(o);
     for (const o of game.mobs) people.push(o);
-    if (!p.bossDive) people.push(p);
+    if(game.cub && !p.dragonForm){
+      // During a fast reversal draw the cub behind Lumi until it has cleared her boots.
+      const cub=game.cub;
+      cub.depth=Math.abs(cub.x-p.x)<50 && Math.abs(cub.y-p.y)<55 ? p.y-1 : cub.y;
+      people.push(cub);
+    }
+    const foreground = p.bossDive || game.parade || game.nian;
+    if (!foreground) people.push(p);
     if (s.stage >= 3) people.push(pet);
     const hpKey = `${s.level}|${s.sword}|${s.dragon?.stage || 1}|${s.talentTree?.activePreset || 0}`;
     if (hpKey !== this._hpCacheKey || t - this._hpCacheT > 0.25) {
@@ -812,8 +826,8 @@ export class View {
     const maxHp = this._hpCacheVal;
     const lowHp = s.hp > 0 && s.hp / maxHp < 0.25;
 
-    people.sort((a,b)=>a.y-b.y);
-    if (p.bossDive) people.push(p);
+    people.sort((a,b)=>(a.depth??a.y)-(b.depth??b.y));
+    if (foreground) people.push(p);
     for (const o of people) {
       const { x, y } = o;
       const labelLift = o.id === "echo3" ? SHIP_LIFT : 0;
@@ -835,7 +849,13 @@ export class View {
         );
         c.restore();
       }
+      if(o===game.cub){
+        const tier=stageOf(s.nian);
+        paintCub(c,assets,tier,o.pose,x,y,64+tier*9,o.face,t,fx.lite||lowQuality,o.hop);
+        continue;
+      }
       if (o === p) {
+        game.parade?.paint(this,assets);
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
         this.rig.hasFollowAtlas=!!assets.follow;
@@ -1214,7 +1234,7 @@ export class View {
         }
         c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
-        const articulated = isGiant && !fx.lite && !lowQuality &&
+        const articulated = o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && !fx.lite && !lowQuality &&
           drawBoss(c, o, x, y-liftY+(o.type === 8 ? 1.4 : 1)*bob,
             o.type === 8 ? 192 : o.size*(1+.064*wind), t,
             o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009));
@@ -1587,6 +1607,7 @@ export class View {
     }
 
     fx.paint(this, assets, bladeDt, game, false, dt);
+    game.parade?.overlay(this);
 
     if (s.festival?.medals[1] && z===0 && climate?.night && climate.weather!=="storm" && !fx.lite)
       lanternSky(c,t,this.x,this.y,this.w,this.h,lowQuality);

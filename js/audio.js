@@ -708,6 +708,19 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
 
+  if(type==="nianFuse" && canPlay(type,.18,2)){
+    sweep(650,4500,.56,.16,0,1.3);
+    sweep(270,76,.45,.44,.08,.48);
+    return;
+  }
+  if(type==="nianCrackle" && canPlay(type,.24,2)){
+    for(let i=0;i<5;i++){
+      const wait=i*(i%2?.061:.05);
+      sweep(4300-i*300,370,.085,.43-i*.048,wait,.6);
+      sound(148-i*6,.095,.09,.26,wait,"triangle");
+    }
+    return;
+  }
   const plan = planCombatAudio(type, o, d, crit, listenerX);
   if (plan) {
     if (!plan.layers.length) return;

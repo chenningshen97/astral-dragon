@@ -296,8 +296,6 @@ function sakura(c) {
   shape(c,"M-5 -3C-36 -10 -35 -34 -17 -34C-2 -39 10 -19 5 -4Z",f,"#70305d",2.3);
   shape(c,"M-23 -14C-25 -30 -3 -34 1 -19C-7 -29 -22 -17 -15 -6Z","#e66c88","#8d385e",1);
   shape(c,"M-24 -23Q-19 -36 -11 -31Q-19 -30 -24 -23Z","#fff9e8");
-  shape(c,"M-4 1Q-25 3 -31 38L-22 30L-18 36Q-20 18 0 5Q-14 32 2 48L5 38L10 41Q0 29 4 1Z","#bd1f4a","#631a4f");
-  shape(c,"M-6 6Q-23 14 -25 28L-21 23Q-19 16 -6 6ZM-2 10Q-6 32 1 39L2 32Z","#ffc96c");
   for (let k=0;k<5;k++) {
     c.rotate(Math.PI*2/5);
     shape(c,"M0 0Q-15 -11 -7 -19Q-3 -23 0 -18Q5 -24 9 -18Q14 -10 0 0Z",k%2?"#ff8d8e":"#fff1d4","#af395b",1.8);
@@ -308,23 +306,6 @@ function sakura(c) {
   bead(c,-17,14,3.2,"#ffdb70","#803758");
 }
 function tide(c) {
-  const f=c.createLinearGradient(-13,0,4,0);
-  f.addColorStop(0,"#5482bc");
-  f.addColorStop(.45,"#dafff5");
-  f.addColorStop(1,"#55cdd4");
-  c.save();
-  c.rotate(.21);
-  for (let j=0;j<6;j++) {
-    c.scale(j%2?-1:1,1);
-    shape(c,"M-6 -4C8 -1 13 7 1 15Q-13 6 -6 -4Z",f,"#284271",1.8);
-    shape(c,"M3 3L6 4L3 10Z","#fff");
-    c.scale(j%2?-1:1,1);
-    c.translate(0,9);
-    c.scale(.95,1);
-  }
-  bead(c,0,2,4,"#ffe793","#8e5e42");
-  shape(c,"M-3 4Q-17 13 -5 25Q-6 17 5 14L3 8Z",f,"#214070");
-  c.restore();
   shape(c,"M4 2Q-23 -10 -22 -33L-10 -22L-8 -38Q4 -26 3 -10L13 -20L12 -6Z","#24498c","#e6b452",2.4);
   shape(c,"M-1 -3L-16 -23L-8 -17L-6 -28L-1 -14L8 -15Z","#79f5ec");
   shape(c,"M0 15L-8 0L-2 -11L10 0Z","#2179a8","#ffe29b",2.6);
@@ -373,24 +354,6 @@ function plum(c,x,y,r,jade) {
 function hairpin(c,jade) {
   const {ink,fold,cloth,crest}=jade?porcelain:cinnabar;
   c.lineJoin=c.lineCap="round";
-  // Two lengths of chain hang on the outside, behind the pointed ear.
-  const chains="M-2 4Q-22 4 -19 29M-10 7Q-27 9 -30 24Q-33 39 -29 46";
-  thread(c,chains,ink,3.8);
-  thread(c,chains,gold,2.3);
-  for (const [x,y] of [[-19,28],[-29,45]]) {
-    c.save();c.translate(x,y);
-    bead(c,0,0,4.5,silk,ink);
-    if(jade) {
-      shape(c,"M0 3Q-14 21 0 24Q13 21 0 3Z","#0d817f",gold,2.2);
-      shape(c,"M0 10Q-7 19 0 21L4 17Z","#71fff0");
-      bead(c,-2,15,2,"#fff");
-    } else {
-      shape(c,"M0 1C-8 7 -11 24 -3 28L-1 22L4 29Q8 11 0 1Z",cloth,ink);
-      shape(c,"M0 5Q-5 10 -4 21L-1 13L1 21Z",crest);
-      thread(c,"M-4 8L3 9",gold,3);
-    }
-    c.restore();
-  }
   shape(c,"M-2 -1Q-42 -14 -40 -31L-30 -21L-34 -37Q-4 -31 -2 -1Z",fold,ink,2);
   shape(c,"M-7 -9Q-29 -20 -31 -33Q-12 -29 -7 -9Z",cloth,gold,2);
   shape(c,"M-10 -12Q-19 -24 -25 -27Q-14 -24 -10 -12Z",crest);
@@ -476,4 +439,102 @@ function hanfu(c,i,jade) {
   thread(c,"M0 8V19",gold,2);
   shape(c,"M0 11L5 18L0 25L-5 18Z",jade?"#8ef0e0":"#fc4d37",gold,1.6);
   bead(c,0,17,1.8,silk);
+}
+
+// One transparent strip per hanging piece. The flower/crown is still part
+// of the colored atlas. The loose end follows the exact same temple socket
+// as that crown, including the rear, flying, strike and follow-through cels.
+const drops = [];
+function makeDrop(x,y,paint) {
+  const cv=document.createElement("canvas");
+  cv.width=144;cv.height=180;
+  const c=cv.getContext("2d");
+  c.scale(2,2);c.translate(50,4);
+  c.lineCap=c.lineJoin="round";
+  paint(c);
+  return {cv,x,y};
+}
+
+export function prepareDrops() {
+  if (drops.length || typeof document==="undefined") return;
+  drops[0]=[makeDrop(-8,12,c=>{
+    thread(c,"M0 1Q-6 9 -7 14L-8 22","#714271",3);
+    thread(c,"M0 1Q-6 9 -7 14L-8 22",silk,1.7);
+    bead(c,0,0,3.4,"#edeaff","#5a3969");
+    bead(c,-7,14,3.7,"#bd87e9","#5a3969");
+    bead(c,-8,13,1.6,"#fffbfd");
+    shape(c,"M-8 18C-10 23 -17 30 -8 36C0 30 -6 23 -8 18Z","#aa7bd9","#563362",1.6);
+    shape(c,"M-8 22Q-12 27 -10 31L-8 33L-6 30Z","#f1e4ff");
+    bead(c,-9,27,1.2,"#fff");
+  })];
+  drops[1]=[makeDrop(-6,14,c=>{
+    shape(c,"M-4 1Q-25 3 -31 38L-22 30L-18 36Q-20 18 0 5Q-14 32 2 48L5 38L10 41Q0 29 4 1Z","#bd1f4a","#631a4f");
+    shape(c,"M-6 6Q-23 14 -25 28L-21 23Q-19 16 -6 6ZM-2 10Q-6 32 1 39L2 32Z","#ffc96c");
+    bead(c,-2,2,3.5,silk,"#70305d");
+  })];
+  drops[2]=[makeDrop(-2,12,c=>{
+    const f=c.createLinearGradient(-13,0,4,0);
+    f.addColorStop(0,"#5482bc");
+    f.addColorStop(.45,"#dafff5");
+    f.addColorStop(1,"#55cdd4");
+    c.save();
+    c.rotate(.21);
+    for (let j=0;j<6;j++) {
+      c.scale(j%2?-1:1,1);
+      shape(c,"M-6 -4C8 -1 13 7 1 15Q-13 6 -6 -4Z",f,"#284271",1.8);
+      shape(c,"M3 3L6 4L3 10Z","#fff");
+      c.scale(j%2?-1:1,1);
+      c.translate(0,9);
+      c.scale(.95,1);
+    }
+    bead(c,0,2,4,"#ffe793","#8e5e42");
+    shape(c,"M-3 4Q-17 13 -5 25Q-6 17 5 14L3 8Z",f,"#214070");
+    c.restore();
+  })];
+  for (const id of [3,4]) {
+    const jade=id===4;
+    const {ink,cloth,crest}=jade?porcelain:cinnabar;
+    drops[id]=[];
+    for (const long of [true,false]) {
+      const cord=long ? "M0 0Q-12 6 -9 33" : "M0 0Q-4 9 -3 20";
+      drops[id].push(makeDrop(long?-25:-14,long?11:14,c=>{
+        thread(c,cord,ink,3.5);
+        thread(c,cord,gold,2.1);
+        bead(c,0,.2,2.8,gold,ink);
+        if(long) bead(c,-8.2,13,3.1,crest,ink);
+        c.translate(long?-9:-3,long?33:20);
+        bead(c,0,0,4.5,silk,ink);
+        if(jade) {
+          shape(c,"M0 3Q-14 21 0 24Q13 21 0 3Z","#0d817f",gold,2.2);
+          shape(c,"M0 10Q-7 19 0 21L4 17Z","#71fff0");
+          bead(c,-2,15,2,"#fff");
+        } else {
+          shape(c,"M0 1C-8 7 -11 24 -3 28L-1 22L4 29Q8 11 0 1Z",cloth,ink);
+          shape(c,"M0 5Q-5 10 -4 21L-1 13L1 21Z",crest);
+          thread(c,"M-4 8L3 9",gold,3);
+        }
+      }));
+    }
+  }
+}
+
+export function drawDrops(c,sp,hair=0,bob=0,sway=0,lite=false) {
+  const jewels=drops[hair], a=marks[sp.sheet]?.[sp.index];
+  if(!jewels || !a) return;
+  const mirror=a[0]<0 ? -1 : 1;
+  c.save();
+  c.translate(Math.abs(a[0]),a[1]);
+  c.rotate(a[2]);c.scale(mirror,1);
+  for(let i=0;i<jewels.length;i++) {
+    const part=jewels[i];
+    // Keep the inside chain on the outside of the eye, even at the
+    // limit of an airborne slash. A shorter cord swings a beat sooner.
+    const swing=lite?0:(i?bob*.51+sway*.14:sway*.65+bob*.26);
+    const arc=Math.max(-.18,Math.min(.61, swing*mirror-a[2]*mirror*.62));
+    c.save();
+    c.translate(part.x,part.y);c.rotate(arc);
+    c.drawImage(part.cv,-50,-4,72,90);
+    c.restore();
+  }
+  c.restore();
 }

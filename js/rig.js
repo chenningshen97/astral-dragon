@@ -1,7 +1,8 @@
-import { costumeSheet } from "./wardrobe.js";
+import { costumeSheet, prepareDrops, drawDrops } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
 import { Streamer, drawExpression } from "./silk.js";
+import { prepareExpression, blinkEnvelope } from "./expression.js";
 import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // Atlas-driven character rig for Lumi (v1.5.0 art refactor).
 // Primary art: art/lumi.webp (locomotion / idle / action poses) and art/combat.webp
@@ -11,6 +12,8 @@ export function prepareLumi(assets) {
   bakeWings(assets);
   bakeHeldBlades();
   prepareSilhouettes();
+  prepareExpression();
+  prepareDrops();
   for (let stage=1;stage<=5;stage++) getAura(stage);
 }
 
@@ -23,7 +26,7 @@ const silhouettes = [];
 export function usesWingRig(sheet,index) {
   return sheet === "lumi" && (index < 12 || index === 15);
 }
-let trimLeft, trimFlight, frontCurl;
+let trimLeft, trimFlight, frontCurl, standingMask, foot;
 const wisps = [];
 const roots = [39,37,35,36];
 const bare = [], guards = [];
@@ -48,6 +51,12 @@ function prepareSilhouettes() {
   // The short curved point sits below the new flying blade's concave edge.
   trimFlight = new Path2D("M21 70H105V0H314V314H21Z M26 78L110 70L149 120L171 129L144 142Q117 125 93 116V103L55 94H26Z M247 110L263 99H310V155H223L240 129Z");
   const cell = "M0 0H314V314H0Z ";
+  // Cell 7 has one shoe in mid-stride. Register its grounded partner at
+  // the skirt seam for the quiet standing pose. Replace only that foot.
+  const leg = "M123 216L155 222V286H126Z";
+  standingMask = new Path2D(cell + leg);
+  foot = new Path2D(leg);
+
   for (const y of roots) wisps.push(new Path2D(cell + "M138 0H184V"+y+"H138Z"));
   for (let i = 0; i < 12; i++) {
     const side = i < 4, front = i >= 4 && i < 8;
@@ -225,6 +234,8 @@ export const IDLE_INTERACTIONS = Object.freeze([
   "playStarlight",
   "lookAround",
 ]);
+
+const SOLO_GESTURES = IDLE_INTERACTIONS.filter(name => name !== "lookPet");
 
 // Five-stage appearance looks. These only affect presentation (palette/effects/
 // portraits), never chance-to-hit, attributes or unlocked abilities.
@@ -407,7 +418,7 @@ class SpringJoint {
 // Classify the actual movement vector into 8 directions while preserving the last
 // facing when standing still. Side / three-quarter-back / three-quarter-front rows
 // cover all eight compass directions without scaling or rotating the character.
-export function resolveMoveDirection(p = {}) {
+export function resolveMoveDirection(p = {}, out = {}) {
   let dx = p.dir && Number.isFinite(p.dir.x) ? p.dir.x : 0;
   let dy = p.dir && Number.isFinite(p.dir.y) ? p.dir.y : 1;
   const vx = Number.isFinite(p.vx) ? p.vx : 0;
@@ -434,7 +445,8 @@ export function resolveMoveDirection(p = {}) {
   } else {
     face = dx < -0.34 ? -1 : 1;
   }
-  return { row, face, dx, dy };
+  out.row = row; out.face = face; out.dx = dx; out.dy = dy;
+  return out;
 }
 
 function pickFrame(out, sh, idx) {
@@ -479,22 +491,25 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     const name = gesture || "lookAround";
     if (name === "yawn") {
       if (p.drawn < 1) {
-        pickFrame(o, "lumi", 5);
+        pickFrame(o, "lumi", opts.planted ? 7 : 5);
         blink = true;
-      } else pickFrame(o, "combat", 14);
-      lift = 1 + env * 2;
+        squashY = 1 + .024 * env;
+      } else {
+        pickFrame(o, "combat", 14);
+        lift = 1 + env * 2;
+      }
       tilt = 0.02 * env;
       fx = "yawn";
       return true;
     }
     if (name === "fixHair") {
-      pickFrame(o, "lumi", ap < 0.5 ? 5 : 6);
+      pickFrame(o, "lumi", opts.planted ? 7 : ap < 0.5 ? 5 : 6);
       tilt = 0.055 * env;
       fx = "hair";
       return true;
     }
     if (name === "lookPet") {
-      pickFrame(o, "lumi", ap < 0.5 ? 6 : 7);
+      pickFrame(o, "lumi", !opts.planted && ap < 0.5 ? 6 : 7);
       tilt = 0.07 * env * petSide;
       fx = "look";
       return true;
@@ -514,13 +529,13 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
       return true;
     }
     if (name === "blink") {
-      pickFrame(o, "lumi", 4);
+      pickFrame(o, "lumi", opts.planted ? 7 : 4);
       blink = true;
       return true;
     }
     if (name === "lookAround") {
-      pickFrame(o, "lumi", ap < 0.34 ? 4 : ap < 0.68 ? 7 : 4);
-      tilt = (ap < 0.5 ? 1 : -1) * 0.06 * env;
+      pickFrame(o, "lumi", opts.planted ? 7 : ap < 0.34 ? 4 : ap < 0.68 ? 7 : 4);
+      tilt = Math.sin(ap * Math.PI * 2) * 0.07 * env;
       fx = "look";
       return true;
     }
@@ -528,10 +543,13 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
   };
 
   const idleLoop = () => {
-    pickFrame(o, "lumi", 4 + (Math.floor(t / 0.52) % 4 + 4) % 4);
+    // Live feet are planted. The original four-frame loop remains available
+    // to atlas showcases that explicitly cycle through the artwork.
+    pickFrame(o, "lumi", opts.planted ? 7 : 4 + (Math.floor(t / 0.52) % 4 + 4) % 4);
     useFace = 1;
-    tilt = Math.sin(t * 1.7) * 0.018;
-    squashY = 1 + Math.sin(t * 2.3) * 0.012;
+    const breath = Math.sin(t * 2.35 - .35 * Math.cos(t * 2.35));
+    tilt = Math.sin(t * 1.7) * .012 + .005 * Math.sin(t * 3.1);
+    squashY = 1 + .011 * breath + .002 * Math.sin(t * 4.7);
     if (appearance >= 5) {
       lift = 6 + Math.sin(t * 2.0) * 2.5;
       tilt += Math.sin(t * 1.2) * 0.012;
@@ -561,13 +579,14 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     if (gesture && setActionPose()) {
       useFace = 1;
       row = "front";
+      blink = o.sheet === "lumi" && o.index >= 4 && o.index <= 7;
       if (state === "Interact") clip = "interact";
     } else {
       idleLoop();
     }
     row = "front";
   } else if (state === "Walk" || state === "Run" || state === "Start") {
-    const dir = resolveMoveDirection(p);
+    const dir = resolveMoveDirection(p, opts.direction);
     const frames = ROW_FRAMES[dir.row];
     const cycle = ((((g.phase || 0) * 2) % 4) + 4) % 4;
     let fi = Math.floor(cycle) % 4;
@@ -575,20 +594,25 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     pickFrame(o, "lumi", frames[fi]);
     useFace = dir.face;
     row = dir.row;
-    if (state === "Run") tilt = 0.045 * dir.face * dir.dx + 0.012 * Math.sin(t * 8);
-    else if (state === "Start") tilt = 0.075 * dir.face * dir.dx;
-    else tilt = 0.02 * dir.face * dir.dx;
+    // The world transform rotates *before* it flips the sprite. Lean must
+    // retain its sign, even when the player reverses within a single step.
+    const speed = clamp(g.speed || 0, 0, 1.2);
+    const stride = Math.sin((g.phase || 0) * Math.PI);
+    const lean = clamp(g.lean || 0, -.115, .115);
+    tilt = dir.dx * (.028 * speed + (state === "Start" ? .037 : 0)) +
+      lean * .54 + stride * speed * (row === "side" ? .009 * dir.face : .017);
+    lift = Math.abs(stride) * speed * (row === "side" ? 1.95 : 1.2);
     squashY = 1 + (clamp(g.stretch || 1, 0.9, 1.1) - 1) * 0.55;
     fx = "run";
     clip = state.toLowerCase();
   } else if ((state === "Stop" || state === "Turn") && p.drawn < 1) {
-    const dir = resolveMoveDirection(p);
+    const dir = resolveMoveDirection(p, opts.direction);
     const turning = state === "Turn";
     row = dir.row;
     useFace = dir.face;
-    pickFrame(o, "lumi", ROW_FRAMES[row][turning ? 1 : 0]);
-    tilt = (turning ? .064 : -.065) * face * Math.exp(-stateTime*11);
-    squashY = 1 - .05*Math.exp(-stateTime*12);
+    pickFrame(o, "lumi", ROW_FRAMES[row][row === "front" ? 3 : 1]);
+    tilt = (turning ? .064 : -.045) * dir.dx * Math.exp(-stateTime*11);
+    squashY = 1 - .042*Math.exp(-stateTime*12);
     fx = turning ? "turn" : "brake";
   } else if (state === "Stop") {
     pickFrame(o, "combat", 4);
@@ -723,7 +747,7 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     clip = "cast";
     row = "front";
   } else if (state === "Fly") {
-    const dir = resolveMoveDirection(p);
+    const dir = resolveMoveDirection(p, opts.direction);
     row = Math.hypot(p.vx||0,p.vy||0) > 6 ? dir.row : "front";
     if (row === "side") pickFrame(o, "lumi", 15);
     else pickFrame(o, "lumi", row === "back" ? 10 : 6);
@@ -1053,7 +1077,8 @@ function drawStageBackdrop(c, stg, s, t, preview, stageAura = null) {
   }
 }
 
-function drawStageFront(c, stg, s, t, preview, fx, blinkAmount) {
+const magicColors = ["#ffe8a8", "#d9b8ff", "#b7e8ff"];
+function drawStageFront(c, stg, s, t, preview, fx, flip) {
   // Floating star motes / stage sparkles in front of the character.
   if (stg >= 2) {
     const count = preview ? 8 : stg >= 4 ? 6 : 4;
@@ -1111,21 +1136,21 @@ function drawStageFront(c, stg, s, t, preview, fx, blinkAmount) {
   } else if (fx === "hair") {
     c.save();
     c.globalCompositeOperation = "lighter";
-    star4(c, 35 * s, -82 * s, 4.2 * s, "#fff0ba", 0.85 + 0.15 * Math.sin(t * 8));
-    star4(c, 23 * s, -94 * s, 2.4 * s, "#f4d7ff", 0.75);
+    star4(c, 35 * flip * s, -82 * s, 4.2 * s, "#fff0ba", 0.85 + 0.15 * Math.sin(t * 8));
+    star4(c, 23 * flip * s, -94 * s, 2.4 * s, "#f4d7ff", 0.75);
     c.restore();
   } else if (fx === "yawn") {
     c.save();
     c.globalCompositeOperation = "lighter";
     for (let i = 0; i < 3; i++) {
       const y = (-98 - i * 10) * s - ((t * 16 + i * 9) % 18) * s;
-      star4(c, (32 + i * 7) * s, y, (2.6 - i * 0.4) * s, "#f6e6ff", 0.55 - i * 0.12);
+      star4(c, (32 + i * 7) * flip * s, y, (2.6 - i * 0.4) * s, "#f6e6ff", 0.55 - i * 0.12);
     }
     c.restore();
   } else if (fx === "divineIdle" || fx === "charge" || fx === "cast") {
     c.save();
     c.globalCompositeOperation = "lighter";
-    const cols = ["#ffe8a8", "#d9b8ff", "#b7e8ff"];
+    const cols = magicColors;
     for (let i = 0; i < 4; i++) {
       const a = t * (fx === "charge" ? 2.1 : 1.35) + i * 1.571;
       const rr = (37 + Math.sin(t * 2.2 + i) * 4) * s;
@@ -1145,12 +1170,6 @@ function drawStageFront(c, stg, s, t, preview, fx, blinkAmount) {
       star4(c, Math.cos(a) * rr, -48 * s + Math.sin(a) * rr * 0.72, (2.8 + (i % 3) * 0.9) * s, i % 2 ? "#ffe9a0" : "#e7c2ff", 0.85);
     }
     c.restore();
-  } else if (fx === "attack" || fx === "chargeAttack" || fx === "counter" || fx === "aerial" || fx === "pierce") {
-    // Subtle weapon-metal glint; the slash arcs themselves are drawn by StageFX.
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    star4(c, 29 * s, -45 * s, 2.8 * s, "#fff6cf", 0.55 + 0.25 * Math.sin(t * 22));
-    c.restore();
   }
 }
 
@@ -1163,10 +1182,16 @@ export class LumiRig {
     this.shelter = 0;
     this.blinkTimer = 2.6;
     this.blinkProgress = 0;
-    this.blinkDuration = 0.16;
+    this.blinkDuration = .18;
     this.blinkAmount = 0;
     this.idleAction = null;
     this.idleActionTimer = 0;
+    this.stillTime = 0;
+    this.headingTime = 0;
+    this.lastRow = "front";
+    this.lastFace = 1;
+    this.contact = 1;
+    this.smile = 0;
     this.nextIdleAt = 3.6;
     this.lastIdleAction = "";
     this.manualGesture = null;
@@ -1193,7 +1218,7 @@ export class LumiRig {
       blink: false,
       fx: "",
     };
-    this._sampleOpts = { gesture: null, idleAction: null, time: 0, appearance: 1, petSide: -1, actionProgress: 0.5 };
+    this._sampleOpts = { direction: {}, planted: true, gesture: null, idleAction: null, time: 0, appearance: 1, petSide: -1, actionProgress: 0.5 };
 
     // Smoothed pose parameters kept for secondary physics, ghost trails & 1.5.0 tests.
     this.pose = {
@@ -1234,6 +1259,13 @@ export class LumiRig {
     this.stateTime = 0;
     this.time = 0;
     this.shelter = 0;
+    this.stillTime = this.headingTime = this.smile = 0;
+    this.lastRow = "front";
+    this.lastFace = this.contact = 1;
+    this.lastIdleAction = "";
+    this.nextIdleAt = 3.6;
+    this.blinkTimer = 2.6;
+    this.blinkDuration = .18;
     this.blinkProgress = 0;
     this.blinkAmount = 0;
     this.idleAction = null;
@@ -1253,6 +1285,7 @@ export class LumiRig {
       name && IDLE_INTERACTIONS.includes(name)
         ? name
         : pool[Math.floor(Math.random() * pool.length)];
+    this.idleActionTimer = 0;
     this.manualGesture = pick;
     this.manualGestureTimer = 1.65;
     if (pick === "blink") {
@@ -1279,7 +1312,6 @@ export class LumiRig {
       const k = clamp(p.combo || 0, 0, 4);
       return ANIM_STATES[8 + k]; // Attack1..Attack5
     }
-    if (this.manualGestureTimer > 0) return "Interact";
     if (p.flying) return "Fly";
     if (p.landTimer > 0) return "Land";
     if (p.victory > 0) return "Victory";
@@ -1288,11 +1320,13 @@ export class LumiRig {
     // Locomotion states with Start / Turn / Stop transitions
     if (Math.abs(g.turn || 0) > 0.35 && (g.speed || 0) > 0.1) return "Turn";
     if (p.brake > 0 && (g.speed || 0) < 0.32) return "Stop";
-    if ((g.speed || 0) > 0.06 && (g.rebound || 0) > 0.22 && this.prevState === "Idle") return "Start";
+    if ((g.speed || 0) > 0.06 && (g.rebound || 0) > 0.22 &&
+        (this.state === "Idle" || this.state === "Blink" || this.state === "Start")) return "Start";
     if ((g.speed || 0) >= 0.58) return "Run";
     if ((g.speed || 0) > 0.04) return "Walk";
 
     // Idle & Blink
+    if (this.manualGestureTimer > 0) return "Interact";
     if (this.blinkProgress > 0) return "Blink";
     return "Idle";
   }
@@ -1306,17 +1340,14 @@ export class LumiRig {
     // Natural blink scheduler (varied intervals 2.4s ~ 5.2s)
     this.blinkTimer -= h;
     if (this.blinkTimer <= 0) {
-      this.blinkProgress = this.blinkDuration = 0.16;
+      this.blinkProgress = this.blinkDuration = 0.18;
       const jitter = (Math.sin(this.time * 13.7) + 1) * 0.5 * 2.8;
       this.blinkTimer = 2.4 + jitter;
     }
     if (this.blinkProgress > 0) {
       this.blinkProgress = Math.max(0, this.blinkProgress - h);
     }
-    this.blinkAmount =
-      this.blinkProgress > 0
-        ? Math.pow(Math.sin(clamp(1 - this.blinkProgress / Math.max(0.001, this.blinkDuration), 0, 1) * Math.PI), 0.8)
-        : 0;
+    this.blinkAmount = blinkEnvelope(this.blinkDuration-this.blinkProgress, this.blinkDuration);
 
     const nextState = this.resolveState(p, dead);
     if (nextState !== this.state) {
@@ -1329,6 +1360,11 @@ export class LumiRig {
 
     // Idle micro-interactions: cancel immediately on any non-idle action.
     const isQuietIdle = this.state === "Idle" || this.state === "Blink" || this.state === "Interact";
+    // The engine's idleSec is cumulative. Keep our own clock between
+    // gestures so a blink doesn't reset the wait and a long rest doesn't
+    // queue a gesture every frame. This also works in the wardrobe.
+    this.stillTime = isQuietIdle && !this.manualGestureTimer && !this.idleActionTimer
+      ? this.stillTime + h : 0;
     if (!isQuietIdle) {
       this.idleAction = null;
       this.idleActionTimer = 0;
@@ -1348,10 +1384,10 @@ export class LumiRig {
         this.idleAction = null;
         this.nextIdleAt = 3.4 + (Math.sin(this.time * 9.1) + 1) * 0.5 * 3.8;
       }
-    } else if (this.state !== "Interact" && ((p.idleSec || 0) >= this.nextIdleAt || this.stateTime >= this.nextIdleAt)) {
-      const pool = hasPet ? IDLE_INTERACTIONS : IDLE_INTERACTIONS.filter((a) => a !== "lookPet");
-      const choices = pool.filter((a) => a !== this.lastIdleAction);
-      const pick = choices[Math.floor(Math.abs(Math.sin(this.time * 31.3)) * choices.length) % choices.length];
+    } else if (this.state !== "Interact" && this.stillTime >= this.nextIdleAt) {
+      const pool = hasPet ? IDLE_INTERACTIONS : SOLO_GESTURES;
+      const index = Math.floor(Math.abs(Math.sin(this.time * 31.3)) * pool.length) % pool.length;
+      const pick = pool[index] !== this.lastIdleAction ? pool[index] : pool[(index+1)%pool.length];
       this.idleAction = pick;
       this.lastIdleAction = pick;
       this.idleActionTimer = pick === "blink" ? 0.35 : 1.7;
@@ -1379,7 +1415,30 @@ export class LumiRig {
     so.petSide = petSide;
     so.actionProgress = actionProgress;
     sampleLumiFrame(this.state, p, this.stateTime, so, this.sprite);
-    if (this.hasFollowAtlas) sampleSword(this.sprite,p,this.state);
+    const sp = this.sprite;
+    if (this.hasFollowAtlas) sampleSword(sp,p,this.state);
+    else { sp.motion = -1; sp.shift = 0; }
+    const travel = sp.sheet === "lumi" && (sp.fx === "run" || sp.fx === "brake" || sp.fx === "turn");
+    const quiet = isQuietIdle && !gesture && sp.motion < 0;
+    if (travel && p.dir) {
+      this.lastRow = sp.row;
+      this.lastFace = sp.face;
+      this.headingTime = sp.row === "front" ? 0 : sp.row === "back" ? .29 : .14;
+    } else if (quiet && this.headingTime > 0) {
+      // Ease out of the previous stride before facing the camera. A
+      // northbound stop passes through profile, never back -> front.
+      this.headingTime = Math.max(0,this.headingTime-h);
+      sp.row = this.headingTime < .14 ? "side" : this.lastRow;
+      sp.face = this.lastFace;
+      pickFrame(sp,"lumi",ROW_FRAMES[sp.row][1]);
+      sp.flip = sp.face*sp.base;
+      sp.blink = false;
+      sp.tilt += sp.face * .025 * Math.sin(Math.min(1,this.headingTime/.2)*Math.PI);
+    } else this.headingTime = 0;
+    const stepShadow = travel ? clamp(p.gait?.shadow ?? 1,.79,1.07) : 1;
+    this.contact += (stepShadow-this.contact) * (1-Math.exp(-h*46));
+    const relaxed = quiet || (isQuietIdle && (gesture === "blink" || gesture === "lookAround" || gesture === "fixHair"));
+    this.smile += ((relaxed ? 1 : 0)-this.smile) * (1-Math.exp(-h*14));
 
     // ---- Compatibility pose targets + secondary spring physics ----
     const g = p.gait || EMPTY_GAIT;
@@ -1545,7 +1604,7 @@ export class LumiRig {
       bodyTilt = -0.4 * face;
       wingFlap = -0.2;
     } else if (this.idleAction) {
-      const phase = Math.sin(Math.min(1, this.idleActionTimer / 1.7) * Math.PI);
+      const phase = Math.sin(actionProgress * Math.PI);
       if (this.idleAction === "fixHair") {
         armBackAngle = -1.35 * phase;
         headTilt = 0.14 * phase;
@@ -1620,8 +1679,14 @@ export class LumiRig {
     this.silkLeft.update(p, this.sprite, t, h);
     this.silkRight.update(p, this.sprite, t, h);
     this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6, h);
-    this.springs.ribbon.step(-vxNorm * 0.46 + Math.sin(t * 3.8) * 0.14, h);
-    this.springs.charm.step(-vxNorm * 0.5 - P.weaponAngle * 0.25, h);
+    // Pendants answer the sword's follow-through without altering any
+    // sword transform or timing. Carry inertia across a braking step.
+    const slash = sp.motion >= 0 ? Math.sin(sp.frame*.55)*.42 : 0;
+    const step = Math.sin((g.phase || 0)*Math.PI)*speedNorm;
+    const pinFlick = gesture === "fixHair" ? .28*Math.sin(actionProgress*Math.PI*4)*Math.sin(actionProgress*Math.PI) : 0;
+    const wind = vxNorm*.5 + slash - sp.tilt*face*.76 + pinFlick;
+    this.springs.ribbon.step(wind + Math.sin(t*3.8)*.15 + step*.14, h);
+    this.springs.charm.step(wind*.81 + Math.sin(t*4.5)*.20 - step*.11, h);
   }
 
   // Draw the baked atlas frame grounded at (x, y) and layer appearance / gesture
@@ -1648,7 +1713,8 @@ export class LumiRig {
     const stg = clamp(Number(appearance) || 1, 1, 5);
     const s = Math.max(0.08, Number(scale) || 1);
     const desiredFace = face === -1 ? -1 : 1;
-    const flip = sp.fx === "run" || sp.fx === "fly" ? sp.flip : desiredFace * sp.base;
+    const flip = sp.sheet === "lumi" && (sp.index<4 || sp.row==="back" || sp.fx==="run" || sp.fx==="fly")
+      ? sp.flip : desiredFace * sp.base;
     const t = this.time;
 
     c.save();
@@ -1662,7 +1728,7 @@ export class LumiRig {
       c.globalAlpha *= (preview ? 0.42 : 0.34) * (1 - liftN * 0.62);
       c.fillStyle = "rgba(24, 15, 48, 0.95)";
       c.beginPath();
-      c.ellipse(0, 1.5, 28 * s * (1 - liftN * 0.24), 7.4 * s * (1 - liftN * 0.22), 0, 0, Math.PI * 2);
+      c.ellipse(0, 1.5, 28 * s * this.contact * (1 - liftN * 0.24), 7.4 * s * this.contact * (1 - liftN * 0.22), 0, 0, Math.PI * 2);
       c.fill();
       c.restore();
     }
@@ -1724,7 +1790,17 @@ export class LumiRig {
     const lock = sp.sheet === "lumi" ? sp.index - 4 : -1;
     const curl = !lite && wisps[lock];
     if (curl) { c.save(); c.clip(curl, "evenodd"); }
+    const planted = standingMask && lock === 3 &&
+      (this.state === "Idle" || this.state === "Blink" || this.state === "Stop" || this.state === "Interact");
+    if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
     drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon);
+    if (planted) {
+      c.restore(); c.save(); c.clip(foot);
+      c.translate(310,0); c.scale(-1,1);
+      const w = image.width / 4, h = image.height / 4;
+      c.drawImage(image, (3+154/314)*w, (1+215/314)*h, 35*w/314, 75*h/314, 154,215,35,75);
+      c.restore();
+    }
     if (curl) {
       c.restore();
       const y0 = roots[lock];
@@ -1735,9 +1811,10 @@ export class LumiRig {
       c.drawImage(image, (lock+138/314)*w, h, 46*w/314, y0*h/314, -13, -y0, 46, y0);
       c.restore();
     }
+    drawDrops(c,sp,opts.outfit?.hair,this.springs.charm.value,this.springs.ribbon.value,lite);
     if (sp.blink && lock >= 0 && lock <= 3) {
       const shut = sp.fx === "yawn" ? Math.sin(this._sampleOpts.actionProgress * Math.PI) : 0;
-      drawExpression(c, sp.index, Math.max(this.blinkAmount, shut), t);
+      drawExpression(c, sp.index, Math.max(this.blinkAmount, shut), t, this.smile, shut, this.pose.lookX);
     }
     c.restore();
 
@@ -1747,7 +1824,7 @@ export class LumiRig {
     c.globalAlpha *= sp.alpha;
     if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, opts.outfit?.wings);
     c.restore();
-    drawStageFront(c, stg, s, t, preview, sp.fx, this.blinkAmount);
+    drawStageFront(c, stg, s, t, preview, sp.fx, flip);
 
     if (buff) {
       c.save();
