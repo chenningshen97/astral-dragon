@@ -1,4 +1,6 @@
-import { star, starfall, strikeAccent, tintFor } from "./bladeLight.js";
+import { silk, bakeSilk } from "./silk212.js";
+import { contactDuration, paintContact } from "./impact212.js";
+import { starfall, tintFor } from "./bladeLight.js";
 import { IMPACT } from "./nightfallFilm.js";
 import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
@@ -57,6 +59,7 @@ function surface(w, h) {
 // All gradients (including weapon palettes, armor-block sparks, loot, burst and cut-in effects) are baked once at preload.
 export function bakeEffects() {
   if (shade) return;
+  bakeSilk();
   const colorSet = new Set([
     "#eafcff",
     "#9983ff",
@@ -359,52 +362,16 @@ function drawBlade(v, e, t, q, detail) {
     dx[i] = width*taper*nx;
     dy[i] = width*taper*ny;
   }
-  // Pigmented shadow remains visible even on sunlit sand. Reserve additive
-  // blending for the thin bevel, scattered reflections and the moving glint.
-  c.globalCompositeOperation = "source-over";
-  facet(c, colors[0], alpha*0.42, 0.25, -1.16);
-  facet(c, colors[0], alpha*0.65, 0.11, -0.66);
-  facet(c, colors[1], alpha*0.74, 0.16, -0.46);
-  facet(c, colors[2], alpha*0.86, 0.18, -0.16);
   if (!lite) {
-    facet(c, w.secondary, alpha*0.68, -0.98, -1.05, 3, 39);
-    facet(c, colors[1], alpha*0.56, -0.44, -0.91, 14, 47);
-    if (rank >= 2) facet(c, w.shear, alpha*0.74, -0.5, -0.55, 21, 46);
-    c.globalCompositeOperation = "lighter";
-    facet(c, colors[1], alpha*0.20, 0.49, -0.48);
-    facet(c, colors[2], alpha*0.33, 0.28, -0.26);
+    silk(c, w.id, edgeX, edgeY, dx, dy, t, alpha, Math.round((2+rank)*detail));
+    return;
   }
-  facet(c, w.core, alpha, 0.13, -0.045);
-  if (lite) return;
-  const hot = 24 + 17*q, h = Math.floor(hot), mix = hot-h;
-  if (rank >= 2) facet(c, colors[2], alpha*0.77, 0.38+t*0.5, 0.44+t*0.5, 5, 40);
-  if (rank >= 4) facet(c, w.shear, alpha*0.56, -1.34-t, -1.41-t, 14, 45);
-  c.globalAlpha = alpha*0.74;
-  v.localGlow(edgeX[h] + mix*(edgeX[h+1]-edgeX[h]),
-    edgeY[h] + mix*(edgeY[h+1]-edgeY[h]), (26+rank*3)*boost, w.glow);
-  // Three linked stars ride the tip and shed a thin constellation wake.
+  // One non-additive bevel and a white point on reduced FX.
   c.globalCompositeOperation = "source-over";
-  facet(c, w.secondary, alpha*.78, .92, .99, 6, h);
-  c.globalAlpha = alpha*.91;
-  for(let j=0;j<3;j++){
-    const i=h-j*8, offset=j===0?.15:.97;
-    const r=(j===0?7.5:2.7)*(1+.08*rank)*boost;
-    star(c, edgeX[i]+dx[i]*offset, edgeY[i]+dy[i]*offset, r, r*1.54, j===0?w.core:w.shear);
-  }
-  // Short split strands and glancing flecks peel away from the blade.
-  const count = Math.round((4+rank*2)*detail);
-  for (let j = 0; j < count; j++) {
-    const i = 2 + (j*17) % 38;
-    const side = j%3 ? 1 : -1;
-    const offset = side * (0.46 + (j%5)*0.24 + t*0.85);
-    const len = j%4 === 0 ? 8 : 2;
-    facet(c, j%2 ? w.shear : colors[2], alpha*0.68, offset,
-      offset+0.16, i, i+len);
-    if (len === 2) {
-      c.globalAlpha = alpha*0.88;
-      crystal(c, edgeX[i]+dx[i]*offset, edgeY[i]+dy[i]*offset, 1.2+j%3*0.55, w.shear);
-    }
-  }
+  facet(c, colors[0], alpha*.83, .28, -.96);
+  facet(c, colors[1], alpha*.84, .19, -.66);
+  facet(c, colors[2], alpha*.9, .18, -.23);
+  facet(c, w.core, alpha, .11, -.06);
 }
 
 export class StageFX {
@@ -997,34 +964,28 @@ export class StageFX {
         // Piercing hits borrow only the elemental artwork, never melee procs or sounds.
         const wave = !hurt && o.source === "swordwave" && meta.waveStyle;
         const impactAngle = wave ? meta.waveAngle : o.angle;
-        const form = !hurt && !meta.blocked && !pet && !dot &&
-          (o.source === "sword" || o.source === "charge" || o.source === "pierce" || o.source === "spell")
-          ? meta.form || 0 : 0;
-        // The accent follows the strike rather than the camera or sprite flip.
-        if (!hurt && !isExec && !meta.blocked && !dot && !pet && !this.lite &&
-            (o.source==="sword"||o.source==="charge"||o.source==="pierce"||o.source==="spell")) {
-          const a=impactAngle||0;
-          switch(meta.form){
-            case 1:
-              this.scatter(x,y,4,"#ff8eaa",a-.64,320,"bell");
-              this.scatter(x,y,4,"#ffe9a8",a+.64,310,"shard");
+        // The delayed twin-blade cut shares "echo" with Bell's passive,
+        // but only the former carries the original combo beat.
+        const returnEdge = o.source === "echo" && meta.form === 1 && meta.beat >= 0;
+        const weaponHit = !hurt && !meta.blocked &&
+          (returnEdge || o.source === "sword" || o.source === "charge" || o.source === "pierce" ||
+           o.source === "spell" || o.source === "aircut" || isPlunge || o.source === "return");
+        const form = weaponHit ? meta.form || 0 : 0;
+        // A sweep gets a single full-strength accent. Later pulses from the
+        // same cast may reuse the serial, so gate on age as well as identity.
+        let secondaryHit = false;
+        if (weaponHit && meta.swingSerial != null) {
+          for (let i = this.items.length - 1; i >= 0; i--) {
+            const prev = this.items[i];
+            if (prev.kind !== "impact" || !prev.closeHit) continue;
+            if (prev.life - prev.left > .035) break;
+            if (prev.hitSerial === meta.swingSerial) {
+              secondaryHit = true;
               break;
-            case 2:
-              this.scatter(x,y,7,"#ffe5b0",a,570,"armor");
-              break;
-            case 3:
-              this.add("sigil",x,y,.32,{r:39,hue:"#b8ccff"});
-              break;
-            case 4:
-              this.add("precision",x,y,.155).a=a-.13;
-              this.scatter(x,y,5,"#a6fff7",a,490,"shard");
-              break;
-            case 5:
-              this.scatter(x,o.y,10,"#f6bc77",-1.57,345,"stone");
-              if(!meta.finisher) this.add("crack",x,o.y,.32,{a,hue:"#ffa762",vertical:true});
-              break;
+            }
           }
         }
+        const groundHit = !secondaryHit && (!form || form === 5 || isPlunge);
         // Armor / frontal block sparks (metallic orange-white shower)
         if (meta.blocked && !hurt) {
           this.scatter(x, y, 16, "#fff0b2", (o.angle || 0) + Math.PI, 440, "armor");
@@ -1047,7 +1008,7 @@ export class StageFX {
           this.scatter(x, y, 8, "#d8a2ff", (o.angle || 0) + Math.PI * 0.15, 340, "shard");
           this.triggerDragonSweep(x, y, o.angle || 0);
         }
-        if (heavyHit && !meta.blocked && this.styleRank >= 4 && !this.lite) {
+        if (heavyHit && !secondaryHit && !meta.blocked && this.styleRank >= 4 && !this.lite) {
           this.add("starArc", x, y, 0.28, { a: o.angle || 0, r: isExec ? 110 : 84 });
         }
         if (meta.precise && !meta.blocked) {
@@ -1055,7 +1016,7 @@ export class StageFX {
         }
         if (heavyHit && !meta.blocked) {
           this.dark = Math.max(this.dark, 0.12 * this.detail);
-          if (!isExec && (meta.finisher || isPlunge || meta.chargeTier >= 2)) {
+          if (!isExec && groundHit && (meta.finisher || isPlunge || meta.chargeTier >= 2)) {
             const fall = isPlunge ? clamp((meta.height || 0) / 85, 0, 1) : 0;
             this.add("ring", x, o.y, 0.3, {
               r: 102 + 20 * (meta.chargeTier || 0) + 28 * fall,
@@ -1068,7 +1029,7 @@ export class StageFX {
           }
         }
         // Weapon-specific local contact accents (clean & restrained, zero full-screen white-out on normal hits)
-        if (!form && w && !isExec && !meta.blocked && !dot && this.detail >= 0.45) {
+        if (!form && !secondaryHit && w && !isExec && !meta.blocked && !dot && this.detail >= 0.45) {
           if (w.id === "frost") {
             this.add("iceCrack", x, y, 0.28, { a: o.angle || 0, r: crit || heavyHit ? 34 : 22 });
           } else if (w.id === "bell") {
@@ -1077,7 +1038,7 @@ export class StageFX {
             this.add("cross", x, y, 0.2, { a: (o.angle || 0) + 0.35, size: heavyHit ? 115 : 74 });
           }
         }
-        if (!form && w && !isExec && o.tier && !meta.blocked) {
+        if (!form && !secondaryHit && w && !isExec && o.tier && !meta.blocked) {
           if ((o.tier.sigil || meta.chargeTier === 3) && this.detail > 0.45)
             this.add("sigil", x, o.y, heavyHit ? 0.42 : 0.3, { r: heavyHit ? 94 : 62, hue: w.edge });
           if (o.tier.aurora && heavyHit && this.detail > 0.6) {
@@ -1086,31 +1047,40 @@ export class StageFX {
           if (o.tier.shock && (crit || heavyHit)) this.add("ring", x, y, 0.26, { r: 68, hue: w.hue });
         }
         if (!dot && !isExec) {
-          this.add("impact", x, y, 0.16, {
-            form,
-            closeHit: !!form,
-            crit,
-            pet,
-            blocked: !!meta.blocked,
-            angle: impactAngle ?? Math.random() * 3,
-            style: wave || w,
-          });
+          const life = weaponHit ? (returnEdge ? .13 : contactDuration(form, meta)) : .16;
+          const impact = this.add("impact", x, y, life);
+          impact.form = form;
+          impact.closeHit = weaponHit;
+          impact.crit = crit;
+          impact.pet = pet;
+          impact.blocked = !!meta.blocked;
+          impact.angle = impactAngle ?? (weaponHit ? 0 : Math.random() * 3);
+          impact.style = wave || w;
+          if (weaponHit) {
+            impact.returnEdge = returnEdge;
+            impact.hitSerial = meta.swingSerial;
+            impact.hitSide = ((meta.beat >= 0 ? meta.beat : meta.swingSerial) & 1) ? -1 : 1;
+            impact.strongHit = heavyHit || meta.counter || meta.precise ||
+              o.source === "spell" || o.source === "pierce";
+            impact.chargeTier = meta.chargeTier || 0;
+            impact.secondaryHit = secondaryHit;
+          }
         }
-        if (heavyHit && !isExec && !meta.blocked && this.detail >= 0.45) {
+        if (groundHit && heavyHit && !isExec && !meta.blocked && this.detail >= 0.45) {
           this.add("foot", o.x, o.y - 2, 0.34, { zone: 0, size: 1.3 });
           this.scatter(o.x, o.y - 6, 8, "#e6d2ad", -1.57, 220, "dust");
         }
         if (isExec) break; // The pooled slash becomes its damage popup at release.
         this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
-        if (!dot && !meta.blocked) {
+        if (!weaponHit && !dot && !meta.blocked) {
           this.scatter(
             x,
             y,
-            form ? (crit ? 7 : 4) : w && o.tier ? Math.max(4, Math.round(o.tier.sparks * 0.72)) : pet ? 4 : crit ? 18 : 9,
-            form ? tintFor[form] : wave ? wave.hue : w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
+            w && o.tier ? Math.max(4, Math.round(o.tier.sparks * 0.72)) : pet ? 4 : crit ? 18 : 9,
+            wave ? wave.hue : w ? w.edge : hurt ? "#ff687e" : crit ? "#ffd357" : "#90ffff",
             impactAngle,
             crit ? 560 : 410,
-            form ? "" : wave ? wave.id : w && (o.tier?.rank >= 2 || crit) ? w.id : "",
+            wave ? wave.id : w && (o.tier?.rank >= 2 || crit) ? w.id : "",
           );
         } else if (dot && this.detail >= 0.45) {
           this.scatter(x, y, 4, "#ff9c4a", -1.57, 150, "flame");
@@ -1901,16 +1871,15 @@ export class StageFX {
           c.lineTo(Math.cos(ang + 0.18) * rad, Math.sin(ang + 0.18) * rad);
           c.stroke();
         }
+      } else if (e.kind === "impact" && e.closeHit) {
+        paintContact(v, e, t, this.detail);
       } else if (e.kind === "impact") {
         const r = (e.pet ? 38 : e.blocked ? 56 : e.crit ? 96 : 62) * (0.42 + 0.62 * q);
-        c.globalAlpha *= (1 - t * 0.52) * (e.closeHit ? .7 : 1);
-        const size = r * Math.min(1, 0.42 + this.detail * 0.58) * (e.closeHit ? .78 : 1);
+        c.globalAlpha *= 1 - t * 0.52;
+        const size = r * Math.min(1, 0.42 + this.detail * 0.58);
         if (e.blocked) {
           beam(c, 0, 0, size * 1.1, 3.6 * (1 - t), e.angle + 0.5, "#fff4be");
           beam(c, 0, 0, size * 0.9, 2.8 * (1 - t), e.angle - 0.5, "#ffaa44");
-        } else if (e.form) {
-          c.rotate(e.angle);
-          strikeAccent(c, e.form, t, size);
         } else if (e.style) {
           c.save();
           c.rotate(
@@ -1922,7 +1891,7 @@ export class StageFX {
           c.restore();
           beam(c, 0, 0, size * 0.92, 4.2 * (1 - t), e.angle, e.style.hue);
         } else stamp(c, img, 3, 0, 0, size, size, e.angle);
-        if (!e.form) beam(
+        beam(
           c,
           0,
           0,

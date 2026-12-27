@@ -334,7 +334,7 @@ export function tickForms(g,dt,st){
     for(let i=g.mobs.length-1;i>=0;i--){
       const m=g.mobs[i];
       if(m?.hitMeta?.swingSerial===b.serial&&ready(m)&&dist(m,b)<b.radius+62&&visible(g.s.zone,b,m))
-        g.damage(m,b.dmg,false,"echo",0,{swingSerial:b.serial,knockMult:.14});
+        g.damage(m,b.dmg,false,"echo",0,{swingSerial:b.serial,form:1,beat:b.beat,knockMult:.14});
     }
   }
   if(a.evolve>0){

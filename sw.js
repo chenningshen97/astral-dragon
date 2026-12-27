@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':c7a12d47767e21';
+const name = 'bellvale:' + self.registration.scope + ':67a999b7739c43';
 const files = [
   "./battle.html",
   "./index.html",
@@ -229,6 +229,7 @@ const files = [
   "./js/cloud2.js",
   "./js/cloudPlay2.js",
   "./js/combat.js",
+  "./js/comet212.js",
   "./js/companions.js",
   "./js/cottage.js",
   "./js/couture21.js",
@@ -283,6 +284,7 @@ const files = [
   "./js/homeYard21.js",
   "./js/homestead21.js",
   "./js/impact.js",
+  "./js/impact212.js",
   "./js/input.js",
   "./js/lantern.js",
   "./js/lifeArt.js",
@@ -332,6 +334,7 @@ const files = [
   "./js/shanhai.js",
   "./js/showcase.js",
   "./js/silk.js",
+  "./js/silk212.js",
   "./js/sky2.js",
   "./js/skyArt2.js",
   "./js/soundscape.js",

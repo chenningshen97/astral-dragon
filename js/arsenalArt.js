@@ -1,3 +1,4 @@
+import { bakeSilk } from "./silk212.js";
 import { bakeLight, castLight, chargeLight, weaponTrail, paintTail, raiseFault } from "./bladeLight.js";
 // The blade, grip, tassel, projectile and impact share a five-colour enamel
 // ramp. All metallic and atmospheric gradients are baked at preload.
@@ -248,8 +249,7 @@ function rupture(c,v,f,u,lite){
   c.save();c.scale(1,.62);
   c.drawImage(cache[6].crack,-size,-size,size*2,size*2);
   c.restore();
-  ring(c,6,0,0,size,u,.63);
-  if(lite)return;
+  if(lite){ring(c,6,0,0,size,u,.63);return;}
   raiseFault(c,v,u,lite);
   const hump=4*u*(1-u);
   for(let j=0;j<13;j++){
@@ -270,6 +270,7 @@ export function bakeArsenal(){
   cache[4].crest=sunCrest();
   cache[5].case=scabbard();
   cache[6].crack=shatter();
+  bakeSilk();
   bakeLight(plate,enamel,ramp);
 }
 // Second hilt, measured independently from the dominant grip in each
@@ -389,12 +390,15 @@ export function drawResonance(c,p,t,cub,lite){
   if(s.weapon===3){
     ring(c,3,s.x,s.y,148,lite?0:-s.age*1.4);
   } else if(s.weapon===1||s.weapon===4){
-    ring(c,s.weapon,s.x,s.y,lerp(72,180,min(1,s.age*3)),lite?0:s.age*4.3);
+    if(s.weapon===4||lite)ring(c,s.weapon,s.x,s.y,lerp(72,180,min(1,s.age*3)),lite?0:s.age*4.3);
   }else if(s.weapon===5&&s.index===0){
     ring(c,5,s.x,s.y-49,54,1.12+s.age*4,.72);
     c.fillStyle="#ccf9ff";highlight(c,s.x+29*p.face,s.y-37,22-58*s.age);
   }else if(s.weapon===6){
-    ring(c,6,s.x,s.y,121+min(1,s.age*2.35)*91,s.age,.61);
+    if(lite||!s.index){
+      c.globalAlpha*=max(0,1-s.age*2.38);
+      ring(c,6,s.x,s.y,121+min(1,s.age*2.35)*91,s.age,.61);
+    }
   }else if(s.index===0){
     ring(c,2,s.x+80*s.dx,s.y-32+80*s.dy,58,s.age*4);
   }
@@ -465,7 +469,7 @@ export function drawArms(c,p,lite,back=false){
       c.save();c.scale(1.1,1.8);highlight(c,0,0,48*(1-u));c.restore();
       c.fillStyle=palette[w][3];highlight(c,0,0,38*(1-u));c.rotate(PI/2);highlight(c,0,0,44*(1-u));
     }
-    if(!lite&&v.kind!==0&&v.kind!==6){
+    if(!lite&&v.kind!==0&&v.kind!==6&&v.kind!==11){
       for(let j=0;j<(v.kind===9?21:7);j++){
         const q=j*2.4+v.angle*.15;
         const d=f*(24+(j*63)%75)*(v.kind===9?3:v.size);

@@ -1368,7 +1368,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "风起铃谷　2.1.1",
+      "风起铃谷　2.1.2",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
