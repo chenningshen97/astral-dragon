@@ -25,12 +25,10 @@ export function tile21(c,key,i,x,y,size){
   return true;
 }
 
+// Drifting petals, fireflies, leaves and snowbanks carry each season's colours.
 const tones=["#ffccd5","#f6ffd9","#f8864c","#f5fcff"];
-const veil=["#ffb2cb11","#fff59412","#ff902330","#b9e8ff4b"];
 export function seasonWash(c,season,t,lite){
   c.save();
-  c.fillStyle=veil[season];
-  c.fillRect(0,0,900,600);
   if(season===3){
     c.fillStyle="#edf9ffab";
     for(let j=0;j<18;j++){

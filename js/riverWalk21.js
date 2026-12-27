@@ -1,5 +1,6 @@
 import {hour21,day21} from "./calendar21.js";
 import {temperament,PLACES} from "./tides21.js";
+import {resetTravel,stepTravel} from "./motion.js";
 export const PI=Math.PI,TAU=PI*2;
 export const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 export const coords=[
@@ -13,28 +14,27 @@ export function shopsOpen(s){
 }
 // Continuous, reversible walks between storefronts. A single target is kept until arrival.
 export function step21(w,dt){
+ if(!(dt>0))return;
  const p=w.p,r=w.room>=0;
  let x=+(w.keys.KeyD||w.keys.ArrowRight||0)-+(w.keys.KeyA||w.keys.ArrowLeft||0);
  let y=+(w.keys.KeyS||w.keys.ArrowDown||0)-+(w.keys.KeyW||w.keys.ArrowUp||0);
  if(x||y)w.aim=null;
- if(w.aim){
-  x=w.aim[0]-p.x;y=w.aim[1]-p.y;
-  if(x*x+y*y<64){x=y=0;w.aim=null;}
- }
- const len=Math.hypot(x,y),pace=w.keys.ShiftLeft?420:310;
- const k=1-Math.exp(-dt*(len?24:34));
- p.vx+=((len?x/len*pace:0)-p.vx)*k;p.vy+=((len?y/len*pace:0)-p.vy)*k;
  const ox=p.x,oy=p.y;
- p.x=clamp(ox+p.vx*dt,r?389:80,r?1411:1720);
- p.y=clamp(oy+p.vy*dt,r?397:393,r?1020:1055);
- if(!r&&(p.x<288||p.x>1512)){
-  // Keep the path behind the side shops out of reach.
-  if(ox!==(p.x=clamp(p.x,288,1512)))p.vx=0;
- }
- p.run=Math.hypot(p.x-ox,p.y-oy)>dt*5;
- p.travel+=Math.hypot(p.x-ox,p.y-oy);
- if(Math.abs(p.vx)>6)p.face=Math.sign(p.vx);
- p.moveX=p.vx;p.moveY=p.vy;
+ const navigating=!!w.aim;
+ if(navigating){x=w.aim[0]-ox;y=w.aim[1]-oy;}
+ const len=Math.hypot(x,y),pace=w.keys.ShiftLeft||w.keys.ShiftRight?420:310;
+ const k=1-Math.exp(-dt*(len?32:55));
+ let vx=p.vx+((len?x/len*pace:0)-p.vx)*k,vy=p.vy+((len?y/len*pace:0)-p.vy)*k;
+ if(navigating){
+  // Arrive on the clicked point without sliding through it and reversing.
+  const step=Math.min(len,(Math.hypot(p.vx,p.vy)*(1-k)+pace*k)*dt);
+  if(len<=step+.1){vx=x/dt;vy=y/dt;w.aim=null;}
+  else{vx=x*step/(dt*len);vy=y*step/(dt*len);}
+ }else if(!len&&Math.hypot(vx,vy)<4){vx=vy=0;}
+ p.x=clamp(ox+vx*dt,r?389:288,r?1411:1512);
+ p.y=clamp(oy+vy*dt,r?397:393,r?1020:1055);
+ stepTravel(p,p.x-ox,p.y-oy,dt,365,1.13);
+ if(navigating&&!w.aim)p.vx=p.vy=p.moveX=p.moveY=0;
  w.quiet=p.run?0:w.quiet+dt;
 }
 export function go21(w,i){
@@ -56,15 +56,18 @@ export function near21(w){
 export function enter21(w,i){
  w.aim=null;w.room=i;
  const p=w.p;
- p.vx=p.vy=0;p.run=false;
+ resetTravel(p);
+ w.rig?.reset();
+ w.quiet=0;
  p.x=i>=0?900:w.backX;p.y=i>=0?834:w.backY;
- w.cub.x=p.x-68;w.cub.y=p.y;
+ w.cub.x=p.x-p.face*85;w.cub.y=p.y;w.cub.hop=w.cub.phase=0;
+ w.allyX=p.x+p.face*109;w.allyY=p.y-35;
 }
 export function stepCompanion(w,dt){
  const v=w.cub,s=w.s,p=w.p,t=w.t;
  const mood=temperament(s.summer),wet=w.wet;
- let x=p.x-p.face*(mood===0?66:97),y=p.y+17;
- if(wet&&w.scene!=="disc"){x=p.x-p.face*46;y=p.y-6;}
+ let x=p.x-p.face*(mood===0?78:97),y=p.y+17;
+ if(wet&&w.scene!=="disc"){x=p.x-p.face*68;y=p.y-6;}
  else if(w.scene==="disc"){
   x=w.discX;y=w.discY;
  }else if(mood===2&&p.run){x=p.x+p.face*88;}
@@ -73,16 +76,20 @@ export function stepCompanion(w,dt){
  }else if(w.quiet>(mood===1?.5:2)&&w.room===3){
   x=1015;y=455;
  }else if(w.quiet>2&&w.quiet<8){
-  x=p.x+p.face*38;y=p.y+11;
+  x=p.x+p.face*75;y=p.y+11;
  }
- x=clamp(x,200,1600);y=clamp(y,384,1084);
+ if(w.scene!=="disc"&&Math.abs(v.x-p.x)<85&&(x-p.x)*(v.x-p.x)<=0)
+  y=p.y-57;
+ x=clamp(x,w.room<0?200:340,w.room<0?1600:1460);y=clamp(y,384,1084);
  const D=Math.hypot(x-v.x,y-v.y);
  v.run=D>16;
  v.asleep=w.quiet>(mood===4?5:12)&&!wet;
  const k=Math.min(1-Math.exp(-dt*(wet?14:6)),dt*510/Math.max(1,D));
  v.x+=(x-v.x)*k;v.y+=(y-v.y)*k;
- v.dir=D>35?Math.sign(x-v.x)||1:Math.sign(p.x-v.x)||1;
- v.hop=v.run?Math.abs(Math.sin(w.t*12))*9:0;
+ const side=D>35?x-v.x:p.x-v.x;
+ if(Math.abs(side)>4)v.dir=Math.sign(side);
+ v.phase=((v.phase||0)+D*k/83)%1;
+ v.hop=v.run?Math.sin(v.phase*PI)*6:0;
 }
 export function cast21(s){
  const h=hour21(s);

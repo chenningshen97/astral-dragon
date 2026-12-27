@@ -6,6 +6,7 @@ import { WINGS, byPiece, chamber } from "./decor.js";
 import { glint } from "./actors.js";
 import { stamp, spots } from "./room.js";
 import { drawProp } from "./estateAtlas.js";
+import { paintBackdropLight } from "./weather.js";
 
 let loft;
 export function loftSheet(){
@@ -90,10 +91,7 @@ export function roomFinish(c,s,area,t,lite,sky){
   }
   if(defaults[area])vista(c,area,room,t,lite);
   if(chamber(area)&&sky){
-    if(sky.night||sky.phase==="dusk"||sky.weather==="storm"){
-      c.fillStyle=sky.night?"#2214536e":sky.phase==="dusk"?"#ff582235":"#2f255f44";
-      c.fillRect(0,0,900,600);
-    }
+    paintBackdropLight(c,sky,900,600,area==="pasture"?1:.65);
     if(!lite)for(let j=0;j<11;j++){
       const u=(j*.427+t*.048)%1;
       glint(c,74+j*173%781+Math.cos(t+j)*5,533-365*u,3.4+2.8*Math.sin(4*t+j),t,.74*Math.sin(u*3.14));
@@ -192,6 +190,7 @@ export function stageProps(s,area){
 
 export function paintChamber(c,s,area,t,lite,actor,sky,now){
   roomFinish(c,s,area,t,lite,sky);
+  fillLight(c,s,area,actor?.dim??s.cottage.acre.lightsOff);
   drawProp(c,"rest",450,584,107);
   if(houseRooms.includes(area))drawProp(c,"arch",823,474,95);
   if(area==="bedroom"){
@@ -229,5 +228,4 @@ export function paintChamber(c,s,area,t,lite,actor,sky,now){
   }
   if(actor&&!drawn)actor.drawLumi(c);
   if(area==="pasture")herdDraw(c,actor,t,now,true);
-  fillLight(c,s,area,actor?.dim??s.cottage.acre.lightsOff);
 }

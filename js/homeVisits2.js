@@ -1,5 +1,6 @@
 import {MARKET_GOODS as PRODUCTS,cottageAction,jobStatus} from "./cottage.js";
-import {fish,catchFish,motion} from "./fishing.js";
+import {fish,motion} from "./fishing.js";
+import {reelFish} from "./story.js";
 import {Onsen} from "./onsen.js";
 import {ECHOES,trophyIcon} from "./encounters.js";
 import {cropIcon} from "./harvest.js";
@@ -54,7 +55,7 @@ export function land(e){
   const line=e.line;
   if(!line)return;
   e.line=null;
-  const s=e.s, r=catchFish(s,line.spot,motion(line.spot,e.t-line.start));
+  const s=e.s, r=reelFish(s,line.spot,motion(line.spot,e.t-line.start));
   if(!r)return e.say("只钓上了一片柳叶。再试试吧！");
   const a=s.cottage.ranch;
   a.catches=Math.min(999999,a.catches+1);

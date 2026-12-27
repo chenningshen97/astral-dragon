@@ -450,9 +450,7 @@ export function resolveMoveDirection(p = {}, out = {}) {
   if (row === "side") {
     if (dx < -0.12) face = -1;
     else if (dx > 0.12) face = 1;
-  } else {
-    face = dx < -0.34 ? -1 : 1;
-  }
+  } else if (Math.abs(dx) > .34) face = Math.sign(dx);
   out.row = row; out.face = face; out.dx = dx; out.dy = dy;
   out.bearing = (Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8;
   return out;
@@ -560,7 +558,9 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     tilt = Math.sin(t * 1.7) * .012 + .005 * Math.sin(t * 3.1);
     squashY = 1 + .011 * breath + .002 * Math.sin(t * 4.7);
     if (appearance >= 5) {
-      lift = 6 + Math.sin(t * 2.0) * 2.5;
+      // The showcase floats. A grounded traveller keeps both boots planted,
+      // even in the fifth form, so that braking doesn't end with a jump.
+      if (!p.dir) lift = 6 + Math.sin(t * 2.0) * 2.5;
       tilt += Math.sin(t * 1.2) * 0.012;
     }
     blink = true;
@@ -598,8 +598,7 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     const dir = resolveMoveDirection(p, opts.direction);
     const frames = ROW_FRAMES[dir.row];
     const cycle = ((((g.phase || 0) * 2) % 4) + 4) % 4;
-    let fi = Math.floor(cycle) % 4;
-    if (state === "Start") fi = Math.min(1, Math.floor(stateTime / 0.075));
+    const fi = Math.floor(cycle);
     pickFrame(o, "lumi", frames[fi]);
     useFace = dir.face;
     row = dir.row;
@@ -608,9 +607,12 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
     const speed = clamp(g.speed || 0, 0, 1.2);
     const stride = Math.sin((g.phase || 0) * Math.PI);
     const lean = clamp(g.lean || 0, -.115, .115);
-    tilt = dir.dx * (.028 * speed + (state === "Start" ? .037 : 0)) +
+    tilt = dir.dx * (.028 * speed + (state === "Start" ? .037 * Math.exp(-stateTime*20) : 0)) +
       lean * .54 + stride * speed * (row === "side" ? .009 * dir.face : .017);
-    lift = Math.abs(stride) * speed * (row === "side" ? 1.95 : 1.2);
+    // Profile cels 1 and 3 are flat-footed. Lift only through the passing
+    // poses and ease down before the next sole touches the ground.
+    const passing = Math.max(0, Math.sin(cycle*Math.PI));
+    lift = passing * passing * speed * (row === "side" ? 1.9 : .85);
     squashY = 1 + (clamp(g.stretch || 1, 0.9, 1.1) - 1) * 0.55;
     fx = "run";
     clip = state.toLowerCase();
@@ -1497,7 +1499,7 @@ export class LumiRig {
     const st = this.state;
 
     if (this.appearance >= 5 && (st === "Idle" || st === "Blink" || st === "Interact")) {
-      bodyY -= 8 + Math.sin(t * 2.4) * 3.2;
+      if (!p.dir) bodyY -= 8 + Math.sin(t * 2.4) * 3.2;
       wingFlap = Math.sin(t * 2.2) * 0.24;
     }
     if (st === "Walk" || st === "Run" || st === "Start") {

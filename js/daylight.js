@@ -4,6 +4,7 @@ import { drawCrop } from "./harvest.js";
 import { prepareLife, drawLife, fishIds, flowerIds } from "./lifeArt.js";
 import { terraceVisitors } from "./terrace.js";
 import { glint } from "./actors.js";
+import { paintBackdropLight, weatherAt } from "./weather.js";
 
 const tau = Math.PI * 2;
 const lengths = [138,157,111,134,186];
@@ -81,9 +82,10 @@ function butterfly(c,x,y,t) {
   drawLife(c,"butterfly",0,19,54);
   c.restore();
 }
-export function drawMeadow(c,s,t,lite,now=Date.now(),actor=null) {
+export function drawMeadow(c,s,t,lite,now=Date.now(),actor=null,sky=weatherAt(s)) {
   const bg=prepareLife("meadow");
   if (bg?.naturalWidth) c.drawImage(bg,0,0,900,600);
+  paintBackdropLight(c,sky);
   actor?.fx?.ground(c,actor);
   drawFestivalLamp(c,376,319,t,82);
   drawProp(c,"mail",230,322,65);

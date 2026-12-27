@@ -1,4 +1,5 @@
 import {LumiRig} from "./rig.js";
+import {resetTravel} from "./motion.js";
 import {prepareOutfit} from "./wardrobe.js";
 import {fit21} from "./couture21.js";
 import {weatherAt} from "./weather.js";
@@ -44,7 +45,8 @@ export class River21{
   this.homeOnly=mode==="book";this.room=-1;this.scene="walk";this.goal=-1;this.near=-1;
   this.t=0;this.acc=0;this.x=this.y=0;this.cut=true;this.flash=.26;this.quiet=0;this.keys={};this.hud="";this.toastAt=0;
   this.scale=1;this.backX=900;this.backY=746;
-  this.p={x:555,y:698,vx:0,vy:0,travel:0,face:1,run:false,drawn:0,style:env.g.p.style,ars:{weapon:0},buff:0,attack:0,cast:0,dash:0};
+  this.p={x:555,y:698,face:1,drawn:0,style:env.g.p.style,ars:{weapon:0},buff:0,attack:0,cast:0,dash:0};
+  resetTravel(this.p);
   this.cub={x:480,y:715,dir:1,run:false,asleep:false,hop:0};this.allyX=410;this.allyY=715;
   this.locals=Array.from({length:10},(_,id)=>({id,x:300+id*126,y:483,ease:1}));
   this.rig=new LumiRig();this.rig.hasFollowAtlas=true;
@@ -86,7 +88,7 @@ export class River21{
  save(){chronicle(this.s);this.env.save();}
  note(msg){this.tip.hidden=false;this.tip.textContent=msg;this.toastAt=this.t+2.7;}
  pane(title,html,kicker="花火长街",extra=""){
-  this.keys={};this.p.vx=this.p.vy=this.p.moveX=this.p.moveY=0;this.p.run=false;this.tip.hidden=true;this.aim=null;this.scene="sheet";this.base.hidden=true;this.layer.hidden=false;this.layer.className=extra;
+  this.keys={};resetTravel(this.p);this.tip.hidden=true;this.aim=null;this.scene="sheet";this.base.hidden=true;this.layer.hidden=false;this.layer.className=extra;
   this.layer.innerHTML=`<section class="box21"><div class="head21"><div><small>${kicker}</small><h2>${title}</h2></div>${btn("back","×")}</div>${html}</section>`;
  }
  walk(){
@@ -199,7 +201,7 @@ export class River21{
    const r=poems[(day21(this.s)+this.a.scores[4])%3];this.answer=r[2];
    return this.pane("猜灯谜",note(r[0])+r[1].map((v,i)=>btn("guess:"+i,v)).join(""));
   }
-  this.keys={};this.tip.hidden=true;this.base.hidden=true;this.layer.hidden=false;this.layer.className="play21";
+  this.keys={};resetTravel(this.p);this.tip.hidden=true;this.base.hidden=true;this.layer.hidden=false;this.layer.className="play21";
   this.age=0;this.aim=null;this.scene=k==="show"?"show":"trial";
   if(this.scene==="show"){
    this.lastShell=-1;this.layer.innerHTML=`<div class="letterbox"><p id="caption21"></p>${btn("skip","跳过演出")}</div>`;

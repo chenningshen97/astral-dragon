@@ -1,5 +1,7 @@
 import {paintCub} from "./nianArt.js";
+import {behindLumi} from "./motion.js";
 import {STOPS} from "./roads211.js";
+import {paintBackdropLight} from "./weather.js";
 
 const {sin,cos,PI,abs}=Math,twopi=PI*2;
 const sheets=[];
@@ -89,8 +91,9 @@ const lights2=[[763,521],[757,680],[215,518],[305,155],[764,152],[1317,139],[139
 function atmosphere(c,w,layer,t){
  const dark=w.sky.night;
  if(w.map)return;
+ paintBackdropLight(c,w.sky,1536,1024);
  if(dark||w.sky.phase==="dusk"){
-  c.save();c.fillStyle=dark?"#130f5566":"#fc673028";c.fillRect(0,0,1536,1024);
+  c.save();
   c.globalCompositeOperation="lighter";
   for(const a of layer?lights2:lamps){
    c.globalAlpha=.19+.05*sin(t*3+a[1]);
@@ -198,15 +201,16 @@ function person(c,w,t){
   c.globalAlpha=1;
  }
  const cub=w.cub;
- if(cub.y<p.y)drawCub(c,w,t);
+ const behind=behindLumi(cub,p,w.look.scale);
+ if(behind)drawCub(c,w,t);
  w.look.face=p.face;
  w.rig.draw(c,p.x,p.y,w.look);
- if(cub.y>=p.y)drawCub(c,w,t);
+ if(!behind)drawCub(c,w,t);
  c.restore();
 }
 function drawCub(c,w,t){
  const o=w.cub;
- paintCub(c,w.assets,w.s.nian.bond>95?2:1,o.run?1:0,o.x,o.y,39,o.x>w.p.x?-1:1,t,w.lite,o.run?sin(t*12)*.4:0);
+ paintCub(c,w.assets,w.s.nian.bond>95?2:1,o.run?(o.phase<.46?3:4):0,o.x,o.y,39,o.x>w.p.x?-1:1,t,w.lite,o.run?sin(o.phase*PI)*.5:0);
 }
 function mini(c,w,layer,t,path,i){
  const z=240/1536,p=w.p;

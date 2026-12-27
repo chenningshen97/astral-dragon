@@ -5,6 +5,7 @@ import {prepareLife,drawLife} from "./lifeArt.js";
 import {glint} from "./actors.js";
 import {drawProp,propIcon} from "./estateAtlas.js";
 import {homeIcon,tile21,seasonWash} from "./homeAtlas21.js";
+import {paintBackdropLight} from "./weather.js";
 
 const shades=["#b4a09c","#a79ca4","#bd9f91","#c6b197"];
 const houses=["溪畔木屋","朱檐青瓦","藤萝小楼"];
@@ -97,6 +98,7 @@ export function yard(c,s,t,lite,actor,sky){
   const grass=prepareLife("lawn21"),v=s.cottage.acre;
   if(grass?.naturalWidth)c.drawImage(grass,0,0,900,600);
   else{c.fillStyle="#87ad52";c.fillRect(0,0,900,600);}
+  paintBackdropLight(c,sky);
   c.save();
   for(const a of v.tiles)if(!a.type)paving(c,cellX(a.index),cellY(a.index),a.index,a.turn);
   cottage(c,v,t);
@@ -110,7 +112,6 @@ export function yard(c,s,t,lite,actor,sky){
   player?.drawLumi(c);
   seasonWash(c,season21(s),t,lite);
   if(sky?.night||sky?.phase==="dusk"){
-    c.fillStyle=sky.night?"#20155977":"#f48c593b";c.fillRect(0,0,900,600);
     c.globalCompositeOperation="lighter";
     for(let i=0;i<13;i++)glint(c,72+i*65+9*Math.sin(t),198+(i*71)%312+9*Math.cos(t+i),4+3*Math.sin(i+t*3),t,.85);
   }

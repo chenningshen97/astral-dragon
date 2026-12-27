@@ -15,6 +15,7 @@ import { stamp, prop, cottageBackdrop } from "./room.js";
 import { pet, drawMeadow } from "./daylight.js";
 import { prepareLife } from "./lifeArt.js";
 import { terraceMailReady } from "./terrace.js";
+import { paintBackdropLight, weatherAt } from "./weather.js";
 
 const tau=Math.PI*2;
 
@@ -27,6 +28,7 @@ function interior(c,s,t,lite,actor,sky) {
   const a=s.cottage;
   cottageBackdrop(c,sky,t,lite);
   roomFinish(c,s,"room",t,lite,sky);
+  fillLight(c,s,"room",actor?.dim??s.cottage.acre.lightsOff);
   if(s.spring?.decor!==false) springEstate(c,"room",t,lite,sky,s.spring?.fu);
   actor?.fx?.ground(c,actor);
   drawProp(c,"closet",226,239,90);
@@ -72,7 +74,6 @@ function interior(c,s,t,lite,actor,sky) {
     }else if(a.layout[idx]) prop(c,idx,a.layout[idx],t,lite,actor?.dim,.68);
   }
   if(actor&&!drawn) actor.drawLumi(c);
-  fillLight(c,s,"room",actor?.dim??s.cottage.acre.lightsOff);
 }
 
 // The four gold clasps sit on the wooden posts, not over the crops.
@@ -99,9 +100,10 @@ function border(c,o,t,hover) {
   c.restore();
 }
 
-export function paintFarm(c,s,t,lite,now,actor=null) {
+export function paintFarm(c,s,t,lite,now,actor=null,sky=weatherAt(s)) {
   const bg=prepareLife("farm");
   if(bg?.naturalWidth) c.drawImage(bg,0,0,900,600);
+  paintBackdropLight(c,sky);
   actor?.fx?.ground(c,actor);
   let drawn=false;
   if(actor)farmFixtures(c,s,lite?1:t);
@@ -159,18 +161,14 @@ export function landscape(c,area,s,t,lite,now,sky,actor=null) {
   if(chamber(area))return paintChamber(c,s,area,t,lite,actor,sky,now);
   if(area==="room") return interior(c,s,t,lite,actor,sky);
   if(area==="farm"){
-    paintFarm(c,s,t,lite,now,actor);
+    paintFarm(c,s,t,lite,now,actor,sky);
     drawProp(c,"scarecrow",77,489,86);
   }
   else {
-    drawMeadow(c,s,t,lite,now,actor);
+    drawMeadow(c,s,t,lite,now,actor,sky);
     if(actor?.letter ?? terraceMailReady(s)) glint(c,233,253,9+Math.sin(t*4)*4,t*.36);
   }
   seasonWash(c,season21(s),t,lite);
-  if(sky.night || sky.phase==="dusk" || sky.weather==="storm") {
-    c.fillStyle=sky.night?"#100e608c":sky.phase==="dusk"?"#ff743747":"#3f428157";
-    c.fillRect(0,0,900,600);
-  }
   if(s.spring?.decor!==false) springEstate(c,area,t,lite,sky,s.spring?.fu);
   if(lite) return;
   const rain=sky.weather==="rain"||sky.weather==="storm";

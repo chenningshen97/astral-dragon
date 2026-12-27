@@ -15,7 +15,7 @@ import { createWild, sanitizeWild } from "./wild.js";
 import { CROPS, PLOT_COUNT, createCottage, sanitizeCottage } from "./cottage.js";
 import { createEchoes, sanitizeEchoes } from "./encounters.js";
 import { trialRecord } from "./trials.js";
-import { fullNet } from "./fishing.js";
+import { catchFish, fullNet } from "./fishing.js";
 import { createGearState, sanitizeGearState, gearBonuses } from "./gear.js";
 import { createBountyState, sanitizeBountyState } from "./bounty.js";
 import {
@@ -297,6 +297,41 @@ export const stats = (s) => {
   };
 };
 
+// Reuse the unrounded ratio over a series of gear/talent swaps. A real
+// hit, heal or other cap change starts a new series. Never persist this.
+const buildHealth = new WeakMap();
+export function changeBuild(s, change, ...args) {
+  const previous = stats(s).max;
+  const result = change(s, ...args);
+  const next = stats(s).max;
+  if (next === previous) return result;
+  if (s.hp <= 0 || s.hp >= previous) {
+    buildHealth.delete(s);
+    if (s.hp > 0) s.hp = next;
+  } else {
+    let base = buildHealth.get(s);
+    if (!base || base.lastHp !== s.hp || base.lastMax !== previous) {
+      base = { hp: s.hp, max: previous };
+      buildHealth.set(s, base);
+    }
+    s.hp = Math.max(1, Math.min(next - 1, Math.round(base.hp * next / base.max)));
+    base.lastHp = s.hp;
+    base.lastMax = next;
+  }
+  return result;
+}
+
+// Both fishing spots grant the permanent collection bonus only once.
+export function reelFish(s, spot, position) {
+  const previous = stats(s).max;
+  const result = catchFish(s, spot, position);
+  if (result?.first && fullNet(s) && s.hp > 0) {
+    const next = stats(s).max;
+    s.hp = Math.min(next, s.hp + next - previous);
+  }
+  return result;
+}
+
 export function gain(s, xp, coins) {
   s.coins += coins;
   s.xp += xp;
@@ -337,9 +372,8 @@ export function improve(s, id) {
     s.hp = Math.min(st.max, s.hp + Math.round(st.max * 0.55 * st.healMult));
   } else if (/^t[012]$/.test(id) && s.points > 0) {
     const nodeId = ["sw_mastery", "gd_vitality", "dr_breath"][+id[1]];
-    const res = allocateTalent(s, nodeId);
+    const res = changeBuild(s, allocateTalent, nodeId);
     if (!res.ok) return false;
-    if (id === "t1") s.hp += 25;
   } else return false;
   return true;
 }

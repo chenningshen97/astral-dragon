@@ -21,7 +21,7 @@ import { PhotoStudio, photoHtml } from "./photo.js";
 import { Estate, estateHtml } from "./estate.js";
 import { weatherAt } from "./weather.js";
 import { echoPanel } from "./encounters.js";
-import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
+import { fish, pier, hues, motion, fullNet } from "./fishing.js";
 import { BOUNTY_DEFS, findBountyDef, isBountyClaimed, canRefreshBounties } from "./bounty.js";
 import { lessons, lessonProgress, lessonHint, awardLesson } from "./trials.js";
 import { ranks, STYLE_DECAY_SECONDS, formatRatingFeed } from "./resonance.js";
@@ -35,6 +35,8 @@ import {
   postGameSide,
   gain,
   stats,
+  changeBuild,
+  reelFish,
   key,
   preserveOriginal,
   needsMigration,
@@ -1369,7 +1371,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "风起铃谷　2.1.3",
+      "风起铃谷　2.1.4",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -2473,8 +2475,7 @@ function act(id) {
     return panel("gear");
   }
   if (id.startsWith("gequip:")) {
-    if (equipItem(s, id.slice(7))) {
-      s.hp = Math.min(s.hp, stats(s).max);
+    if (changeBuild(s, equipItem, id.slice(7))) {
       game?.onWeaponChange?.();
       save();
       note("已穿戴装备");
@@ -2482,8 +2483,7 @@ function act(id) {
     return panel("gear");
   }
   if (id.startsWith("gunequip:")) {
-    unequipSlot(s, id.slice(9));
-    s.hp = Math.min(s.hp, stats(s).max);
+    changeBuild(s, unequipSlot, id.slice(9));
     game?.onWeaponChange?.();
     save();
     return panel("gear");
@@ -2495,13 +2495,13 @@ function act(id) {
     return panel("gear");
   }
   if (id.startsWith("genh:")) {
-    const r = enhanceItem(s, id.slice(5));
+    const r = changeBuild(s, enhanceItem, id.slice(5));
     note(r.ok ? `强化成功 +${r.item.enhance}` : r.reason);
     if (r.ok) save();
     return panel("gear");
   }
   if (id.startsWith("gref:")) {
-    const r = refineItem(s, id.slice(5));
+    const r = changeBuild(s, refineItem, id.slice(5));
     note(r.ok ? `精炼成功 [精${r.item.refine}]` : r.reason);
     if (r.ok) save();
     return panel("gear");
@@ -2522,8 +2522,7 @@ function act(id) {
     return panel("gear");
   }
   if (id.startsWith("gload:")) {
-    applyLoadout(s, Number(id.slice(6)));
-    s.hp = Math.min(s.hp, stats(s).max);
+    changeBuild(s, applyLoadout, Number(id.slice(6)));
     game?.onWeaponChange?.();
     save();
     note("已切换配装方案");
@@ -2653,13 +2652,12 @@ function act(id) {
     return;
   }
   if (id === "reel") {
-    const result = catchFish(
+    const result = reelFish(
       s,
       spot,
       motion(spot, (performance.now() - startTime) / 1000),
     );
     if (result) {
-      if (result.first && fullNet(s)) s.hp += 30;
       game.reward(result.xp, result.gold);
       game.onFishCatch(result);
       fxAudio("loot");

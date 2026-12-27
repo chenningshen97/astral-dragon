@@ -95,7 +95,7 @@
 .d2-world .d2-button {margin:9px 0;border-color:color-mix(in srgb,var(--d2) 40%,transparent)}
 .d2-world span {margin-top:5px}
 body.reduced .d2-world .d2-world-pic{transition:none;transform:none}
-@media(max-width:1350px){
+@media(max-width:1440px){
   #hud #armed button{font-size:12px;padding:0 5px;gap:2px}
 }
 @media(max-width:1210px) and (min-width:961px){

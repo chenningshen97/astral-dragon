@@ -65,7 +65,7 @@ function journal(s,key,btn,waiting){
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>原野篇　　 ✦　　 2.1.3</small><h1>铃谷纪行</h1><h2>山海行旅　·　风起铃谷</h2><p>从南门走出去，<br>沿着风车和灯火去找回家的路。</p>'+
+ return '<div class="start2"><div><small>原野篇　　 ✦　　 2.1.4</small><h1>铃谷纪行</h1><h2>山海行旅　·　风起铃谷</h2><p>从南门走出去，<br>沿着风车和灯火去找回家的路。</p>'+
  '<button data-action="overland" class="btn primary">踏上原野　 ›</button><button data-action="world" class="btn">世界地图　 ·　M</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){

@@ -62,14 +62,16 @@ const lamps = [
   [192,268, 393,163, 1062,125, 1343,274, 1424,735, 217,758, 770,138],
   [114,294, 212,204, 352,227, 428,149, 714,344, 1428,286, 767,752, 1274,716],
 ];
+// Clear daylight keeps the original painting. Under cloud cover diffuse
+// skylight replaces the warm sunrise/sunset, so only one pass colours the art.
 const mood = {
-  dawn: ["#ffedab53", "#ffc3921c", "#bf76cc24"],
-  day: ["#ffffd316", "#ffffdd00", "#5086ab0c"],
-  dusk: ["#ff942c7d", "#bb445644", "#4a307d86"],
-  night: ["#25266e87", "#14205082", "#12143fad"],
-};
-const cloud = {
-  clear: null, rain: "#24457432", mist: "#aabde81f", snow: "#b9d5ff2b", storm: "#2928555e",
+  dawn: ["#fff0bc2c", "#fff1d007", "#7386a617"],
+  dusk: ["#ffdb9f33", "#ffe8d709", "#34396a31"],
+  night: ["#20356f85", "#141e4975", "#0f173893"],
+  rain: ["#334d673e", "#36507023", "#2a476432"],
+  storm: ["#202e4676", "#2739583d", "#26385246"],
+  mist: ["#d3e6f83d", "#ddecf623", "#a2bace12"],
+  snow: ["#bbd7f52b", "#d4e8f71f", "#cce7fc35"],
 };
 let sky, amber, cool, haze, shaft, breath;
 
@@ -92,16 +94,15 @@ function bloom(r, a, b, end) {
 export function bakeWeather() {
   if (sky) return;
   sky = {};
-  for (const phase of phases) {
+  for (const [key, colors] of Object.entries(mood)) {
     const c = layer(48,64);
     const g = c.createLinearGradient(9,0,40,64);
-    const colors = mood[phase];
     g.addColorStop(0,colors[0]);
     g.addColorStop(.53,colors[1]);
     g.addColorStop(1,colors[2]);
     c.fillStyle = g;
     c.fillRect(0,0,48,64);
-    sky[phase] = c.canvas;
+    sky[key] = c.canvas;
   }
   amber = bloom(64,"#fff5bd","#ff892885","#f35d3000");
   cool = bloom(64,"#f2fffe","#2beaff82","#749bff00");
@@ -199,19 +200,26 @@ function snow(view,t,strength,count) {
   }
 }
 
+// Apply immediately after the background and before props, lamps and actors.
+// The yard editor has no forecast. All scene sizes share the baked gradients.
+export function paintBackdropLight(c,forecast,w=900,h=600,strength=1,x=0,y=0) {
+  if (!sky || !forecast) return;
+  const { phase, weather } = forecast;
+  const light = sky[phase === "night" || weather === "clear" ? phase : weather];
+  if (!light) return;
+  const previous = c.globalAlpha;
+  c.globalAlpha = strength * (phase === "day" ? .78 : 1);
+  c.drawImage(light,x,y,w,h);
+  c.globalAlpha = previous;
+}
+
 function drawWatch(view,z,t,f,alpha) {
   const c = view.c;
   const { phase, weather } = f;
   const stat = view.vfx.lite || !view.preset.weather;
   const x=view.x-26, y=view.y-26, w=view.w+52, h=view.h+52;
   const quiet = z===1 || z===2;
-  c.globalAlpha = alpha * (quiet ? .75 : 1);
-  c.drawImage(sky[phase],x,y,w,h);
-  if (cloud[weather]) {
-    c.globalAlpha = alpha;
-    c.fillStyle = cloud[weather];
-    c.fillRect(x,y,w,h);
-  }
+  paintBackdropLight(c,f,w,h,alpha * (quiet ? .75 : 1),x,y);
   if (phase === "night" || phase === "dusk" || weather === "storm")
     lights(view,z,t,alpha*(phase==="night" ? 1 : .57),stat);
   if (stat) return;

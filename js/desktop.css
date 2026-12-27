@@ -26,16 +26,14 @@
     transform:none; zoom:1; width:auto; height:auto; pointer-events:none;
   }
 
-  /* One light, face-first status frame. At the cottage the welcome mat
-     and its hanging sign must both stay visible at the starting camera. */
+  /* Keep the portrait fixed as the camera and town shortcuts change. */
   #hud #top.town {
-    --dock-y:clamp(var(--top),calc(50vh - min(max(18.93vw,24.68vh),321.75px) + 16px),34vh);
     /* Let large coin balances push the T shortcut over naturally. */
     display:flex; align-items:flex-start; gap:9px;
-    padding:calc(var(--dock-y) + 73px) 0 0 var(--left);
+    padding:calc(var(--top) + 73px) 0 0 var(--left);
   }
   #hud #top #hero {
-    position:absolute; left:var(--left); top:var(--dock-y,var(--top));
+    position:absolute; left:var(--left); top:var(--top);
     width:var(--frame); height:61px; padding:0; margin:0;
     border-radius:34px 5px 19px 34px;
     border:1px solid var(--brass);
@@ -70,7 +68,7 @@
   #hud #xp {background:linear-gradient(90deg,#f0b665,#ffefaf)}
 
   #hud #top #money {
-    position:absolute; left:var(--left); top:calc(var(--dock-y,var(--top)) + 73px);
+    position:absolute; left:var(--left); top:calc(var(--top) + 73px);
     margin:0; gap:0; border:1px solid #f6ce8469;
     background:var(--deck); border-radius:16px 4px 16px 4px;
     box-shadow:0 2px 6px #11183344;
@@ -165,29 +163,61 @@
   }
   #hud #sky-now {font-size:var(--small); letter-spacing:1.5px}
   #hud #top.town ~ #location {left:min(67%,calc(50% + 238px)); padding-inline:24px}
+  /* Leave room for the larger location and weather text on desktop. */
+  body:not(.traversing) #hud #trek {top:calc(var(--top) + clamp(68px,5.3vw,82px))}
   #hud #festival-open kbd {
     position:static; transform:none; min-width:19px; padding:0 2px;
     font:650 11px/17px system-ui; border-radius:4px; border-color:#debc7899;
   }
   /* Diagnostics stack away from the boss and the style meter. */
   #hud #fps-badge, #hud #perf-panel {right:auto; left:var(--left)}
-  #hud #fps-badge {top:calc(var(--top) + 115px)}
-  #hud #perf-panel {top:calc(var(--top) + 142px)}
+  #hud #fps-badge {top:calc(var(--top) + 233px)}
+  #hud #perf-panel {top:calc(var(--top) + 260px)}
+  @media (max-height:660px) {
+    #hud #fps-badge {top:calc(var(--top) + 214px)}
+    #hud #perf-panel {top:calc(var(--top) + 241px)}
+  }
   #hud #top.town ~ #fps-badge, #hud #top.town ~ #perf-panel {
     left:auto; right:var(--right);
   }
   #hud #top.town ~ #fps-badge {top:calc(var(--festival-top) + 56px)}
   #hud #top.town ~ #perf-panel {top:calc(var(--festival-top) + 83px)}
 
-  /* Paired engraved rails. Buttons keep their original event handlers. */
+  /* The three bottom groups share a grid. The centre track stays centred
+     until an outer track needs the space. In the arena the objective
+     occupies the menu's place, but lives in the absolute #top overlay. */
+  #hud {
+    display:grid;
+    grid-template-columns:minmax(var(--menu-width,max-content),1fr) max-content minmax(max-content,1fr);
+    grid-template-rows:minmax(0,1fr) var(--dock);
+    gap:14px 18px;
+    padding:0 var(--right) var(--bottom) var(--left);
+  }
+  .sparring #hud {--menu-width:min(39vw,394px)}
+  #hud #menu, #hud #top ~ #pad, #hud #top ~ #armed {
+    position:relative; inset:auto; transform:none; grid-row:2; align-self:end;
+  }
+  #hud #top ~ #armed {
+    grid-area:var(--weapon-area,2 / 2); justify-self:center;
+  }
+  /* Keep all six buttons reachable on laptops and after unlocking the
+     extra dragon and partner commands. Include the caption above them
+     when positioning temporary interaction prompts and combat messages. */
+  @media (max-width:1279px) {
+    body {--weapon-area:1 / 1 / 2 / -1; --weapon-space:80px}
+    #hud #top ~ #armed {margin-left:max(0px,calc(456px - 38vw))}
+  }
+  @media (max-width:1859px) {
+    body:has(#pad .evo-btn:not([hidden])) {--weapon-area:1 / 1 / 2 / -1; --weapon-space:80px}
+  }
   #hud #menu, #hud #top ~ #pad {
-    bottom:var(--bottom); width:auto; height:var(--dock); zoom:1;
-    transform:none; align-items:center; justify-content:center;
+    width:auto; height:var(--dock); zoom:1;
+    align-items:center; justify-content:center;
     padding:0 clamp(9px,1vw,17px); gap:clamp(5px,.72vw,13px);
     border:1px solid var(--brass); border-image:none; border-radius:8px 18px;
     background:var(--deck); box-shadow:var(--etch);
   }
-  #hud #menu {left:var(--left); transform-origin:bottom left}
+  #hud #top ~ #menu {grid-column:1; justify-self:start; left:auto; transform-origin:bottom left}
   #hud #menu::before,#hud #top ~ #pad::before,
   #hud #menu::after,#hud #top ~ #pad::after {
     content:""; pointer-events:none; position:absolute; top:50%; margin-top:-5px;
@@ -226,7 +256,7 @@
   .in-combat #hud #top #task[data-action=guide]:hover {opacity:1}
 
   #hud #top ~ #pad {
-    right:var(--right); display:flex;
+    grid-column:3; justify-self:end; display:flex;
     border-radius:18px 8px; padding-bottom:8px;
     background:linear-gradient(165deg,#243254bf,#181c3cca 64%,#201835eb);
   }
@@ -270,13 +300,13 @@
   }
   #hud #pad #opening {bottom:auto; top:-14px}
   #hud #use {
-    zoom:1; bottom:max(22%,calc(var(--bottom) + var(--dock) + 24px));
+    zoom:1; bottom:max(22%,calc(var(--bottom) + var(--dock) + var(--weapon-space,0px) + 24px));
     border:1px solid #401f2dc9; border-radius:16px 5px;
     font-size:clamp(13px,1.04vw,17px); letter-spacing:.5px;
     padding:7px 18px; box-shadow:inset 0 0 0 2px #fff5d380,0 3px 8px #16163455;
   }
   body:is(.sparring,.duelling) #toast {
-    top:auto; bottom:calc(var(--bottom) + var(--dock) + 22px);
+    top:auto; bottom:calc(var(--bottom) + var(--dock) + var(--weapon-space,0px) + 22px);
     max-width:42vw;
   }
 
@@ -326,9 +356,6 @@
   .reduced #hud #menu i, .reduced #hud #top ~ #pad button.action {transition:none}
   .reduced #hud #top ~ #pad button.action:not(:disabled):hover {translate:none}
 
-  @media (min-width:2120px), (min-width:1880px) and (min-height:1110px) {
-    #hud #top.town {--dock-y:var(--top)}
-  }
   @media (max-width:1250px) {
     /* The garden is only a few steps west of the map on smaller displays. */
     #hud {--festival-top:calc(var(--top) + 135px)}

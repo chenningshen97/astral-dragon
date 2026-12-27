@@ -1,6 +1,6 @@
 import {STOPS,ports,nearestStop,dist211,ground211,snap211,path211,remaining211,follow211,recorded,lock211} from "./roads211.js";
 import {chart211,paint211} from "./trailArt211.js";
-import {newGait,advanceGait} from "./motion.js";
+import {resetTravel,stepTravel} from "./motion.js";
 import {LumiRig} from "./rig.js";
 import {weatherAt} from "./weather.js";
 import {minutes21,stamp21} from "./calendar21.js";
@@ -63,7 +63,8 @@ export class Overland211{
   this.traces=Array.from({length:10},()=>({t:-2}));
   this.keys={};this.fieldZoom=1;this.scale=1;
   this.rig=new LumiRig();this.rig.hasFollowAtlas=true;
-  this.p={...point(start),vx:0,vy:0,moveX:0,moveY:0,gait:newGait(),travel:0,dir:{x:0,y:1},face:1,run:false,drawn:0,style:env.g.p.style,ars:{weapon:0},buff:0,attack:0,cast:0,dash:0};
+  this.p={...point(start),face:1,drawn:0,style:env.g.p.style,ars:{weapon:0},buff:0,attack:0,cast:0,dash:0};
+  resetTravel(this.p);
   this.cub={x:start.x-32,y:start.y+7,run:false};
   this.look={outfit:this.s.life.outfit,atlas:this.assets,player:this.p,appearance:this.s.dragon?.appearance||1,scale:.49,lite:this.lite,drawShadow:true,face:1};
   this.origin=mode==="peek";
@@ -367,20 +368,17 @@ export class Overland211{
     this.save();
    }
   }
-  const dx=layer===p.layer?p.x-ox:0,dy=layer===p.layer?p.y-oy:0,d=Math.hypot(dx,dy);
-  p.run=d>.002;
-  p.vx=p.moveX=dx*2.2/h;p.vy=p.moveY=dy*2.2/h;
-  if(p.run){
-   p.dir.x=dx/d;p.dir.y=dy/d;
-   if(Math.abs(p.dir.x)>.12)p.face=Math.sign(dx);
-   p.travel+=d*2.2;
+  if(layer!==p.layer){
+   resetTravel(p);this.rig.reset();
+   cub.x=p.x-37*p.face;cub.y=p.y+7;
   }
-  if(advanceGait(p.gait,dx*2.2,dy*2.2,h,285,36)){
+  if(stepTravel(p,layer===p.layer?p.x-ox:0,layer===p.layer?p.y-oy:0,h,130,this.look.scale,2.2)){
    const f=this.traces[this.traceIndex++%10];f.t=this.t;f.x=p.x;f.y=p.y;f.layer=p.layer;
   }
-  const cx=p.x-30*p.face-cub.x,cy=p.y+7-cub.y;
+  const cx=p.x-37*p.face-cub.x,cy=p.y+(Math.abs(cub.x-p.x)<28?-23:7)-cub.y;
   cub.run=cx*cx+cy*cy>12;
   const u=1-Math.exp(-h*6.6);cub.x+=cx*u;cub.y+=cy*u;
+  cub.phase=((cub.phase||0)+Math.hypot(cx,cy)*u/33)%1;
   this.rig.update(p,h,this.look.appearance,true,cub.x<p.x?-1:1,false,this.sky);
   this.s.cottage.offset+=h;
  }

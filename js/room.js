@@ -3,9 +3,10 @@ import { prepareLife } from "./lifeArt.js";
 import { weaponStyle } from "./gear.js";
 // Painted props are trimmed in atlas space, never re-encoded per animation frame.
 import { LumiRig } from "./rig.js";
+import { resetTravel, stepTravel } from "./motion.js";
 import { glint, drawFriend } from "./actors.js";
 import { FIXED_DT, MAX_FRAME_DT } from "./perf.js";
-import { weatherAt } from "./weather.js";
+import { paintBackdropLight, weatherAt } from "./weather.js";
 
 const boxes = [
   [68,7,218,307], [340,9,270,300], [634,6,287,308], [937,50,305,261],
@@ -59,21 +60,13 @@ function shadow(c,x,y,r) {
   c.fill();
 }
 
-const glass = {dawn:"#ffe2ca18",day:"#fff7c905",dusk:"#ff6a6c40",night:"#15114494"};
-const room = {dawn:"#ffbc7807",day:"#ffedba02",dusk:"#cd5a5828",night:"#160e536a"};
 function light(c,sky,t,lite) {
-  c.fillStyle = room[sky.phase];
-  c.fillRect(0,0,900,600);
+  paintBackdropLight(c,sky,900,600,.65);
   c.save();
   c.beginPath();
   c.ellipse(450,81,109,68,0,0,Math.PI*2);
   c.clip();
-  c.fillStyle = glass[sky.phase];
-  c.fillRect(330,0,240,153);
-  if (sky.weather==="mist" || sky.weather==="storm") {
-    c.fillStyle = sky.weather==="mist"?"#b3ceeb66":"#493d7466";
-    c.fillRect(330,0,240,153);
-  }
+  paintBackdropLight(c,sky,240,153,.85,330,0);
   if (!lite) {
     const rain = sky.weather==="rain" || sky.weather==="storm";
     if (rain || sky.weather==="snow") {
@@ -130,7 +123,8 @@ export class Room {
     this.reduced=reduced;
     this.low=low;
     this.rig=new LumiRig();
-    this.player={vx:0,vy:0,drawn:0,face:1,gait:{speed:0,amplitude:0,phase:0}};
+    this.player={drawn:0,face:1};
+    resetTravel(this.player);
     this.opts={atlas,outfit:s.life.outfit,weaponStyle:weaponStyle(s.gear.bag.find(item=>item.id===s.gear.equipped.weapon)),player:this.player,appearance:s.dragon.appearance,scale:1.54,face:1,
       preview:true,drawShadow:true,lite:low||reduced};
     this.x=445;
@@ -149,13 +143,16 @@ export class Room {
     this.player.drawn=Number(fitting);
     this.opts.scale=fitting?3:1.54;
     this.opts.face=this.player.face=1;
+    resetTravel(this.player);
+    this.rig.reset();
     this.opts.preview=true;
     if(fitting) {
+      // Explicit wardrobe angles must skip the walking rig's turn-to-front delay.
+      this.player.dir=null;
       this.turnIndex=0;
       this.pose=-1;
-      this.player.vx=this.player.vy=this.player.gait.amplitude=this.player.gait.speed=0;
-      this.rig.update(this.player,FIXED_DT,this.opts.appearance);
     }
+    this.rig.update(this.player,FIXED_DT,this.opts.appearance);
   }
   turn() {
     // Show both profiles and the embroidered back using the actual travel cells.
@@ -191,11 +188,10 @@ export class Room {
       this.goal=a>9&&a<22?404:445;
     }
     const delta=this.goal-this.x;
-    p.vx=Math.abs(delta)>1 && this.pose<0 ? Math.sign(delta)*84:0;
-    if (p.vx) p.face=this.opts.face=Math.sign(p.vx);
-    this.x+=p.vx*h;
-    p.gait.speed=p.gait.amplitude=p.vx ? .38 : 0;
-    p.gait.phase+=h*Math.abs(p.vx)/22;
+    const dx=this.pose<0 ? Math.sign(delta)*Math.min(Math.abs(delta),84*h) : 0;
+    this.x+=dx;
+    stepTravel(p,dx,0,h,210,this.opts.scale);
+    this.opts.face=p.face;
     this.rig.update(p,h,this.opts.appearance,this.s.cottage.guest!==-1,-1);
   }
   tick(dt) {

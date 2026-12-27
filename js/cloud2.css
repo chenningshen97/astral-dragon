@@ -70,7 +70,8 @@
 .speak2 h2{margin-top:10px}
 .speak2 p{font:clamp(16px,1.4vw,22px)/1.8 "Noto Serif CJK SC",serif;letter-spacing:.04em;color:#fff8ee}
 .speak2 .options{justify-content:flex-end;flex-wrap:wrap}
-@media(max-height:700px){#hud #top :is(#cloudKey,#echoKey){top:calc(var(--dock-y,var(--top)) + 174px)}.start2 p{margin-top:2vh}.silk2{gap:6px}}
+@media(max-height:660px){#hud #top :is(#cloudKey,#echoKey){top:calc(var(--dock-y,var(--top)) + 174px)}}
+@media(max-height:700px){.start2 p{margin-top:2vh}.silk2{gap:6px}}
 @media(max-width:990px){.silk2,.keys2{grid-template-columns:repeat(4,minmax(0,1fr))}.cloudGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#load::after,.start2::after,.start2>div,.prologue:before,.speak2 .vignette2{animation:none!important}}
 

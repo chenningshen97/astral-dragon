@@ -18,7 +18,7 @@ import { Archive, current, visitTask, visitExtra } from "./homeVisits2.js";
 import { FIELD_CROPS as CROPS, cottageAction } from "./cottage.js";
 import { flowers, terraceAction, terraceMailReady, terracePage, terraceDeadline, tickTerrace } from "./terrace.js";
 import { lifeIcon, prepareLife } from "./lifeArt.js";
-import { newGait, advanceGait } from "./motion.js";
+import { resetTravel, stepTravel, behindLumi } from "./motion.js";
 import {visitors,guestTick,busy} from "./homeGuests21.js";
 import { Room, roomReady } from "./room.js";
 import { Hearth, hearthHtml } from "./hearth.js";
@@ -82,8 +82,6 @@ export class Estate {
     this.room=new Room(this.canvas,s,assets,low,reduced);
     this.c=this.room.ctx;
     this.p=this.room.player;
-    this.p.gait=newGait();
-    this.p.dir={x:0,y:1};
     this.acc=this.t=0;
     this.seed=entry?.seed??0;
     this.dim=entry?.dim??s.cottage.acre.lightsOff;
@@ -165,7 +163,7 @@ export class Estate {
     this.p.x=from?.x??door?.ax??loc.spawn[0];
     this.p.y=from?.y??door?.ay??loc.spawn[1];
     this.p.face=from?.face || (this.p.x>500?-1:1);
-    this.p.gait=newGait();
+    resetTravel(this.p);
     this.room.opts.face=this.p.face;
     this.lampOffset=this.p.face*52;
     this.room.opts.scale=area==="farm"?.79:.89;
@@ -595,11 +593,10 @@ export class Estate {
       if(walkable(this.area,this.list,p.x,y)) p.y=y;
     }
     dx=p.x-oldX;dy=p.y-oldY;
-    p.vx=dx/h;p.vy=dy/h;
+    const contact=stepTravel(p,dx,dy,h,228,this.room.opts.scale);
     const norm=Math.hypot(dx,dy);
     if(norm>.003) {
-      if(Math.abs(dx)>.03) this.room.opts.face=p.face=Math.sign(dx);
-      p.dir.x=dx/norm;p.dir.y=dy/norm;
+      this.room.opts.face=p.face;
       this.room.rig.manualGestureTimer=0;
     }
     this.lampOffset+=((p.face*52+p.vx*.033)-this.lampOffset)*.065;
@@ -607,7 +604,7 @@ export class Estate {
     if(this.guests?.length)guestTick(this,h);
     this.lounge.tick(this,h);
     this.cub?.tick(this,h);
-    if(advanceGait(p.gait,dx,dy,h,228,24)) this.fx.foot(this);
+    if(contact) this.fx.foot(this);
     this.room.rig.update(p,h,this.room.opts.appearance);
     if(dest && (d<=pace*h+.01 || norm<.001)) {
       if(norm<.001 && d>.01) this.path.length=0;
@@ -619,7 +616,7 @@ export class Estate {
     const p=this.p;
     if(this.lounge.prop)return;
     const cub=this.cub;
-    const behind=cub&&(cub.y<=p.y+1||Math.abs(cub.x-p.x)<41&&cub.y<p.y+43);
+    const behind=cub&&behindLumi(cub,p,this.room.opts.scale);
     if(behind)paintFriend(c,this,this.low||this.reduced);
     if(this.s.festival?.equipped) {
       drawFestivalLamp(c,p.x-this.lampOffset,p.y-36,this.reduced?0:this.t,36,this.s.festival.wish);

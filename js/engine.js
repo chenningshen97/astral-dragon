@@ -108,6 +108,7 @@ import {
 } from "./awakening.js";
 import {
   stats,
+  changeBuild,
   gain,
   improve,
   scenes,
@@ -127,7 +128,7 @@ import {
   claimBounty as claimBountyState,
   refreshBounties as refreshBountiesState,
 } from "./bounty.js";
-import { newGait, advanceGait } from "./motion.js";
+import { newGait, advanceGait, travelStride } from "./motion.js";
 import {
   findGear,
   weaponStyle,
@@ -287,6 +288,12 @@ export class Game {
     this.wildScene = null;
     const s = this.s;
     s.zone = zone;
+    // Town is a rest stop on both travel and resume. Leave KO to revive()
+    // and keep field injuries, including saves made during challenges.
+    if (s.hp > 0) {
+      const max = stats(s).max;
+      s.hp = zone === 0 ? max : Math.min(s.hp, max);
+    }
     if(zone>=7)s.sky.visited|=1<<(zone-7);
     else if(zone>=4&&s.odyssey)s.odyssey.visited|=bitFor(zone);
     const spawn =
@@ -1248,38 +1255,33 @@ export class Game {
 
   // ===== Stage 4: Talent Tree Gameplay & Preset Wrappers =====
   allocateTalent(nodeId) {
-    const prevMax = stats(this.s).max;
-    const res = allocateTalentState(this.s, nodeId);
+    const res = changeBuild(this.s, allocateTalentState, nodeId);
     if (!res.ok) {
       this.note(res.reason);
       return res;
     }
-    const nextMax = stats(this.s).max;
-    if (nextMax > prevMax) this.s.hp += nextMax - prevMax;
     this.emit("fx", "loot", this.p);
     this.save();
     return res;
   }
 
   resetTalents() {
-    const res = resetTalentsState(this.s);
+    const res = changeBuild(this.s, resetTalentsState);
     if (!res.ok) {
       this.note(res.reason);
       return res;
     }
-    this.s.hp = Math.min(this.s.hp, stats(this.s).max);
     this.note(`天赋已重置 · 返还 ${res.refunded} 点天赋`);
     this.save();
     return res;
   }
 
   switchTalentPreset(idx) {
-    const res = switchTalentPresetState(this.s, idx);
+    const res = changeBuild(this.s, switchTalentPresetState, idx);
     if (!res.ok) {
       this.note(res.reason);
       return res;
     }
-    this.s.hp = Math.min(this.s.hp, stats(this.s).max);
     this.note(`已切换至天赋方案 ${idx + 1}`);
     this.save();
     return res;
@@ -5458,7 +5460,9 @@ export class Game {
         move(s.zone, p, dx, dy);
       }
     }
-    const foot = advanceGait(p.gait, p.x - ox, p.y - oy, dt);
+    const groundDistance = Math.hypot(p.x - ox, p.y - oy);
+    const stride = travelStride(dt > 0 ? groundDistance / dt : 0, 258, 1.08);
+    const foot = advanceGait(p.gait, p.x - ox, p.y - oy, dt, 258, stride);
     p.run = p.gait.speed > 0.025;
     if (p.run || p.attack || p.dash || p.cast || p.art || p.flying) {
       p.idleSec = 0;
@@ -5471,7 +5475,7 @@ export class Game {
       this.emit("fx", "step", p, s.zone, snowy ? "snow" : getSurfaceType(s.zone, p.x, p.y));
     }
     if (p.run) {
-      p.travel += Math.hypot(p.x - ox, p.y - oy);
+      p.travel += groundDistance;
       this.rustleCool = Math.max(0, this.rustleCool - dt);
       if (this.rustleCool <= 0) {
         const patches = grassPatches[s.zone] || [];

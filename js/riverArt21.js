@@ -1,7 +1,9 @@
 import {paintCub} from "./nianArt.js";
+import {behindLumi} from "./motion.js";
 import {coords,clamp,PI,TAU,visitor21,cast21,streetEvent} from "./riverWalk21.js";
 import {PLACES,nightMarket} from "./tides21.js";
-import {season21,hour21} from "./calendar21.js";
+import {season21} from "./calendar21.js";
+import {paintBackdropLight} from "./weather.js";
 const {sin,cos,abs,min,max,exp}=Math;
 const palette=["#ffbf59","#ffc29a","#ff7895","#afeaff","#cb9cff","#fefbd7"];
 const lights=[];
@@ -86,10 +88,9 @@ function mirror(c,bg,t,lite){
 }
 function environment(c,w,dt){
  const {assets:a,t,lite,s}=w,sz=season21(s),watch=cast21(s);
- const h=hour21(s);
  c.drawImage(a.quay21,0,0,1800,1200);
  mirror(c,a.quay21,t,lite);
- c.fillStyle=watch===5?"#120e3b53":watch===3?"#fe804529":watch===4?"#17215820":"#ffdba426";c.fillRect(0,0,1800,1200);
+ paintBackdropLight(c,w.sky,1800,1200,watch===4?.28:watch===5?.66:1);
  if(watch>=4)fireworks(c,t,1800,1030,lite,false);
  for(let i=0;i<8;i++){
   const x=coords[i][0],y=coords[i][1],side=i>=4,width=side?249:322;
@@ -118,7 +119,7 @@ function environment(c,w,dt){
    }
   }c.restore();
  }
- if(!lite&&watch<4){
+ if(!lite&&watch<4&&w.sky.weather==="clear"){
   c.save();c.globalCompositeOperation="screen";c.globalAlpha=.065;
   for(let j=0;j<6;j++){
    c.fillStyle="#fff1b4";const left=210+j*287+14*cos(t*.7+j);
@@ -172,7 +173,7 @@ function inside(c,w){
  if(i===0)for(let j=0;j<18;j++)glow(c,5,610+j*36,220+48*sin(j+t),20);
 }
 function trail(c,w){
- const {cub:v,p,t,assets:a}=w;
+ const {p,t,assets:a}=w;
  if(w.aim){
   c.save();c.setLineDash([4,16]);c.lineDashOffset=-t*46;
   c.strokeStyle="#ffe1a9c9";c.lineWidth=4;c.lineCap="round";c.beginPath();c.moveTo(p.x,p.y);c.lineTo(...w.aim);c.stroke();c.restore();
@@ -185,9 +186,12 @@ function trail(c,w){
  if(w.scene==="disc"){
   c.save();c.translate(w.discX,w.discY-44);c.rotate(t*8);disc(c,0,0,23,9,"#61f9fa");disc(c,0,-1,17,6,"#147ba6");c.restore();
  }
+}
+function companion(c,w){
+ const {cub:v,t,assets:a}=w;
  if(v.asleep)tag(c,v.x,v.y-78,"Zz");
  else if(w.room===3&&w.quiet>3)tag(c,v.x,v.y-82,"只尝一口……");
- paintCub(c,a,w.s.nian.bond>95?2:1,v.asleep?2:v.run?1:0,v.x,v.y,105,v.dir,t,w.lite,v.hop*.09);
+ paintCub(c,a,w.s.nian.bond>95?2:1,v.asleep?2:v.run?(v.phase<.46?3:4):0,v.x,v.y,105,v.dir,t,w.lite,v.hop*.09);
 }
 export function paintWalk21(w,dt){
  const {c,canvas,p,room,assets:a,t}=w,l=w.canvas.width,h=canvas.height;
@@ -198,18 +202,22 @@ export function paintWalk21(w,dt){
  w.x=clamp(w.x,0,1800-wide);w.y=clamp(w.y,0,1200-tall);w.scale=sc;
  c.setTransform(sc,0,0,sc,-w.x*sc,-w.y*sc);
  if(room<0)environment(c,w,dt);else inside(c,w);
- const rig=w.rig;
- if(w.cub.y<p.y)trail(c,w);
- rig.update(p,dt,w.look.appearance,true,w.cub.dir,false,room<0?w.sky:null);
+ const rig=w.rig,behind=behindLumi(w.cub,p,w.look.scale);
+ trail(c,w);
+ if(behind)companion(c,w);
+ rig.update(p,dt,w.look.appearance,true,w.cub.x<p.x?-1:1,false,room<0?w.sky:null);
  w.look.face=p.face;rig.draw(c,p.x,p.y,w.look);
- if(w.cub.y>=p.y)trail(c,w);
+ if(!behind)companion(c,w);
  if(room<0){
   for(let j=0;j<20;j++){
    const close=j===w.near,target=w.goal===j;
    if(!close&&!target&&j>=16&&streetEvent(w.s)!==j)continue;
    const x=coords[j][0],y=coords[j][1]-(j<8?54:j===16?87:j<11||j===18?130:j===11||j===13||j===15?143:107);
-   if(target)marker(c,x,y-31,t);
-   tag(c,x,y,j===15&&!nightMarket(w.s)?"夜摊 · 19 时":PLACES[j],target||close);
+   // Let the label give way to the face, including the mission marker.
+   const proximity=max(0,min(1,(134-abs(x-p.x))/50,(p.y-y+64)/55,(y-p.y+181)/49));
+   const ty=y-(y-p.y+162)*proximity*proximity*(3-2*proximity);
+   if(target)marker(c,x,ty-31,t);
+   tag(c,x,ty,j===15&&!nightMarket(w.s)?"夜摊 · 19 时":PLACES[j],target||close);
   }
  }
  c.resetTransform();
