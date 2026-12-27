@@ -141,6 +141,7 @@ export function paintFriend(c,e,lite){
   }
   if(e.assets)paintCub(c,e.assets,k,a.pose,x,y,size,a.face,t,lite,lite?0:a.hop);
   if(a.pose===2&&!lite)dream(c,x+22,y-29,t*.8);
+  if(a.state==="watering"&&a.settled>=0)drawProp(c,"can",x+a.face*19,y-7-7*a.hop,29);
   if(a.state==="bring")stamp(c,9,x+a.face*19,y-18-7*a.hop,16);
   if(e.lounge.tea&&a.state==="cuddle"&&a.settled>.1&&!a.path.length){
     stamp(c,24,x+a.face*19,y+2,19);

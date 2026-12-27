@@ -82,6 +82,8 @@ export function clearBreak(m) {
 }
 export function breakForce(src, meta) {
   switch (src) {
+    case "duet":
+      return meta?.beat===2 ? 35 : 8;
     case "parry":
       return 55;
     case "execute":

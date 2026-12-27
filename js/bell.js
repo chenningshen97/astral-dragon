@@ -1,3 +1,5 @@
+import {cloudEvent,cloudAction,cloudKey,storyHUD,reflectKeys,label as keyLabel} from "./cloud2.js";
+
 import { prepareOutfit } from "./wardrobe.js";
 import { hasShower, wildPanel } from "./wild.js";
 
@@ -611,7 +613,7 @@ function start(i, replace) {
   }
   slot = i;
   s = state;
-  prepareOutfit(assets,s.life.outfit);
+  prepareOutfit(assets,s.life.outfit,s.sky);
   snapshot = raw;
   outdated = false;
   selectedGearId = null;
@@ -761,7 +763,10 @@ function renderBossSummaryHtml(rep) {
   );
 }
 
+function cloudEnv(){return {g:game,show,close,note,save,panel,assets,btn,active};}
 function events(event, ...args) {
+  if(event==="sky2")return cloudEvent(cloudEnv(),"site",args[0]);
+  if(event==="duel2"&&args[0]==="win")return cloudEvent(cloudEnv(),"win",args[1]);
   if(event==="nianEnd" && festivalGame && !nianOutcome){
     nianOutcome=args[0];
     nianOutcome.award=finishNian(s,nianOutcome);
@@ -863,6 +868,7 @@ function show(page, html) {
     !resetDialogScroll && active === page && prevDlg ? prevDlg.scrollTop : 0;
   resetDialogScroll = false;
   active = page;
+  if(game)game.speaking2=page==="scene2";
   scene.film.pause();
   document.body.classList.add("modal");
   popup.hidden = false;
@@ -929,6 +935,7 @@ function close() {
   resetDialogScroll = false;
   active = "";
   popup.hidden = true;
+  if(game)game.speaking2=false;
   document.body.classList.remove("modal");
   popup.innerHTML = "";
   resetInput();
@@ -1341,9 +1348,9 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.9.9 · 山海共鸣",
+      "云上铃都　2.0.0",
       "自动保存在当前浏览器 · 存档 " + slot,
-      btn("photo", "拍照") + btn("help", "操作"),
+      btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
     `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
@@ -1457,7 +1464,7 @@ function journal() {
 
 // A peaceful shortcut must never abandon an active boss or challenge.
 function inChallenge() {
-  return game.run199 || game.crossing || game.arena || game.ko || game.trial || game.evoTrial || scene.running ||
+  return game.duel || game.traverse2 || game.run199 || game.crossing || game.arena || game.ko || game.trial || game.evoTrial || scene.running ||
     game.mobs.some(m=>m.hp>0 && (m.nightEcho || m.type===3 || m.type===8));
 }
 
@@ -1941,6 +1948,14 @@ function act(id) {
   if (!id) return;
   if(festivalGame && id!=="audio"){
     if(id==="settings"||id==="pauseNian")pauseNian();
+    return;
+  }
+  if(ready&&id==="saveNow2"){save();if(!outdated&&!unavailable&&snapshot===JSON.stringify(s))note("存档已写入此浏览器");return;}
+  if(ready&&game.traverse2&&id!=="audio"){if(id==="guide"||id==="use")game.traverse2=null;return;}
+  if(ready&&s.zone>=7&&id==="log")id="sky:saga";
+  if(ready&&s.zone>=7&&(id==="guide"||id==="route199"))id=game.room2?"sky:exit":"sky:track";
+  if(ready&&/^(sky|duel2|saga2):/.test(id)){
+    if(!scene.running)return cloudAction(cloudEnv(),id);
     return;
   }
   if(id==="onsen"){
@@ -2798,7 +2813,12 @@ window.addEventListener("pointermove",e=>{
 });
 window.onkeydown = (e) => {
   if (!ready) return;
-  const k = e.code;
+  const mod=e.ctrlKey||e.altKey||e.metaKey;
+  const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
+  if(!mod&&!festivalGame&&!scene.running&&!game.ko){
+    if(e.repeat&&(k==="Tab"||active==="scene2")){e.preventDefault();return;}
+    if(!e.repeat&&cloudKey(cloudEnv(),k,e)){e.preventDefault();awaken();return;}
+  }
   if(active==="onsen"&&bath){
     if(k==="Space")e.preventDefault();
     if(!e.repeat)bath.key(k);
@@ -2866,7 +2886,7 @@ window.onkeydown = (e) => {
   }
   if(k==="KeyE" && !scene.running){
     const o=game.nearby();
-    if(o?.home||o?.road||o?.id==="spring")return game.interact(o);
+    if(o?.home||o?.road||o?.sky||o?.saga||o?.id==="spring")return game.interact(o);
   }
   keys[k] = true;
   const action = combatKeys[k];
@@ -2891,8 +2911,9 @@ window.onkeyup = (e) => {
   spring?.release(e.code);
   festival?.release(e.code);
   if(hearth) delete hearth.keys[e.code];
-  keys[e.code] = false;
-  if (e.code === "KeyL" && !active && ready && !scene.running) {
+  const keyUp=festivalGame?e.code:(s?.sky?.keymap[e.code]||e.code);
+  keys[keyUp] = false;
+  if (keyUp === "KeyL" && !active && ready && !scene.running) {
     game?.command("chargeRelease", direction());
   }
 };
@@ -2994,6 +3015,9 @@ function hud(force = false) {
   const player = game.p,
     a1 = game.arena;
   const full = player.energy >= 100;
+  const replay=game.echo2;
+  el("cloudKey").hidden=el("echoKey").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing);
+  if(replay)text("echoKey",replay.cool>0?"回响 · "+Math.ceil(replay.cool)+" s":"时之回响　"+keyLabel(sCur,"Digit0"));
 
   if(game.nian){
     const n=game.nian, cue=el("nian-cue");
@@ -3073,7 +3097,7 @@ function hud(force = false) {
     if (node.textContent !== str) node.textContent = str;
   }
 
-  text("spellKey", full ? "R" : "K");
+  text("spellKey", keyLabel(sCur,full?"KeyR":"KeyK"));
   for (const id of artIds) {
     const button = el(id),
       left = player.cooldowns[id],
@@ -3141,17 +3165,18 @@ function hud(force = false) {
   }
   const cbBtn = el("combo");
   if (cbBtn) {
-    const comboOn = isComboUnlocked(sCur, sCur.pet);
+    const skyParty=sCur.sky.saga.party>=0&&!game.nian&&!a1;
+    const comboOn = skyParty||isComboUnlocked(sCur, sCur.pet);
     cbBtn.hidden = !comboOn;
     if (comboOn) {
       const left = player.comboCool || 0;
-      const readyCb = !left && (player.comboCharge || 0) >= 100;
+      const readyCb = !left && (player.comboCharge || 0) >= (skyParty?60:100);
       cbBtn.classList.toggle("ready", readyCb);
       const cs = cbBtn.querySelector("strong");
       const txt =
         left > 0
           ? (Math.ceil(left * 10) / 10).toFixed(1)
-          : readyCb
+          : readyCb&&(!skyParty||player.comboCharge>=100)
             ? ""
             : Math.floor(player.comboCharge || 0) + "%";
       if (cs && cs.textContent !== txt) {
@@ -3197,7 +3222,7 @@ function hud(force = false) {
   const a = stats(sCur),
     o = game.nearby(),
     n = sCur.stage,
-    boss = game.mobs.find((m) => m.type === 3 || m.type === 8),
+    boss = game.duel?.lord || game.mobs.find((m) => m.type === 3 || m.type === 8),
     mailCnt = sCur.gear?.mailbox?.length || 0;
 
   const sky = weatherAt(sCur);
@@ -3207,7 +3232,8 @@ function hud(force = false) {
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
-    sky.phase, sky.weather, stars,
+    sky.phase, sky.weather, stars,game.room2?.i,game.duel?.name,game.traverse2?.collected,
+    sCur.sky.saga.party,sCur.sky.saga.chapter,sCur.sky.saga.step,sCur.sky.saga.track,sCur.sky.saga.mask,
     lesson?.id, lesson && Math.ceil(lesson.timer), progress, hint,
     sCur.zone,
     sCur.hp,
@@ -3245,12 +3271,14 @@ function hud(force = false) {
 
   if (force || sig !== lastHudKey) {
     lastHudKey = sig;
+    reflectKeys(sCur);
+    document.body.classList.toggle("duel2active",!!game.duel);
     el("skill").setAttribute("aria-label", full ? "星龙·断夜" : "星落");
     el("spar").hidden = !!a1 || sCur.zone !== 0;
     el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
-    text("town", zones[sCur.zone]);
+    text("town", game.room2?game.room2.objects[0].label:zones[sCur.zone]);
     text("sky-now", stars ? "✧ 流星雨" : sky.phaseName + " · " + sky.weatherName);
     text("hp", sCur.hp + " / " + a.max);
     text("level", "Lv. " + sCur.level);
@@ -3346,7 +3374,8 @@ function hud(force = false) {
       text("chapter", "自由探索 · " + chapters[chapter(n)]);
       text("objective", "自由探索 · 委托板已开放");
     }
-    if(sCur.zone>=4&&!a1){
+    if(sCur.zone>=7&&!a1)storyHUD(game,text);
+    else if(sCur.zone>=4&&!a1){
       const next=game.goal();
       text("chapter",game.run199?.name||"山海行纪 · 探索 "+countRegion(sCur,sCur.zone)+" / 5");
       text("objective",game.crossing?"退出秘径":game.run199?"撤出挑战":next?"前往"+next.label:"自由探索");
@@ -3413,7 +3442,7 @@ function hud(force = false) {
           aw_altar: "激活龙魂法阵",
           aw_starsand: "收集星砂",
         }[o.id] ||
-          (o.road ? "E　"+o.label : o.wild ? o.label : o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
+          (o.saga||o.sky ? keyLabel(sCur,"KeyF")+"　"+o.label : o.road ? keyLabel(sCur,"KeyE")+"　"+o.label : o.wild ? o.label : o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
             ? "御风开启 · " + o.label
             : explorationDefs[o.id]
             ? "探索 · " + explorationDefs[o.id].label
@@ -3440,6 +3469,7 @@ function hud(force = false) {
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
+        boss.duel? (game.duel?.name||boss.displayName)+"　·　第 "+boss.phase+" 阶" :
         boss.type === 8
           ? boss.finalPhase
             ? "镜渊星影 · 四阶 永夜终结"
@@ -3473,7 +3503,10 @@ function hud(force = false) {
     const goal = game.goal();
     mini.fillStyle = "#172638";
     mini.fillRect(0, 0, 230, 230);
-    mini.drawImage(assets[maps[sCur.zone]], 0, 15, 230, 200);
+    if(game.room2){
+      const img=assets.shops2,i=game.room2.i;
+      mini.drawImage(img,(i%2)*img.width/2,(i>>1)*img.height/2,img.width/2,img.height/2,0,15,230,200);
+    }else mini.drawImage(assets[maps[sCur.zone]], 0, 15, 230, 200);
     mini.fillStyle = "#071b3438";
     mini.fillRect(0, 0, 230, 230);
     const dot = (obj, col, rad) => {
@@ -3492,6 +3525,10 @@ function hud(force = false) {
       mini.stroke();
     };
     for (const m of game.mobs) dot(m, "#fe6770", 6);
+    if(sCur.zone>=7)for(const o of game.objects){
+      if(o.sky==="shop"||o.sky==="port")dot(o,"#ffe5ac",5);
+      else if(o.kind==="side"||o.kind==="friend")dot(o,"#acf7d3",5);
+    }
     if (goal) dot(goal, "#ffe774", 11);
     dot(player, "#71fffa", 9);
   }
@@ -3669,6 +3706,8 @@ async function run() {
   }
   ready = true;
   if (location.pathname.endsWith("/battle.html") && !active) act("spar");
+  else if(!active&&location.hash==="#cloud")act("sky:book");
+  else if(!active&&!location.hash&&!location.pathname.endsWith("play.html"))act("sky:titleScreen");
   else openShowcaseLink();
   music(() => s.zone, () => s.soundscape?.unlocked);
   hud(true);

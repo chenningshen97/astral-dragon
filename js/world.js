@@ -1,3 +1,4 @@
+import { skyPlaces } from "./sky2.js";
 import { roadSites } from "./travel.js";
 import { addWildSites } from "./wild.js";
 import { ECHOES, echoVisible } from "./encounters.js";
@@ -17,6 +18,7 @@ export const spawns = [
   pos(768, 715),
   pos(300, 481),
   pos(746,772),pos(746,772),pos(746,772),
+  ...Array.from({length:6},()=>pos(765,765)),
 ];
 const paths = [
   [
@@ -341,6 +343,7 @@ export const skySecretDefs = {
 };
 
 export function walk(z, x, y) {
+  if (z>=7 && z<=12) return ((x-768)/660)**2+((y-546)/352)**2<=1;
   const a = paths[z];
   let ok = false;
   for (let i = 0, j = a.length - 1; i < a.length; j = i++) {
@@ -362,6 +365,7 @@ export function canFlyAt(z, x, y) {
 
 // Surface type lookup for terrain-aware footsteps (grass, stone, snow/starlight, water).
 export function getSurfaceType(z, x, y) {
+  if(z>=7)return ["stone","grass","water","snow","grass","stone"][z-7];
   if(z>=4)return z===5?"snow":z===6?"stone":"grass";
   if (z === 3) {
     return x > 620 || y > 620 ? "water" : "stone";
@@ -471,7 +475,9 @@ export function places(s, now = Date.now()) {
   function add(id, x, y, label, sprite, size = 72) {
     list.push({ id, x, y, label, sprite, size });
   }
+  if(z>=7)return skyPlaces(s);
   if(s.odyssey)roadSites(s,list);
+  if(z===0&&s.sky)list.push({id:"cloudPort",sky:"port",x:1300,y:480,sprite:-13,size:86,label:"云上铃都"});
   if(z>=4)return list;
   if (z === 0) {
     add("bay", 102, 508, "风铃海湾", -1);

@@ -23,7 +23,7 @@ export function odysseyState(v={}){
 }
 export function regionStatus(s,z=s.zone){
   const o=s.odyssey;
-  if(z<4)return "";
+  if(z<4||z>=7)return "";
   const region=REGIONS[z-4],bit=bitFor(z);
   if(!(o.bells&bit))return region.seal+"铃  "+o.rung[z-4]+"/3　"+region.order.map(i=>TONES[i]).join(" → ");
   if(!(o.finds&bit))return "北面藏着秘窟，进去寻找遗珍";
@@ -39,7 +39,8 @@ export function countRegion(s,z){
 }
 // First access is on foot. Unlocked waypoints remain available to the atlas.
 export function canWarp(s,z){
-  if(!Number.isInteger(z)||z<0||z>6)return false;
+  if(!Number.isInteger(z)||z<0||z>12)return false;
+  if(z>=7)return !!(s.sky?.visited & (1<<(z-7)));
   return z<4?s.stage>=[0,4,8,0][z]:!!(s.odyssey.visited&bitFor(z));
 }
 export function roadSites(s,list){

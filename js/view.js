@@ -1,3 +1,5 @@
+import {drawDuel,drawLord} from "./duel2.js";
+import {paintSite,paintSky,paintEntourage,paintFinery,paintDuet2,paintRoute2,paintRoom2} from "./skyArt2.js";
 import { ringGapHalf } from "./arsenal.js";
 import { drawParts, drawArms, drawResonance } from "./arsenalArt.js";
 import {paintRoad,paintTravel,paintTraverse} from "./scenery.js";
@@ -29,7 +31,7 @@ import { readyCanvasAssetEntries } from "./assets150.js";
 import { ELITE_AFFIXES } from "./difficulty.js";
 
 export const assets = {};
-export const maps = ["village", "grove", "palace", "bay", "jadeThicket", "frostVale", "vault"];
+export const maps = ["village", "grove", "palace", "bay", "jadeThicket", "frostVale", "vault", ...Array.from({length:6},(_,i)=>"realm"+i)];
 
 export async function preload() {
   prepareLife();
@@ -63,7 +65,7 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps,
+      ...maps, "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
@@ -103,6 +105,20 @@ export async function preload() {
       }
     }),
   );
+  // Some effects in the architecture atlas are painted on a thin white
+  // matte. Apply the alpha test once, never on the animation path. Retain
+  // opaque cream plaster and the warm anti-aliased ink of the eaves.
+  const sites=assets.sites2;
+  const sheet=document.createElement("canvas");
+  sheet.width=sites.width;sheet.height=sites.height;
+  const ctx=sheet.getContext("2d");
+  ctx.drawImage(sites,0,0);
+  const pixels=ctx.getImageData(0,0,sites.width,sites.height),rgba=pixels.data;
+  for(let i=0;i<rgba.length;i+=4){
+    const alpha=rgba[i+3],low=Math.min(rgba[i],rgba[i+1],rgba[i+2]);
+    if(alpha<250&&low>184)rgba[i+3]=alpha*Math.max(0,Math.min(1,(249-low)/42))*Math.max(0,Math.min(1,(alpha-134)/96));
+  }
+  ctx.putImageData(pixels,0,0);assets.sites2=sheet;
   prepareLantern();
   prepareSky();
   bakeSpring();
@@ -630,9 +646,10 @@ export class View {
           ? p.y - 46 + (fx.execTarget.y - (p.y - 46)) * 0.28
           : p.y - 46 + lead;
     if (!this.center) this.center = { x: camGoalX, y: camGoalY };
-    const a = 1 - Math.exp(-(fx.bossFinishCam > 0 ? 9 : 14) * dt);
+    const portrait=game.speaking2&&!fx.lite;
+    const a = 1 - Math.exp(-(portrait?5:fx.bossFinishCam > 0 ? 9 : 14) * dt);
     this.center.x += (camGoalX + (dive ? (p.followTarget.x-p.x)*.36*dive : 0) - this.center.x) * a;
-    this.center.y += (camGoalY - dive*45 - this.center.y) * a;
+    this.center.y += (camGoalY - dive*45 + (portrait?this.h*.09:0) - this.center.y) * a;
     this.x = clamp(this.center.x - this.w / 2, 0, W - this.w);
     this.y = clamp(this.center.y - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
@@ -657,9 +674,10 @@ export class View {
       return;
     }
     if(game.crossing){paintTraverse(this,game,assets,dt);return;}
+    if(game.traverse2){paintRoute2(this,game,assets,t);return;}
     const room=game.run199;
     const mapZ=room?.kind==="dungeon"?[4,6,2,5,6][room.rooms[room.stage]]:z;
-    const mapImg = game.nian ? assets.nianCourt : assets[maps[mapZ]];
+    const mapImg = game.room2?assets.shops2:game.nian ? assets.nianCourt : assets[maps[mapZ]];
     const pad = 28;
     const dx0 = clamp(Math.floor(this.x - pad), 0, W);
     const dy0 = clamp(Math.floor(this.y - pad), 0, H);
@@ -668,18 +686,21 @@ export class View {
     const dw = dx1 - dx0;
     const dh = dy1 - dy0;
     if (dw > 0 && dh > 0) {
-      const rx = mapImg.width / W;
-      const ry = mapImg.height / H;
-      c.drawImage(mapImg, dx0 * rx, dy0 * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
+      const rooms=game.room2?2:1,at=game.room2?.i||0;
+      const rx = mapImg.width / W/rooms;
+      const ry = mapImg.height / H/rooms;
+      c.drawImage(mapImg, (dx0+(at%2)*W) * rx, (dy0+(at>>1)*H) * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
     }
 
-    const climate = game.arena || game.nian ? null : weatherAt(s);
+    const climate = game.arena || game.nian || game.room2 ? null : weatherAt(s);
+    if(game.room2)paintRoom2(this,game,t,assets);
     if (climate) {
       paintWeather(this, s, t);
       if(z<4)paintSeasons(this, game, t, climate, assets);
-      paintTravel(this,game,t,assets);
+      if(z<7)paintTravel(this,game,t,assets);
+      else paintSky(this,game,t,assets);
     }
-    if (!game.nian) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (!game.nian && !game.room2 && z<7) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
     if (climate) drawShower(this,t,game);
     fx.ground(this, assets.flare, game);
@@ -776,6 +797,7 @@ export class View {
         this.circle(h.x, h.y, h.r * prog, col + "5a", "#fff3dc", 2);
       }
     }
+    drawDuel(this,game,t,assets);
     for (const o of game.mobs) {
       if ((o.type === 3 || o.type === 8) && o.abyssCracks && this.inView(o.x, o.y, 260)) {
         // Phase 4 deep purple abyssal floor cracks beneath the Boss
@@ -824,7 +846,7 @@ export class View {
     people.length = 0;
     for (const o of game.objects) people.push(o);
     for (const o of game.mobs) people.push(o);
-    if(game.cub && !p.dragonForm){
+    if(game.cub && !p.dragonForm&&!game.visit2?.pose){
       // During a fast reversal draw the cub behind Lumi until it has cleared her boots.
       const cub=game.cub;
       cub.depth=Math.abs(cub.x-p.x)<50 && Math.abs(cub.y-p.y)<55 ? p.y-1 : cub.y;
@@ -832,7 +854,8 @@ export class View {
     }
     const foreground = p.bossDive || game.parade || game.nian;
     if (!foreground) people.push(p);
-    if (s.stage >= 3) people.push(pet);
+    if (s.stage >= 3 && !(s.sky?.saga?.party>=0)) people.push(pet);
+    paintEntourage(this,game,t,assets);
     const hpKey = `${s.level}|${s.sword}|${s.dragon?.stage || 1}|${s.talentTree?.activePreset || 0}`;
     if (hpKey !== this._hpCacheKey || t - this._hpCacheT > 0.25) {
       this._hpCacheKey = hpKey;
@@ -874,6 +897,7 @@ export class View {
         continue;
       }
       if (o === p) {
+        if(paintDuet2(this,game,t,assets))continue;
         game.parade?.paint(this,assets);
         if(p.mounted){
           drawRide(c,assets,p,t,fx.lite||lowQuality);
@@ -952,6 +976,7 @@ export class View {
           if (p.bossDive) fx.drawDive(c,p);
           if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
           if (!p.ars?.weapon || p.follow) this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
+          paintFinery(this,game,t,false);
           this.rig.draw(c, x, y, {
             outfit:s.life?.outfit,
             atlas: assets,
@@ -969,6 +994,7 @@ export class View {
             drawShadow: this.preset.shadows,
             styleRank,
           });
+          paintFinery(this,game,t,true);
           if (s.festival?.equipped && z===0 && !game.arena) {
             const vx=Math.sign(p.vx||0) || p.face || 1;
             const goal=66*vx;
@@ -1262,10 +1288,10 @@ export class View {
         }
         c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
-        const articulated = o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && (o.lord || !fx.lite && !lowQuality) &&
+        const articulated = drawLord(this,o,x,y-liftY,t,assets) || (o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && (o.lord || !fx.lite && !lowQuality) &&
           drawBoss(c, o, x, y-liftY+(o.type === 8 ? 1.4 : 1)*bob,
             o.type === 8 ? 192 : o.size*(1+.064*wind), t,
-            o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009));
+            o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009)));
         if (!articulated && o.type === 8 && assets.boss_mirror) {
           // Awakening boss 480×480 illustration: feet stay on the ground anchor at y and
           // the figure is centred on x, flipped by face, with lift/bob preserved. 192px
@@ -1461,7 +1487,7 @@ export class View {
           // The HUD carries the phase during the dive. Leave the blade silhouette clear.
         } else if (o.type === 8) {
           this.text(
-            o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
+            o.duel ? (o.broken?"破韧 · Y":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
             x,
             y - o.size - 12,
             18,
@@ -1481,7 +1507,8 @@ export class View {
           }
         }
       } else {
-        if(o.road){paintRoad(this,o,t,game,assets);}
+        if(o.sky||o.saga){paintSite(this,o,t,game,assets);}
+        else if(o.road){paintRoad(this,o,t,game,assets);}
         else if (o.id === "spring") {
           drawFair(this, o, t, climate, p);
         } else if (o.wild) {
@@ -1589,10 +1616,10 @@ export class View {
         }
         if (o.home || o.id==="spring")
           this.text(o.label,x,Math.max(this.y+29,y-o.size+1),sz,"#ffe9ad");
-        else if (o.label && y - o.size - labelLift - this.y > 28)
+        else if (o.label && (!(o.sky||o.saga)||Math.hypot(p.x-x,p.y-y)>95) && (!(o.sky||o.saga)||o.kind==="main"||o.sky==="port"||o.sky==="shop"||o.sky==="cross"||Math.hypot(p.x-x,p.y-y)<245) && y - o.size - labelLift - this.y > 28)
           this.text(o.label, x, y - o.size - labelLift - 7, sz);
       }
-      if (goal && goal.id && goal.id === o.id) {
+      if (goal && goal.id && goal.id === o.id && (!o.saga||Math.hypot(p.x-x,p.y-y)>95)) {
         const cy = y - o.size - labelLift - (o.label ? 54 : 32) + bob * 1.6;
         this.glow(x, cy, 46, "#fff882c9");
         c.save();

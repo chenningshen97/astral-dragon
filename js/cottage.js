@@ -1,3 +1,4 @@
+import { nursery, farmProducts, specialties, ranchState, jobs, newPieces } from "./homeCatalog2.js";
 // The cottage belongs to a story slot. Only the weather uses offset (seconds).
 // Crops and the egg use real deadlines (milliseconds) so they grow offline.
 // Querying their state never pays out a reward or modifies the save.
@@ -27,6 +28,10 @@ export const RECIPES = [
   { id: "stew", name: "番茄烩茄子", needs: { tomato: 2, eggplant: 1 }, effect: "绯红药水 ×1", output: "potions" },
   { id: "juice", name: "西瓜薄荷饮", needs: { melon: 1, mint: 1 }, effect: "晨露星茶 ×1", output: "dew_tea" },
 ];
+export const ALL_CROPS = CROPS.concat(nursery);
+export const PRODUCTS = ALL_CROPS.concat(farmProducts);
+export const ALL_RECIPES = RECIPES.concat(specialties);
+const goods = new Map(PRODUCTS.map(v=>[v.id,v]));
 export const FURNITURE = [
   { id: "lamp", name: "月盏灯", price: 0 },
   { id: "shelf", name: "旧时书架", price: 0 },
@@ -50,7 +55,7 @@ const FEEDS = [0, 3, 5, 0];
 const INVENTORY_CAP = 999;
 const MAX_TIME = 1e14;
 const MAX_COINS = 1e14; // Upper bound accepted by story.parseSave.
-const cropById = (id) => CROPS.find((crop) => crop.id === id);
+const cropById = (id) => ALL_CROPS.find((crop) => crop.id === id);
 const furnitureById = (id) => FURNITURE.find((item) => item.id === id);
 const record = (value) => value != null && typeof value === "object" && !Array.isArray(value);
 const int = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
@@ -64,6 +69,7 @@ function egg() {
 export function createCottage() {
   return {
     offset: 0,
+    ranch: ranchState(),
     plots: Array(PLOT_COUNT).fill(null),
     pantry: { berry: 2, wheat: 1, mint: 1, carrot: 0, pumpkin: 0, tomato: 0, corn: 0, eggplant: 0, melon: 0 },
     dragon: egg(),
@@ -96,8 +102,10 @@ export function sanitizeCottage(raw, saveContext = null) {
     c.offset = raw.offset;
   if (Array.isArray(raw.plots))
     c.plots = c.plots.map((_, i) => cleanPlot(raw.plots[i]));
+  c.ranch=ranchState(raw.ranch);
   if (record(raw.pantry)) {
-    for (const { id } of CROPS) {
+    for (const { id } of PRODUCTS) {
+      if(!Object.hasOwn(raw.pantry,id)&&!Object.hasOwn(c.pantry,id))continue;
       const n = raw.pantry[id];
       c.pantry[id] = int(n, Number.MAX_SAFE_INTEGER) ? Math.min(n, INVENTORY_CAP) : 0;
     }
@@ -117,13 +125,13 @@ export function sanitizeCottage(raw, saveContext = null) {
   }
   if (Array.isArray(raw.owned)) {
     for (const id of raw.owned) {
-      if (furnitureById(id) && !c.owned.includes(id)) c.owned.push(id);
+      if ((furnitureById(id)||newPieces.has(id)) && !c.owned.includes(id)) c.owned.push(id);
     }
   }
   if (Array.isArray(raw.layout)) {
     c.layout = ANCHORS.map((_, i) => {
       const id = raw.layout[i];
-      return c.owned.includes(id) && raw.layout.indexOf(id) === i ? id : null;
+      return furnitureById(id) && c.owned.includes(id) && raw.layout.indexOf(id) === i ? id : null;
     });
   }
   if (saveContext && canInvite(saveContext, raw.guest)) c.guest = raw.guest;
@@ -178,7 +186,11 @@ function tend(s, action, bed, seed, now) {
     c.plots[bed] = {
       crop: seed, plantedAt: now, readyAt: now + crop.seconds * 1000, watered: false,
     };
-    return win(crop.name + "已播种");
+    if(c.ranch.irrigation){
+      c.plots[bed].watered=true;
+      c.plots[bed].readyAt-=crop.seconds*1000/3;
+    }
+    return win(crop.name + (c.ranch.irrigation?"已播种 · 水车灌溉":"已播种"));
   }
   if (!plot) return fail("先在这块地播种吧");
   const crop = cropById(plot.crop);
@@ -190,16 +202,16 @@ function tend(s, action, bed, seed, now) {
     return win(plot.readyAt <= now ? crop.name + "成熟了" : "已浇水 · 生长缩短 " + crop.seconds / 3 + " 秒");
   }
   if (now < plot.readyAt) return fail("再等 " + secondsLeft(plot.readyAt, now) + " 秒就能采收");
-  if (c.pantry[crop.id] + 2 > INVENTORY_CAP) return fail("食材罐满了，先卖些作物或做份料理吧");
+  if ((c.pantry[crop.id]??0) + 2 > INVENTORY_CAP) return fail("食材罐满了，先卖些作物或做份料理吧");
   if (s.coins + 3 > MAX_COINS) return fail("金币已满，先腾出空间再采收吧");
   c.plots[bed] = null;
-  c.pantry[crop.id] += 2;
+  c.pantry[crop.id] = (c.pantry[crop.id]??0)+2;
   s.coins += 3;
   return win(crop.name + " ×2 · 金币 +3" + warmBy(c, now, 5));
 }
 
 function sell(s, id, all) {
-  const crop = cropById(id);
+  const crop = goods.get(id);
   if (!crop) return fail("集市不收这种物品");
   const pantry = s.cottage.pantry;
   const stock = pantry[id];
@@ -213,14 +225,14 @@ function sell(s, id, all) {
 }
 
 function cook(s, id, now) {
-  const recipe = RECIPES.find((r) => r.id === id);
+  const recipe = ALL_RECIPES.find((r) => r.id === id);
   if (!recipe) return fail("找不到这张食谱");
   const c = s.cottage;
   const ingredients = Object.entries(recipe.needs);
   for (const [crop, count] of ingredients) {
     const available = c.pantry[crop] ?? 0;
     if (available < count)
-      return fail("还缺 " + (count - available) + " 份" + cropById(crop).name);
+      return fail("还缺 " + (count - available) + " 份" + goods.get(crop).name);
   }
   const inventory = recipe.output === "potions" ? s : ensureCompanion(s).gifts;
   if (inventory[recipe.output] >= INVENTORY_CAP) return fail("背包里已经装满了");
@@ -297,6 +309,36 @@ function furnish(s, action, id, slot) {
   return win(item.name + "已摆在" + ANCHORS[slot]);
 }
 
+export function jobStatus(c,id,now) {
+  const job=Object.hasOwn(jobs,id)?jobs[id]:null;
+  if(!job)return null;
+  const at=c.ranch.schedule[id],ready=!!at&&now>=at;
+  const text=!at?job.verb:ready?job.collect:"成长中";
+  const detail=!at?(job.need?goods.get(job.need).name+" × "+job.cost:"每次采摘后重新结果"):
+    ready?goods.get(job.item).name+" × "+job.amount:secondsLeft(at,now)+" 秒后可"+job.collect;
+  return [text,at&&!ready?null:id,detail];
+}
+function husbandry(c,id,now) {
+  const job=Object.hasOwn(jobs,id)?jobs[id]:null;
+  if(!job)return fail("找不到生产设施");
+  const schedule=c.ranch.schedule,stock=c.pantry,at=schedule[id];
+  if(!at){
+    if(job.need){
+      if(!(stock[job.need]>=job.cost))return fail("还需要"+goods.get(job.need).name+" × "+job.cost);
+      stock[job.need]-=job.cost;
+    }
+    schedule[id]=now+job.seconds*1000;
+    return win(job.verb+" · "+job.seconds+" 秒后可"+job.collect);
+  }
+  if(now<at)return fail("再等 "+secondsLeft(at,now)+" 秒");
+  const n=(stock[job.item]??0)+job.amount;
+  if(n>INVENTORY_CAP)return fail("先在厨房或集市腾出一些空间");
+  stock[job.item]=n;
+  if(job.tree)schedule[id]=now+job.seconds*1000;
+  else delete schedule[id];
+  return win(goods.get(job.item).name+" ×"+job.amount+" · 已放入食材篮");
+}
+
 // Commands originate from delegated button clicks. Reject unknown IDs,
 // extra arguments and malformed indices before touching the story slot.
 export function cottageAction(s, id, now = Date.now()) {
@@ -304,6 +346,21 @@ export function cottageAction(s, id, now = Date.now()) {
     return fail("无法执行这次操作");
   const args = id.split(":");
   const [action, a, b] = args;
+  if (id==="wheel" || id==="helper"){
+    const c=s.cottage,helper=id==="helper",flag=helper?"helper":"irrigation";
+    if(helper&&!(s.nian?.wins&&s.nian.follow))return fail("先邀请小年兽同行");
+    const on=c.ranch[flag]=!c.ranch[flag];
+    if(on&&helper)c.ranch.irrigation=false;
+    if(on&&!helper){
+      c.ranch.helper=false;
+      for(const p of c.plots)if(p&&!p.watered&&p.readyAt>now){
+        p.watered=true;
+        p.readyAt-=cropById(p.crop).seconds*1000/3;
+      }
+    }
+    return win(helper?(on?"小年兽会寻找干燥的田地，帮忙浇水":"让小年兽歇一会儿"):(on?"水车开始转动，新种子也会自动浇水":"已切换到手工浇水"));
+  }
+  if (action==="ranch" && args.length===2)return husbandry(s.cottage,a,now);
   if (args.some((arg) => !arg)) return fail("参数不完整");
   if (args.length === (action === "plant" ? 3 : 2) && /^[0-8]$/.test(a)
     && (action === "plant" || action === "water" || action === "harvest"))

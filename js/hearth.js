@@ -3,7 +3,7 @@ import { trySuit, wearing } from "./spring.js";
 import { renderWild } from "./wild.js";
 import { terracePage, terraceAction, tickTerrace, terraceDeadline } from "./terrace.js";
 import { Room, itemIcon, spots, eggStages } from "./room.js";
-import { CROPS, RECIPES, FURNITURE, ANCHORS, canInvite, hasTrophy, cottageAction,
+import { CROPS, PRODUCTS, ALL_RECIPES, FURNITURE, ANCHORS, canInvite, hasTrophy, cottageAction,
   dragonStatus } from "./cottage.js";
 import { prepareHarvest, cropIcon } from "./harvest.js";
 import { paintFarm } from "./estateArt.js";
@@ -99,26 +99,29 @@ function studio(s,selected) {
 }
 
 function kitchen(c) {
-  const stock=CROPS.map(a=>`<span>${cropIcon(a.id)}${a.name} <b>${c.pantry[a.id]}</b></span>`).join("");
-  const dishes=RECIPES.map(r=>{
-    const needs=Object.keys(r.needs).map(id=>CROPS.find(a=>a.id===id));
+  const pantry=PRODUCTS.filter(o=>Object.hasOwn(c.pantry,o.id));
+  const recipes=ALL_RECIPES.filter(r=>Object.keys(r.needs).some(id=>Object.hasOwn(c.pantry,id)&&!CROPS.some(a=>a.id===id))||Object.keys(r.needs).every(id=>CROPS.some(a=>a.id===id)));
+  const stock=pantry.map(a=>`<span>${cropIcon(a.id)}${a.name} <b>${c.pantry[a.id]}</b></span>`).join("");
+  const dishes=recipes.map(r=>{
+    const needs=Object.keys(r.needs).map(id=>PRODUCTS.find(a=>a.id===id));
     const enough=needs.every(a=>c.pantry[a.id]>=r.needs[a.id]);
     const icon=["jam","bread","tea"].includes(r.id)?itemIcon(r.id):cropIcon(needs[0].id);
     return `<div>${icon}<div><h4>${r.name}</h4>
     <p>${needs.map(a=>a.name+" ×"+r.needs[a.id]).join(" · ")}</p>
     <small>${r.effect}</small></div>${button("cook:"+r.id,enough?"制作":"缺材料","honey",!enough)}</div>`;
   }).join("");
-  return `<h3>食材篮<small>家常食谱 · ${RECIPES.length} 道</small></h3>
+  return `<h3>食材篮<small>家常食谱 · ${recipes.length} / ${ALL_RECIPES.length} 道</small></h3>
     <div class="larder">${stock}</div>
     <div class="recipes">${dishes}</div>
-    <p>药水会放进行囊，花蜜糕和星茶可在「伙伴」里赠送。</p>`;
+    <p>采收新作物会解锁新食谱。药水会放进行囊，花蜜糕和星茶可在「伙伴」里赠送。</p>`;
 }
 
 function market(c) {
-  const total=CROPS.reduce((sum,a)=>sum+c.pantry[a.id]*a.price,0);
+  const pantry=PRODUCTS.filter(o=>Object.hasOwn(c.pantry,o.id));
+  const total=pantry.reduce((sum,a)=>sum+c.pantry[a.id]*a.price,0);
   return `<h3>今日收购<small>库存共值 ${total} 金</small></h3>
     <p>「全卖」只卖出这一种作物。记得给厨房和雾铃留几份。</p>
-    <div class="recipes market-list">${CROPS.map(a=>{
+    <div class="recipes market-list">${pantry.map(a=>{
       const n=c.pantry[a.id];
       return `<div>${cropIcon(a.id)}<div><h4>${a.name} ×${n}</h4>
         <small>每份 ${a.price} 金 · 共 ${n*a.price} 金</small></div>
@@ -329,7 +332,8 @@ export class Hearth {
         const suit=wearing(next);
         if (suit && this.s.spring) trySuit(this.s,suit);
         else Object.assign(this.s.life.outfit,next);
-        prepareOutfit(this.room.opts.atlas,this.s.life.outfit);
+        if(this.s.sky)this.s.sky.suit=-1;
+        prepareOutfit(this.room.opts.atlas,this.s.life.outfit,this.s.sky);
         this.room.dirty=true;
         this.commit();
         this.refresh();

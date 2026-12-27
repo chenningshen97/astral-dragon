@@ -1,3 +1,4 @@
+import { farmFixtures } from "./homeArt2.js";
 import { chamber } from "./decor.js";
 import { roomFinish, fillLight, drawFurniture, stageProps, paintChamber, drawNest } from "./decorArt.js";
 import { paintFloor } from "./estateLifeArt.js";
@@ -95,6 +96,7 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
   if(bg?.naturalWidth) c.drawImage(bg,0,0,900,600);
   actor?.fx?.ground(c,actor);
   let drawn=false;
+  if(actor)farmFixtures(c,s,lite?1:t);
   const focus=actor?.target||actor?.near;
   if(focus?.solid===1) border(c,focus,t,false);
   if(actor?.hover && actor.hover!==focus) border(c,actor.hover,t,true);
@@ -143,7 +145,7 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
 }
 
 export function landscape(c,area,s,t,lite,now,sky,actor=null) {
-  if(chamber(area))return paintChamber(c,s,area,t,lite,actor,sky);
+  if(chamber(area))return paintChamber(c,s,area,t,lite,actor,sky,now);
   if(area==="room") return interior(c,s,t,lite,actor,sky);
   if(area==="farm") paintFarm(c,s,t,lite,now,actor);
   else {

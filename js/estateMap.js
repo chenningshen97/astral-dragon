@@ -4,17 +4,29 @@ import { FURNITURE } from "./cottage.js";
 import { byPiece, chamber, furnishedRoom, putAway } from "./decor.js";
 import { spots } from "./room.js";
 
+export const residents=["璃音","洛笙","霜翎","阿绒"];
+export const lodgings=["study","orchard","bedroom","pantry"];
+const wing=title=>({title,bounds:[48,239,852,563],spawn:[458,465]});
 export const locations = {
+  vault:wing("地下收藏室"),
+  springhouse:wing("露天温泉"),
+  pasture:wing("宠物乐园"),
+  glass:wing("玻璃花房"),
+  pier:wing("湖边钓台"),
+  gallery:wing("武器陈列室"),
   pantry:{title:"暖麦厨房",bounds:[48,239,852,563],spawn:[458,465]},
   bedroom:{title:"枕月卧室",bounds:[48,239,852,563],spawn:[458,465]},
   study:{title:"观星书房",bounds:[48,239,852,563],spawn:[458,465]},
-  orchard:{title:"云端露台",bounds:[48,239,852,563],spawn:[458,465]},
+  orchard:{title:"星空观景台",bounds:[48,239,852,563],spawn:[458,465]},
   room:{title:"龙娘的小屋",bounds:[42,254,860,567],spawn:[454,465]},
   flowers:{title:"铃兰花园",bounds:[46,300,858,558],spawn:[472,360]},
   farm:{title:"风铃农场",bounds:[122,133,775,535],spawn:[450,478]}
 };
 const site=(id,name,x,y,w,h,ax,ay,tag=false,solid=0)=>({id,name,x,y,w,h,ax,ay,tag,solid});
 const farm=[
+  site("gate:glass","玻璃花房",817,243,87,88,775,249,true),
+  site("wheel","灌溉水车",826,136,86,88,775,144,true),
+  site("helper","小年兽帮手",823,401,84,81,775,397,true),
   site("to:room","小屋",88,178,70,92,130,195,true),
   site("to:flowers","花园",450,135,98,93,450,136,true),
   site("market","收购摊",65,368,122,137,126,357,true),
@@ -51,6 +63,36 @@ const indoor=[
   site("room","休息与邀约",299,515,86,78,299,541,true,.6),
 ];
 const suite={
+  vault:[
+    site("ledger:relics","旅途珍藏",168,311,124,135,168,343,true,.76),
+    site("ledger:stock","丰收图鉴",450,287,104,102,450,317,true,.66),
+    site("ledger:fish","水族图鉴",728,313,130,112,728,345,true,.68)
+  ],
+  springhouse:[
+    site("bath","临水沐足",425,283,200,55,425,318,true,.7),
+    site("rest:fire","围炉煮茶",177,373,88,45,177,400,true)
+  ],
+  pasture:[
+    site("ranch:coop","养鸡",164,301,121,103,164,329,true,.7),
+    site("buddy","陪它玩",452,340,100,102,452,370,true),
+    site("ranch:hive","养蜂",733,294,104,109,733,324,true,.68)
+  ],
+  glass:[
+    site("ranch:apple","苹果树",165,316,139,142,165,347,true,.73),
+    site("ranch:peach","蜜桃树",450,307,144,141,450,338,true,.75),
+    site("ranch:pear","秋梨树",727,316,139,142,727,347,true,.73),
+    site("to:farm","风铃农场",71,478,91,107,91,497,true)
+  ],
+  pier:[
+    site("rod:0","浅滩",148,304,116,69,148,333,true),
+    site("rod:1","长堤",450,280,110,68,450,307,true),
+    site("rod:2","深湾",729,300,115,69,729,333,true)
+  ],
+  gallery:[
+    site("arm:0","左侧展台",177,302,102,112,177,332,true,.73),
+    site("arm:1","中央展台",450,291,108,112,450,321,true,.73),
+    site("arm:2","右侧展台",718,302,102,112,718,332,true,.73)
+  ],
   pantry:[
     site("kitchen","烹饪台",734,293,128,124,734,323,true,.68),
     site("market","作物收购",146,288,99,86,146,315,true,.62),
@@ -83,11 +125,16 @@ function placedSites(list,area,s){
 export function makeSites(area,s) {
   if (area==="farm") return farm;
   if (area==="flowers") return flowers;
-  if(chamber(area))return placedSites([
+  if(chamber(area)){
+    const guest=lodgings.indexOf(area);
+    const visitors=guest>=0&&s.sky?.saga?.house?.[guest]?
+        [site("guest:"+guest,residents[guest],299,442,85,100,299,468,true)]:[];
+    return placedSites([
     site("to:room","小屋",450,568,112,56,450,535,true),
     site("stairs","换房间",823,473,92,115,806,495,true),
-    ...suite[area]
-  ],area,s);
+    ...suite[area],...visitors
+    ],area,s);
+  }
   const list=indoor.slice();
   // A guest futon fills one empty space until the owner puts up a canopy
   // bed. No free purchases, no mutations to the player's chosen layout.

@@ -288,7 +288,8 @@ export class SpringView{
       if(id==="wear3"||id==="wear4"||id==="restore"){
         const choice=id==="restore"?0:+id.at(-1);
         if(!trySuit(this.s,choice))return;
-        prepareOutfit(this.atlas,this.s.life.outfit);
+        if(this.s.sky)Object.assign(this.s.sky,{suit:-1,ornament:0,cape:0});
+        prepareOutfit(this.atlas,this.s.life.outfit,this.s.sky);
         this.commit();
         if(choice)this.look=choice;
         fxAudio("evolve");

@@ -74,10 +74,11 @@ export class Fieldwork {
     this.active=null;
     this.lastStep=-10;
   }
-  work(actor,o,kind,index,crop) {
+  work(actor,o,kind,index,crop,p=actor.p) {
     workSound(kind);
     if(this.reduced) return;
-    const a=this.casts[this.castId++%this.casts.length], p=actor.p;
+    const a=this.casts[this.castId++%this.casts.length];
+    a.help=p!==actor.p;
     this.active=a;
     a.at=actor.t;
     a.kind=kind;
@@ -100,7 +101,7 @@ export class Fieldwork {
   }
   lean(actor) {
     const a=this.active;
-    if(!a || actor.t-a.at>.56 || Math.abs(actor.p.x-a.px)+Math.abs(actor.p.y-a.py)>3) return 0;
+    if(!a || a.help || actor.t-a.at>.56 || Math.abs(actor.p.x-a.px)+Math.abs(actor.p.y-a.py)>3) return 0;
     return Math.sin(Math.PI*cap((actor.t-a.at)/.56)**.73);
   }
   foot(actor) {
@@ -147,7 +148,7 @@ export class Fieldwork {
     for(let i=0;i<this.casts.length;i++) {
       const a=this.casts[i],t=actor.t-a.at;
       if(t<0 || t>1.33) continue;
-      const hand=above && a===this.active && Math.abs(actor.p.x-a.px)+Math.abs(actor.p.y-a.py)<5;
+      const hand=above && a===this.active && (a.help || Math.abs(actor.p.x-a.px)+Math.abs(actor.p.y-a.py)<5);
       if(a.kind==="water") shower(c,a,t,hand,this.low,above);
       else if(a.kind==="harvest"||a.kind==="press") gather(c,a,t,hand,this.low,actor,above);
       else if(!above) sow(c,a,t,this.low);

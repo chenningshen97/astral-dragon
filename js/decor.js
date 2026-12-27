@@ -1,14 +1,16 @@
+import { editions } from "./homeCatalog2.js";
 // A room has a decorative layer over its legacy floor plan. Old saves can
 // retain all nine slot positions. A moved item leaves its original slot once.
 import { FURNITURE, CROPS } from "./cottage.js";
 
 export const WINGS=["room","pantry","bedroom","study","orchard"];
-export const chamber=area=>WINGS.indexOf(area)>0;
-export const furnishedRoom=area=>WINGS.includes(area);
+export const ROOMS=WINGS.concat(["vault","springhouse","pasture","glass","pier","gallery"]);
+export const chamber=area=>ROOMS.indexOf(area)>0;
+export const furnishedRoom=area=>ROOMS.includes(area);
 export const pieces=FURNITURE.map((o,i)=>({
   ...o,index:i,ink:[71,110,98,104,76,92,104,138,94][i],
   recipe:[null,null,null,["wheat",5],["mint",3],["pumpkin",5],["corn",6],["berry",8],["melon",5]][i]
-}));
+})).concat(editions.map((item,i)=>({...item,index:i+9})));
 export const byPiece=Object.fromEntries(pieces.map(o=>[o.id,o]));
 export const finishes={
   floor:["原有地面","蜜糖木板","月绒地毯","星轨红木","云母白砖"],
@@ -26,7 +28,7 @@ const options=(raw,sets)=>Object.fromEntries(Object.keys(sets).map(k=>[k,int(raw
 export const frameOK=v=>typeof v==="string"&&v.length<48000&&/^data:image\/(?:webp|jpeg);base64,[a-zA-Z0-9+/]{12,}={0,2}$/.test(v);
 export function decorState(raw){
   const rooms={};
-  for(const key of WINGS){
+  for(const key of ROOMS){
     const src=raw?.rooms?.[key];
     rooms[key]={...options(src,finishes),frame:frameOK(src?.frame)?src.frame:""};
   }
@@ -37,7 +39,7 @@ export function decorState(raw){
       !Number.isInteger(it.y)||it.y<248||it.y>557)continue;
     placed.push({id:it.id,area:it.area,x:it.x,y:it.y,turn:int(it.turn,4)});
   }
-  return {rooms,nest:options(raw?.nest,nestOptions),placed};
+  return {arms:Array.from({length:3},(_,i)=>typeof raw?.arms?.[i]==="string"&&/^g_[0-9]{1,16}$/.test(raw.arms[i])?raw.arms[i]:""),rooms,nest:options(raw?.nest,nestOptions),placed};
 }
 
 export function craft(s,id,buy=false){

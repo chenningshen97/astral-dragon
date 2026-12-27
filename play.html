@@ -21,7 +21,11 @@
     <link rel="stylesheet" href="./js/decor.css" />
     <link rel="stylesheet" href="./js/onsen.css" />
     <link rel="stylesheet" href="./js/shanhai.css" />
-    <title>铃谷纪行 · 失声的星钟</title>
+    <link rel="stylesheet" href="./js/duel2.css" />
+    <link rel="stylesheet" href="./js/saga2.css" />
+    <link rel="stylesheet" href="./js/museum2.css" />
+    <link rel="stylesheet" href="./js/cloud2.css" />
+    <title>铃谷纪行 · 云上铃都 | 第十三声钟响</title>
   </head>
   <body>
     <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
@@ -54,6 +58,7 @@
           <button id="kin-pair" data-action="pair" title="铃火同心 · 合击附近敌人，冷却 18 秒" hidden><kbd>3</kbd><span id="kin-cd">合击</span></button>
         </div>
         <div id="trailBar" hidden><button data-action="atlas">山海行纪 <kbd>M</kbd></button><button data-action="memories" title="同行相册">相册</button></div>
+        <button data-action="sky:book" id="cloudKey">云上铃都 <kbd>Tab</kbd></button><button data-action="sky:echo" id="echoKey">时之回响　0</button>
         <button id="task" data-action="guide">
           <i data-i="15"></i
           ><span><b id="chapter"></b><span id="objective"></span></span
@@ -298,8 +303,7 @@
     <div id="popup" hidden></div>
     <div id="toast" hidden></div>
     <div id="load">
-      <img src="art/portrait.webp" alt="" draggable="false" />
-      <h1>铃谷纪行</h1>
+      <div id="cloudTitle"><small>云 上 铃 都　　 /　　 2.0.0</small><h1>铃谷纪行</h1><em>第 十 三 声 钟 响</em></div>
       <div id="loading">正在唤醒铃兰小镇…</div>
     </div>
     <input type="file" accept=".json" hidden id="file" />

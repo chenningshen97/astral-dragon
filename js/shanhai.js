@@ -1,3 +1,4 @@
+import {explored, SKY_NAMES} from "./sky2.js";
 import {zones} from "./story.js";
 import {walk} from "./world.js";
 import {REGIONS, MEMORIES, canWarp, countRegion, regionStatus, remember} from "./travel.js";
@@ -5,7 +6,7 @@ import {BLESSINGS,chooseBlessing,abandon,followTrail,startRun,purchase,takeRelic
 import {WEAPONS} from "./arsenal.js";
 import {playTogether} from "./moments.js";
 
-const art=["village","grove","palace","bay","jadeThicket","frostVale","vault"];
+const art=["village","grove","palace","bay","jadeThicket","frostVale","vault",...SKY_NAMES.map((_,i)=>"realm"+i)];
 const byId=id=>document.getElementById(id);
 const click=(id,txt,css="",off=false)=>`<button class="${css}" data-action="${id}" ${off?"disabled":""}>${txt}</button>`;
 function divider(txt){return `<div class="inlay">✧　${txt}　✧</div>`}
@@ -24,18 +25,18 @@ function marker(x,y,cls,body){
 }
 export function atlas(root,g,sel,save,note){
   const s=g.s,a=s.odyssey,z=sel??s.zone,here=z===s.zone;
-  const items=zones.map((name,i)=>click("region:"+i,`<i style="background-image:url(./art/${art[i]}.webp)"></i><span>${name}<small>${i===s.zone?"当前位置":canWarp(s,i)?i>3?"探索 "+countRegion(s,i)+" / 5":"可传送":i>=4?"由"+zones[i===4?0:i-1]+"进入":"随主线开放"}</small></span>`,z===i?"current":"")).join("");
-  const pin=a.pins[z];
-  const action=here?click("to-pin","前往标记","shine",!pin):canWarp(s,z)?click("travel:"+z,"传送到这里","shine"):z>=4?click("routeEast","前往古道入口","shine"):click("close","暂未开放","",true);
-  const way=here?g.objects.filter(v=>v.road||v.home||v.sprite===-1).map(v=>marker(v.x,v.y,"gate",v.label)).join(""):"";
+  const items=zones.map((name,i)=>click("region:"+i,`<i style="background-image:url(./art/${art[i]}.webp)"></i><span>${name}<small>${i===s.zone?"当前位置":i>=7?(canWarp(s,i)?"探索 "+explored(s,i)+" / 5":"云舟可达"):canWarp(s,i)?i>3?"探索 "+countRegion(s,i)+" / 5":"可传送":i>=4?"由"+zones[i===4?0:i-1]+"进入":"随主线开放"}</small></span>`,z===i?"current":"")).join("");
+  const pins=z>=7?s.sky.pins:a.pins,pin=pins[z];
+  const action=here?click("to-pin","前往标记","shine",!pin):canWarp(s,z)?click("travel:"+z,"传送到这里","shine"):z>=7?click("sky:travel:"+z,"乘云舟","shine"):z>=4?click("routeEast","前往古道入口","shine"):click("close","暂未开放","",true);
+  const way=here?g.objects.filter(v=>v.sky||v.saga||v.road||v.home||v.sprite===-1).map(v=>marker(v.x,v.y,"gate",v.label)).join(""):"";
   root.innerHTML=`<section class="travelBook" aria-label="山海行纪">
-  <div class="crest"><span>铃 谷 纪 行　 /　行 旅</span><b>山海行纪</b><div>${click("journal199","任务与寻路")}${click("memories","同行相册")}${click("close","×","end")}</div></div>
+  <div class="crest"><span>铃 谷 纪 行　 /　行 旅</span><b>山海行纪</b><div>${click(s.zone>=7?"sky:saga":"journal199","任务与寻路")}${click("memories","同行相册")}${click("close","×","end")}</div></div>
   <div class="atlasFlex"><nav>${items}</nav>
   <article><div class="canvasMap"><div class="panMap"><img src="./art/${art[z]}.webp" draggable="false" alt="${zones[z]}">
   ${way}${here?marker(g.p.x,g.p.y,"here","◆"):""}<div class="myPin">${pin?marker(pin.x,pin.y,"pin","✦"):""}</div></div>
   <div class="zoomBar"><button data-z="1">＋</button><button data-z="-1">−</button><button data-z="0">还原</button></div>
   <span class="mapTips">滚轮缩放　·　拖动查看　·　单击标记</span></div>
-  <footer><div><strong>${zones[z]}</strong><small>${z>3?countRegion(s,z)+" / 5　·　"+regionStatus(s,z):details[z]}</small></div>${click("unpin:"+z,"清除标记","",!pin)}${action}</footer>
+  <footer><div><strong>${zones[z]}</strong><small>${z>=7?"云上铃都　·　探索 "+explored(s,z)+" / 5":z>3?countRegion(s,z)+" / 5　·　"+regionStatus(s,z):details[z]}</small></div>${click("unpin:"+z,"清除标记","",!pin)}${action}</footer>
   </article></div></section>`;
   const pic=root.querySelector(".panMap"),area=pic.parentNode;
   let k=1,x=0,y=0,drag=null;
@@ -73,7 +74,7 @@ export function atlas(root,g,sel,save,note){
     const r=pic.getBoundingClientRect();
     const x=Math.round((e.clientX-r.left)*1536/r.width),y=Math.round((e.clientY-r.top)*1024/r.height);
     if(!walk(z,x,y)){note("请在能落脚的地方标记");return;}
-    a.pins[z]={x,y};save();
+    pins[z]={x,y};save();
     pic.querySelector(".myPin").innerHTML=marker(x,y,"pin","✦");
     for(const btn of root.querySelectorAll("footer button"))btn.disabled=false;
   };
@@ -121,7 +122,7 @@ export function roadPanel(g,kind,payload){
 export function handleTrip(id,g,active,show,close,save,note,oldPanel){
   const [op,arg]=id.split(":");
   if(op==="map"||op==="atlas"||op==="region"){
-    if(g.arena||g.nian||g.ko||g.parade||g.run199||g.crossing){note("挑战结束后查看地图");return true;}
+    if(g.arena||g.nian||g.ko||g.duel||g.parade||g.run199||g.crossing){note("挑战结束后查看地图");return true;}
     show("atlas","");
     atlas(byId("popup"),g,op==="region"?+arg:g.s.zone,save,note);
     return true;
@@ -139,13 +140,13 @@ export function handleTrip(id,g,active,show,close,save,note,oldPanel){
   }
   if(op==="play199"&&!active){if(!g.run199&&!g.crossing)playTogether(g,+arg);return true;}
   if(active==="atlas"){
-    if(op==="unpin"){g.s.odyssey.pins[+arg]=null;save();atlas(byId("popup"),g,+arg,save,note);return true;}
+    if(op==="unpin"){(arg>=7?g.s.sky:g.s.odyssey).pins[+arg]=null;save();atlas(byId("popup"),g,+arg,save,note);return true;}
     if(op==="journal199"){oldPanel("map");return true;}
     if(op==="to-pin"||op==="routeEast"||op==="travel"){
       if(g.journeyBlocked()||g.inCombat()){note("脱离战斗后再出发");return true;}
       close();
       if(op==="travel"&&canWarp(g.s,+arg))g.change(+arg);
-      else if(op==="to-pin")g.go(g.s.odyssey.pins[g.s.zone],false);
+      else if(op==="to-pin")g.go((g.s.zone>=7?g.s.sky:g.s.odyssey).pins[g.s.zone],false);
       else if(op==="routeEast"){
         const next=g.s.zone<4?0:g.s.zone;
         if(g.s.zone!==next)g.change(next);
@@ -171,7 +172,7 @@ export function journeyHud(g,combat){
   const off=g.ko||g.nian||g.parade;
   document.body.classList.toggle("traversing",!!g.crossing);
   hidden(trail,off||combat||g.arena||r||g.crossing);
-  hidden(trek,off||s.zone<4||g.arena||r?.kind==="boss"||r?.stage===3);
+  hidden(trek,off||s.zone>=7||s.zone<4||g.arena||r?.kind==="boss"||r?.stage===3);
   if(!trek.hidden){
     const t=g.crossing?REGIONS[g.crossing.i].cross+"　/　W 前进　A、D 转向　·　退出 ×":r?(r.kind==="dungeon"?"第 "+(r.stage+1)+" / 4 层　":"")+r.name+"　·　撤出":regionStatus(s)+(weatherGift(s)?"　✦ "+REGIONS[s.zone-4].weather:"")+"　›";
     if(trek.textContent!==t)trek.textContent=t;

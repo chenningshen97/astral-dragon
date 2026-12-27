@@ -1,0 +1,76 @@
+#popup .dialog.d2-hall {
+  --dusk:#a7b2d6;
+  --gold:#ffda98;
+  width:min(1050px,94vw);
+  max-height:92vh;
+  padding:16px 24px;
+  color:#f7f4ff;
+  background:linear-gradient(145deg,#0c152df5,#261f42fa),url(../art/nightTower.webp) center / cover;
+  scrollbar-color:#88774a transparent;
+}
+.d2-hall .d2-intro,.d2-hall .d2-tabs,.d2-hall .d2-modes,.d2-hall .d2-options {
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  align-items:center;
+  margin:10px 0;
+  font-size:13px;
+}
+.d2-hall .d2-intro {justify-content:space-between;line-height:1.5;color:#dee5ff}
+.d2-hall .d2-tabs{border-bottom:1px solid #aab5dc39;padding-bottom:10px}
+.d2-hall .d2-tabs .d2-button{flex:1;min-width:max-content}
+.d2-hall h3 {font:700 18px/1.3 "Songti SC",serif;color:var(--gold);margin:6px 0;letter-spacing:1px}
+.d2-hall small {font-size:12px;color:var(--d2,var(--gold));letter-spacing:.5px}
+.d2-hall .d2-intro b {color:var(--gold)}
+.d2-hall .d2-button {
+  background:#19284b96;
+  border:1px solid #a3bcf25e;
+  color:#e6ecff;
+  padding:7px 12px;
+  font-size:13px;
+  border-radius:6px;
+  min-height:32px;
+  cursor:pointer;
+}
+.d2-hall .d2-button:not(:disabled):hover,.d2-hall .d2-button:focus-visible,.d2-hall button.d2-on {
+  color:#fff0b7;
+  border-color:var(--gold);
+  background:linear-gradient(#80603955,#71492c55)
+}
+.d2-hall .d2-button:disabled{color:#aba9c4;cursor:default}
+.d2-hall .d2-modes .d2-button{font-size:12px;padding:4px 10px}
+.d2-bosses,.d2-branches,.d2-list,.d2-trials,.d2-forge {display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.d2-trials,.d2-forge {grid-template-columns:repeat(2,minmax(0,1fr))}
+.d2-lord,.d2-school,.d2-list section,.d2-trials section,.d2-forge section {
+  display:flex;
+  flex-direction:column;
+  gap:1px;
+  border:1px solid #778cb849;
+  border-radius:10px;
+  background:linear-gradient(150deg,#4242784d,#11172c77);
+  padding:12px 14px;
+  text-align:left;
+  font-size:13px;
+  line-height:1.6
+}
+.d2-trials section,.d2-forge section {padding:24px;gap:8px}
+.d2-lord{position:relative;isolation:isolate;overflow:hidden}
+.d2-lord h3{font-size:17px;color:#fff;line-height:1.6}
+.d2-lord .d2-pic {
+  position:absolute;right:0;top:0;
+  height:77px;width:77px;
+  background:url(../art/lords2.webp) no-repeat;
+  background-size:400% 200%;
+  z-index:-1;
+}
+.d2-lord span,.d2-school ol,.d2-trials span,.d2-forge span {color:#d4d5ee;flex:1}
+.d2-lord span{margin:8px 0 7px}
+.d2-lord .d2-button{margin-bottom:3px}
+.d2-school.d2-on{border-color:#f1c484ad;background:linear-gradient(140deg,#684e3957,#211b3a48)}
+.d2-school ol{padding-left:18px;font-size:12.5px;line-height:1.9;color:var(--dusk)}
+.d2-school .d2-known{color:#ffe6ad}
+.d2-school .d2-button{padding:6px 8px;font-size:12px;margin-right:5px}
+.d2-row {display:flex;justify-content:space-between;border-top:1px solid #8cabe01f;padding:5px 0;color:#d8e3ff}
+.d2-row b{color:var(--gold)}
+.d2-hall .d2-hint{font-size:13px;color:#cdd9f9;line-height:1.6;margin:10px 0}
+@media(max-width:920px){.d2-bosses,.d2-branches,.d2-list{grid-template-columns:repeat(2,minmax(0,1fr))}}

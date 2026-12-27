@@ -52,7 +52,7 @@
 .crest>div{display:flex;gap:.55em;justify-content:flex-end;align-items:center;font-size:.9em}
 #popup .crest button.end{font-size:1.48em;padding:0;width:1.72em;height:1.72em;border-radius:50%}
 .atlasFlex{display:grid;grid-template-columns:20% 1fr;min-height:0;gap:1.25em;flex:1}
-.atlasFlex nav{display:grid;grid-template-rows:repeat(7,1fr);gap:.52em;min-height:0}
+.atlasFlex nav{display:grid;grid-auto-rows:minmax(4.45em,1fr);overflow:auto;scrollbar-width:thin;padding-right:.28em;gap:.52em;min-height:0}
 #popup .atlasFlex nav button{
   text-align:left;position:relative;overflow:hidden;min-height:0;display:flex;align-items:center;
   border:1px solid #8ecbb943;padding:.35em .45em .35em 35%;background:#08142985;

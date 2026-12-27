@@ -1,3 +1,6 @@
+import { defaults, vista, resident, attractions } from "./homeArt2.js";
+import { lodgings } from "./estateMap.js";
+import { drawLife } from "./lifeArt.js";
 import { WINGS, byPiece, chamber } from "./decor.js";
 import { glint } from "./actors.js";
 import { stamp, spots } from "./room.js";
@@ -77,13 +80,14 @@ function silk(c,id,t,x,y,w,h){
   c.restore();
 }
 export function roomFinish(c,s,area,t,lite,sky){
-  const room=s.decor?.rooms?.[area],idx=WINGS.indexOf(area);
+  const room=s.decor?.rooms?.[area],idx=defaults[area]??WINGS.indexOf(area);
   const wall=room?.wall||idx, floor=room?.floor||idx;
   if(wall&&wall===floor)panel(c,wall,0,600);
   else {
     if(wall)panel(c,wall,0,219);
     if(floor)panel(c,floor,216,600);
   }
+  if(defaults[area])vista(c,area,room,t,lite);
   if(chamber(area)&&sky){
     if(sky.night||sky.phase==="dusk"||sky.weather==="storm"){
       c.fillStyle=sky.night?"#2214536e":sky.phase==="dusk"?"#ff582235":"#2f255f44";
@@ -150,7 +154,23 @@ export function drawFurniture(c,p,t,lite,dim=false){
   c.ellipse(0,-4,size*.39,size*.075,x,0,Math.PI*2);c.fill();
   c.transform((p.turn>=2?-1:1)*(x?.87:1),x*.49,x*.38,1,0,0);
   const idx=def.index;
-  stamp(c,idx,0,0,size);
+  if(def.base){
+    const b=def.base;
+    if(typeof b==="number")stamp(c,b,0,0,size);
+    else drawProp(c,b,0,0,size*.9);
+    // Small still-life arrangements on the sill, tucked beside the frame,
+    // or strung from the arch. Only the ribbon and letter catch the breeze.
+    const nook=b==="arch"||b==="sign"||b==="mail";
+    const x0=(nook?-.28:b==="desk"||b==="kitchen"?-.18:.23)*size;
+    const y0=(nook?-.54:b==="desk"||b==="kitchen"?-.44:b==="nest"?-.14:-.01)*size;
+    const h=size*(def.theme===4?.53:.42);
+    if(typeof def.accent==="number")stamp(c,def.accent,x0,y0,h);
+    else {
+      const sway=!lite&&(def.theme===1||def.theme===5)?Math.sin(t*2)*.018:0;
+      c.save();c.translate(x0,y0);c.rotate(sway);drawLife(c,def.accent,0,0,h);c.restore();
+    }
+    if(!lite&&!dim&&def.theme===3)glint(c,x0,y0-h*.55,8+3*Math.cos(t*3),t*.6);
+  }else stamp(c,idx,0,0,size);
   if(!lite&&!dim&&(idx===0||idx===5||idx===8))glint(c,size*.08,-size*(idx===8?.3:.58),8+4*Math.cos(t*4),t*.16,.86);
   c.restore();
 }
@@ -161,11 +181,13 @@ export function stageProps(s,area){
     for(let i=0;i<spots.length;i++)if(s.cottage.layout[i])rows.push({fixed:i,y:spots[i][1]});
     rows.push({fixed:9,y:408},{fixed:10,y:435},{fixed:11,y:515});
   }
+  const guest=lodgings.indexOf(area);
+  if(guest>=0&&s.sky?.saga?.house?.[guest])rows.push({guest,y:442});
   for(const p of s.decor?.placed||[])if(p.area===area&&s.cottage.owned.includes(p.id)&&!s.cottage.layout.includes(p.id))rows.push(p);
   return rows.sort((a,b)=>a.y-b.y);
 }
 
-export function paintChamber(c,s,area,t,lite,actor,sky){
+export function paintChamber(c,s,area,t,lite,actor,sky,now){
   roomFinish(c,s,area,t,lite,sky);
   drawProp(c,"rest",450,584,107);
   drawProp(c,"arch",823,474,95);
@@ -185,18 +207,19 @@ export function paintChamber(c,s,area,t,lite,actor,sky){
     stamp(c,3,697,333,135);
     stamp(c,5,790,274,93);
     stamp(c,4,250,308,66);
-  } else {
+  } else if(area==="orchard"){
     drawProp(c,"arch",73,486,98);
     drawProp(c,"scope",155,295,121);
     drawProp(c,"mail",728,297,114);
     drawProp(c,"bush",808,278,87);
     drawProp(c,"bush",88,271,90);
-  }
+  }else attractions(c,area,actor,lite?1:t,s,now);
   actor?.fx?.ground(c,actor);
   let drawn=false;
   for(const p of actor?.props||stageProps(s,area)){
     if(actor&&!drawn&&actor.p.y<p.y){actor.drawLumi(c);drawn=true;}
-    drawFurniture(c,p,t,lite,actor?.dim);
+    if(p.guest!==undefined)resident(c,actor,p.guest,lite?1:t);
+    else drawFurniture(c,p,t,lite,actor?.dim);
   }
   if(actor&&!drawn)actor.drawLumi(c);
   fillLight(c,s,area,actor?.dim&&actor.props?.some(p=>p.id==="lamp"));

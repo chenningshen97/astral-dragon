@@ -1,3 +1,5 @@
+import { botanicalIcon,botanicalImage } from "./homeBotany2.js";
+import { nursery } from "./homeCatalog2.js";
 import { glint } from "./actors.js";
 
 // One transparent 4×4 atlas. Trim to the painted bounds rather than using
@@ -22,6 +24,11 @@ const crops = {
   eggplant: { frames:[9,10,15,7], shine:[.24,.71] },
   melon:    { frames:[9,10,14,8], shine:[.37,.49] },
 };
+for (const {id,kind} of nursery) {
+  const blossom=kind==="grain"?12:kind==="sun"||kind==="rose"?13:kind==="berry"||kind==="bunch"?15:14;
+  crops[id]={frames:[9,kind==="grain"?11:10,blossom,-1],shine:[.68,.36]};
+}
+const fruitBox=[0,0,192,192];
 const scale = [.4,.61,.82,1];
 const bend = [.069,.053,.039,.023];
 let atlas;
@@ -36,7 +43,7 @@ export function prepareHarvest() {
 
 export function cropIcon(id) {
   const box = boxes[crops[id]?.frames?.[3]];
-  if (!box) return "";
+  if (!box) return botanicalIcon(id);
   return `<svg class="crop-icon" aria-hidden="true" viewBox="${box.join(" ")}"><image width="1254" height="1254" href="${src}"/></svg>`;
 }
 
@@ -44,12 +51,13 @@ export function cropIcon(id) {
 // with less movement for heavy fruit and more for young shoots and grain.
 export function drawCrop(c,id,stage,x,footY,size,t=0,lite=false) {
   const crop = crops[id];
-  const box = boxes[crop?.frames?.[stage]];
-  if (!atlas?.naturalWidth || !box || !(size > 0)) return;
+  const slot=crop?.frames?.[stage],im=slot===-1?botanicalImage(id):atlas;
+  const box = slot===-1?fruitBox:boxes[slot];
+  if (!im?.naturalWidth || !box || !(size > 0)) return;
   const k = size * scale[stage] / Math.max(box[2],box[3]);
   const w = box[2]*k, h = box[3]*k;
   if (lite) {
-    c.drawImage(atlas,box[0],box[1],box[2],box[3],x-w/2,footY-h,w,h);
+    c.drawImage(im,box[0],box[1],box[2],box[3],x-w/2,footY-h,w,h);
     return;
   }
   const phase = x*.012 + footY*.019;
@@ -58,7 +66,7 @@ export function drawCrop(c,id,stage,x,footY,size,t=0,lite=false) {
   c.save();
   c.translate(x,footY);
   c.rotate(wind*bend[stage]*(stalk ? 1.38 : 1));
-  c.drawImage(atlas,box[0],box[1],box[2],box[3],-w/2,-h,w,h);
+  c.drawImage(im,box[0],box[1],box[2],box[3],-w/2,-h,w,h);
   if (stage === 3) {
     const gleam = (Math.cos(1.68*t+phase*1.4)-.84)*6.25;
     if (gleam > 0) glint(c,(crop.shine[0]-.5)*w,(crop.shine[1]-1)*h,size*.093*gleam,t*.64,.32);

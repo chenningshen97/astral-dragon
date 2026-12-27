@@ -1,3 +1,5 @@
+import {resetDuel,tickDuel,duelHit,duelHurt,duelAI,partyCombo,duelBlocked} from "./duel2.js";
+import {skyGoal, tickSky} from "./sky2.js";
 import { ringGapHalf } from "./arsenal.js";
 import {initArms,equipForm,adaptSwing,formStrike,tickForms,disciplineHit,crownHit,rewardGuard,beginTechnique,evolveCub,finale} from "./forms.js";
 import {tickRun,tickCross,visitRoad,expeditionHit,trailSite,lordCast} from "./expedition.js";
@@ -252,7 +254,7 @@ export class Game {
     }
     if (!this.p) return false;
     for (const m of this.mobs) {
-      if (!(m.hp > 0) || m.isDummy) continue;
+      if (!(m.hp > 0) || m.isDummy || (m.duel?.wild && !m.duel.awake)) continue;
       if (m.type === 3 || m.type === 8) return true;
       if (m.hp < m.max || m.wind > 0 || m.rush > 0 || m.pounce > 0 || dist(this.p, m) < 320) {
         return true;
@@ -271,7 +273,7 @@ export class Game {
   }
 
   load(zone, from, lunar=false) {
-    this.run199=null; this.crossing=null;
+    this.run199=null; this.crossing=null;this.duel=null;this.traverse2=null;this.visit2=null;this.room2=null;
     this.mira = this.fox = this.bird = null;
     this.miraIdx = 0;
     this.miraWait = 2;
@@ -280,7 +282,8 @@ export class Game {
     this.wildScene = null;
     const s = this.s;
     s.zone = zone;
-    if(zone>=4&&s.odyssey)s.odyssey.visited|=bitFor(zone);
+    if(zone>=7)s.sky.visited|=1<<(zone-7);
+    else if(zone>=4&&s.odyssey)s.odyssey.visited|=bitFor(zone);
     const spawn =
       from === 1 && zone === 0
         ? pos(1240, 474)
@@ -355,6 +358,7 @@ export class Game {
         this.spawn(type, x, y);
     if (zone === 2 && s.stage === 8 && !lunar) this.spawn(3, 754, 504);
     if (zone === 2 && this.mobs[0]) this.mobs[0].cool = 1.8;
+    resetDuel(this);
     this.emit("zone", zone);
   }
 
@@ -1336,7 +1340,7 @@ export class Game {
 
   addComboCharge(amount) {
     const p = this.p;
-    if (!p || !isComboUnlocked(this.s)) return;
+    if (!p || (!isComboUnlocked(this.s) && !(this.s.sky?.saga?.party>=0))) return;
     const mult = stats(this.s).talents?.comboChargeMult || 1;
     p.comboCharge = Math.min(100, (p.comboCharge || 0) + amount * mult);
   }
@@ -1585,7 +1589,8 @@ export class Game {
   }
 
   refresh() {
-    if (this.arena || this.nian || this.run199) {
+    if(this.room2) {this.objects=this.room2.objects;this.scan=0;return;}
+    if (this.arena || this.nian || this.run199 || this.duel || this.traverse2) {
       this.scan = 0;
       return;
     }
@@ -1638,7 +1643,7 @@ export class Game {
   }
 
   change(z) {
-    if(this.nian||this.run199||this.crossing||!Number.isInteger(z)||!spawns[z]) return false;
+    if(this.traverse2||this.duel||this.nian||this.run199||this.crossing||!Number.isInteger(z)||!spawns[z]) return false;
     const s = this.s;
     if (z === 3) s.bay = true;
     if (z === 1 && s.stage < 3) return this.note("先和小满一起出发吧");
@@ -1666,7 +1671,9 @@ export class Game {
       if (m.type === 7 && m.hp > 0 && (!core || dist(m,this.p) < dist(core,this.p))) core = m;
     }
     if (core) return core;
-    if(this.run199||this.crossing)return null;
+    if(this.room2)return this.objects[0];
+    if(this.duel||this.run199||this.crossing)return null;
+    if(z>=7)return skyGoal(this);
     if(z>=4&&!main)return trailSite(this);
     if (this.trial || this.arena) return nearest(this.p, this.mobs);
     const activeBounty = s.bounties?.active;
@@ -1803,7 +1810,7 @@ export class Game {
   }
 
   journeyBlocked() {
-    return this.ko || this.arena || this.trial || this.evoTrial || this.run199 || this.crossing ||
+    return this.ko || this.traverse2 || this.duel || this.arena || this.trial || this.evoTrial || this.run199 || this.crossing ||
       this.mobs.some(m => m.hp > 0 && (m.type === 3 || m.type === 8 || m.nightEcho));
   }
 
@@ -1938,7 +1945,7 @@ export class Game {
   }
 
   interact(o = this.nearby()) {
-    if (!o || this.nian || this.crossing || this.run199) return;
+    if (!o || this.traverse2 || this.duel || this.nian || this.crossing || this.run199) return;
     const s = this.s,
       n = s.stage,
       id = o.id;
@@ -1951,6 +1958,10 @@ export class Game {
       (id !== "gate" || s.stage >= 7)
     )
       this.guiding = true;
+    if(o.sky||o.saga){
+      if(o.sky==="home") { this.change(0); if(o.homeTo)this.seekHome(o.homeTo);return; }
+      return this.emit("sky2",o);
+    }
     if (o.road&&!o.homeTo&&!o.wildTo&&!Number.isInteger(o.echoTo)){
       if(follow&&o.to>=0)this.guiding=true;
       return visitRoad(this,o);
@@ -2623,7 +2634,8 @@ export class Game {
   command(name, dir) {
     const p = this.p;
     if (this.ko || this.arena?.finished || this.nian?.finished) return;
-    if(this.crossing)return false;
+    if(this.traverse2||this.crossing||duelBlocked(this,name))return false;
+    if(name==="partnerCombo"&&this.s.sky?.saga?.party>=0&&!this.arena&&!this.nian)return partyCombo(this);
     if(name==="ride"||name==="pair"||name==="cuddle"){
       const accepted=commandCub(this,name,stats(this.s));
       if(accepted&&name==="ride"&&p.mounted&&!(this.s.odyssey.memories&2)){
@@ -3225,6 +3237,7 @@ export class Game {
     if (o.type === 8 && o.phaseInv > 0) return;
     if(this.run199)d=expeditionHit(this,o,d);
     d=disciplineHit(this,o,source,d,hitMeta);
+    d=duelHit(this,o,d,source,hitMeta);
     if(d>0)d=crownHit(this,o,d,source,hitMeta);
     const passiveDot = source === "burn";
     const heavySource =
@@ -3301,6 +3314,7 @@ export class Game {
     }
 
     // The tutor keeps a live hurtbox without any kills, loot or phase skips.
+    if(o.duel?.boss && o.phase<3)d=Math.min(d,Math.max(1,o.hp-Math.floor(o.max*(o.phase===1?.65:.3))));
     const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
@@ -3475,6 +3489,7 @@ export class Game {
     // Check Boss phase transitions while still alive
     if (o.tutor) return;
     if (o.nian) return checkNian(this);
+    if (o.duel) return duelHurt(this,o,source);
     if (o.type === 3 && o.hp > 0) {
       this.checkBossPhase(o);
     }
@@ -4131,6 +4146,7 @@ export class Game {
       return;
     }
     if (o.nian) return tickNian(this,dt);
+    if (o.duel && duelAI(this,o,dt)) return;
     if ((boss || o.type === 8) && o.phaseInv > 0) return;
     if (o.stun > 0) return;
     if (o.tutor) return tutorTurn(this,o,dt);
@@ -4915,6 +4931,8 @@ export class Game {
       tickRun(this,dt);
       if(prev!==this.run199||prev.choices)return;
     }
+    if(tickDuel(this,dt))return;
+    if(tickSky(this,dt,input))return;
     tickBuddy(this,dt,input,sky);
     if(p.buddy.pose==="cover"&&p.buddy.age>=.86&&!(s.odyssey.memories&16)){
       remember(s,16);this.save();this.note("相册 · 小小屋檐");
@@ -5492,7 +5510,7 @@ export class Game {
 
     if (s.stage >= 3 && (pet.cool -= dt) <= 0) {
       const o = nearestAlive(p, this.mobs);
-      if (o && dist(o, p) < 265) {
+      if (o && !(o.duel?.wild&&!o.duel.awake) && dist(o, p) < 265) {
         const bondLvl = s.bonds[s.pet] || 0;
         const basePetCool = s.pet
           ? bondLvl >= 15

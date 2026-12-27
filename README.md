@@ -1,10 +1,23 @@
-# 铃谷纪行 · 失声的星钟｜1.9.9 山海共鸣
+# 铃谷纪行 · 云上铃都｜2.0.0 第十三声钟响
+
+[第二卷标题页](https://chenningshen97.github.io/astral-dragon/) · [直接进入游戏](https://chenningshen97.github.io/astral-dragon/play.html) · [2.0.0 游玩指南与按键表](docs/云上铃都游玩指南.md)
+
+一款单人手绘风 2D 动作 RPG。晚钟多响了一声，雨滴飞回天空。龙娘露弥捡到一张千年前的车票，循着它登上云舟。第二卷有六座岛、十二章故事、四位新旅伴和三个结局。
+
+- **想看故事**　从标题页选「前往云上铃都」，按 `Q` 寻路、`F` 调查。按 `0` 让四秒前的自己回来，一起解开留影石机关。
+- **想试身手**　到达云上六境后按 `Tab` →「武殿」，切换四种武器，挑战八位首领或百层星塔。
+- **想过慢日子**　按 `P` 回家，亲手播种、养蜂、钓鱼、布置房间，再邀请旅伴入住。要继续第一卷《失声的星钟》，选 `Tab` →「启程」→「回到铃谷」。
+
+**推荐电脑键鼠游玩。** 首次进入需要联网。两个入口共用当前浏览器的本地存档。换电脑前请到「设置与存档」导出进度，在新设备上导入到空位。
+
+<details>
+<summary>家园、节庆与试剑直达链接</summary>
 
 [开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [小年兽的窝](https://chenningshen97.github.io/astral-dragon/play.html#bond) · [春雷惊岁](https://chenningshen97.github.io/astral-dragon/play.html#nian) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
-一款单人手绘风 2D 动作 RPG。扮演龙娘露弥，和小满、青羽找回四境的声音。可以沿主线走向两个结局，也可以在海湾钓鱼，去农场照看庄稼，或在晴朗的夜晚去南广场许愿。
+</details>
 
-**推荐在电脑上用键盘和鼠标游玩。** 链接打开 GitHub Pages 当前部署的版本。首次进入需要联网，离线游玩需等浏览器完成资源缓存。存档保存在当前设备和浏览器中。
+以下保留第一卷与历次更新说明。当前操作和存档方式以 [2.0.0 游玩指南](docs/云上铃都游玩指南.md) 为准。
 
 ## [1.9.9 山海共鸣](https://chenningshen97.github.io/astral-dragon/play.html#atlas)
 

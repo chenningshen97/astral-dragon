@@ -1,9 +1,13 @@
+import {paintSite,paintRoom2,paintSky} from "./skyArt2.js";
+
+import {backdropReady} from "./homeArt2.js";
 import { furnishedRoom, setFrame, wallSnapshot } from "./decor.js";
 import { loftSheet } from "./decorArt.js";
 import { locations } from "./estateMap.js";
 import { drawFestivalLamp, prepareLantern } from "./lantern.js";
 import { drawFair, springTown } from "./springTown.js";
 import { landscape } from "./estateArt.js";
+import { prepareBotany } from "./homeBotany2.js";
 import { prepareHarvest } from "./harvest.js";
 import { W, H, clamp } from "./world.js";
 import { Room, roomReady } from "./room.js";
@@ -17,12 +21,12 @@ import { drawFriend } from "./actors.js";
 
 export const frames = [[1620,1080],[1080,1350],[1280,1280]];
 const labels = {
-  scene:["旅途","小屋","花园","鱼缸","农场","厨房","卧室","书房","露台"],
+  scene:["旅途","小屋","花园","鱼缸","农场","厨房","卧室","书房","露台","收藏室","温泉","乐园","花房","钓台","展厅"],
   pose:["静立","拔剑","展翼","施法","凯旋","风景"],
   filter:["原色","暖阳","海盐","绯樱","银幕"],
   format:["横幅","竖照","方形"]
 };
-const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard"];
+const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard","vault","springhouse","pasture","glass","pier","gallery"];
 function row(key,title) {
   return `<div class="cam-row"><b>${title}</b><div>${labels[key].map((name,i)=>
     `<button data-option="${key}" data-value="${i}" data-action="photo:${key}:${i}">${name}</button>`).join("")}</div></div>`;
@@ -87,6 +91,7 @@ export class PhotoStudio {
     this.station=tab;
     this.now=Date.now();
     prepareHarvest();
+    prepareBotany();
     const input=tab?.sheet==="tank"?"tank":tab?.area||tab;
     this.scene=input?Math.max(1,tabs.indexOf(input)):0;
     this.pose=this.scene===3?5:tab?.sheet==="closet"?1:0;
@@ -128,6 +133,20 @@ export class PhotoStudio {
   }
   world(c) {
     const {game,v}=this, s=game.s, climate=weatherAt(s);
+    if(s.zone>=7){
+      const img=this.assets.shops2;
+      if(game.room2){
+        const i=game.room2.i;
+        c.drawImage(img,i%2*img.width/2,(i>>1)*img.height/2,img.width/2,img.height/2,0,0,W,H);
+        paintRoom2(v,game,v.t,this.assets);
+      }else{
+        c.drawImage(this.assets["realm"+(s.zone-7)],0,0,W,H);
+        paintWeather(v,s,v.t);
+        paintSky(v,game,v.t,this.assets);
+      }
+      for(const o of game.objects)if(o.sky||o.saga)paintSite(v,o,v.t,game,this.assets);
+      return;
+    }
     c.drawImage(this.assets[["village","grove","palace","bay","jadeThicket","frostVale","vault"][s.zone]],0,0,W,H);
     paintWeather(v,s,v.t);
     v.drawEnvironment(s.zone,v.t,climate,s.soundscape?.unlocked);
@@ -139,7 +158,7 @@ export class PhotoStudio {
       else if (o.wild) drawWild(v,o,v.t,game);
       else if (o.sprite===-8 || o.sprite===-9) drawLandmark(v,o,v.t,climate);
     }
-    if (this.pose!==5 && s.stage>=3) {
+    if (this.pose!==5 && s.stage>=3 && !(s.sky?.saga?.party>=0)) {
       c.save();
       c.translate(game.p.x-91*this.flip,game.p.y+12);
       drawFriend(c,s.pet+1,87,v.t);
@@ -165,6 +184,7 @@ export class PhotoStudio {
       r.tab=tabs[scene];
       this.dirty ||= !prepareLife("estate").naturalWidth || (furnishedRoom(r.tab) ? !roomReady() || !loftSheet()?.naturalWidth :
         !prepareLife(scene===2?"meadow":scene===3?"lagoon":"farm").naturalWidth);
+      this.dirty ||= !backdropReady(r.tab,s);
       if (scene===2 || scene===4) this.dirty ||= !prepareHarvest().naturalWidth;
       if (scene===3) r.paint(c,true);
       else landscape(c,r.tab,s,r.t,r.opts.lite,this.now,weatherAt(s));
@@ -175,6 +195,11 @@ export class PhotoStudio {
       c.scale(this.flip,1);
       r.opts.scale=[1.52,1.54,1.28,1.94,1.18][scene]??1.32;
       r.opts.drawShadow=scene!==3;
+      const guest=s.sky?.saga?.party,img=this.assets.allies2;
+      if(guest>=0&&img?.width){
+        const h=88*r.opts.scale,w=img.width/img.height*h/4;
+        c.drawImage(img,guest*img.width/4+2,0,img.width/4-4,img.height,-w-33,-h,w,h);
+      }
       r.rig.draw(c,0,0,r.opts);
       if (s.festival?.equipped) {
         const lamp=prepareLantern();

@@ -1,4 +1,5 @@
-import { WINGS, pieces, byPiece, finishes, nestOptions, craft, putAway, setFinish, setFrame } from "./decor.js";
+import {backdropReady} from "./homeArt2.js";
+import { ROOMS, pieces, byPiece, finishes, nestOptions, craft, putAway, setFinish, setFrame } from "./decor.js";
 import { CROPS } from "./cottage.js";
 import { itemIcon, roomReady } from "./room.js";
 import { propIcon } from "./estateAtlas.js";
@@ -12,7 +13,16 @@ import { stageOf } from "./nian.js";
 const button=(id,text,extra="")=>`<button data-action="home:${id}" ${extra}>${text}</button>`;
 const pressed=on=>`aria-pressed="${!!on}"`;
 const names={floor:"地板",wall:"墙纸",curtain:"窗帘",light:"灯光",mat:"软垫",shade:"帷幔",charm:"挂饰"};
-const course=["一层起居室","烹饪 · 卖菜 · 烤火","睡眠 · 更衣","风物志 · 邀约","远眺 · 收信 · 去花园"];
+import {lifeIcon} from "./lifeArt.js";
+import {themes} from "./homeCatalog2.js";
+const baseIcons={8:"pond",1:"shelf",6:"harp",2:"chair"};
+function catalogIcon(o){
+  if(!o.base)return itemIcon(o.id);
+  const a=typeof o.base==="number"?itemIcon(baseIcons[o.base]):propIcon(o.base);
+  const b=typeof o.accent==="number"?itemIcon("planter"):lifeIcon(o.accent);
+  return `<span class="dc-motif">${a}${b}</span>`;
+}
+const course=["一层起居室","烹饪 · 卖菜 · 烤火","睡眠 · 更衣","风物志 · 邀约","远眺 · 收信 · 去花园","标本 · 珍藏 · 图鉴","掬星 · 沐足 · 煮茶","养蜂 · 喂鸡 · 玩耍","栽果树 · 摘鲜果","浅滩 · 长堤 · 深湾","挑选藏品 · 布展"];
 const category=["家具","软装","小窝","相框"];
 const move={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]};
 
@@ -27,12 +37,12 @@ export class Loft {
     this.e.host.innerHTML=`<section class="lf-board">
       <header class="dc-head"><span>${propIcon("closet")} 风铃阁楼</span><small>沿着木梯，听见每间屋子的声音。</small>
       ${button("back","返回")}</header>
-      <div class="lf-map">${WINGS.map(card).join("")}</div>
+      <div class="lf-map">${ROOMS.map(card).join("")}</div>
     </section>`;
   }
   act(id){
     const [cmd,a]=id.split(":");
-    if(cmd!=="door"||!WINGS.includes(a)||a===this.e.area)return;
+    if(cmd!=="door"||!ROOMS.includes(a)||a===this.e.area)return;
     const from=this.e.area;
     this.e.back();
     this.e.enter(a,from);
@@ -57,6 +67,7 @@ export class DecorStudio {
     this.part=0;
     this.t=0;
     this.id="chair";
+    this.collection=-1;
     this.drag=null;
     this.turn=0;
     this.loaded=false;
@@ -104,12 +115,14 @@ export class DecorStudio {
     const top=this.scroller.scrollTop;
     this.detail.innerHTML="";
     if(!this.part){
-      this.scroller.innerHTML=`<div class="dc-list">${pieces.map(o=>{
+      const selected=byPiece[this.id];
+      const filters=["经典",...themes.map(a=>a[0]),"已拥有"];
+      const choices=pieces.filter(o=>this.collection===6?c.owned.includes(o.id):(o.theme??-1)===this.collection);
+      this.scroller.innerHTML=`<div class="dc-set">${filters.map((name,i)=>button("series:"+(i-1),name,pressed(this.collection===i-1))).join("")}</div><div class="dc-list">${choices.map(o=>{
         const pl=d.placed.find(q=>q.id===o.id);
         const place=pl?locations[pl.area].title:c.layout.includes(o.id)?"龙娘的小屋":c.owned.includes(o.id)?"仓库":"可制作";
-        return button("pick:"+o.id,`${itemIcon(o.id)}<span>${o.name}</span><small>${place}</small>`,pressed(this.id===o.id));
+        return button("pick:"+o.id,`${catalogIcon(o)}<span>${o.name}</span><small>${place}</small>`,pressed(this.id===o.id));
       }).join("")}</div>`;
-      const selected=byPiece[this.id];
       if(c.owned.includes(this.id)){
         this.detail.innerHTML=`<p>${selected.name}　·　${this.current?"已摆放":"点击左侧移动到这里"}</p>
           <div>${button("turn","转向 R")}${button("pack","收回仓库",this.current?"":"disabled")}</div>`;
@@ -142,6 +155,14 @@ export class DecorStudio {
     if(key==="tint"&&setFinish(this.s,this.area,arg,+num))return this.commit("已换上新"+names[arg]);
     if(key==="unframe"&&setFrame(this.s,this.area,""))return this.commit("照片已取下");
     if(this.part)return;
+    if(key==="series" && +arg===6&&!this.s.cottage.owned.length)return this.say("还未收藏家具");
+    if(key==="series" && Number.isInteger(+arg) && +arg>=-1 && +arg<=6){
+      this.collection=+arg;
+      this.id=this.collection===6?this.s.cottage.owned[0]:pieces.find(o=>(o.theme??-1)===this.collection).id;
+      this.scroller.scrollTop=0;this.locate();this.menu();this.paint();
+      this.say("已收藏 "+this.s.cottage.owned.length+" / "+pieces.length+" 件家具");
+      return;
+    }
     if(key==="pick"&&Object.hasOwn(byPiece,arg)){
       this.id=arg;this.locate();this.menu();this.paint();
       this.say(this.s.cottage.owned.includes(arg)?ink["布置"]:"可以用农场的收成制作，也可以花金币购买。");
@@ -201,7 +222,7 @@ export class DecorStudio {
       if(this.part||this.drag||ev.button!==0)return;
       const [x,y]=point(ev);
       const obj=this.hit(x,y);
-      if(obj){this.id=obj.id.split(":")[1];this.locate();this.menu();}
+      if(obj){this.id=obj.id.split(":")[1];this.collection=byPiece[this.id].theme??-1;this.locate();this.menu();}
       if(!this.s.cottage.owned.includes(this.id))return this.say("先购买或制作这件家具吧。");
       cv.setPointerCapture(ev.pointerId);
       const state={...this.s,cottage:{...this.s.cottage,layout:this.s.cottage.layout.slice()},decor:{...this.s.decor}};
@@ -234,7 +255,7 @@ export class DecorStudio {
   }
   paint(){
     const c=this.ctx, drag=this.drag;
-    this.loaded=!!(loftSheet()?.naturalWidth&&roomReady());
+    this.loaded=!!(loftSheet()?.naturalWidth&&roomReady()&&backdropReady(this.area,this.s));
     c.setTransform(1.5,0,0,1.5,0,0);
     c.clearRect(0,0,900,600);
     const zone=this.part===2?"room":this.area;
@@ -243,7 +264,7 @@ export class DecorStudio {
       if(!state.nian?.wins)state={...state,nian:{wins:1}};
       c.save();c.translate(450,300);c.scale(3.6,3.6);c.translate(-508,-289);
     }
-    landscape(c,zone,state,0,true,0,this.e.sky);
+    landscape(c,zone,state,0,true,Date.now(),this.e.sky);
     if(this.part===2){
       if(this.e.assets&&this.s.nian?.wins)paintCub(c,this.e.assets,stageOf(this.s.nian),2,508,323,66,-1,0,true);
       c.restore();

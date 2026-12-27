@@ -1671,6 +1671,13 @@ export class LumiRig {
       this.sprite.tilt += shiver*.018;
       wingFlap += shiver*.06;
     }
+    // Carry the stride into each diagonal, keeping both feet on the pivot.
+    const signedX=p.dir?.x||0,signedY=p.dir?.y||0;
+    const bank=(st==="Walk"||st==="Start"||st==="Run")?signedX*signedY*2:0;
+    this.turnBank=lerp(this.turnBank||0,bank,1-Math.exp(-h*16));
+    this.sprite.tilt+=this.turnBank*.049;
+    this.sprite.squashY*=1-Math.abs(this.turnBank)*.024;
+    this.sprite.shift=(this.sprite.shift||0)+this.turnBank*1.8;
     // Fast snap for combat states, smooth blend for locomotion/idle.
     const snap = st.startsWith("Attack") || st === "ChargeAttack" || st === "Dash" || st === "Guard" || st === "Hit" || st === "Knockback" || st === "Aerial";
     const alpha = snap ? 1 - Math.exp(-h * 38) : 1 - Math.exp(-h * 18);

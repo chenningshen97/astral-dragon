@@ -1,3 +1,4 @@
+import { cottageAction } from "./cottage.js";
 import { chamber } from "./decor.js";
 // Home companions use the same collision map as Lumi. Decisions and actions
 // are local to this visit: no timeouts or background simulation while away.
@@ -155,6 +156,49 @@ export class EstateCub {
     this.fx=o.x+(e.p.x<o.x?52:-52);this.fy=o.y+18;
     this.change("forage");
   }
+  tend(e,h){
+    // Jobs are chosen only while Lumi is at rest. Never race her queue or
+    // transfer an old watering request to a new seed planted in the same bed.
+    if(this.state!=="watering"){
+      if(this.rest<.56||this.searchAt>e.t)return false;
+      this.searchAt=e.t+.65;
+      let best=Infinity;
+      const now=Date.now();
+      for(let i=0;i<9;i++){
+        const seed=e.s.cottage.plots[i];
+        if(!seed||seed.watered||seed.readyAt<=now)continue;
+        const o=e.list.find(a=>a.id==="plot:"+i);
+        if(!o)continue;
+        const d=nextTo(this,o.ax,o.ay);
+        if(d<best){this.index=i;this.site=o;this.seed=seed;best=d;}
+      }
+      if(!isFinite(best))return false;
+      this.change("watering");
+    }
+    if(this.settled<0){
+      this.settled+=h;
+      this.pose=1;
+      if(this.settled>=0)this.change("follow");
+      return true;
+    }
+    const i=this.index,o=this.site,plot=e.s.cottage.plots[i];
+    if(plot!==this.seed||plot.watered||this.time>9)return false;
+    this.seek(e,o.ax+36,o.ay+4,h,192);
+    if(nextTo(this,o.ax+36,o.ay+4)<14){
+      this.face=-1;
+      this.settled+=h;
+      this.pose=1;
+      if(this.settled>.26){
+        if(cottageAction(e.s,"water:"+i).ok){
+          this.cheer=.76;
+          e.fx.work(e,o,"water",i,plot.crop,this);
+          e.commit();e.updateInfo();
+        }
+        this.settled=-.73;
+      }
+    }
+    return true;
+  }
   tick(e,h) {
     const p=e.p, lounge=e.lounge, inside=e.area==="room"||chamber(e.area)&&lounge.prop;
     this.pose=this.hop=0;
@@ -213,6 +257,9 @@ export class EstateCub {
           sound(916,.16,.021,1.31);
         }
       }
+    } else if(e.area==="farm"&&e.s.cottage.ranch?.helper&&e.s.nian.follow&&
+      !e.orders.length&&!e.intent&&this.tend(e,h)){
+      return;
     } else if(this.state==="chase"&&this.time<2.9&&this.rest>0){
       this.seek(e,this.fx,this.fy,h,151);
       if(nextTo(this,this.fx,this.fy)<20){

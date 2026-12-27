@@ -8,7 +8,9 @@ import { landscape } from "./estateArt.js";
 import { Fieldwork, drawOrders } from "./fieldwork.js";
 import { propIcon } from "./estateAtlas.js";
 import { prepareHarvest, cropIcon } from "./harvest.js";
-import { CROPS, cottageAction, cropStage } from "./cottage.js";
+import { prepareBotany } from "./homeBotany2.js";
+import { Archive, current, visitTask, visitExtra } from "./homeVisits2.js";
+import { ALL_CROPS as CROPS, cottageAction, cropStage } from "./cottage.js";
 import { flowers, terraceAction, terraceMailReady, terracePage, terraceDeadline, tickTerrace } from "./terrace.js";
 import { lifeIcon, prepareLife } from "./lifeArt.js";
 import { newGait, advanceGait } from "./motion.js";
@@ -99,6 +101,7 @@ export class Estate {
       this.choose((this.choice+Math.sign(e.deltaY)+n)%n);
     };
     prepareHarvest();
+    prepareBotany();
     const area=entry?.area || (Object.hasOwn(locations,entry)?entry:source(entry));
     this.enter(area,entry);
     const sheet=entry?.sheet || (typeof entry==="string" && entry!==area?entry:null);
@@ -130,6 +133,8 @@ export class Estate {
     this.stop();
     this.stand();
     this.lounge.retreat=0;
+    this.line=this.lastCatch=null;
+    this.playAt=-10;
     this.area=area;
     this.el.dataset.area=area;
     this.picker.hidden=true;
@@ -197,6 +202,11 @@ export class Estate {
     this.host.hidden=false;
     this.host.innerHTML=hearthHtml;
     this.el.classList.add("in-facility");
+    if(tab==="bath"||/^arm:[0-2]$|^ledger:(stock|fish|relics)$/.test(tab)){
+      this.room.dim=this.dim;
+      this.sheet=new Archive(this,tab);
+      return;
+    }
     if(tab==="decor"||tab==="stairs"){
       this.room.dim=this.dim;
       this.sheet=tab==="decor"?new DecorStudio(this):new Loft(this);
@@ -206,6 +216,7 @@ export class Estate {
     this.sheet.room.dim=this.dim;
   }
   back() {
+    if(this.line){this.line=null;return this.say("收起了鱼竿");}
     if(this.orders.length) {
       this.stop();
       return this.say("已取消剩余农活");
@@ -215,6 +226,7 @@ export class Estate {
     if(!this.sheet && chamber(this.area))return this.enter("room",this.area);
     if(!this.sheet) return this.leave();
     this.dim=this.sheet.room.dim;
+    this.sheet.destroy?.();
     this.sheet=null;
     this.host.hidden=true;
     this.host.innerHTML="";
@@ -249,6 +261,7 @@ export class Estate {
   }
   key(k) {
     this.hover=null;
+    if(this.sheet?.bath) return this.sheet.key(k);
     if(k==="Escape") return this.back();
     if(this.sheet) return this.sheet.key?.(k);
     if(k==="KeyT" && this.lounge.prop) return this.lounge.drink();
@@ -256,6 +269,7 @@ export class Estate {
     if(/^Digit[1-9]$/.test(k)) return this.choose(Number(k.at(-1))-1);
     if(!this.picker.hidden) {this.toggleSeeds();if(!movements.has(k))return;}
     if(movements.has(k)) {
+      this.line=null;
       if(!k.startsWith("Shift"))this.stand();
       this.keys[k]=true;
       if(!k.startsWith("Shift")) {this.clearOrders();this.target=null;this.path.length=0;}
@@ -288,15 +302,15 @@ export class Estate {
     if (!farm) this.flowerTime=terraceDeadline(this.s);
     this.seedInfo.innerHTML=`<button data-action="home:seeds" aria-expanded="${!this.picker.hidden}">
       ${this.icon(i)}<span><small>${farm?"农场":"花园"}种子</small><b>${a.name}</b></span><kbd>Q</kbd></button>
-      <small>${farm?"1 – 9":"1 – 3"}　或滚轮换种</small>`;
+      <small>${farm?"30 种 · 滚轮换种":"1 – 3 或滚轮换种"}</small>`;
     this.picker.innerHTML=`<header><b>${farm?"选择种子":"花种与花签"}</b><button data-action="home:seeds" aria-label="收起">×</button></header>
       <div>${this.seeds.map((a,k)=>`<button data-action="home:choose:${k}" aria-pressed="${k===i}">
-        <kbd>${k+1}</kbd>${this.icon(k)}<strong>${a.name}</strong>
+        ${k<9?"<kbd>"+(k+1)+"</kbd>":""}${this.icon(k)}<strong>${a.name}</strong>
         <small>${a.seconds} 秒 · ${farm?a.price+" 金":a.visitor}</small>
-        <small>${farm?"库存 "+this.s.cottage.pantry[a.id]:this.s.life.terrace.album[k]?"✦ 已制花签":"尚未收录"}</small>
+        <small>${farm?"库存 "+(this.s.cottage.pantry[a.id]||0):this.s.life.terrace.album[k]?"✦ 已制花签":"尚未收录"}</small>
         </button>`).join("")}</div>
       ${farm?"":terracePage(this.s,"flowers")}
-      <p>${farm?"种子免费，每次采收两份。浇水缩短三分之一生长时间。按住 Shift 逐块点击田地，可依次照料。用数字键换种，Esc 取消剩余农活。":"浇水后生长时间减半。盛开后可以制作花签，三种花齐放会引来狐狸。"}</p>`;
+      <p>${farm?"种子免费，每次采收两份。浇水缩短三分之一生长时间。按住 Shift 逐块点击田地，可依次照料。右侧有自动灌溉水车，还可请同行小年兽浇水。":"浇水后生长时间减半。盛开后可以制作花签，三种花齐放会引来狐狸。"}</p>`;
   }
   toggleSeeds() {
     if(furnishedRoom(this.area)) return;
@@ -368,6 +382,7 @@ export class Estate {
     this.walk(this.intent.o);
   }
   go(o,x,y) {
+    if(o!==this.line?.o)this.line=null;
     if(this.sheet) return;
     this.stand();
     this.stop();
@@ -402,12 +417,14 @@ export class Estate {
   }
   task(o,now,choice=this.choice) {
     const [type,key]=o.id.split(":");
-    if(type==="to") return ["前往"+o.name];
+    const action=visitTask(this,type,key,now);
+    if(action)return action;
+    if(type==="to"||type==="gate") return ["前往"+o.name];
     if(o.id==="rest:nest") return ["摸摸"+this.cub.name];
     if(o.id==="use:chair") return ["坐上云朵椅",null,"坐下后可以喝茶"];
     if(o.id==="rest:fire") return ["围炉烤火",null,"坐下后可以喝茶"];
     if(o.id==="use:bed"||o.id==="rest:mat")return ["躺下休息",null,"不改变天色"];
-    if(type==="stairs")return ["前往阁楼",null,"厨房 · 卧室 · 书房 · 露台"];
+    if(type==="stairs")return ["选择房间",null,"小屋 · 花房 · 温泉等 11 处"];
     if(type==="festival") return [o.name,null,"放飞星灯，沿途收集星光"];
     if(type!=="plot" && type!=="bed") return [o.name];
     const farm=type==="plot";
@@ -444,6 +461,7 @@ export class Estate {
       this.room.rig.triggerGesture("lookPet");
       return this.say(this.sky.night?"云端升起一弯新月。远处的山峰也亮起了灯。":"从这里望去，整座铃谷都睡在云朵里。");
     }
+    if(visitExtra(this,o,type,key))return;
     if(type==="festival") return this.festival?.();
     if(type==="to") {
       if(key==="town") return this.leave();
@@ -593,6 +611,9 @@ export class Estate {
         if(o.id==="to:flowers"){x-=83;y+=30;}
       }
       if(chamber(this.area))y=Math.max(124,y);
+      if(o.id.startsWith("guest:")||o.id.startsWith("arm:"))y-=38*this.scale;
+      if(o.id==="buddy")y-=20*this.scale;
+      if(this.area==="farm"&&o.x>800)y=Math.max(o.id==="wheel"?87:o.id==="helper"?202:143,y);
       if(o.id==="kitchen" || o.id==="tank") y=Math.max(112,y);
       b.hidden=x<0 || x>this.width || (y>this.height+85 && !exit) || y< -120;
       b.style.left=Math.min(this.width-48,Math.max(48,x))+"px";
@@ -638,6 +659,7 @@ export class Estate {
       c.beginPath();c.ellipse(pt.x,pt.y,12+Math.sin(t*7)*2,5,0,0,Math.PI*2);c.fill();c.stroke();
     }
     this.fx.draw(c,this,true);
+    if(this.line)current(c,this);
     if(this.orders.length) drawOrders(c,this.orders,t);
   }
   tick(dt) {

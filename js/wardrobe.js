@@ -46,13 +46,18 @@ export function normalizeOutfit(raw) {
 
 const sheets = ["lumi", "combat", "follow"];
 const costumes = new Map();
-const signature = o => o ? o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
+const worn=new WeakMap();
+const signature = o => o ? ((worn.get(o)?.suit??-1)+1)*200+(worn.get(o)?.ornament||0)*3000+o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
 
 // Keep only one tinted copy of each sheet. Prepare on slot change / fitting,
 // never from update() or draw(). Original files and atlas references stay intact.
-export function prepareOutfit(assets, raw) {
+export function prepareOutfit(assets, raw, sky) {
   if (!assets || typeof document === "undefined") return;
-  const outfit = normalizeOutfit(raw), id = signature(outfit);
+  const outfit = normalizeOutfit(raw);
+  if(raw&&sky)worn.set(raw,sky);
+  const mode=worn.get(raw);
+  if(mode)worn.set(outfit,mode);
+  const id=signature(outfit);
   prepareBond(assets,outfit);
   if(assets.hearthPose)assets.resting=fitRestLook(assets.hearthPose,outfit);
   if (!id) return;
@@ -183,6 +188,12 @@ const hairRamp = [
   ramp([[0,25,12,33],[64,76,31,64],[140,138,84,129],[186,205,149,170],[220,246,206,208],[241,255,233,224],[255,255,252,235]]),
   ramp([[0,14,14,43],[64,43,42,78],[140,70,97,141],[184,141,167,204],[220,204,222,248],[237,229,246,251],[255,253,254,255]]),
 ];
+// Dye the original moving dress masks without tinting the skin, wings or blade.
+const cloudSilk=[
+ [197,190,238],[227,66,99],[60,27,116],[12,166,190],[226,125,186],[80,147,219],
+ [21,137,87],[201,45,26],[53,64,127],[154,103,193],[207,108,40],[126,52,182]
+].map(([r,g,b])=>ramp([[0,16,10,29],[88,r*.32,g*.31,b*.41],[188,r*.83,g*.78,b*.84],
+ [218,r,g,b],[241,112+r*.55,121+g*.52,134+b*.48],[255,255,247,238]]));
 let scratch;
 function decorate(entry, sheet, img, o) {
   const canvas=entry.cv;
@@ -207,7 +218,8 @@ function decorate(entry, sheet, img, o) {
   if (entry.src!==img || entry.regions?.length!==w*h)
     entry.regions=traceRegions(m,w,h,frames,rgba);
   const regions=entry.regions;
-  const palette=[null,hairRamp[o.hair],o.dress && colors[o.dress+2],o.wings && colors[o.wings+2]];
+  const cut=worn.get(o);
+  const palette=[null,hairRamp[o.hair],cloudSilk[cut?.suit]||(o.dress && colors[o.dress+2]),o.wings && colors[o.wings+2]];
   for (let n=0;n<regions.length;n++) {
     const lut=palette[regions[n]];
     if (!lut) continue;
@@ -223,12 +235,22 @@ function decorate(entry, sheet, img, o) {
     c.save();
     c.scale(w/1256,h/1256);
     c.translate((i%4)*314,(i>>2)*314);
-    if (o.hair) {
+    if (o.hair||cut?.ornament) {
       c.save();
       c.translate(Math.abs(a[0]),a[1]);
       c.rotate(a[2]);
       c.scale(a[0]<0?-1:1,1);
-      if (o.hair===1) sakura(c);
+      if (cut?.ornament) {
+        const n=cut.ornament;
+        if(n===3)sakura(c);
+        else if(n===2)tide(c);
+        else hairpin(c,n===4);
+        c.strokeStyle="#fff0b3";c.lineWidth=1.6;
+        for(let j=0;j<3;j++){
+          c.beginPath();c.arc(-4+j*6,-13-(j%2)*4,2.1,0,Math.PI*2);c.stroke();
+        }
+      }
+      else if (o.hair===1) sakura(c);
       else if (o.hair===2) tide(c);
       else hairpin(c,o.hair===4);
       c.restore();

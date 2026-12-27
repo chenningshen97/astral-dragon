@@ -13,6 +13,12 @@ const forecasts = [
   ["mist", "rain", "clear", "storm", "clear"],
   ["snow", "clear", "snow", "snow", "mist"],
   ["mist", "clear", "clear", "mist", "clear"],
+  ["clear","rain","mist","clear","storm"],
+  ["mist","clear","rain","clear","mist"],
+  ["clear","rain","clear","storm","mist"],
+  ["snow","storm","clear","snow","snow"],
+  ["clear","rain","mist","clear","rain"],
+  ["storm","mist","snow","clear","storm"],
 ].map(zone => Array.from({ length: 20 }, (_, i) => {
   const weather = zone[i % 5], index = i % 4;
   return Object.freeze({

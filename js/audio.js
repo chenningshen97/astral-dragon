@@ -435,6 +435,7 @@ function sweep(from, to, len, gain, delay = 0, width = 0.78, isMusic = false) {
 }
 
 // Pure deterministic multi-layer combat audio planner (shared by runtime & unit tests).
+const strikeTones = ["fx_air","fx_air","fx_ice","fx_slam","fx_parry","fx_flame","fx_void","fx_bell"];
 const COMBO_PITCH = [0.96, 1, 1.04, 1.08, 0.91];
 
 export function planCombatAudio(type, o, d, crit, originX = listenerX) {
@@ -444,6 +445,22 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
   let minGap = 0.028;
   const pan = o && Number.isFinite(o.x) ? computeStereoPan(o.x, originX) : 0;
   const wId = o?.style?.id || o?.blade?.id || "frost";
+
+  if(type==="skyCombo"){
+    const cat=d===0 ? "fx_flame" : d===1 ? "fx_ice" : d===2 ? "fx_air" : "fx_bell";
+    layers.push({cat, gain:.62, delay:0, pitchScale:1.02, priority:2});
+    layers.push({cat:"fx_bell", gain:.34, delay:.12, pitchScale:1.21, priority:1});
+    return {layers,duck:{depth:.7,hold:.1,recover:.26},pan,tag:type,minGap:.3};
+  }
+
+  if (type === "lordGather" || type === "lordStrike") {
+    const id = o?.duel?.id || 0, impact = type === "lordStrike";
+    layers.push({cat:strikeTones[id], gain:impact ? .58 : .24, delay:0,
+      pitchScale:impact ? .88 + id*.025 : 1.19, priority:impact ? 2 : 1});
+    if (impact) layers.push({cat:id===4 || id===5 ? "slash_mid" : "fx_rupture",
+      gain:.37, delay:.024, pitchScale:id===3 ? .76 : 1, priority:2});
+    return { layers, duck, pan, tag:type, minGap:.16 };
+  }
 
   if (type === "dashSlash") {
     layers.push({ cat: "whoosh_light", gain: 0.44, delay: 0, pitchScale: 1.26, priority: 2, duration: 0.12 });
@@ -587,11 +604,23 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     else if (o?.type === 0) matCat = "hit_slime";
     else if (o?.type === 3 || o?.type === 8) matCat = "hit_scale";
     else if (o?.type === 7) matCat = "fx_ice";
+    // Keep a distinct transient for each material while preserving blocked hits.
+    const matter = meta.blocked ? null : o?.matter2;
+    let tone = 1;
+    if (matter === "iron") { matCat = "hit_armor"; tone = .92; }
+    if (matter === "ice") { matCat = "fx_ice"; tone = 1.06; }
+    if (matter === "scale") { matCat = "hit_scale"; tone = .9; }
+    if (matter === "wood" || matter === "silk") {
+      matCat = "hit_normal";
+      tone = matter === "wood" ? .76 : 1.08;
+      layers.push({cat:matter === "wood" ? "fx_slam" : "fx_air", gain:.22,
+        delay:.012, pitchScale:tone, priority:1, duration:.14});
+    }
     layers.push({
       cat: matCat,
       gain: isHeavy ? 0.82 : 0.68,
       delay: 0,
-      pitchScale: meta.blocked ? 1.17 : isHeavy ? 0.95 : 1.0,
+      pitchScale: meta.blocked ? 1.17 : tone * (isHeavy ? 0.95 : 1.0),
       priority: 3,
     });
 

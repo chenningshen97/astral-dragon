@@ -1,0 +1,20 @@
+.mu-hall{--rule:#f9cf9742;--sub:#d3c4db;color:#ffe6ad}
+.mu-hall nav,.mu-hall .mu-banner{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.mu-hall .mu-banner{justify-content:space-between;padding:14px 18px;border:1px solid var(--rule);border-radius:15px;background:linear-gradient(105deg,#302041ee,#30204199),url(../art/loft.webp) left bottom/160% auto}
+.mu-hall .mu-banner h3{font:700 24px KaiTi,serif;margin:0 0 6px}
+.mu-hall small{display:block;font-size:13px;line-height:1.55;color:var(--sub)}
+.mu-hall .unseen{opacity:.7;filter:saturate(.25)}
+.mu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr));gap:9px}
+.mu-card,.mu-family,.mu-award{padding:11px;background:#ffffff08;border:1px solid var(--rule);position:relative;overflow:hidden;border-radius:13px}
+.mu-card,.mu-award{display:flex;align-items:center;gap:12px}
+.mu-hall :is(.mu-card,.mu-award) :is(svg,.mu-lord){width:68px;height:68px;display:block;flex-shrink:0}
+.mu-award{justify-content:space-between}
+.mu-award b,.mu-card b{font-size:15px}
+.mu-hall .mu-award button{flex-shrink:0;font-size:13px;white-space:nowrap}
+.mu-award i{position:absolute;bottom:0;left:0;height:2px;background:#9fbaf2}
+.mu-award.owned i,.mu-award.earn i{background:#ffce7e}
+.mu-award.earn{background:#f1ac4826}
+.mu-family{border-top-color:var(--mu)}
+.mu-family .mu-card{background:none;border:none;padding:0;margin-bottom:4px;color:var(--mu)}
+.mu-family>small:first-of-type{min-height:3.2em;color:#ffdbaa;margin-bottom:5px}
+.mu-lord{background:url(../art/lords2.webp) 0 0/400% 200% no-repeat}
