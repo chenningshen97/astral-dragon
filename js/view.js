@@ -1,3 +1,6 @@
+import { costumeSheet } from "./wardrobe.js";
+import { prepareLife } from "./lifeArt.js";
+import { drawShower, drawWild } from "./wildArt.js";
 import { bakeWeather, weatherAt, paintWeather, weatherReaction } from "./weather.js";
 import { bakeGarden, garden, windPetal, drawLandmark, SHIP_LIFT } from "./garden.js";
 import { prepareActors, drawBoss, drawFriend } from "./actors.js";
@@ -19,6 +22,7 @@ export const assets = {};
 export const maps = ["village", "grove", "palace", "bay"];
 
 export async function preload() {
+  prepareLife();
   bakeEffects();
   bakeStarBlades();
   bakeMoon();
@@ -217,7 +221,7 @@ export class View {
     if (img === "lumi" || img === "combat" || img === "follow") {
       c.translate(-size / 2, -size);
       c.scale(size / 314, size / 314);
-      drawLumiCell(c, a, img, id, true, style);
+      drawLumiCell(c, costumeSheet(img,a,this.outfit), img, id, true, style, null, false, this.outfit?.weapon);
     } else {
       c.drawImage(
         a,
@@ -566,6 +570,7 @@ export class View {
       t = this.t,
       { p, s, pet } = game,
       z = s.zone;
+    this.outfit=s.life?.outfit;
     const fx = this.vfx;
     fx.update(dt);
     const styleRank = p.rating?.rank ?? -1;
@@ -648,6 +653,7 @@ export class View {
     const climate = game.arena ? null : weatherAt(s);
     if (climate) paintWeather(this, s, t);
     this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (climate) drawShower(this,t,game);
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
 
@@ -893,6 +899,7 @@ export class View {
           if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
           this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
           this.rig.draw(c, x, y, {
+            outfit:s.life?.outfit,
             atlas: assets,
             lite: fx.lite || lowQuality,
             face: p.face || 1,
@@ -1413,7 +1420,9 @@ export class View {
           }
         }
       } else {
-        if (o.sprite === -8 || o.sprite === -9) {
+        if (o.wild) {
+          drawWild(this,o,t,game);
+        } else if (o.sprite === -8 || o.sprite === -9) {
           drawLandmark(this, o, t, climate);
         } else if (o.sprite < 0) {
           this.glow(
@@ -1512,7 +1521,9 @@ export class View {
               o.sprite === 0 ? bob * 0.007 : 0,
             );
         }
-        if (o.label && y - o.size - labelLift - this.y > 28)
+        if (o.home)
+          this.text(o.label,x,Math.max(this.y+29,y-o.size+1),sz,"#ffe9ad");
+        else if (o.label && y - o.size - labelLift - this.y > 28)
           this.text(o.label, x, y - o.size - labelLift - 7, sz);
       }
       if (goal && goal.id && goal.id === o.id) {

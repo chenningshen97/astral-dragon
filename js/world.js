@@ -1,3 +1,4 @@
+import { addWildSites } from "./wild.js";
 import { ECHOES, echoVisible } from "./encounters.js";
 export const W = 1536,
   H = 1024;
@@ -19,7 +20,11 @@ const paths = [
   [
     [32, 487],
     [310, 451],
-    [366, 361],
+    // The short spur reaches the doorstep, not the flower boxes to its left.
+    [349, 372],
+    [311, 311],
+    [348, 294],
+    [391, 345],
     [585, 265],
     [734, 212],
     [909, 217],
@@ -432,6 +437,18 @@ export function route(z, a, b) {
   while (r.length > 1 && straight(z, a, r[1])) r.shift();
   return r;
 }
+// Aim the pointer at the artwork, but stop the traveller on the path in front.
+// "garden" remains the crop quest at the south end of the square.
+function threshold(id, home, label, x, y, size, px, py) {
+  const approach = Object.freeze(pos(px,py));
+  return Object.freeze({ id, home, label, x, y, size, sprite:-8, approach });
+}
+export const HOME_PORTALS = Object.freeze([
+  threshold("cottage", "room", "龙娘的小屋", 345,319,129, 407,360),
+  threshold("blossom", "flowers", "花园", 1088,366,110, 1036,412),
+  threshold("farmland", "farm", "农场", 1041,680,106, 1000,709),
+]);
+
 export function places(s, now = Date.now()) {
   const z = s.zone,
     list = [];
@@ -444,7 +461,7 @@ export function places(s, now = Date.now()) {
     if (s.stage < 3) add("fox", 1150, 492, "小满", 1, 76);
     add("forest", 1438, 430, "萤火月林", -1);
     add("bed", 803, 267, "旅店", -1);
-    add("cottage", 934, 478, "龙娘的小屋", -8, 77);
+    list.push(...HOME_PORTALS);
     if (s.stage >= 11) add("board", 720, 420, "委托板", -4);
     add(
       "garden",
@@ -580,6 +597,7 @@ export function places(s, now = Date.now()) {
     const id = "flower" + z + i;
     if (!(s.harvest[id] > now)) add(id, x, y, "", 8, 59);
   });
+  addWildSites(s, list);
   return list;
 }
 

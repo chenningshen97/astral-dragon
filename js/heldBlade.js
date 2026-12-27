@@ -89,7 +89,10 @@ export function bladePose(sheet, index) {
 // Keep curved flight frames separate so the original painted sweep stays covered.
 const blades = new Map();
 let gold, silver;
+const sheaths = [null, "petal", "seaglass"];
 const palettes = {
+  petal: ["#420e3f", "#b8234b", "#ff9255", "#fff499"],
+  seaglass: ["#160b4e", "#2c43a0", "#0edaca", "#e8fff6"],
   frost: ["#293769", "#3574cb", "#85eaff", "#f1ffff"],
   bell: ["#1c5265", "#37a9ad", "#bdfff4", "#ffc9e9"],
   flame: ["#53163e", "#a62756", "#ffad32", "#fff4b6"],
@@ -129,6 +132,19 @@ function bakeEdge(id, curved, emission = false) {
     c.fillStyle = color;
     c.fill(new Path2D(path));
   };
+  // Silk and ice share their outfit’s hues. A contrasting rim keeps the
+  // short sword distinct when its edge passes in front of a folded wing.
+  const rim = path => {
+    const p = new Path2D(path);
+    c.lineJoin = "round";
+    c.strokeStyle = id === "petal" ? "#fff6a8" : "#c5fff7";
+    c.lineWidth = 6;
+    c.stroke(p);
+    c.strokeStyle = c.fillStyle = line;
+    c.lineWidth = 3;
+    c.stroke(p);
+    c.fill(p);
+  };
   const edge = c.createLinearGradient(7, -6, 115, 5);
   edge.addColorStop(0, shadow);
   edge.addColorStop(0.33, light);
@@ -150,6 +166,23 @@ function bakeEdge(id, curved, emission = false) {
     paint("M9 0 Q74 28 126 3 Q81 44 9 4Z", shadow);
     paint("M10 7 Q75 53 126 3 Q78 43 10 7Z", tip);
     paint("M53 7 L56 15 L66 18 L56 19 L53 27 L51 19 L43 15 L51 15Z", "#fff");
+  } else if (id === "petal") {
+    rim("M2 -12L37 -10L33 -18Q81 -6 132 0Q84 25 9 11L4 0Z");
+    paint("M8 -9L44 -8L40 -14Q92 -5 125 1Q80 18 16 9Z",edge);
+    paint("M12 -6L41 -4L99 1Q59 1 12 9Z",shadow);
+    paint("M12 9Q89 10 126 1Q82 19 12 9ZM13 -9L44 -8L41 -12L74 -6Z",tip);
+    paint("M9 0Q21 -17 41 -17Q26 -12 22 -2Q41 -5 53 5Q24 2 17 10Z","#fff0c3");
+    paint("M9 0Q24 -12 21 1Q38 1 23 5Z","#e23b4d");
+    paint("M51 -5Q62 -10 69 -6Q61 0 51 -5ZM71 5Q83 -1 86 4Q79 8 71 5Z","#fff8df");
+  } else if (id === "seaglass") {
+    rim("M3 -12L59 -9L81 -16L132 0L81 16L59 9L3 12L12 0Z");
+    paint("M10 -10L58 -6L81 -12L126 0L81 12L58 6L10 10L17 0Z",edge);
+    paint("M17 -4L76 -2L122 0L82 9L63 5L15 7Z",shadow);
+    paint("M21 2L82 -11L126 0L80 -6L58 2ZM72 6L86 3L118 1L80 10Z",tip);
+    paint("M10 -8L44 -22L33 -11L51 -7L14 0L51 7L33 11L44 22L10 8L5 0Z",line);
+    paint("M10 -6L37 -17L24 -6L48 -7L12 0L48 7L24 6L37 17L10 6Z",light);
+    paint("M8 0L19 -6L35 0L19 6ZM63 0L80 -6L95 0L80 6Z","#fff9c9");
+    paint("M12 0L19 -3L27 0L19 3ZM68 0L80 -4L89 0L80 4Z",light);
   } else if (id === "flame") {
     paint(
       "M5 -11 L29 -10 L23 -17 L66 -14 L86 -19 L132 0 Q97 25 41 15 L8 12 L15 0Z",
@@ -248,10 +281,11 @@ export function bladeGlint(c, b, reach, f, lite) {
   c.restore();
 }
 
-export function drawHeldBlade(c, sheet, index, style, p, lite = false) {
+export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 0) {
   const pose = bladePose(sheet, index);
   const key = style?.id || style;
-  const cached = blades.get(key) || blades.get("frost");
+  const base = blades.get(key) || blades.get("frost");
+  const cached = blades.get(sheaths[weapon]) || base;
   if (!pose || !cached) return;
   const image = pose.curved ? cached.curved : cached.straight;
   if (!image) return;
@@ -264,10 +298,10 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false) {
   if (p && !lite) {
     const alpha = c.globalAlpha;
     const clock = p.starAngle || 0;
-    if (cached.fire && p.charging && p.chargeTier > 0) {
+    if (base.fire && p.charging && p.chargeTier > 0) {
       c.globalAlpha =
         alpha * (0.29 * p.chargeTier + 0.08 * Math.sin(clock * 6));
-      c.drawImage(cached.fire, -4 * scale, -26, 144 * scale, 72);
+      c.drawImage(base.fire, -4 * scale, -26, 144 * scale, 72);
     }
     if (
       silver &&

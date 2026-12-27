@@ -192,7 +192,94 @@ function makeStarMembrane() {
   return cv;
 }
 
+// Costume fans use the same shoulder, bank, foreshortening and lag as the
+// dragon's wings. Each shaft carries a different cut of enamel or ice.
+const cuts = [null, {
+  colors:["#682146","#e94865","#ffb078","#fff4c5"],
+  fan:[[85,.88,43,1],[77,.61,42,.96],[74,.28,47,.92],[63,.03,36,.81],
+    [65,-.33,46,.78],[77,-.64,30,.67],[36,-.91,23,.52],
+    [50,.79,27,.55],[43,.48,30,.45],[46,.05,29,.38],[36,-.47,25,.31]],
+}, {
+  colors:["#17265d","#265bc7","#40dedc","#dbfeff"],
+  fan:[[92,.71,25,1],[74,.49,35,.97],[83,.28,28,.9],[65,.04,36,.8],
+    [70,-.16,25,.74],[50,-.42,26,.64],[51,-.78,20,.48],
+    [65,.65,22,.52],[54,.41,30,.43],[48,.08,20,.38],[37,-.24,21,.28]],
+}];
+function costumeVane(skin, n) {
+  const cv=document.createElement("canvas");
+  cv.width=320;
+  cv.height=120;
+  const c=cv.getContext("2d");
+  c.setTransform(3,0,0,3,9,60);
+  const [dark,mid,light,rim]=cuts[skin].colors;
+  const butterfly=skin===1;
+  const outer=butterfly?
+    n===5 ? "M-1 0 Q22 -13 66 -6 Q97 -3 100 10 Q89 17 73 7 Q30 10 -1 0Z":
+    "M-1 0 C13 -13 55 -19 87 -16 Q104 -14 99 0 Q95 13 77 13 Q62 19 0 2Z":
+    n%2 ? "M0 0L29 -13L81 -10L100 0L65 13L36 11L29 17Z":
+    "M0 0L33 -13L43 -7L71 -10L100 -5L54 13L31 9Z";
+  const outline=new Path2D(outer);
+  const g=c.createLinearGradient(2,8,100,-11);
+  g.addColorStop(0,dark);
+  g.addColorStop(.29,mid);
+  g.addColorStop(.62,light);
+  g.addColorStop(.83,rim);
+  g.addColorStop(1,butterfly?"#ff7d99":"#7098fd");
+  c.fillStyle=g;
+  c.fill(outline);
+  c.strokeStyle=dark;
+  c.lineWidth=2.4;
+  c.stroke(outline);
+  c.clip(outline);
+  c.strokeStyle="#ffdc91";
+  c.lineWidth=1;
+  c.stroke(outline);
+  if (butterfly) {
+    c.fillStyle="#901d5a9c";
+    c.fill(new Path2D("M0 0Q46 -13 104 -7Q71 -10 60 1Q70 7 96 9Q68 15 0 0Z"));
+    c.fillStyle="#ffd390";
+    c.fill(new Path2D("M-1 0Q51 -12 93 -4Q45 -9 3 1Q46 -2 70 5Z"));
+    c.fillStyle="#fff4d2ab";
+    c.fill(new Path2D("M8 1Q61 2 72 13Q35 12 8 1Z"));
+    if (n===0 || n===4 || n===5 || n===8) {
+      const y=n===5?5:-2;
+      c.translate(81,y);
+      c.fillStyle=dark;
+      c.fill(new Path2D("M-16 0 Q-1 -20 13 0 Q5 15 -16 0Z"));
+      c.fillStyle="#ffc15c";
+      c.fill(new Path2D("M-12 0 Q-1 -15 10 0 Q5 11 -12 0Z"));
+      c.fillStyle="#cf205a";
+      c.fill(new Path2D("M-9 0L0 -5L6 0L0 5Z"));
+      c.fillStyle=rim;
+      c.fill(new Path2D("M-6 0L-1 -2L0 -6L2 -1L7 0L1 1L0 5L-1 1Z"));
+      c.translate(-81,-y);
+    }
+  } else {
+    c.fillStyle="#1729859a";
+    c.fill(new Path2D("M-1 0L43 -2L100 -5L44 13L25 9ZM7 0L30 -12L42 -1L16 -4Z"));
+    c.fillStyle="#ccffffcf";
+    c.fill(new Path2D("M0 0L97 -5L65 1L56 -1ZM34 -13L46 -2L72 -9L48 -7ZM33 18L47 4L63 2Z"));
+    c.fillStyle="#ffffffba";
+    c.fill(new Path2D("M80 -8L43 -2L69 4ZM14 -3L34 -15L30 -1Z"));
+    c.fillStyle=light;
+    c.fill(new Path2D("M52 -1L77 -6L68 3L47 13Z"));
+    c.fillStyle="white";
+    c.fill(new Path2D("M75 -4L97 -5L66 6Z"));
+  }
+  c.fillStyle=rim;
+  for (let i=0;i<15;i++) {
+    c.beginPath();
+    c.arc(21+i*5, Math.sin(i*3+n)*10, i%4? .75:1.48,0,Math.PI*2);
+    c.fill();
+  }
+  return cv;
+}
+
+
 export function bakeWings(assets) {
+  for (let i=1;i<cuts.length;i++) {
+    if (!cuts[i].textures) cuts[i].textures=cuts[i].fan.map((_,n)=>costumeVane(i,n));
+  }
   if (!starMembrane && typeof document !== "undefined") {
     starMembrane = makeStarMembrane();
   }
@@ -226,6 +313,7 @@ export class WingRig {
     this.reset();
   }
   reset() {
+    this.costume = 0;
     this.yaw = this.back = this.fold = this.bank = this.phase = this.speed = 0;
     this.shoulder = this.wrist = this.tip = this.air = 0;
     this.left.swing = this.right.swing = 0;
@@ -285,6 +373,7 @@ export class WingRig {
       this.swingDrop(this.left, dt);
       this.swingDrop(this.right, dt);
     }
+    this.sprite = sp;
     this.project(this.left, sp, stage);
     this.project(this.right, sp, stage);
   }
@@ -304,7 +393,8 @@ export class WingRig {
     const yaw = this.yaw,
       side = Math.abs(yaw);
     const near = -sign * yaw;
-    const scale = sizes[stage] * (1 + 0.11 * this.air);
+    const skin=cuts[this.costume];
+    const scale = (skin ? .79+.045*(stage-1) : sizes[stage]) * (1 + 0.11 * this.air);
     const bank = sign * this.bank * 0.23;
     const fall = this.back * 0.25 - this.speed * 0.05;
     const open = 1 - 0.49 * this.fold;
@@ -325,9 +415,9 @@ export class WingRig {
     wing.front = this.back > 0.54 || near > 0.76;
     wing.depth = near;
     wing.light = 1 - 0.26 * Math.max(0, -near);
-    const web = stage < 3;
-    const aurora = stage === 5;
-    const vanes = web ? fan : aurora ? auroraPlumes : feathers;
+    const web = !skin && stage < 3;
+    const aurora = !!skin || stage === 5;
+    const vanes = skin ? skin.fan : web ? fan : aurora ? auroraPlumes : feathers;
     const count = vanes.length;
     // The leading quill drives the fan. Shorter coverts trail the primaries
     // through the upstroke and gather closer during the recovery.
@@ -368,23 +458,35 @@ export class WingRig {
         (0.92 + 0.13 * Math.cos(a + this.wrist) - 0.22 * this.fold);
     }
   }
-  draw(c, stage, front, lite, time, styleRank = -1) {
-    const set = materials[stage];
+  draw(c, stage, front, lite, time, styleRank = -1, costume = 0) {
+    const skin = cuts[costume];
+    if (this.sprite && this.costume !== costume) {
+      this.costume = costume;
+      // The original web uses fewer bones than either of the costume fans.
+      if (!skin && stage < 3) {
+        this.left.joints.fill(0);
+        this.right.joints.fill(0);
+      }
+      this.project(this.left, this.sprite, stage);
+      this.project(this.right, this.sprite, stage);
+    }
+    const set = skin ? skin.textures : materials[stage];
+    const model = skin ? 3 : stage;
     if (!set) return;
     const first = this.left.depth < this.right.depth ? this.left : this.right;
     const last = first === this.left ? this.right : this.left;
-    if (first.front === front) paint(c, first, set, stage, lite, time, styleRank);
-    if (last.front === front) paint(c, last, set, stage, lite, time, styleRank);
+    if (first.front === front) paint(c, first, set, model, lite, time, styleRank, skin);
+    if (last.front === front) paint(c, last, set, model, lite, time, styleRank, skin);
   }
 }
 export function wingsReady(stage) {
   return !!materials[stage];
 }
 
-function paint(c, w, set, stage, lite, t, styleRank = -1) {
+function paint(c, w, set, stage, lite, t, styleRank = -1, skin) {
   if (stage === 5) return paintAurora(c, w, set, lite, t, styleRank);
   const q = w.joints;
-  const [dark, , light, rim] = palettes[stage];
+  const [dark, , light, rim] = skin ? skin.colors : palettes[stage];
   c.save();
   c.globalAlpha *= w.light;
   c.imageSmoothingQuality = "medium";

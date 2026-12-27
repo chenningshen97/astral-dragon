@@ -53,10 +53,14 @@ test("Corrupt nested fields cannot duplicate a placed item, introduce illegal cr
   };
   const c = sanitizeCottage(raw, s);
   assert.equal(c.offset, 0);
-  assert.deepEqual(c.pantry, { berry: 0, wheat: 0, mint: 999 });
+  assert.deepEqual(c.pantry, { ...s.cottage.pantry, berry: 0, wheat: 0, mint: 999 });
   assert.deepEqual(c.owned, ["lamp", "chair", "shelf", "desk"]);
   assert.deepEqual(c.layout, ["desk", null, null, "lamp", null, null, null, null, "chair"]);
-  assert.deepEqual(c.plots, [null, null, { crop: "berry", watered: true, plantedAt: 100, readyAt: 24100 }]);
+  assert.deepEqual(c.plots, [
+    null, null, { crop: "berry", watered: true, plantedAt: 100, readyAt: 24100 },
+    { crop: "wheat", watered: false, plantedAt: 700, readyAt: 60700 },
+    null, null, null, null, null,
+  ]);
   assert.equal(c.guest, -1);
   assert.equal(c.dragon.feeds, 0);
   assert.equal(c.dragon.level, 1);
@@ -66,7 +70,7 @@ test("Corrupt nested fields cannot duplicate a placed item, introduce illegal cr
   assert.equal(sanitizeCottage(raw, s).dragon.readyAt, 120010);
 });
 
-test("All three crops grow offline with independent deadlines and a single watering", () => {
+test("All nine crops grow offline with independent deadlines and a single watering", () => {
   const s = fresh();
   s.garden = 236400;
   const c = s.cottage;
@@ -98,9 +102,9 @@ test("All three crops grow offline with independent deadlines and a single water
     denied(s, "harvest:" + i, readyAt);
     assert.equal(s.cottage.pantry[crop.id], before[crop.id] + 2);
   }
-  assert.equal(s.coins, purse + 9);
+  assert.equal(s.coins, purse + 27);
   assert.equal(s.garden, 236400);
-  assert.deepEqual(s.cottage.plots, [null, null, null]);
+  assert.deepEqual(s.cottage.plots, Array(9).fill(null));
 });
 
 test("Kitchen products can actually heal and be gifted to companions with no extra charges", () => {
@@ -113,10 +117,14 @@ test("Kitchen products can actually heal and be gifted to companions with no ext
   const c = s.cottage;
   denied(s, "cook:bread");
   denied(s, "cook:tea");
-  c.pantry = { berry: 4, wheat: 2, mint: 2 };
+  Object.assign(c.pantry, {
+    berry: 4, wheat: 2, mint: 3, carrot: 2, pumpkin: 1, tomato: 2, corn: 2, eggplant: 1, melon: 1,
+  });
   for (const recipe of RECIPES) act(s, "cook:" + recipe.id);
-  assert.deepEqual(c.pantry, { berry: 0, wheat: 0, mint: 0 });
-  assert.equal(s.potions, 1);
+  assert.deepEqual(c.pantry, Object.fromEntries(CROPS.map(crop => [crop.id, 0])));
+  assert.equal(s.potions, 3);
+  assert.equal(s.companion.gifts.honey_cake, 2);
+  assert.equal(s.companion.gifts.dew_tea, 2);
   assert.ok(improve(s, "heal"));
   assert.ok(s.hp > 1);
   assert.ok(giveCompanionGift(s, 0, "honey_cake").isFav);
@@ -256,7 +264,7 @@ test("Invitations track story progression, leave the active pet alone and reveal
 test("Malformed actions cannot add pantry keys, corrupt the layout, or spend currency", () => {
   const s = fresh();
   for (const id of [
-    null, true, 0, "plant:0:constructor", "cook:__proto__", "plant:3:berry",
+    null, true, 0, "plant:0:constructor", "cook:__proto__", "plant:9:berry",
     "plant::berry", "plant:01:berry", "water:0:extra", "harvest:99",
     "store:chair:1", "place:lamp:9", "place:lamp:NaN", "buy:toString",
     "warm:0", "invite:", "invite:2", "invite:1e0", "hatch:",

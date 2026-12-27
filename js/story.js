@@ -1,4 +1,7 @@
-import { createCottage, sanitizeCottage } from "./cottage.js";
+import { normalizeOutfit } from "./wardrobe.js";
+import { createTerrace, sanitizeTerrace } from "./terrace.js";
+import { createWild, sanitizeWild } from "./wild.js";
+import { CROPS, PLOT_COUNT, createCottage, sanitizeCottage } from "./cottage.js";
 import { createEchoes, sanitizeEchoes } from "./encounters.js";
 import { trialRecord } from "./trials.js";
 import { fullNet } from "./fishing.js";
@@ -227,6 +230,7 @@ export function fresh() {
     hints: createHintState(),
     cottage: createCottage(),
     echoes: createEchoes(),
+    life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
   };
 }
 
@@ -329,6 +333,43 @@ export function improve(s, id) {
 export const key = (i) => "bellvale.story.1." + i;
 export const backupKey = (i) => "bellvale.backup.1." + i;
 
+// A rollback can leave the newer life block intact while reducing the
+// cottage to three beds. Protect this slot before expanding it again.
+function needsLifeUpgrade(x) {
+  const c = x.cottage;
+  return !x.life?.outfit || !x.life.terrace || !x.life.wild ||
+    !Array.isArray(c?.plots) || c.plots.length !== PLOT_COUNT ||
+    !c.pantry || CROPS.some(({id}) => !Object.hasOwn(c.pantry,id));
+}
+
+// Preserve every distinct pre-upgrade save, including after a downgrade.
+// Let storage errors propagate so start() never writes over an unbacked slot.
+export function preserveOriginal(storage, slot, raw) {
+  const root = backupKey(slot);
+  const previous = storage.getItem(root);
+  if (previous === null) return storage.setItem(root, raw);
+  if (previous === raw) return;
+  const old = JSON.parse(raw);
+  let suffix;
+  if (!old.cottage || !old.echoes) suffix = ".pre170";
+  else if (needsLifeUpgrade(old)) suffix = ".pre175";
+  else {
+    for (const ver of ["150","130","157","158"]) {
+      const name = root + ".pre" + ver;
+      const value = storage.getItem(name);
+      if (value === raw) return;
+      if (value === null) return storage.setItem(name, raw);
+    }
+    suffix = ".pre175";
+  }
+  for (let i=0; ;i++) {
+    const name = root + suffix + (i ? "." + i : "");
+    const value = storage.getItem(name);
+    if (value === raw) return;
+    if (value === null) return storage.setItem(name, raw);
+  }
+}
+
 export function needsMigration(raw) {
   try {
     const x = JSON.parse(raw);
@@ -346,7 +387,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x))
     );
   } catch {
     return false;
@@ -440,6 +481,12 @@ export function parseSave(raw) {
   x.hints = sanitizeHintState(x.hints);
   x.cottage = sanitizeCottage(x.cottage, x);
   x.echoes = sanitizeEchoes(x.echoes);
+  const life=x.life;
+  x.life={
+    outfit:normalizeOutfit(life?.outfit),
+    wild:sanitizeWild(life?.wild),
+    terrace:sanitizeTerrace(life?.terrace,x),
+  };
   return x;
 }
 

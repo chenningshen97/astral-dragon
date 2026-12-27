@@ -1,3 +1,4 @@
+import { costumeSheet } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
 import { Streamer, drawExpression } from "./silk.js";
@@ -77,7 +78,7 @@ function prepareSilhouettes() {
 
 // Keep the grip and blade in the same coordinate space for the player and echoes.
 // Restore the atlas clip before the extended point leaves its original cell.
-export function drawLumiCell(c, image, sheet, index, echo = false, style, player, lite = false) {
+export function drawLumiCell(c, image, sheet, index, echo = false, style, player, lite = false, weapon = 0) {
   if (!image) return;
   const sw = image.width / SHEET_CELLS;
   const sh = image.height / SHEET_CELLS;
@@ -130,10 +131,10 @@ export function drawLumiCell(c, image, sheet, index, echo = false, style, player
     c.clip(guards[index]);
     c.drawImage(image, sx, sy, sw, sh, 0, 0, CELL_REF, CELL_REF);
     c.restore();
-    drawHeldBlade(c, sheet, index, style, player, lite);
+    drawHeldBlade(c, sheet, index, style, player, lite, weapon);
     c.restore();
     bladeGlint(c, b, reach, f, lite);
-  } else drawHeldBlade(c, sheet, index, style, player, lite);
+  } else drawHeldBlade(c, sheet, index, style, player, lite, weapon);
 }
 
 // Preserved from the previous rig:
@@ -1642,7 +1643,7 @@ export class LumiRig {
       styleRank = -1,
     } = opts;
     const sp = this.sprite;
-    const image = atlas && atlas[sp.sheet];
+    const image = atlas && costumeSheet(sp.sheet, atlas[sp.sheet], opts.outfit);
     if (!image || !image.width) return;
     const stg = clamp(Number(appearance) || 1, 1, 5);
     const s = Math.max(0.08, Number(scale) || 1);
@@ -1708,7 +1709,7 @@ export class LumiRig {
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
     const extended = usesWingRig(sp.sheet, sp.index);
-    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank);
+    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, opts.outfit?.wings);
     if (!lite && !this.dead && wingsReady(stg)) {
       this.silkLeft.draw(c, t, stg, sp.motion >= 0);
       this.silkRight.draw(c, t, stg, sp.motion >= 0);
@@ -1723,7 +1724,7 @@ export class LumiRig {
     const lock = sp.sheet === "lumi" ? sp.index - 4 : -1;
     const curl = !lite && wisps[lock];
     if (curl) { c.save(); c.clip(curl, "evenodd"); }
-    drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite);
+    drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon);
     if (curl) {
       c.restore();
       const y0 = roots[lock];
@@ -1744,7 +1745,7 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank);
+    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, opts.outfit?.wings);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, this.blinkAmount);
 

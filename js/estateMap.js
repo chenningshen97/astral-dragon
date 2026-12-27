@@ -1,0 +1,125 @@
+// Art-space coordinates. Each prop has a painted footprint and a separate
+// approach point. Keyboard movement and click paths share the same collision map.
+import { FURNITURE } from "./cottage.js";
+import { spots } from "./room.js";
+
+export const locations = {
+  room:{title:"龙娘的小屋",bounds:[42,254,860,567],spawn:[454,465]},
+  flowers:{title:"铃兰花园",bounds:[46,300,858,558],spawn:[472,360]},
+  farm:{title:"风铃农场",bounds:[122,133,775,535],spawn:[450,478]}
+};
+const site=(id,name,x,y,w,h,ax,ay,tag=false,solid=0)=>({id,name,x,y,w,h,ax,ay,tag,solid});
+const farm=[
+  site("to:room","小屋",88,178,70,92,130,195,true),
+  site("to:flowers","花园",450,135,98,93,450,136,true),
+  site("market","收购摊",65,368,122,137,126,357,true),
+  site("to:town","铃兰小镇",450,555,100,36,450,530,true),
+];
+for (let i=0;i<9;i++) {
+  const x=[251,450,651][i%3]-(i>=3?3:0),y=[202,306,416][Math.floor(i/3)];
+  farm.push(site("plot:"+i,"田地 "+(i+1),x,y+37,165,75,x,y+39,false,1));
+}
+const flowers=[
+  site("to:room","小屋",53,312,95,148,75,329,true),
+  site("to:town","铃兰小镇",522,289,155,76,522,313,true),
+  site("to:farm","农场",840,355,112,127,814,372,true),
+  site("mail","信箱",230,322,76,95,230,345,true,.65),
+  site("wild","星野手记",683,323,91,107,685,349,true,.65),
+];
+for(let i=0;i<3;i++) {
+  const x=204+i*246,y=i===1?460:440;
+  flowers.push(site("bed:"+i,"花圃 "+(i+1),x,y+41,195,95,x,y+61,false,1));
+}
+const indoor=[
+  site("to:town","铃兰小镇",450,588,126,36,450,553,true),
+  site("to:flowers","花园",844,515,99,125,799,535,true),
+  site("to:farm","农场",53,518,103,124,91,533,true),
+  site("closet","衣橱",226,239,80,112,226,271,true),
+  site("tank","鱼缸",528,239,98,86,532,269,true),
+  site("kitchen","厨房",815,245,113,117,797,271,true),
+  site("echoes","四境奇遇",314,242,65,62,314,265,true),
+  site("dragon","雾铃",609,435,106,117,609,462,true,.62),
+  site("room","休息与邀约",299,515,86,78,299,541,true,.6),
+];
+export function makeSites(area,s) {
+  if (area==="farm") return farm;
+  if (area==="flowers") return flowers;
+  const list=indoor.slice();
+  for(let i=0;i<spots.length;i++) {
+    const id=s.cottage.layout[i];
+    if(!id) continue;
+    const [x,y]=spots[i];
+    list.push(site("use:"+id,FURNITURE.find(f=>f.id===id).name,x,y,88,101,x,y>500?y-45:y+36,false,.74));
+  }
+  if(s.cottage.guest!==-1) list.push(site("visit",s.cottage.guest?"青羽":"小满",285,408,70,85,342,411));
+  if(s.life.wild.cat.adopted) list.push(site("pet:cat","泡芙",369,553,64,62,379,501));
+  if(s.life.wild.fox.adopted) list.push(site("pet:fox","柚灯",561,544,63,65,560,500));
+  return list;
+}
+export function walkable(area,list,x,y) {
+  const b=locations[area].bounds;
+  if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) return false;
+  for (let i=0;i<list.length;i++) {
+    const o=list[i];
+    if (!o.solid) continue;
+    const bed=o.solid===1;
+    if (Math.abs(x-o.x)<(bed?o.w*.455:o.w*o.solid*.5) &&
+        Math.abs(y-o.y+(bed?o.h*.5:10))<(bed?o.h*.38:18)) return false;
+  }
+  return true;
+}
+export function proximity(o,x,y) {
+  const bed=o.solid===1;
+  return Math.hypot(Math.max(0,Math.abs(x-o.x)-(bed?o.w*.46:o.w*.21)),
+    Math.max(0,Math.abs(y-o.y+(bed?o.h*.5:0))-(bed?o.h*.39:2)));
+}
+export function nearby(list,p,previous) {
+  let best=null,score=Infinity;
+  for(const o of list) {
+    const d=proximity(o,p.x,p.y);
+    if(d>(o.solid===1?42:62)) continue;
+    const n=d-(previous===o?4:0)+Math.abs(p.x-o.x)*.042;
+    if(n<score) {best=o;score=n;}
+  }
+  return best;
+}
+export function atPoint(list,x,y) {
+  let best=null,score=Infinity;
+  for (const o of list) {
+    if(Math.abs(x-o.x)>o.w/2 || y<o.y-o.h || y>o.y+6) continue;
+    const d=Math.hypot(x-o.x,y-o.y+o.h/2);
+    if(d<score) {best=o;score=d;}
+  }
+  return best;
+}
+
+// Breadth-first flood only on a new mouse request. Eight neighbours, no
+// diagonal clipping. Compact the result into straight segments, not 120Hz paths.
+const dx=[1,0,-1,0,1,-1,-1,1], dy=[0,1,0,-1,1,1,-1,-1];
+export function route(area,list,p,x,y) {
+  const width=91,size=width*61,prev=new Int16Array(size),q=new Int16Array(size);
+  const startX=Math.round(p.x/10),startY=Math.round(p.y/10);
+  const offX=p.x-startX*10,offY=p.y-startY*10;
+  let head=0,tail=1,best=Infinity,end=startY*width+startX;
+  q[0]=end; prev[end]=-1;
+  while(head<tail) {
+    const i=q[head++],px=(i%width)*10+offX,py=Math.floor(i/width)*10+offY;
+    const d=(px-x)**2+(py-y)**2;
+    if(d<best){best=d;end=i;}
+    if(d<=50) break;
+    for(let k=0;k<8;k++){
+      const j=i+dx[k]+dy[k]*width;
+      if(prev[j]) continue;
+      const u=px+dx[k]*10,v=py+dy[k]*10;
+      if(!walkable(area,list,u,v) || (k>=4 &&
+        (!walkable(area,list,px,v)||!walkable(area,list,u,py)))) continue;
+      prev[j]=i;q[tail++]=j;
+    }
+  }
+  const path=[];
+  for(let i=end,dir=0;prev[i]!==-1;i=prev[i]) {
+    if(i-prev[i]!==dir) path.push({x:(i%width)*10+offX,y:Math.floor(i/width)*10+offY});
+    dir=i-prev[i];
+  }
+  return path;
+}

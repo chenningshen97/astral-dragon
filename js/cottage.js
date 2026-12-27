@@ -4,15 +4,28 @@
 import { ensureCompanion, isCompanionUnlocked } from "./companions.js";
 import { grantMaterial } from "./dragon.js";
 
+export const PLOT_COUNT = 9;
+// Price is per piece. The original two-piece harvest and three-coin
+// bonus stay independent of the player's decision to sell or cook.
 export const CROPS = [
-  { id: "berry", name: "绯星莓", seconds: 36 },
-  { id: "wheat", name: "金铃麦", seconds: 60 },
-  { id: "mint", name: "月薄荷", seconds: 84 },
+  { id: "berry", name: "绯星莓", seconds: 36, price: 1 },
+  { id: "wheat", name: "金铃麦", seconds: 60, price: 2 },
+  { id: "mint", name: "月薄荷", seconds: 84, price: 3 },
+  { id: "carrot", name: "胡萝卜", seconds: 45, price: 1 },
+  { id: "pumpkin", name: "南瓜", seconds: 126, price: 6 },
+  { id: "tomato", name: "番茄", seconds: 72, price: 3 },
+  { id: "corn", name: "玉米", seconds: 108, price: 5 },
+  { id: "eggplant", name: "茄子", seconds: 144, price: 7 },
+  { id: "melon", name: "西瓜", seconds: 180, price: 9 },
 ];
 export const RECIPES = [
   { id: "jam", name: "绯莓果酱", needs: { berry: 2 }, effect: "绯红药水 ×1", output: "potions" },
   { id: "bread", name: "铃兰花蜜糕", needs: { wheat: 2, berry: 1 }, effect: "小满喜爱的礼物 ×1", output: "honey_cake" },
   { id: "tea", name: "晨露星茶", needs: { mint: 2, berry: 1 }, effect: "青羽喜爱的礼物 ×1", output: "dew_tea" },
+  { id: "soup", name: "南瓜浓汤", needs: { pumpkin: 1, corn: 1 }, effect: "绯红药水 ×1", output: "potions" },
+  { id: "cake", name: "玉米胡萝卜糕", needs: { corn: 1, carrot: 2 }, effect: "铃兰花蜜糕 ×1", output: "honey_cake" },
+  { id: "stew", name: "番茄烩茄子", needs: { tomato: 2, eggplant: 1 }, effect: "绯红药水 ×1", output: "potions" },
+  { id: "juice", name: "西瓜薄荷饮", needs: { melon: 1, mint: 1 }, effect: "晨露星茶 ×1", output: "dew_tea" },
 ];
 export const FURNITURE = [
   { id: "lamp", name: "月盏灯", price: 0 },
@@ -36,6 +49,7 @@ const WARM_INTERVAL = 20000;
 const FEEDS = [0, 3, 5, 0];
 const INVENTORY_CAP = 999;
 const MAX_TIME = 1e14;
+const MAX_COINS = 1e14; // Upper bound accepted by story.parseSave.
 const cropById = (id) => CROPS.find((crop) => crop.id === id);
 const furnitureById = (id) => FURNITURE.find((item) => item.id === id);
 const record = (value) => value != null && typeof value === "object" && !Array.isArray(value);
@@ -50,8 +64,8 @@ function egg() {
 export function createCottage() {
   return {
     offset: 0,
-    plots: [null, null, null],
-    pantry: { berry: 2, wheat: 1, mint: 1 },
+    plots: Array(PLOT_COUNT).fill(null),
+    pantry: { berry: 2, wheat: 1, mint: 1, carrot: 0, pumpkin: 0, tomato: 0, corn: 0, eggplant: 0, melon: 0 },
     dragon: egg(),
     owned: ["lamp", "chair", "shelf"],
     layout: ["shelf", null, "lamp", "chair", null, null, null, null, null],
@@ -123,6 +137,15 @@ export function plotStatus(plot, now = Date.now()) {
   const progress = Math.min(1, elapsed / (plot.readyAt - plot.plantedAt));
   return { ready: !remaining, remaining, progress };
 }
+// No allocations in the farm renderer. Watering advances the same clock
+// used by harvesting; no second progress field has to be saved.
+export function cropStage(plot, now = Date.now()) {
+  if (!plot) return -1;
+  if (now >= plot.readyAt) return 3;
+  const elapsed = (now - plot.plantedAt) * 3;
+  const duration = plot.readyAt - plot.plantedAt;
+  return elapsed < duration ? 0 : elapsed < duration * 2 ? 1 : 2;
+}
 export function dragonStatus(c, now = Date.now()) {
   const { startedAt, readyAt, warmedAt, level, feeds } = c.dragon;
   const started = startedAt !== null;
@@ -167,11 +190,26 @@ function tend(s, action, bed, seed, now) {
     return win(plot.readyAt <= now ? crop.name + "成熟了" : "已浇水 · 生长缩短 " + crop.seconds / 3 + " 秒");
   }
   if (now < plot.readyAt) return fail("再等 " + secondsLeft(plot.readyAt, now) + " 秒就能采收");
-  if (c.pantry[crop.id] + 2 > INVENTORY_CAP) return fail("食材罐满了，先做份料理吧");
+  if (c.pantry[crop.id] + 2 > INVENTORY_CAP) return fail("食材罐满了，先卖些作物或做份料理吧");
+  if (s.coins + 3 > MAX_COINS) return fail("金币已满，先腾出空间再采收吧");
   c.plots[bed] = null;
   c.pantry[crop.id] += 2;
   s.coins += 3;
   return win(crop.name + " ×2 · 金币 +3" + warmBy(c, now, 5));
+}
+
+function sell(s, id, all) {
+  const crop = cropById(id);
+  if (!crop) return fail("集市不收这种物品");
+  const pantry = s.cottage.pantry;
+  const stock = pantry[id];
+  if (!int(stock, INVENTORY_CAP) || !stock) return fail("没有可以出售的" + crop.name);
+  const count = all ? stock : 1;
+  const income = count * crop.price;
+  if (!int(s.coins, MAX_COINS - income)) return fail("金币已满，先腾出空间再出售吧");
+  pantry[id] -= count;
+  s.coins += income;
+  return win("已售出" + crop.name + " ×" + count + " · 金币 +" + income);
 }
 
 function cook(s, id, now) {
@@ -180,8 +218,9 @@ function cook(s, id, now) {
   const c = s.cottage;
   const ingredients = Object.entries(recipe.needs);
   for (const [crop, count] of ingredients) {
-    if (c.pantry[crop] < count)
-      return fail("还缺 " + (count - c.pantry[crop]) + " 份" + cropById(crop).name);
+    const available = c.pantry[crop] ?? 0;
+    if (available < count)
+      return fail("还缺 " + (count - available) + " 份" + cropById(crop).name);
   }
   const inventory = recipe.output === "potions" ? s : ensureCompanion(s).gifts;
   if (inventory[recipe.output] >= INVENTORY_CAP) return fail("背包里已经装满了");
@@ -266,9 +305,10 @@ export function cottageAction(s, id, now = Date.now()) {
   const args = id.split(":");
   const [action, a, b] = args;
   if (args.some((arg) => !arg)) return fail("参数不完整");
-  if (args.length === (action === "plant" ? 3 : 2) && /^[0-2]$/.test(a)
+  if (args.length === (action === "plant" ? 3 : 2) && /^[0-8]$/.test(a)
     && (action === "plant" || action === "water" || action === "harvest"))
     return tend(s, action, Number(a), b, now);
+  if (args.length === 2 && (action === "sell" || action === "sellall")) return sell(s, a, action === "sellall");
   if (args.length === 2 && action === "cook") return cook(s, a, now);
   if (id === "warm" || id === "hatch" || (args.length === 2 && action === "feed"))
     return tendDragon(s, action, a, now);

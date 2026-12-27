@@ -1,4 +1,8 @@
-import { Hearth, hearthHtml, homeReady } from "./hearth.js";
+import { prepareOutfit } from "./wardrobe.js";
+import { hasShower, wildPanel } from "./wild.js";
+
+import { PhotoStudio, photoHtml } from "./photo.js";
+import { Estate, estateHtml } from "./estate.js";
 import { weatherAt } from "./weather.js";
 import { echoPanel } from "./encounters.js";
 import { catchFish, fish, pier, hues, motion, fullNet } from "./fishing.js";
@@ -16,7 +20,7 @@ import {
   gain,
   stats,
   key,
-  backupKey,
+  preserveOriginal,
   needsMigration,
   parseSave,
   zones,
@@ -84,7 +88,7 @@ import {
   installLongPressGuard,
   MultiTouchController,
 } from "./input.js";
-import { explorationDefs } from "./world.js";
+import { explorationDefs, HOME_PORTALS } from "./world.js";
 import { WingGallery, wingHtml } from "./wingGallery.js";
 import { Showcase, reelHtml } from "./showcase.js";
 import { View, assets, maps, preload } from "./view.js";
@@ -269,6 +273,9 @@ const HERO_CELL = 128;
 let reel = null;
 let reelFromHero = false;
 let hearth = null;
+let studio = null;
+let returnTab = "";
+const homeLinks = new Map(["home","farm","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
 const previewPose = {
   drawn: 0,
   vx: 0,
@@ -381,6 +388,7 @@ function drawHeroStage(dt) {
   if (heroAtlas.lumi !== assets.lumi) heroAtlas.lumi = assets.lumi;
   if (heroAtlas.combat !== assets.combat) heroAtlas.combat = assets.combat;
   heroDrawOpts.lite = settings.reducedFx || settings.quality === "low";
+  heroDrawOpts.outfit = s.life?.outfit;
   heroDrawOpts.scale = scale;
   heroDrawOpts.appearance = appearance;
   heroDrawOpts.weaponStyle = game?.activeWeaponStyle?.() || null;
@@ -523,27 +531,7 @@ function start(i, replace) {
       // Save recoverable pre-migration backup before upgrading an older save.
       if (needsMigration(raw)) {
         try {
-          const backup = backupKey(i);
-          if (localStorage.getItem(backup) === null)
-            localStorage.setItem(backup, raw);
-          else if (localStorage.getItem(backup) !== raw) {
-            // Keep all historic backups. Always retain the last pre-cottage slot.
-            const old = JSON.parse(raw);
-            if (!old.cottage || !old.echoes) {
-              if (localStorage.getItem(backup + ".pre170") === null)
-                localStorage.setItem(backup + ".pre170", raw);
-            } else {
-              const pre150 = backup + ".pre150";
-              if (localStorage.getItem(pre150) === null)
-                localStorage.setItem(pre150, raw);
-              else if (localStorage.getItem(backup + ".pre130") === null)
-                localStorage.setItem(backup + ".pre130", raw);
-              else if (localStorage.getItem(backup + ".pre157") === null)
-                localStorage.setItem(backup + ".pre157", raw);
-              else if (localStorage.getItem(backup + ".pre158") === null)
-                localStorage.setItem(backup + ".pre158", raw);
-            }
-          }
+          preserveOriginal(localStorage, i, raw);
         } catch {
           note("空间不足，未能备份，已保留原档");
           return false;
@@ -559,6 +547,7 @@ function start(i, replace) {
   }
   slot = i;
   s = state;
+  prepareOutfit(assets,s.life.outfit);
   snapshot = raw;
   outdated = false;
   selectedGearId = null;
@@ -772,6 +761,7 @@ function events(event, ...args) {
 }
 
 function resetInput() {
+  hearth?.stop();
   if (game) {
     game.buf = 0;
     game.p.queuedArt = null;
@@ -783,6 +773,7 @@ function resetInput() {
 
 function show(page, html) {
   if (page !== "moonrise") reel = null;
+  if (page !== "photo" && studio) { studio.dispose(); studio=null; }
   if (page !== "cottage") hearth = null;
   hideGearTip();
   resetInput();
@@ -805,9 +796,17 @@ function show(page, html) {
 }
 
 function close() {
+  if (active === "photo") {
+    studio?.dispose();
+    studio=null;
+    const tab=returnTab;
+    returnTab="";
+    if (location.hash==="#photo") history.replaceState(history.state,"",location.pathname+location.search);
+    if (tab) return panel("cottage",tab);
+  }
   if (active === "cottage") {
     hearth = null;
-    if (location.hash === "#home" || location.hash === "#echoes")
+    if (homeLinks.has(location.hash))
       history.replaceState(history.state, "", location.pathname + location.search);
     hud(true);
   }
@@ -1244,9 +1243,9 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.7.0 · 龙娘的小屋",
+      "失声的星钟　1.7.5 · 星海日常",
       "自动保存在当前浏览器 · 存档 " + slot,
-      btn("help", "操作"),
+      btn("photo", "拍照") + btn("help", "操作"),
     ) +
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
     `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
@@ -1358,6 +1357,12 @@ function journal() {
     .join("");
 }
 
+// A peaceful shortcut must never abandon an active boss or challenge.
+function inChallenge() {
+  return game.arena || game.ko || game.trial || game.evoTrial || scene.running ||
+    game.mobs.some(m=>m.hp>0 && (m.nightEcho || m.type===3 || m.type===8));
+}
+
 function panel(id, key) {
   const a = stats(s),
     n = s.stage;
@@ -1371,17 +1376,24 @@ function panel(id, key) {
   switch (id) {
     case "cottage":
       if (!ready || game.arena || game.ko || scene.running) return;
-      if (game.trial || game.evoTrial || game.mobs.some(m=>m.nightEcho && m.hp>0) ||
+      if (inChallenge() ||
           (active !== 'echo' && game.mobs.length && (game.p.attack || game.p.streak || game.p.chain))) {
         note("战斗结束后再回小屋吧");
         return;
       }
       game.stop();
       clearModalNote();
-      show(id, hearthHtml);
-      hearth = new Hearth(popup, s, assets, view.preset.id === "low", settings.reducedFx,
-        () => { game.refresh(); save(); }, key);
+      show(id, estateHtml);
+      hearth = new Estate(popup, s, assets, view.preset.id === "low", settings.reducedFx,
+        () => { game.refresh(); save(); }, key, () => {
+          if (game.leaveHome(hearth.area)) view.reset();
+          close();
+        });
       return;
+    case "wild":
+      title="星野来客";
+      body=wildPanel(game);
+      break;
     case "echo":
       title = "沿途奇遇";
       body = echoPanel(s);
@@ -1487,6 +1499,8 @@ function panel(id, key) {
           )
           .join("") +
         `</div><p>探索进度 ${exploredCnt}/${totalExp}。镇西海湾随时开放，隐藏宝箱与地标藏于各地角落。</p>` +
+        '<h3>铃兰小镇 · 步行前往</h3><div class="walk-to">'+
+        HOME_PORTALS.map(o=>btn("visit:"+o.id,o.label)).join("")+"</div>" +
         row(15, target, chapters[chapter(n)], btn("track:main", "主线", true)) +
         journal() +
         (s.zone === 3
@@ -1594,10 +1608,11 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
-        "【1.7.0 龙娘的小屋】",
-        "点底部「小屋」或按 P。先温暖龙蛋，再到田园播种；收获和做料理会缩短孵化时间。破壳后用作物喂养雾铃。购买家具后，点屋里的位置摆放。轻触露弥、家具和来作客的伙伴，看看他们的反应。",
-        "【1.6.0 万物有灵】",
-        "地名下方显示时段与天气。到「小屋 → 奇遇」追踪当地传闻，完成四地故事，带回纪念物。休息能改变天色，不推进作物、龙蛋和委托倒计时。",
+        "【1.7.5 星海日常】",
+        "从铃兰小镇西北进小屋，东北进花园，东南进农场。P 自动寻路回家，靠近入口按 E。用 WASD 移动、Shift 跑步，点击设施也能走过去。Esc 退出特写或离开家园。",
+        "农场有九块田。按 Q 打开种子袋，用 1 到 9 或滚轮换种。靠近后按 E 播种、浇水、采收。庄稼离线也会长大。收成可以拿到摊位卖，或在厨房做料理、喂给雾铃。",
+        "在花园种花、制花签，到信箱取信，望远镜能追踪流星雨与动物。进小屋找衣橱、鱼缸和龙窝。按 Z 拍照、滚轮缩放、空格拍摄。",
+        "地名下方显示时段与天气。到小屋翻开蓝色手记追踪当地传闻，完成四地故事，带回纪念物。休息能改变天色，不推进作物、龙蛋和委托倒计时。",
         "【1.5.9 月下演武】",
         "在养成 → 角色总览点击「星穹斩 · 演武」，可暂停、重播。实战中对破韧首领发动星穹斩时会触发短特写。低画质或减弱特效会隐藏实战特写，减弱特效下演武只展示原画。",
         "【星辉觉醒 · 核心战斗机制】",
@@ -1810,6 +1825,29 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id === "photo") {
+    if (!ready || inChallenge() ||
+        (active && active!=="cottage" && active!=="settings")) return note("战斗结束后再拍照吧");
+    returnTab=hearth?.ticket() || "";
+    clearModalNote();
+    show("photo",photoHtml);
+    studio=new PhotoStudio(popup,game,assets,view,returnTab,settings.reducedFx);
+    return;
+  }
+  if (id.startsWith("photo:")) return studio?.act(id.slice(6));
+  if (id==="closet") return panel("cottage","closet");
+  if (id.startsWith("terrace:")) return hearth?.terrace(id.slice(8));
+  if (id.startsWith("wild:")) {
+    if (active!=="cottage" && active!=="wild") return;
+    const result=game.wildAction(id);
+    if (result==="travel") close();
+    else if (result==="wild") panel("wild");
+    else if (result==="cottage") {
+      if (hearth) hearth.refresh();
+      else panel("cottage","wild");
+    }
+    return;
+  }
   if (id.startsWith("home:")) {
     if (active === "cottage" && hearth) hearth.act(id.slice(5));
     return;
@@ -2029,6 +2067,10 @@ function act(id) {
       game.guide();
       return;
     }
+  }
+  if (id.startsWith("visit:") && active==="map") {
+    if (!game.seekHome(id.slice(6))) return note("战斗结束后再出发吧");
+    return close();
   }
   if (id.startsWith("track:") || id === "guide") {
     close();
@@ -2308,7 +2350,8 @@ function act(id) {
     return panel("gear");
   }
 
-  if (id.startsWith("pier")) {
+  if (/^pier[012]$/.test(id)) {
+    if (!ready || inChallenge()) return note("战斗结束后再去钓鱼吧");
     close();
     if (s.zone !== 3) game.change(3);
     game.go(game.objects.find((o) => o.id === "fish" + id.at(-1)));
@@ -2596,6 +2639,15 @@ window.onkeydown = (e) => {
   if (e.repeat) return;
   awaken();
   if (active) {
+    if (active==="cottage" && hearth) {
+      if (k==="KeyZ") return act("photo");
+      if (k==="Enter" && !hearth.sheet) e.preventDefault();
+      return hearth.key(k);
+    }
+    if (active==="photo" && (k==="Space" || k==="KeyH")) {
+      e.preventDefault();
+      return studio.act(k==="KeyH"?"hide":"snap");
+    }
     if (active.startsWith("fish") && k === "Space") act("reel");
     else if (active === "talk" && ["Space", "Enter", "KeyF"].includes(k)) {
       e.preventDefault();
@@ -2603,6 +2655,11 @@ window.onkeydown = (e) => {
     } else if (k === "Escape" && active !== "ko" && active !== "talk") close();
     return;
   }
+  if(k==="KeyP" && !scene.running) {
+    if(!game.seekHome()) note("战斗结束后再回小屋吧");
+    return;
+  }
+  if(k==="KeyE" && !scene.running && game.nearby()?.home) return game.interact();
   keys[k] = true;
   const action = combatKeys[k];
   if (scene.running && (action || k === "KeyT")) return;
@@ -2613,7 +2670,7 @@ window.onkeydown = (e) => {
       {
         KeyF: "use",
         KeyM: "map",
-        KeyP: "cottage",
+        KeyZ: "photo",
         KeyB: "bag",
         KeyC: "hero",
         KeyE: "gear",
@@ -2623,6 +2680,7 @@ window.onkeydown = (e) => {
     );
 };
 window.onkeyup = (e) => {
+  if(hearth) delete hearth.keys[e.code];
   keys[e.code] = false;
   if (e.code === "KeyL" && !active && ready && !scene.running) {
     game?.command("chargeRelease", direction());
@@ -2899,12 +2957,13 @@ function hud(force = false) {
     mailCnt = sCur.gear?.mailbox?.length || 0;
 
   const sky = weatherAt(sCur);
-  if (!a1) el("home-dot").hidden = !homeReady(sCur.cottage);
+  const stars=!a1 && hasShower(sCur);
+
   const lesson = a1?.lesson;
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
-    sky.phase, sky.weather,
+    sky.phase, sky.weather, stars,
     lesson?.id, lesson && Math.ceil(lesson.timer), progress, hint,
     sCur.zone,
     sCur.hp,
@@ -2944,10 +3003,11 @@ function hud(force = false) {
     lastHudKey = sig;
     el("skill").setAttribute("aria-label", full ? "星龙·断夜" : "星落");
     el("spar").hidden = !!a1 || sCur.zone !== 0;
+    el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
     text("town", zones[sCur.zone]);
-    text("sky-now", sky.phaseName + " · " + sky.weatherName);
+    text("sky-now", stars ? "✧ 流星雨" : sky.phaseName + " · " + sky.weatherName);
     text("hp", sCur.hp + " / " + a.max);
     text("level", "Lv. " + sCur.level);
     text("gold", sCur.coins);
@@ -3089,7 +3149,9 @@ function hud(force = false) {
           watch: "查看灯火",
           chest: "打开宝箱",
           bed: "休息",
-          cottage: "回到小屋",
+          cottage: "E　进小屋",
+          blossom: "E　进花园",
+          farmland: "E　进农场",
           garden: o.label,
           dragon: o.label,
           gate: n < 7 ? "调查星门" : "进入王庭",
@@ -3101,7 +3163,7 @@ function hud(force = false) {
           aw_altar: "激活龙魂法阵",
           aw_starsand: "收集星砂",
         }[o.id] ||
-          (o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
+          (o.wild ? o.label : o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
             ? "御风开启 · " + o.label
             : explorationDefs[o.id]
             ? "探索 · " + explorationDefs[o.id].label
@@ -3230,6 +3292,10 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if (active === "photo" && studio) {
+    if (!document.hidden) studio.tick(dt);
+    return;
+  }
   if (active === "cottage" && hearth) {
     if (!document.hidden) hearth.tick(dt);
     return;
@@ -3297,10 +3363,9 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#home" && link !== "#echoes") || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
-  if (link === "#home" || link === "#echoes")
-    panel("cottage", link === "#echoes" ? "echoes" : "room");
+  if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));
 }
 window.addEventListener("hashchange", openShowcaseLink);

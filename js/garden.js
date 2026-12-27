@@ -1,4 +1,7 @@
 import { glint } from "./actors.js";
+import { drawLife, prepareLife } from "./lifeArt.js";
+import { drawProp } from "./estateAtlas.js";
+import { drawCrop, prepareHarvest } from "./harvest.js";
 
 // Fixed world anchors, independent of camera, quest flags and save data.
 // Two wing halves pivot in perspective, turn edge-on, then catch the light.
@@ -159,8 +162,8 @@ export function windPetal(c, x, y, t, i) {
 // Landmarks are painted at 3x only during preload. Local coordinates end at
 // the base of each object, just like the existing town sprite anchors.
 const landmarks = [];
-const widths = [96, 96, 100, 192, 112];
-const heights = [81, 72, 86, 129, 77];
+const widths = [96, 96, 100, 192, 132, 112, 112, 72];
+const heights = [81, 72, 86, 129, 129, 110, 106, 72];
 const outline = "#3d2b50";
 
 function path(c, d, fill, edge = outline, width = 1.65) {
@@ -205,35 +208,119 @@ function jewel(c,x,y,w,h,fill) {
   c.restore();
 }
 
-// A miniature version of the turquoise-tiled roofs on the square. A glowing
-// doorway in place of the normal window gives the player a clear entrance.
+// Transparent gilding follows the painted door and rug in village.webp. The
+// house is already there, so only the light and the hanging crest are added.
 function cottage(c) {
-  const gold=metal(c,29);
-  const tiles=gradient(c,-24,-48,14,-19,"#729bd0","#275486","#132960","#1f6e99");
-  const door=gradient(c,0,-40,0,-5,"#713952","#cc7959","#ffbd68","#ffffcc");
-  const wall=gradient(c,-28,-35,11,-12,"#94624d","#fada96","#de9070");
-  path(c,"M-31 -10Q-32 -14 -26 -16L22 -17Q33 -16 33 -10L31 -4Q3 2 -31 -5Z",gold);
-  path(c,"M-24 -7V-31L-2 -63L24 -34L23 -8Q4 -4 -24 -7Z",wall);
-  path(c,"M-20 -9V-32L0 -53L19 -31L18 -8 M-23 -20L-14 -12 M22 -20L14 -12",null,"#946046",3.2);
-  path(c,"M-13 -6V-26Q-12 -34 0 -39Q13 -33 13 -26V-6Z",door,outline,3.4);
-  path(c,"M-13 -8V-26Q-12 -34 0 -39Q13 -33 13 -26V-7",null,gold,1.6);
-  path(c,"M0 -37V-7M-12 -20H12M-12 -25Q-3 -25 0 -33Q4 -25 12 -25",null,"#90445b",1.2);
-  path(c,"M-1 -68Q-16 -43 -35 -37L-25 -29Q-10 -34 0 -52Q8 -34 24 -29L35 -37Q15 -45 -1 -68Z",tiles);
-  path(c,"M-31 -37Q-10 -45 0 -65Q9 -45 32 -37",null,"#9adadc",2.1);
-  path(c,"M-38 -39Q-28 -29 -1 -61Q22 -34 36 -39Q23 -22 0 -53Q-19 -24 -38 -35Z",gold);
-  path(c,"M-16 -4L-15 -9L15 -9L18 -4Z",gold,"#924b4e",1);
-  jewel(c,0,-49,5,7,"#8066d8");
-  for (const side of [-1,1]) {
-    c.save(); c.scale(side,1);
-    path(c,"M24 -12Q26 -24 37 -19Q37 -12 29 -12L42 -9L28 -6L14 -9Q8 -16 19 -22Z","#469a82");
-    for (let j=0; j<11; j++) {
-      const x=25+Math.cos(j*2.4)*j*1.06,y=-15+Math.sin(j*2.4)*j*.54;
-      circle(c,x,y,2.65,"#ad588e");
-      circle(c,x-1,y-1,2.13,j%2 ? "#ffe1d3" : "#dbadff");
+  const gold=metal(c,37);
+  const glass=gradient(c,0,-81,0,-24,"#ffa24105","#ffb34a40","#ffdf8793");
+  const step="M-40 -17L-5 -34L34 -15L-5 -2Z";
+  path(c,step,gradient(c,-26,-27,25,-8,"#442477a0","#735990b0","#633374a0"),"#773447",3.5);
+  path(c,step,null,gold,1.5);
+  path(c,"M-33 -17L-5 -30L27 -15L-5 -5Z",null,"#fde7bc",.9);
+  path(c,"M-49 -36L-52 -87C-53 -116 -16 -137 -13 -103L-10 -52Z",glass,gold,1.1);
+  path(c,"M-49 -39L-51 -83M-11 -57L-13 -92",null,"#fff7cf",1.8);
+  path(c,"M-21 -16Q-6 -18 -5 -28Q-4 -18 10 -16Q-4 -15 -5 -7Q-6 -15 -21 -16Z",gold,"#fff3c9",.75);
+  for (const x of [-26,-14,5,16]) circle(c,x,-16,1,"#fff3b9");
+  // The bracket grows from the timber upright immediately right of the door.
+  path(c,"M4 -73Q19 -76 19 -87Q19 -99 12 -96Q7 -93 12 -91M7 -84Q19 -99 34 -88Q45 -79 50 -91",null,"#543341",4);
+  path(c,"M4 -73Q19 -76 19 -87Q19 -99 12 -96Q7 -93 12 -91M7 -84Q19 -99 34 -88Q45 -79 50 -91",null,gold,2.1);
+  const silk="M12 -83L47 -85Q43 -70 47 -48Q37 -46 30 -38Q24 -45 13 -46Q17 -67 12 -83Z";
+  path(c,silk,gradient(c,13,-55,47,-55,"#143448","#306177","#429391","#1e596e","#163852"),"#60334a",3.4);
+  path(c,silk,null,gold,1.8);
+  path(c,"M16 -82Q20 -67 17 -49L30 -42L43 -50Q40 -70 43 -84",null,"#fdd98c",.85);
+  path(c,"M21 -58Q23 -50 30 -49Q38 -51 39 -60 M30 -53V-48 M23 -52L19 -52 M37 -52L40 -54",null,gold,1.25);
+  path(c,"M18 -64Q25 -66 30 -76Q33 -67 41 -65L39 -62L36 -64V-55L24 -54V-64L21 -62Z",gold,"#603d42",1);
+  path(c,"M19 -65Q26 -68 30 -76Q34 -68 40 -66",null,"#fff7cd",1.5);
+  path(c,"M28 -55V-61Q30 -65 32 -62V-55Z","#78394c",null);
+  path(c,"M30 -37V-27",null,"#964943",2.3);
+  path(c,"M26 -25Q29 -30 28 -34H32Q31 -31 34 -26Z",gold,"#8b4932",1);
+  jewel(c,30,-39,3.2,5,"#82edc3");
+  path(c,"M5 -82L53 -85",null,outline,4.6);
+  path(c,"M5 -83L53 -86",null,gold,3.3);
+  jewel(c,53,-86,4,6,"#ffa676");
+  for(const x of [16,41]) path(c,`M${x} -86V-80`,null,gold,3);
+}
+
+function gateway(c,w) {
+  const stair=gradient(c,0,-16,0,0,"#b97962","#fde2a8","#b77958","#f7cc84");
+  path(c,`M${-w} -4L-27 -16H27L${w} -4Q3 3 ${-w} -4Z`,stair,"#724052",1.2);
+  path(c,"M-29 -9Q0 -6 29 -9 M-33 -5Q0 -1 32 -5",null,"#fff3c1",1.25);
+}
+
+function blossom(c) {
+  gateway(c,38);
+  // Warm veil catches the light beyond the opening under the wisteria.
+  const lit=gradient(c,0,-68,0,-11,"#ffd88d00","#fff7ad80","#fff7ada0","#ffe19022");
+  path(c,"M-28 -10V-46Q-29 -70 0 -74Q28 -70 28 -46V-10Z",lit,null);
+}
+
+// A miniature working wind pump sits at the end of the fence. Its wheel is a
+// separate layer, so even the canvas snapshot and reduced-motion view share it.
+function farmland(c) {
+  const wood=gradient(c,-44,-24,36,-8,"#b56339","#f0bb6d","#a75c2f","#cb7b40");
+  const gold=metal(c,37);
+  gateway(c,32);
+  for(const sign of [-1,1]) {
+    c.save();
+    c.scale(sign,1);
+    for (let n=0;n<2;n++) {
+      c.save();c.translate(0,n*14);
+      path(c,"M16 -39L52 -31V-25L16 -32Z",wood,"#703636");
+      path(c,"M17 -38L51 -30",null,"#ffe59d",1.4);
+      c.restore();
+    }
+    for(let j=0;j<3;j++) {
+      c.save();
+      c.translate(19+14*j,j*1.6);
+      path(c,"M-4 -12L-4 -40L0 -46L4 -40V-12Z",wood,"#6e3839");
+      path(c,"M-3 -14V-39L0 -44L2 -40",null,"#ffde92",1.4);
+      circle(c,0,-34,1.45,"#773e37","#efb857");
+      c.restore();
     }
     c.restore();
   }
-  glint(c,0,-64,11,0,.6);
+  const plaster=gradient(c,-36,-40,0,-40,"#aa6343","#ffeab6","#ffe5a0","#efb66b","#ae583f");
+  path(c,"M-35 -14L-28 -63L-8 -63L-1 -14Q-18 -8 -35 -14Z",plaster,"#60303a",2);
+  path(c,"M-34 -24L-1 -24M-31 -46L-4 -46",null,"#9e4930",4);
+  path(c,"M-34 -26L-1 -26M-31 -48L-4 -48",null,"#ffcb7f",1.6);
+  path(c,"M-37 -59L-18 -88L2 -59Q-18 -53 -37 -59Z",
+    gradient(c,-37,-69,-3,-65,"#ae3430","#fc7b3f","#e14c29","#983435"),"#652b3d");
+  path(c,"M-36 -59Q-23 -56 2 -59",null,gold,2.8);
+  path(c,"M-27 -74Q-18 -71 -8 -74 M-32 -66Q-17 -63 -4 -66",null,"#923534",1);
+  path(c,"M-29 -72Q-18 -69 -7 -72 M-34 -65Q-16 -61 -2 -65",null,"#ffb660",1);
+  path(c,"M-35 -60L-18 -87L-28 -60 M-17 -87L-9 -60",null,"#ffca78",1);
+  path(c,"M-30 -54L-28 -46L-31 -21 M-7 -54L-8 -46L-4 -20",null,"#974833",2);
+  path(c,"M-35 -17Q-27 -14 -2 -17M-30 -37L-29 -29M-6 -33L-7 -28",null,"#944633",2);
+  path(c,"M-23 -12V-22Q-18 -32 -13 -22V-12Z",gradient(c,-24,-20,-13,-17,"#884433","#c86c3c","#632f2b"),"#562c33");
+  path(c,"M-25 -13V-22Q-18 -34 -11 -22V-13 M-18 -12V-25",null,"#f6d891",1);
+  path(c,"M-34 -22L-29 -21 M-4 -21L-7 -21 M-21 -39L-17 -39M-15 -37L-12 -37M-22 -34L-19 -34",null,"#c47341",.8);
+  circle(c,-15,-18,.9,"#fdcb6a");
+  jewel(c,-18,-87,2.1,3.5,"#faaf66");
+  for(let i=0;i<2;i++) {
+    c.save();
+    c.translate(-25+i*14,-35);
+    path(c,"M-3 4V-4Q0 -9 3 -4V4Z","#fff4b7","#a86638",1.2);
+    path(c,"M-3 0H3M0 -5V4",null,"#ac583c",.85);
+    path(c,"M-4 4H4",null,"#853c31",1.55);
+    c.restore();
+  }
+}
+
+function wheel(c) {
+  const gold=metal(c,31);
+  c.save();
+  c.translate(0,-36);
+  for(let i=0;i<4;i++) {
+    path(c,"M-1 0L-1 -33L2 -34L2 0Z","#e19948","#803536",1.2);
+    path(c,"M2 -8Q3 -22 10 -28L2 -33Z",gradient(c,2,-18,10,-18,"#ffd774","#fffcee","#fccf9d"),"#893639",1.2);
+    path(c,"M2 -20L6 -18M2 -25L8 -23M2 -30L10 -28",null,"#c17c43",.8);
+    path(c,"M0 -4V-33",null,"#ffe097",.9);
+    c.rotate(Math.PI/2);
+  }
+  circle(c,0,0,5.8,"#783535","#71333e");
+  circle(c,0,0,4.5,gold);
+  circle(c,-.5,-.6,2.6,"#4fbdaa","#ffeeaa");
+  c.restore();
 }
 
 function parasol(c) {
@@ -359,7 +446,10 @@ function ship(c) {
 }
 
 function bakeLandmarks() {
-  const painters=[parasol, grove, mirror, ship, cottage];
+  const painters=[parasol, grove, mirror, ship, cottage, blossom, farmland, wheel];
+  prepareLife();
+  prepareLife("estate");
+  prepareHarvest();
   for (let i=0; i<painters.length; ++i) {
     const cv=document.createElement("canvas");
     cv.width=widths[i]*3;
@@ -373,15 +463,80 @@ function bakeLandmarks() {
   }
 }
 
+function drawPortal(view,k,time,climate) {
+  const c=view.c, w=widths[k], h=heights[k];
+  const quiet=view.vfx.lite || !view.preset.weather;
+  const t=quiet?0:time;
+  if(k!==4) view.circle(0,-4,50,"#53243254",null,0,8.5);
+  c.drawImage(landmarks[k],-w*.5,-h,w,h);
+  if(k===4) {
+    if(climate?.night) {
+      view.localGlow(-33,-64,57,"#ffea8ea8");
+      view.localGlow(-70,-24,34,"#ffdb4890");
+    }
+    glint(c,-6,-16,6+3*Math.sin(t*2.1),t*.42,.5);
+    glint(c,-34,-96,5+3*Math.cos(t*1.9),t*.46,.43);
+    drawProp(c,"bush",45,-9,35);
+    glint(c,30,-39,5+3*Math.cos(t*2.1),.25,.4);
+  } else if(k===5) {
+    drawProp(c,"arch",0,-3,103);
+    drawLife(c,"flower0",-42,-5,28,true);
+    drawLife(c,"flower1",40,-5,30);
+    drawLife(c,"flower2",28,-4,16,true);
+    view.localGlow(0,-59,30,climate?.night?"#ffea8ea8":"#ffdb4890");
+    glint(c,0,-61,6+Math.sin(t*3.1)*2,t*.27,.5);
+    if(!quiet) {
+      c.save();
+      c.translate(17*Math.sin(t*1.3),-36+Math.cos(t*1.7)*10);
+      c.rotate(.36*Math.sin(t*2.3));
+      c.scale(.42+.58*Math.abs(Math.cos(7*t)),1);
+      drawLife(c,"butterfly",0,8,23);
+      c.restore();
+      for(let i=0;i<3;i++) {
+        const u=(i/3+t*.32)%1;
+        windPetal(c,14*Math.sin(t*.49+i*7),-70+60*u,t,i);
+      }
+    }
+  } else {
+    c.save();
+    c.translate(-18,-64);
+    c.rotate(.58+t*(climate?.weather==="storm" ? .98 : .52));
+    c.drawImage(landmarks[7],-36,-36,72,72);
+    c.restore();
+    drawCrop(c,"wheat",3,29,-12,49,t,quiet);
+    drawCrop(c,"pumpkin",3,37,-3,31,t,quiet);
+    drawCrop(c,"mint",3,-37,-2,30,t,quiet);
+    if(climate?.night) view.localGlow(-18,-35,32,"#ffea8ea8");
+    glint(c,-18,-64,7+2*Math.sin(t*2),.32,.35);
+  }
+  if(quiet) return;
+  const x0=k===4?-20:0;
+  for(let j=0;j<5;j++) {
+    const u=(j*.23+t*.27)%1;
+    const x=x0+34*Math.sin(t*.58+j*2.55);
+    const y=-6-u*(k===4?70:48);
+    glint(c,x,y,4*Math.sin(Math.PI*u),t*.43+j,.2);
+  }
+}
+
 export const SHIP_LIFT = 83;
 
 export function drawLandmark(view, o, time, climate) {
-  const k=o.sprite===-8 ? 4 : o.id.charCodeAt(4)-48;
+  if (o.sprite===-8) {
+    const k=o.id==="blossom"?5:o.id==="farmland"?6:4;
+    if(!landmarks[k]) return;
+    view.c.save();
+    view.c.translate(o.x,o.y);
+    drawPortal(view,k,time,climate);
+    view.c.restore();
+    return;
+  }
+  const k=o.id.charCodeAt(4)-48;
   const sprite=landmarks[k];
   if (!sprite) return;
   const c=view.c, w=widths[k], h=heights[k];
   const t=view.vfx.lite || !view.preset.weather ? 0 : time;
-  const anchor=k===4 || k===1;
+  const anchor=k===1;
   const bob=anchor ? 0 : 3*Math.sin(t*2.8+k);
   c.save();
   c.translate(o.x,o.y);
@@ -410,21 +565,16 @@ export function drawLandmark(view, o, time, climate) {
   c.translate(0,bob);
   if (k===0) c.rotate(Math.sin(t*2.8)*.09);
   if (k===3) c.rotate(Math.sin(t*1.73)*.023);
-  view.localGlow(0,-h*.44,h*.88,k===4 || k===0 ? "#ffea8ea8" : "#67efff80");
+  view.localGlow(0,-h*.44,h*.88,k===0 ? "#ffea8ea8" : "#67efff80");
   c.drawImage(sprite,-w/2,-h,w,h);
-  if (k===4 && climate?.night) view.localGlow(0,-18,32,"#ffdb4890");
   if (t) {
-    if (k===4) {
-      glint(c,0,-48,4+Math.sin(t*2)*2,t*.41,.6);
-    } else {
-      c.globalCompositeOperation="lighter";
-      for (let j=0; j<8; j++) {
-        const u=(j*.372+t*.32)%1;
-        const x=.41*w*Math.sin(t*.58+j*2.55),y=-h*u;
-        c.globalAlpha=Math.sin(u*Math.PI)*.82;
-        if (j%3) view.circle(x,y,1.5,k===0?"#ffe4be":"#b9faff");
-        else glint(c,x,y,5.5,t*.5+j,.2);
-      }
+    c.globalCompositeOperation="lighter";
+    for (let j=0; j<8; j++) {
+      const u=(j*.372+t*.32)%1;
+      const x=.41*w*Math.sin(t*.58+j*2.55),y=-h*u;
+      c.globalAlpha=Math.sin(u*Math.PI)*.82;
+      if (j%3) view.circle(x,y,1.5,k===0?"#ffe4be":"#b9faff");
+      else glint(c,x,y,5.5,t*.5+j,.2);
     }
   }
   c.restore();

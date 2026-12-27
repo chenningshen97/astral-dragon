@@ -1,3 +1,4 @@
+import { WILD_SITES, showerWait, visitWild, wildVisible, wildTarget } from "./wild.js";
 import { ECHOES, echoVisible, advanceEcho, echoWait } from "./encounters.js";
 import { weatherAt } from "./weather.js";
 import { lessons, setupLesson, tickLesson, recordLessonHit, tutorTurn } from "./trials.js";
@@ -135,6 +136,7 @@ import {
   move,
   spawns,
   places,
+  HOME_PORTALS,
   unit,
   pos,
   explorationDefs,
@@ -265,6 +267,7 @@ export class Game {
   }
 
   load(zone, from) {
+    this.wildScene = null;
     const s = this.s;
     s.zone = zone;
     const spawn =
@@ -1735,7 +1738,7 @@ export class Game {
   go(o, act = true) {
     this.guiding = false;
     if (!o) return;
-    this.path = route(this.s.zone, this.p, o);
+    this.path = route(this.s.zone, this.p, act && o.approach ? o.approach : o);
     this.target = act ? o : null;
   }
 
@@ -1745,8 +1748,97 @@ export class Game {
     this.target = null;
   }
 
+  // Carry the destination on the current exit only. Moving manually, fighting
+  // or following another quest drops it together with the regular waypoint.
+  seekHome(id = "cottage") {
+    if (this.journeyBlocked() || !HOME_PORTALS.some(o => o.id === id)) return false;
+    const z = this.s.zone;
+    const next = z === 0 ? id : exitToward(z, 0);
+    const target = this.objects.find(o => o.id === next);
+    if (!target) return false;
+    this.go(z === 0 ? target : { ...target, homeTo: id });
+    return this.path.length > 0;
+  }
+
+  leaveHome(area) {
+    // Travelling from one side of the estate to another changes the town
+    // exit. A journal opened in the wild must not warp the player out of it.
+    if (this.s.zone !== 0 || this.journeyBlocked()) return false;
+    const door=HOME_PORTALS.find(o=>o.home===area);
+    if (!door) return false;
+    this.stop();
+    Object.assign(this.p,door.approach,{vx:0,vy:0});
+    return true;
+  }
+
+  journeyBlocked() {
+    return this.ko || this.arena || this.trial || this.evoTrial ||
+      this.mobs.some(m => m.hp > 0 && (m.type === 3 || m.type === 8 || m.nightEcho));
+  }
+
   // Only advance the sky. Harvest, bounty and combat clocks keep their real
   // deadlines. A waypoint can be cancelled with the normal movement controls.
+  seekWild(id) {
+    if (this.wildBlocked()) return false;
+    const s = this.s;
+    const site = wildTarget(s,id);
+    if (!site) return false;
+    if (site.zone !== s.zone) {
+      const way = this.objects.find(o => o.id === exitToward(s.zone,site.zone));
+      if (!way) return false;
+      this.go({ ...way, wildTo: id });
+      return true;
+    }
+    if (site.wild === "star") {
+      const wait = showerWait(s);
+      if (wait) {
+        s.cottage.offset = (s.cottage.offset + wait) % 1200;
+        this.save();
+      }
+      this.note("流星雨 · 前往南广场许愿");
+    }
+    this.refresh();
+    const marker = this.objects.find(o => o.id === site.id);
+    if (!marker) return false;
+    this.go(marker);
+    return true;
+  }
+
+  wildBlocked() {
+    return !this.s.life?.wild || this.journeyBlocked();
+  }
+
+  wildAction(action) {
+    if (this.wildBlocked()) {
+      if (this.s.life?.wild) this.note("先结束眼前的战斗吧");
+      return;
+    }
+    if (action === "wild:book") return "cottage";
+    if (action === "wild:back") return "travel";
+    if (/^wild:go:(cat|fox|star)$/.test(action)) {
+      return this.seekWild(action.slice(8)) ? "travel" : "cottage";
+    }
+    const key = this.wildScene?.key;
+    if (!key || dist(this.p, WILD_SITES[key]) > 110 || !wildVisible(this.s,key)) return;
+    if (action === "wild:fish" && key === "cat2") {
+      const pier = this.objects.find(o => o.id === "fish0");
+      if (!pier) return;
+      this.go(pier);
+      return "travel";
+    }
+    const prefix = "wild:" + key + ":";
+    if (!action.startsWith(prefix)) return;
+    const result = visitWild(this.s, key, action.slice(prefix.length));
+    if (!result) return;
+    this.wildScene.result = result;
+    if (result !== "retry") {
+      this.emit("fx", "loot", this.p);
+      this.refresh();
+      this.save();
+    }
+    return "wild";
+  }
+
   seekEcho(zone) {
     const s = this.s, d = ECHOES[zone];
     if (!d || !s.echoes || !s.cottage || s.stage < d.unlock || s.echoes.won[zone]) return false;
@@ -1828,8 +1920,34 @@ export class Game {
       (id !== "gate" || s.stage >= 7)
     )
       this.guiding = true;
-    if (id === "cottage" && !this.arena && !this.evoTrial && !this.trial && s.zone === 0)
-      return this.emit("panel", "cottage");
+    if (o.homeTo) {
+      const from = s.zone;
+      if (this.journeyBlocked() || !from || id !== exitToward(from,0) ||
+          !HOME_PORTALS.some(site => site.id === o.homeTo)) return;
+      this.change(id === "back" ? 1 : 0);
+      if (s.zone !== from) this.seekHome(o.homeTo);
+      return;
+    }
+    if (o.approach && o.home) {
+      if (s.zone !== 0 || this.journeyBlocked() || !HOME_PORTALS.includes(o)) return;
+      return this.emit("panel", "cottage", o.home);
+    }
+    if (o.wildTo) {
+      if (this.wildBlocked()) return;
+      const site = wildTarget(s,o.wildTo);
+      if (!site || site.zone === s.zone || id !== exitToward(s.zone,site.zone)) return;
+      const from = s.zone;
+      this.change(id === "bay" ? 3 : id === "back" ? 1 : 0);
+      if (s.zone !== from) this.seekWild(o.wildTo);
+      return;
+    }
+    if (o.wild) {
+      if (this.wildBlocked()) return this.note("先结束眼前的战斗吧");
+      if (!wildVisible(s,o.wild) || dist(this.p,WILD_SITES[o.wild]) > 110)
+        return this.note("去花园的望远镜旁打开星野手记，重新寻路吧");
+      this.wildScene = { key:o.wild, result:"" };
+      return this.emit("panel","wild");
+    }
     if (Number.isInteger(o.echoTo) && id === exitToward(s.zone, o.echoTo) &&
         !this.arena && !this.trial && !this.evoTrial && s.stage >= ECHOES[o.echoTo]?.unlock) {
       const from = s.zone;
@@ -4854,7 +4972,7 @@ export class Game {
     else if (this.path.length) {
       const a = this.path[0],
         o = this.target;
-      if (o && dist(p, o) < 87) {
+      if (o && (o.approach ? dist(p, o.approach) < 8 : dist(p, o) < 87)) {
         if (o.type !== undefined) {
           this.stop();
           this.buf = 0.18;

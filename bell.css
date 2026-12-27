@@ -349,6 +349,60 @@ em {
   padding-left: 9px;
   margin-left: auto;
 }
+/* Leave the cottage entrance clear on the town's starting camera. The mat
+   is 195 world units above centre. Match the landscape scale in View.resize.
+   Wide displays have space for the standard HUD beside the door. */
+@media (orientation: landscape) and (min-width: 920px) and (max-width: 2199px) and (min-height: 510px) {
+  #top.town {
+    --mat-offset: min(max(18.93vw, 24.68vh), 321.75px);
+    top: clamp(var(--top), calc(50vh - var(--mat-offset) + 10px), 34vh);
+    display: grid;
+    grid-template-columns: 1fr max-content;
+    min-width: 284px;
+    width: max-content;
+    align-items: center;
+    gap: 6px 8px;
+    zoom: 1;
+    transform-origin: left top;
+  }
+  #top.town #hero {
+    width: 100%;
+    grid-column: 1 / -1;
+    height: 62px;
+    border-radius: 34px 10px 20px 34px;
+  }
+  #top.town .avatar { width: 65px; height: 65px; }
+  #top.town #status { margin: 0 12px; line-height: 1.26; }
+  #top.town #hero b { font-size: 18px; }
+  #top.town #money { gap: 7px; margin: 0; justify-content: space-between; }
+  #top.town #money button { min-width: 74px; padding-right: 8px; font-size: 14px; }
+  #top.town #money i { font-size: 31px; margin: 0 4px 0 -2px; }
+  #top.town #spar {
+    grid-area: 2 / 2;
+    margin: 0;
+    font-size: 14px;
+    white-space: nowrap;
+    letter-spacing: 1px;
+    padding: 1px 8px 1px 3px;
+    gap: 4px;
+  }
+  #top.town #spar i { font-size: 26px; }
+  #top.town #spar span { font-size: 17px; }
+  #top.town #task {
+    grid-column: 1 / -1;
+    max-width: 300px;
+    padding: 4px 12px 4px 6px;
+    line-height: 1.32;
+    gap: 6px;
+    background: linear-gradient(90deg, #111d32f0, #202e46e8 86%, #192d41ad);
+  }
+  @media (max-width: 1499px) {
+    #top.town { transform: scale(.88); }
+  }
+  @media (max-width: 1179px) {
+    #top.town { transform: scale(.78); }
+  }
+}
 #location {
   position: absolute;
   top: var(--top);
@@ -4541,20 +4595,10 @@ body.modal #toast {
   display:block; font:600 12px/1.6 system-ui,sans-serif;
   color:#ffe7ab; letter-spacing:1px; white-space:nowrap;
 }
-#home-open svg {
-  display:block; width:54px; height:54px; margin:-11px auto 1px;
-  filter:drop-shadow(0 3px 4px #1d122baa);
-}
-#home-dot,.hearth-tab.waiting::after {
-  content:""; position:absolute; top:4px; right:13%;
-  width:9px; height:9px; border:1px solid #fff2c0; border-radius:50%;
-  background:#ff796c; box-shadow:0 0 6px #f7b25b;
-}
 @media(orientation:portrait) and (max-width:440px) {
   #menu {zoom:1; width:100%; padding:0 1vw 3px; gap:0}
   #menu button {flex:1; min-width:0; font-size:12px; min-height:48px}
   #menu i {font-size:min(12vw,49px); margin:-5px auto 1px}
-  #home-open svg {width:min(12vw,49px); height:min(12vw,49px); margin:-5px auto 1px}
   #sky-now {font-size:11px}
 }
 #popup.cottage {
@@ -4636,19 +4680,6 @@ body.modal #toast {
   background:linear-gradient(155deg,#fffbf1,#fbedd9 68%,#f7e6d7);
   box-shadow:inset 0 0 0 1px #ecc796; color:var(--plum);
 }
-.hearth-tabs {
-  display:flex; border-bottom:1px solid #d7bd98; background:linear-gradient(#f4ded1,#edd6c6);
-}
-.hearth-tab {
-  display:flex; flex:1; flex-direction:column; gap:2px;
-  justify-content:center; align-items:center; height:59px;
-  color:#75546a; font-size:13px; border-bottom:3px solid transparent;
-}
-.hearth-tab svg {width:22px; height:22px}
-.hearth-tab[aria-pressed=true] {
-  color:#5e326d; background:#fffaea; border-color:#b4784a;
-}
-.hearth-tab.waiting::after {top:8px; right:18%}
 #home-page {
   padding:17px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
   touch-action:pan-y; scrollbar-color:#9367996b transparent; min-width:0;
@@ -4663,7 +4694,7 @@ body.modal #toast {
 #home-page small,#home-page p {color:var(--muted); font-size:12px; font-weight:500; line-height:1.62}
 #home-page p {margin:5px 0}
 #home-page :is(h3,h4) small {margin-left:auto; letter-spacing:0}
-#home-page button:not(.text-link,.curios button) {
+#home-page button:where(:not(.text-link,.curios button)) {
   border:1px solid #d2b896; border-radius:12px; padding:6px;
   background:#fffdf690; color:#55395d; font-size:13px;
 }
@@ -4745,7 +4776,6 @@ body.modal #toast {
   .hearth-notes {display:none}
   .hearth-head h2 {font-size:18px}
   .hearth-head {gap:7px}
-  .hearth-tab {height:52px}
   #home-page {padding:13px}
 }
 @media (orientation:landscape) and (max-height:690px) {
@@ -4753,8 +4783,6 @@ body.modal #toast {
   .house-window {width:min(100%, 150dvh - 125px)}
   .hearth-notes {display:none}
   .hearth-head h2 {font-size:18px}
-  .hearth-tab {height:43px;font-size:12px; flex-direction:row;gap:3px}
-  .hearth-tab svg {width:17px;height:17px}
   #home-page {padding:10px}
   #home-sky {font-size:11px; top:7px; left:7px; padding:4px 6px}
 }
@@ -4776,3 +4804,242 @@ body.modal #toast {
   .hearth {grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr)}
   .house-window {width:min(100%, 150dvh - 110px)}
 }
+/* Water, flowers and letters on the cottage terrace */
+.terrace :is(header,footer,.terrace-row,.terrace-feed,.mail-gift,.envelope,.postscript) {
+  display:flex; align-items:center; gap:9px;
+}
+.terrace :is(header,.terrace-feed) {justify-content:space-between}
+.terrace :is(.terrace-row,.mail-gift,.postscript) > div,.terrace .envelope > span {flex:1; min-width:0}
+.terrace :is(.terrace-row,.mail-gift,.postscript,.terrace-feed,.envelope) small:not([data-until]) {display:block}
+.terrace :is(.terrace-row,.mail-gift,.terrace-feed) button {min-width:66px}
+.terrace .terrace-row {padding:6px 0; border-bottom:1px solid #e2cbb0}
+.terrace .terrace-row > i {font:italic 19px Georgia,serif; color:#9a5b39}
+.terrace .terrace-row b {letter-spacing:.04em}
+.terrace .undiscovered .life-art {opacity:.45; filter:grayscale(.7)}
+.terrace .undiscovered b {color:#776375}
+#home-page .terrace .life-art {width:45px; height:43px}
+#home-page .terrace h4 {margin:12px 0 4px}
+.terrace .pier-links {margin:7px 0}
+.terrace :is(.terrace-feed,.mail-gift,.postscript) {
+  padding:8px; border-radius:12px; border:1px solid #c5af95; margin:9px 0 4px;
+  background:linear-gradient(120deg,#d7ebed,#ecedf4 54%,#fff5da);
+}
+#home-page .terrace-feed small {font-size:11px; color:#4e546b}
+.seed-picker .garden-guests {display:grid;gap:6px;margin:8px 0;text-align:center;grid-template-columns:repeat(4,minmax(0,1fr))}
+.seed-picker .terrace {border-block:1px solid #d4b691;margin-top:10px;padding-bottom:7px}
+.seed-picker .terrace > small {padding:2px 0}
+#home-page .terrace button.envelope {
+  text-align:left; width:100%; margin:8px 0; padding:8px 10px;
+  background:linear-gradient(125deg,#fff9ef,#fff5e1);
+}
+#home-page .terrace button.envelope.sealed {
+  border-color:#d5a277; background:linear-gradient(125deg,#f9e2dc,#ffefd2);
+}
+.terrace .mira-stamp {background-position:0 0}
+.terrace .envelope b {font-size:15px; letter-spacing:.02em}
+.terrace .envelope em {font-size:12px; color:#84513a; font-style:normal; flex:none}
+#home-page .terrace button.mail-back {padding-inline:16px}
+.terrace .folded-paper {
+  margin:10px 0; padding:15px 18px 10px; border:1px solid #dec39f;
+  border-radius:4px 16px 4px 16px; box-shadow:0 3px 8px #5a344413;
+  background:linear-gradient(160deg,#fff4d9,#fffdf4 55%,#f8e7d3);
+}
+#home-page .folded-paper h3 {padding-bottom:8px; border-bottom:1px dashed #d7b689; justify-content:center; font-size:18px}
+#home-page .folded-paper p {font:15px/1.75 "Songti SC","STSong",serif; color:#573e4b; margin:9px 0}
+.terrace .folded-paper footer {justify-content:flex-end; font-weight:600}
+.terrace .mail-gift {margin-top:0; background:linear-gradient(120deg,#ecddec,#fff2d7)}
+@media (max-width:365px),(orientation:landscape) and (max-height:540px) {
+  .terrace :is(.terrace-row,.mail-gift,.terrace-feed) button {min-width:60px}
+  #home-page .terrace .life-art {width:40px; height:39px}
+}
+#home-page .terrace button.honey:not(:disabled) {
+  background:linear-gradient(145deg,#845697,#593e77); color:#fff9ed; border-color:#744983;
+}
+#home-page .terrace button.current {background:#fae5bf; border-color:#c48c58}
+
+/* 1.7.5 · 星海日常 */
+.hearth-head .hearth-camera {width:auto;padding:0 7px;border-radius:12px;display:flex;align-items:center;gap:5px;background:none;color:#ffe1a1;font-size:13px;}
+.hearth-camera svg {width:21px;height:21px}
+.touch-canvas {width:100%;height:100%;left:50%;top:50%}
+#home-items .touch-canvas:hover {background:none;box-shadow:none}
+.touch-plot {width:26%;height:36%;top:69%}
+.touch-pet {top:85%;width:12%;height:16%}
+.touch-pet.cat {left:33.67%}
+.touch-pet.fox {left:66%}
+#home-page .echo-list .life-art {width:50px;height:50px}
+#popup.wild .dialog {background:radial-gradient(ellipse at top,#594065,#1e192f 70%);width:min(480px,98%)}
+.echo-scene .life-art {height:100px;width:100px;overflow:hidden;filter:drop-shadow(0 3px 9px #e7a2ea54)}
+.suits {display:flex;align-items:center;gap:6px;margin:12px 0 10px}
+.suits button {flex:1}
+.fit-row {display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:6px;margin-bottom:6px}
+.fit-row b {font-size:13px;color:#754557}
+#home-page .fit-row button {display:grid;gap:4px;justify-items:center;font-size:12px;padding:7px 0;line-height:1.3}
+.fit-row i {width:21px;height:21px;border-radius:50%;border:1px solid #5835593d;box-shadow:inset 0 0 0 2px #fff9eaa3,0 2px 3px #69356b31;background:linear-gradient(130deg,#ffffffa8,transparent 50%,#37236b48),var(--swatch)}
+.fit-row .current i::before {content:"✦";font-size:14px;color:white;text-shadow:0 1px 4px #82437f}
+@media(max-width:380px),(orientation:landscape) and (max-height:510px){
+  .hearth-head {gap:2px}
+  .hearth-head .hearth-camera {padding:0 3px}
+  .fit-row {gap:4px}
+  #home-page .fit-row button {font-size:11px}
+}
+@media(max-width:359px) {
+  .hearth-head .hearth-camera span {display:none}
+  .hearth-head .hearth-camera {justify-content:center}
+  .hearth-head h2 {font-size:16px}
+}
+
+/* 星光留影. The bitmap is independent of the on-screen fitting rectangle. */
+#popup.photo {
+  background:radial-gradient(ellipse at 72% 35%,#3f304d,#100e1e 78%);
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  grid-template: minmax(0,1fr)/minmax(0,1fr)
+}
+#studio {position:relative;width:min(1370px,100%);height:min(850px,100%);display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) clamp(302px,33%,408px);gap:16px;color:#fff7eb}
+.viewfinder {display:grid;place-items:center;min-width:0;min-height:0;container-type:size;touch-action:none}
+#snapshot {display:block;width:min(100cqw,100cqh * var(--ratio,1.5));height:auto;max-width:100%;touch-action:none;box-shadow:0 0 0 1px #e4d2ab9c,0 8px 28px #0907149c;cursor:grab}
+#studio.clean .photo-tools {display:none}
+#studio.clean .viewfinder {grid-area:1/1/-1/-1}
+.photo-tools {align-self:center;max-height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:linear-gradient(149deg,#463454,#251e36 72%);border:1px solid #dbc498a6;border-radius:19px;box-shadow:0 10px 32px #09031171}
+.photo-tools header,.photo-tools footer,.proof>div {display:flex;align-items:center;gap:8px;padding:11px 14px}
+.photo-tools header {border-bottom:1px solid #eddab02f}
+.photo-tools header svg {width:45px;height:40px}
+.photo-tools h2 {font:700 20px serif;color:#ffe0a6;letter-spacing:2px;flex:1;margin:0}
+.photo-tools button,.proof button,#save-shot {min-height:36px;line-height:1;padding:0 12px;font-size:14px;border-radius:12px;background:#f4dfff0d;border:1px solid #f1dcff3a}
+.photo-tools header button:last-child {font-size:24px;padding:0;width:36px;border-radius:50%}
+.photo-scroll {overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 16px;min-height:0}
+.cam-row {display:flex;align-items:center;gap:6px;padding:9px 0}
+.cam-row b {color:#f7d8ac;font-size:14px;font-weight:500;flex:none;min-width:35px}
+.cam-row>div {flex:1;display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:5px}
+.cam-row:has([data-option="pose"])>div {grid-template-columns:repeat(3,1fr);grid-auto-flow:row}
+.cam-row button {padding:0 1px;font-size:13px;white-space:nowrap;border-radius:10px}
+.photo-tools [aria-pressed=true],.photo-tools [data-action="photo:snap"],#save-shot {background:linear-gradient(145deg,#fff0c4,#f1c17f);border-color:#ffe7bd;color:#402139;font-weight:700;text-shadow:none}
+#lens {flex:1;min-width:0;accent-color:#f5ce95;touch-action:none;height:32px}
+.cam-row output {font-size:14px;color:#f6ede4;font-variant-numeric:tabular-nums}
+#studio small {display:block;font-size:12px;text-align:center;color:#decfea;line-height:1.5}
+.photo-tools footer {justify-content:space-between;border-top:1px solid #eddab02f}
+.photo-tools [data-action="photo:snap"] {font-size:17px;letter-spacing:.22em;min-width:40%;height:44px;border-radius:24px;box-shadow:0 0 0 3px #60435d,0 0 0 4px #f5d7ad9e}
+.proof {position:absolute;inset:0;background:#0d0c19fa;display:grid;grid-template-rows:minmax(0,1fr) auto auto;justify-items:center;padding:8px;z-index:2}
+.proof img {width:100%;height:100%;object-fit:contain}
+.proof>div {padding:12px 0;gap:6px}
+#save-shot {display:inline-flex;align-items:center;text-decoration:none}
+@media(orientation:portrait),(max-width:620px) and (min-height:540px) {
+  #studio {grid-template:minmax(0,1fr) minmax(0,53%)/100%;gap:9px;width:min(660px,100%);max-height:1050px}
+  .cam-row {padding:4px 0}
+  .photo-tools header,.photo-tools footer {padding:8px 11px}
+  .photo-scroll {padding:6px 11px}
+}
+@media(max-height:480px) {
+  #studio {grid-template:minmax(0,1fr)/minmax(0,1fr) min(310px,51%);gap:10px}
+  .photo-tools header,.photo-tools footer {padding:5px 8px}
+  .photo-tools header svg {width:34px;height:32px}
+  .photo-scroll {padding:4px 8px}
+  .cam-row {padding:3px 0}
+  .cam-row>div {gap:2px}
+  .photo-tools [data-action="photo:snap"] {height:36px}
+}
+
+
+/* The estate is a walking scene. Only interacting with a fixture opens a book. */
+#popup.cottage {padding:0;background:#282033;backdrop-filter:none}
+#estate {
+  --glass:linear-gradient(145deg,#392640f2,#22192fe6);
+  --edge:1px solid #f1c88d;
+  --inlay:inset 0 0 0 2px #281c37,inset 0 0 0 3px #e8be8669,0 4px 16px #200b2080;
+  width:100%;height:100%;position:relative;isolation:isolate;color:#fff4d6;
+}
+#estate-view {display:block;width:100%;height:100%;cursor:crosshair}
+#estate::before {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#1d10285e,transparent 16%,transparent 85%,#210f2755)}
+.estate-caption,.estate-utils,.estate-note,.estate-help,.seed-case,.seed-picker,#estate .estate-use {position:absolute}
+.estate-caption,.estate-utils,.estate-gold,.estate-utils button,.estate-use,.seed-case button {display:flex;align-items:center}
+.estate-caption,.estate-utils button,.estate-gold,.seed-case,.estate-note,.estate-use {background:var(--glass);border:var(--edge);box-shadow:var(--inlay)}
+.estate-caption {left:22px;top:20px;gap:12px;padding:6px 28px 6px 10px;border-radius:40px 12px 40px 12px;pointer-events:none}
+.estate-caption span {width:54px;height:54px;display:grid;place-items:center}
+.estate-caption svg {width:100%;height:100%;filter:drop-shadow(0 2px 2px #170521)}
+.estate-caption strong {font:700 21px "Songti SC","STSong",serif;letter-spacing:.1em;color:#ffe6ab}
+.estate-caption small {display:block;letter-spacing:.12em;font-size:12px;color:#ead7f9;margin-top:3px}
+.estate-utils {top:23px;right:23px;gap:10px}
+.estate-utils button,.estate-gold {gap:6px;padding:5px 15px;height:42px;border-radius:24px;font-weight:600;font-size:14px}
+.estate-gold {color:#ffde8f;font-variant-numeric:tabular-nums}
+.estate-gold i {font-size:28px}
+.estate-utils svg {height:30px;width:30px}
+#estate button:hover:not(:disabled) {filter:brightness(1.16)}
+#estate button:focus-visible {outline:2px solid #ffe479;outline-offset:3px}
+.estate-signs,.estate-signs button {position:absolute}
+.estate-signs {inset:0;pointer-events:none}
+.estate-signs button {
+  transform:translate(-50%,-100%);pointer-events:auto;
+  background:#2a1b36d9;white-space:nowrap;padding:5px 13px;
+  border:1px solid #ffe1a3c7;border-radius:16px;
+  font-size:13px;letter-spacing:.07em;font-weight:600;box-shadow:0 3px 8px #2c143463;
+}
+.estate-signs button::after {content:"";position:absolute;bottom:-5px;left:calc(50% - 4px);width:8px;height:8px;background:#ffe1a3;transform:rotate(45deg);box-shadow:1px 1px 2px #4026376b}
+.estate-signs button[data-kind=door] {background:linear-gradient(#fff5d4,#f0c385);border-color:#7d4b41;color:#3f214c;text-shadow:none}
+.estate-signs button[data-kind=door]::before {content:"✦";color:#aa6233;margin-right:5px}
+.estate-signs button.new::before {content:"";position:absolute;width:9px;height:9px;right:1px;top:0;background:#ff815c;border:1px solid #ffe7a9;border-radius:50%}
+.estate-signs button.near {box-shadow:0 0 0 2px #fff3ce,0 0 16px #ffdd85}
+.estate-help {left:20px;bottom:18px;border-radius:14px;padding:7px 13px;background:#271a35c9;color:#fff7e6;font-size:12px;pointer-events:none}
+#estate kbd {position:static;inset:auto;transform:none;display:inline-block;min-width:0;border-radius:5px;color:#fff3d6;box-shadow:inset 0 -2px 1px #1b0e2c50;border:1px solid #dfc79b8a;padding:2px 6px;font:600 11px/1.25 system-ui;background:#ffffff15}
+.estate-use {left:50%;bottom:22px;transform:translateX(-50%);max-width:33%;gap:13px;padding:9px 22px 9px 10px;border-radius:32px;font-size:16px;font-weight:650}
+#estate .estate-use kbd,#estate .seed-case kbd {font:700 16px/26px system-ui;min-width:30px;color:#3d2340;text-shadow:none;background:linear-gradient(#fff4cc,#edbc80);border-radius:50%;border:1px solid #e7b578;text-align:center}
+.estate-use.beside {left:34%;bottom:16px}
+.estate-use small {display:block;color:#ffe2a1;font-size:12px;font-weight:400}
+#estate .estate-use:disabled {opacity:1;filter:none}
+.estate-note {left:50%;top:13%;text-align:center;transform:translateX(-50%);border-radius:24px;padding:9px 26px;pointer-events:none;z-index:1}
+.seed-case {right:22px;bottom:20px;width:196px;padding:7px 12px 9px;text-align:center;border-radius:20px}
+.seed-case button {width:100%;gap:10px;text-align:left}
+.seed-case button span {flex:1}
+.seed-case button b {font-size:16px;display:block}
+.seed-case svg {width:54px;height:54px}
+.seed-case small {font-size:12px;color:#f5dfbc}
+.seed-case>small {letter-spacing:.08em}
+.seed-picker {bottom:116px;right:22px;width:356px;max-height:calc(100% - 145px);z-index:2;overflow:auto;padding:13px 17px 9px;border-radius:19px;background:linear-gradient(135deg,#fff9e9,#f8e0cd);border:1px solid #ffd896;box-shadow:inset 0 0 0 3px #c89866,0 10px 36px #29112591;color:#482e56}
+.seed-picker>header {display:flex;align-items:center;justify-content:space-between;font-size:18px}
+.seed-picker header button {font-size:23px;width:36px;text-shadow:none}
+.seed-picker>div {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seed-picker>div button {border-radius:13px;border:1px solid #c9ae93;background:#fff8e9bf;text-shadow:none;color:#46274f;padding:5px 1px}
+.seed-picker>div button[aria-pressed=true] {border-color:#81569c;background:#ecdcff;box-shadow:inset 0 0 0 2px #a47cba}
+.seed-picker svg {width:46px;height:46px;margin:auto;display:block}
+.seed-picker strong {font-size:14px}
+.seed-picker small {display:block;color:#74505c;font-size:12px}
+#estate .seed-picker kbd {position:absolute;top:4px;left:4px;background:#6a4778;padding:2px 4px}
+.seed-picker p {font-size:12px;margin:9px 2px 3px}
+#estate-sheet {position:absolute;inset:0;background:#140b23a6;backdrop-filter:blur(5px);display:grid;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);padding:20px;z-index:4}
+#estate.in-facility>:not(#estate-sheet,#estate-view){visibility:hidden}
+#estate-sheet .hearth-book {grid-template-rows:minmax(0,1fr)}
+#estate-sheet .hearth {width:min(1160px,100%);height:min(640px,100%);grid-template-columns:minmax(0,1.6fr) minmax(375px,1fr)}
+#estate-sheet .hearth-head [data-action="home:back"] {order:-1;margin-right:4px;font-family:serif;font-size:32px;line-height:34px;padding-bottom:6px}
+#estate-sheet .larder {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#estate-sheet .larder span {gap:2px;display:flex;padding:2px;align-items:center;justify-content:center}
+#estate-sheet .larder .crop-icon {width:27px;height:27px;flex:none}
+#estate-sheet .recipes .crop-icon {width:46px;height:46px;flex:none}
+#estate-sheet .seed-grid .crop-icon {width:44px;height:44px;display:block;margin:auto}
+#home-page .market-list button {min-width:54px}
+#home-page .market-list small {display:block}
+#estate-sheet .hearth-notes {min-height:28px}
+#estate-sheet .hearth .house-window {max-width:100%}
+#estate-sheet .crop-icon {overflow:hidden}
+
+/* Desktop town shortcuts leave the entrances and lower paths open for mouse navigation. */
+@media (hover:hover) and (pointer:fine) and (min-width:920px) {
+  #stick, #stick-zone { display:none }
+  #top.town ~ #menu {
+    left:var(--left); transform:none; gap:clamp(5px,1vw,15px);
+    zoom:1; padding:0 6px 5px;
+  }
+  #top.town ~ #menu i {font-size:clamp(40px,3.65vw,54px)}
+  #top.town ~ #menu button {font-size:clamp(12px,1.05vw,16px)}
+  #top.town ~ #pad {
+    display:flex; width:auto; height:auto; gap:clamp(4px,.52vw,11px);
+    bottom:calc(var(--bottom) + 9px); transform:none;
+    align-items:center; justify-content:flex-end;
+    padding:6px 9px 9px; border-radius:35px;
+    background:linear-gradient(0deg,#112239aa,#1b143d50);
+  }
+  #top.town ~ #pad button.action {
+    position:relative; inset:auto; flex:none; font-size:clamp(34px,3.85vw,58px);
+  }
+  #top.town ~ #pad kbd {font-size:clamp(10px,.9vw,13px);padding:1px 4px}
+  #top.town ~ #pad #count {font-size:12px;bottom:8px}
+  #top.town ~ aside {flex-wrap:wrap-reverse; max-width:130px; align-items:center; justify-content:center}
+}
+.walk-to {display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}.walk-to .btn {flex:1;white-space:nowrap}

@@ -1,0 +1,448 @@
+import { locations, makeSites, walkable, proximity, nearby, atPoint, route } from "./estateMap.js";
+import { feedback, landscape } from "./estateArt.js";
+import { propIcon } from "./estateAtlas.js";
+import { prepareHarvest, cropIcon } from "./harvest.js";
+import { CROPS, cottageAction, cropStage } from "./cottage.js";
+import { flowers, terraceAction, terraceMailReady, terracePage, terraceDeadline, tickTerrace } from "./terrace.js";
+import { lifeIcon, prepareLife } from "./lifeArt.js";
+import { newGait, advanceGait } from "./motion.js";
+import { Room, roomReady } from "./room.js";
+import { Hearth, hearthHtml } from "./hearth.js";
+import { FIXED_DT, MAX_FRAME_DT } from "./perf.js";
+import { weatherAt } from "./weather.js";
+import { sound } from "./audio.js";
+
+const movements=new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","ShiftLeft","ShiftRight"]);
+const stages=["幼苗","生长","花果","成熟"];
+const texts={
+  "use:chair":"云朵椅轻轻一晃，露弥打了个哈欠。",
+  "use:bed":"床头压着一片晒暖的花瓣。",
+  "use:harp":"琴弦在风里轻轻颤了一下。",
+  "use:pond":"水面映出了两个月亮。",
+  "use:shelf":"上次读到……小星龙第一次飞过山顶。",
+  "pet:fox":"柚灯用蓬松的大尾巴扫过了你的手心。",
+  "pet:cat":"泡芙贴着露弥的小腿蹭了蹭。",
+  visit:"「明天一起去海湾看日出吧！」",
+};
+export const estateHtml=`<section id="estate" aria-label="家园探索">
+  <canvas id="estate-view" aria-label="用方向键移动，靠近按 E 互动，或点击目的地"></canvas>
+  <div class="estate-signs"></div>
+  <div class="estate-caption"><span></span><div><strong></strong><small></small></div></div>
+  <aside class="estate-utils">
+    <span class="estate-gold"><i data-i="0"></i><b></b></span>
+    <button data-action="home:decorate">${propIcon("desk")}布置</button>
+    <button data-action="photo" title="拍照 · Z">${lifeIcon("camera")}拍照</button>
+    <button data-action="home:leave" title="回到小镇 · Esc">‹　离开</button>
+  </aside>
+  <div class="seed-case" hidden></div>
+  <div class="seed-picker" hidden></div>
+  <div class="estate-help"><kbd>WASD</kbd> 移动　<kbd>Shift</kbd> 跑步　<kbd>E</kbd> 互动</div>
+  <button class="estate-use" data-action="home:use" hidden></button>
+  <div class="estate-note" hidden role="status"></div>
+  <div id="estate-sheet" hidden></div>
+</section>`;
+function source(key) {
+  return key==="mail" || key==="wild" ? "flowers" : key==="market" ? "farm" : "room";
+}
+
+export class Estate {
+  constructor(root,s,assets,low,reduced,commit,entry,leave) {
+    this.el=root.querySelector("#estate");
+    this.find=sel=>this.el.querySelector(sel);
+    this.canvas=this.find("canvas");
+    this.signs=this.find(".estate-signs");
+    this.tip=this.find(".estate-note");
+    this.prompt=this.find(".estate-use");
+    this.seedInfo=this.find(".seed-case");
+    this.picker=this.find(".seed-picker");
+    this.host=this.find("#estate-sheet");
+    this.leave=leave;
+    this.assets=assets;
+    this.s=s;
+    this.low=low;
+    this.reduced=reduced;
+    this.commit=commit;
+    this.room=new Room(this.canvas,s,assets,low,reduced);
+    this.c=this.room.ctx;
+    this.p=this.room.player;
+    this.p.gait=newGait();
+    this.p.dir={x:0,y:1};
+    this.acc=this.t=0;
+    this.seed=entry?.seed??0;
+    this.dim=entry?.dim??false;
+    this.fx={end:0,x:0,y:0,kind:""};
+    this.keys={};
+    this.path=[];
+    this.canvas.onclick=e=>this.pick(e);
+    this.canvas.onwheel=e=>{
+      if(this.sheet||this.area==="room"||!e.deltaY) return;
+      e.preventDefault();
+      const n=this.seeds.length;
+      this.choose((this.choice+Math.sign(e.deltaY)+n)%n);
+    };
+    prepareHarvest();
+    const area=entry?.area || (Object.hasOwn(locations,entry)?entry:source(entry));
+    this.enter(area,entry);
+    const sheet=entry?.sheet || (typeof entry==="string" && entry!==area?entry:null);
+    if(sheet) this.open(sheet);
+  }
+  get choice(){return this.area==="farm"?this.seed:this.s.life.terrace.chosenFlower;}
+  ticket() {
+    return {area:this.area,x:this.p.x,y:this.p.y,face:this.p.face,seed:this.seed,dim:this.dim,sheet:this.sheet?.tab};
+  }
+  stop() {
+    this.keys={};
+    this.path.length=0;
+    this.target=null;
+    this.p.vx=this.p.vy=0;
+  }
+  enter(area,from) {
+    this.stop();
+    this.area=area;
+    this.el.dataset.area=area;
+    this.picker.hidden=true;
+    this.near=null;
+    this.tip.hidden=true;
+    this.fx.end=0;
+    this.list=makeSites(area,this.s);
+    const loc=locations[area];
+    const door=this.list.find(o=>o.id==="to:"+from);
+    this.p.x=from?.x??door?.ax??loc.spawn[0];
+    this.p.y=from?.y??door?.ay??loc.spawn[1];
+    this.p.face=from?.face || (this.p.x>500?-1:1);
+    this.p.gait=newGait();
+    this.room.opts.face=this.p.face;
+    this.room.opts.scale=area==="farm"?.79:.89;
+    this.room.rig.reset();
+    this.room.rig.update(this.p,FIXED_DT,this.room.opts.appearance);
+    this.find(".estate-caption strong").textContent=loc.title;
+    this.find(".estate-caption span").innerHTML=propIcon(area==="farm"?"basket":area==="flowers"?"bush":"closet");
+    this.find('[data-action="home:decorate"]').hidden=area!=="room";
+    this.seeds=area==="farm"?CROPS:flowers;
+    this.seedInfo.hidden=area==="room";
+    this.elapsed=1;
+    this.refresh();
+    this.resize(true);
+    this.updateInfo();
+    if(!this.reduced) this.canvas.animate([{opacity:.28},{opacity:1}],{duration:300,easing:"ease-out"});
+  }
+  refresh() {
+    this.sky=weatherAt(this.s);
+    this.letter=terraceMailReady(this.s);
+    this.find(".estate-gold b").textContent=this.s.coins;
+    this.find(".estate-caption small").textContent=this.sky.phaseName+"　·　"+this.sky.weatherName;
+    this.list=makeSites(this.area,this.s);
+    this.signs.innerHTML="";
+    this.labels=[];
+    for(const o of this.list) if(o.tag) {
+      const b=document.createElement("button");
+      b.dataset.action="home:walk:"+o.id;
+      b.textContent=o.name;
+      b.dataset.kind=o.id.startsWith("to:")?"door":"place";
+      if(o.id==="mail" && this.letter) b.classList.add("new");
+      this.signs.append(b);
+      this.labels.push({o,b});
+    }
+    if(this.area!=="room") this.seedBar();
+    this.sheet?.refresh();
+    this.near=null;
+    this.positionSigns();
+  }
+  open(tab) {
+    this.stop();
+    this.tip.hidden=this.picker.hidden=true;
+    this.host.hidden=false;
+    this.host.innerHTML=hearthHtml;
+    this.el.classList.add("in-facility");
+    this.sheet=new Hearth(this.host,this.s,this.assets,this.low,this.reduced,this.commit,tab);
+    this.sheet.room.dim=this.dim;
+  }
+  back() {
+    if (!this.picker.hidden) return this.toggleSeeds();
+    if(!this.sheet) return this.leave();
+    this.dim=this.sheet.room.dim;
+    this.sheet=null;
+    this.host.hidden=true;
+    this.host.innerHTML="";
+    this.el.classList.remove("in-facility");
+    this.refresh();
+    if(!walkable(this.area,this.list,this.p.x,this.p.y)) {
+      [this.p.x,this.p.y]=locations[this.area].spawn;
+    }
+    this.near=null;
+    this.updateInfo();
+  }
+  say(message) {
+    if(this.sheet) return this.sheet.say(message);
+    this.tip.textContent=message;
+    this.tip.hidden=false;
+    this.until=this.t+2.45;
+  }
+  terrace(cmd) {this.sheet?.terrace(cmd);}
+  act(id) {
+    if(id==="back") return this.back();
+    if(this.sheet) return this.sheet.act(id);
+    if(id==="leave") return this.leave();
+    if(id==="decorate" && this.area==="room") return this.open("decor");
+    if(id.startsWith("walk:")) return this.go(this.list.find(o=>o.id===id.slice(5)));
+    if(id==="use" && !this.picker.hidden) return this.toggleSeeds();
+    if(id==="use") return this.use(nearby(this.list,this.p,this.near));
+    if(id==="seeds") return this.toggleSeeds();
+    if(id.startsWith("choose:")) this.choose(Number(id.slice(7)));
+  }
+  key(k) {
+    if(k==="Escape") return this.back();
+    if(this.sheet) return;
+    if(k==="KeyQ" && this.area!=="room") return this.toggleSeeds();
+    if(/^Digit[1-9]$/.test(k)) return this.choose(Number(k.at(-1))-1);
+    if(!this.picker.hidden) {this.toggleSeeds();if(!movements.has(k))return;}
+    if(movements.has(k)) {
+      this.keys[k]=true;
+      if(!k.startsWith("Shift")) {this.target=null;this.path.length=0;}
+    }
+    if(["KeyE","KeyF","Space","Enter"].includes(k)) this.use(nearby(this.list,this.p,this.near));
+  }
+  icon(i) {return this.area==="farm"?cropIcon(CROPS[i].id):lifeIcon("flower"+i);}
+  seedBar() {
+    const i=this.choice, a=this.seeds[i], farm=this.area==="farm";
+    if (!farm) this.flowerTime=terraceDeadline(this.s);
+    this.seedInfo.innerHTML=`<button data-action="home:seeds" aria-expanded="${!this.picker.hidden}">
+      ${this.icon(i)}<span><small>${farm?"农场":"花园"}种子</small><b>${a.name}</b></span><kbd>Q</kbd></button>
+      <small>${farm?"1 – 9":"1 – 3"}　或滚轮换种</small>`;
+    this.picker.innerHTML=`<header><b>${farm?"选择种子":"花种与花签"}</b><button data-action="home:seeds" aria-label="收起">×</button></header>
+      <div>${this.seeds.map((a,k)=>`<button data-action="home:choose:${k}" aria-pressed="${k===i}">
+        <kbd>${k+1}</kbd>${this.icon(k)}<strong>${a.name}</strong>
+        <small>${a.seconds} 秒 · ${farm?a.price+" 金":a.visitor}</small>
+        <small>${farm?"库存 "+this.s.cottage.pantry[a.id]:this.s.life.terrace.album[k]?"✦ 已制花签":"尚未收录"}</small>
+        </button>`).join("")}</div>
+      ${farm?"":terracePage(this.s,"flowers")}
+      <p>${farm?"种子免费，每次采收两份。浇水可缩短三分之一的生长时间。":"浇水后生长时间减半。盛开后可以制作花签，三种花齐放会引来狐狸。"}</p>`;
+  }
+  toggleSeeds() {
+    if(this.area==="room") return;
+    this.stop();
+    if(this.picker.hidden && this.area==="flowers") {
+      this.seedBar();
+      this.guideTime=0;
+    }
+    this.picker.hidden=!this.picker.hidden;
+    this.seedInfo.firstElementChild.setAttribute("aria-expanded",!this.picker.hidden);
+  }
+  choose(i) {
+    if(this.area==="room" || !this.seeds[i]) return;
+    if(this.area==="farm") this.seed=i;
+    else {
+      terraceAction(this.s,"seed:"+i);
+      this.commit();
+    }
+    this.picker.hidden=true;
+    this.seedBar();
+    this.updateInfo();
+  }
+  pick(e) {
+    if(this.sheet) return;
+    if(!this.picker.hidden) return this.toggleSeeds();
+    const x=e.offsetX/this.scale+this.camX,y=e.offsetY/this.scale+this.camY;
+    const o=atPoint(this.list,x,y);
+    this.go(o,x,y);
+  }
+  go(o,x,y) {
+    if(this.sheet) return;
+    this.stop();
+    if(!this.picker.hidden) this.toggleSeeds();
+    if(o && nearby(this.list,this.p,this.near)===o && proximity(o,this.p.x,this.p.y)<=43) return this.use(o);
+    if(o) {x=o.ax;y=o.ay;}
+    if(!Number.isFinite(x)||!Number.isFinite(y)) return;
+    this.target=o;
+    this.path=route(this.area,this.list,this.p,x,y);
+    if(!this.path.length) this.arrive();
+  }
+  arrive() {
+    const o=this.target;
+    this.target=null;
+    if(o && proximity(o,this.p.x,this.p.y)<=60) this.use(o);
+  }
+  task(o,now) {
+    const [type,key]=o.id.split(":");
+    if(type==="to") return ["前往"+o.name];
+    if(type!=="plot" && type!=="bed") return [o.name];
+    const farm=type==="plot";
+    const crop=farm?this.s.cottage.plots[key]:this.s.life.terrace.flowers[key];
+    const chosen=this.seeds[this.choice];
+    if(!crop) return ["播种 · "+chosen.name,"plant:"+key+":"+(farm?chosen.id:this.choice)];
+    const a=farm?CROPS.find(x=>x.id===crop.crop):flowers[crop.type];
+    if(now<crop.readyAt) {
+      const phase=farm?stages[cropStage(crop,now)]:"成长期";
+      const detail=a.name+" · "+phase+" · "+Math.ceil((crop.readyAt-now)/1000)+" 秒";
+      return [crop.watered?"已浇水":"浇水",crop.watered?null:"water:"+key,detail];
+    }
+    if(farm) return ["采收 · "+a.name,"harvest:"+key,"已成熟　× 2"];
+    if(!this.s.life.terrace.album[crop.type]) return ["制作花签 · "+a.name,"press:"+key];
+    if(crop.type!==this.choice) return ["改种 · "+chosen.name,"replace:"+key+":"+this.choice];
+    return [a.name+" · 已收录",null,"按 Q 换花种"];
+  }
+  use(o) {
+    if(!o || this.sheet || proximity(o,this.p.x,this.p.y)>65) return;
+    this.stop();
+    this.near=o;
+    const [type,key]=o.id.split(":");
+    sound(642,.11,.016,1.25);
+    if(type==="to") {
+      if(key==="town") return this.leave();
+      return this.enter(key,this.area);
+    }
+    if(type==="plot" || type==="bed") {
+      const now=Date.now(), [,cmd]=this.task(o,now);
+      if(!cmd) return;
+      const farm=type==="plot";
+      const r=farm?cottageAction(this.s,cmd,now):terraceAction(this.s,cmd,now);
+      this.say(r.msg);
+      if(!r.ok) return;
+      const kind=cmd.split(":")[0];
+      this.fx.x=o.x;
+      this.fx.y=o.y-33;
+      this.fx.kind=kind;
+      this.fx.end=this.t+.82;
+      this.room.rig.triggerGesture(kind==="water"?"playStarlight":"fixHair");
+      this.p.face=this.room.opts.face=o.x<this.p.x?-1:1;
+      sound(kind==="harvest"||kind==="press"?1090:812,.27,.025,1.2);
+      this.commit();
+      this.seedBar();
+      this.updateInfo();
+      return;
+    }
+    if(type==="use" || type==="pet" || type==="visit") {
+      if(key==="lamp") this.dim=!this.dim;
+      this.room.rig.triggerGesture(key==="bed"||key==="chair"?"yawn":"lookPet");
+      this.say(texts[o.id] || (key==="lamp"?(this.dim?"调暗了月盏灯":"灯光亮起来了"):"好好照料过的"+o.name+"，还带着阳光的味道。"));
+      return;
+    }
+    this.open(o.id);
+  }
+  step() {
+    const p=this.p,k=this.keys,h=FIXED_DT,oldX=p.x,oldY=p.y;
+    let dx=Number(!!(k.KeyD||k.ArrowRight))-Number(!!(k.KeyA||k.ArrowLeft));
+    let dy=Number(!!(k.KeyS||k.ArrowDown))-Number(!!(k.KeyW||k.ArrowUp));
+    const dest=this.path.at(-1);
+    const pace=dest?192:k.ShiftLeft||k.ShiftRight?233:118;
+    if(dest) {dx=dest.x-p.x;dy=dest.y-p.y;}
+    const d=Math.hypot(dx,dy);
+    if(d>0) {
+      const speed=(dest?Math.min(d,pace*h):pace*h)/d;
+      const x=p.x+dx*speed, y=p.y+dy*speed;
+      if(walkable(this.area,this.list,x,p.y)) p.x=x;
+      if(walkable(this.area,this.list,p.x,y)) p.y=y;
+    }
+    dx=p.x-oldX;dy=p.y-oldY;
+    p.vx=dx/h;p.vy=dy/h;
+    const norm=Math.hypot(dx,dy);
+    if(norm>.003) {
+      if(Math.abs(dx)>.03) this.room.opts.face=p.face=Math.sign(dx);
+      p.dir.x=dx/norm;p.dir.y=dy/norm;
+      this.room.rig.manualGestureTimer=0;
+    }
+    advanceGait(p.gait,dx,dy,h,228,24);
+    this.room.rig.update(p,h,this.room.opts.appearance);
+    if(dest && (d<=pace*h+.01 || norm<.001)) {
+      if(norm<.001 && d>.01) this.path.length=0;
+      else this.path.pop();
+      if(!this.path.length) this.arrive();
+    }
+  }
+  drawLumi(c) {
+    const p=this.p;
+    this.room.rig.draw(c,p.x,p.y,this.room.opts);
+  }
+  resize(force=false) {
+    const cv=this.canvas, w=cv.clientWidth, h=cv.clientHeight;
+    if(!w || !h || (!force && w===this.width && h===this.height)) return;
+    const ratio=Math.min(devicePixelRatio || 1,this.low?1:1.65);
+    this.width=w;this.height=h;
+    cv.width=Math.round(w*ratio);
+    cv.height=Math.round(h*ratio);
+    this.scale=Math.max(w/900,h/600);
+    this.k=this.scale*ratio;
+    this.pan(true);
+  }
+  pan(force=false) {
+    const w=this.width/this.scale,h=this.height/this.scale;
+    // Keep the player's feet on screen even on an ultrawide monitor.
+    const x=Math.max(0,Math.min(900-w,this.p.x-w/2));
+    const base=(600-h)*(this.area==="farm"?.31:.77);
+    const y=Math.max(0,Math.min(600-h,Math.max(this.p.y-h+50,Math.min(base,this.p.y-128))));
+    if(force || this.camX!==x || this.camY!==y) {
+      this.camX=x;this.camY=y;
+      this.positionSigns();
+    }
+  }
+  positionSigns() {
+    if(!this.width) return;
+    for(const {o,b} of this.labels) {
+      const exit=o.id==="to:town" && this.area!=="flowers";
+      const x=(o.x-this.camX)*this.scale+(exit?this.width*.14:0);
+      let y=(o.y-o.h-this.camY)*this.scale;
+      // Keep a door hint readable when the camera crops a roof on wide monitors.
+      if(o.id==="to:room" || o.id==="closet") y=Math.max(130,y);
+      if(o.id==="kitchen" || o.id==="tank") y=Math.max(112,y);
+      b.hidden=x<0 || x>this.width || (y>this.height+85 && !exit) || y< -120;
+      b.style.left=Math.min(this.width-48,Math.max(48,x))+"px";
+      b.style.top=Math.max(49,Math.min(this.height-14,y+2))+"px";
+    }
+  }
+  updateInfo() {
+    const o=nearby(this.list,this.p,this.near);
+    this.near=o;
+    this.prompt.hidden=!o;
+    const south=(this.p.y-this.camY)*this.scale>this.height-88;
+    this.prompt.classList.toggle("beside",south && Math.abs(this.p.x-450)<102);
+    if(o) {
+      const [action,cmd,detail]=this.task(o,Date.now());
+      const str=`<kbd>E</kbd><span>${action}${detail?"<small>"+detail+"</small>":""}</span>`;
+      if(this.last!==str) {
+        this.last=str;this.prompt.innerHTML=str;
+        this.prompt.disabled=o.solid===1&&!cmd;
+      }
+    }
+    for(const label of this.labels) label.b.classList.toggle("near",label.o===o);
+    if(this.area==="flowers" && !this.picker.hidden && this.t>=this.guideTime) {
+      this.guideTime=this.t+.25;
+      const now=Date.now();
+      if(now>=this.flowerTime) this.seedBar();
+      tickTerrace(this.picker,now);
+    }
+    this.tip.hidden=this.t>=this.until||!this.until;
+  }
+  draw() {
+    const c=this.c,k=this.k,t=this.reduced?1.2:this.t;
+    c.setTransform(k,0,0,k,-this.camX*k,-this.camY*k);
+    if(!this.loaded) {
+      this.loaded=!!(roomReady()&&prepareLife()?.naturalWidth&&prepareLife("meadow")?.naturalWidth&&
+        prepareLife("estate")?.naturalWidth&&prepareLife("farm")?.naturalWidth&&prepareHarvest()?.naturalWidth);
+    }
+    landscape(c,this.area,this.s,t,this.reduced||this.low,Date.now(),this.sky,this);
+    if(this.path.length) {
+      const pt=this.path[0];
+      c.fillStyle="#fff4b77a";c.strokeStyle="#ffefa6";c.lineWidth=2;
+      c.beginPath();c.ellipse(pt.x,pt.y,12+Math.sin(t*7)*2,5,0,0,Math.PI*2);c.fill();c.stroke();
+    }
+    if(!this.reduced) feedback(c,this.fx,this.t);
+  }
+  tick(dt) {
+    if(this.sheet) return this.sheet.tick(dt);
+    this.resize();
+    this.t+=dt;
+    this.acc+=Math.min(dt,MAX_FRAME_DT);
+    while(this.acc>=FIXED_DT) {
+      this.acc-=FIXED_DT;
+      this.step();
+      if(this.sheet) return;
+    }
+    this.pan();
+    this.elapsed+=dt;
+    if(this.elapsed>.064) {
+      this.updateInfo();
+      this.elapsed=0;
+    }
+    this.draw();
+  }
+}

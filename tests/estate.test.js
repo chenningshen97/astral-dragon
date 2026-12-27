@@ -1,0 +1,301 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Estate, estateHtml } from "../js/estate.js";
+import { atPoint, locations, makeSites, nearby, proximity, route, walkable } from "../js/estateMap.js";
+import { hearthHtml } from "../js/hearth.js";
+import { CROPS, FURNITURE } from "../js/cottage.js";
+import { flowers } from "../js/terrace.js";
+import { fresh } from "../js/story.js";
+import { FIXED_DT } from "../js/perf.js";
+
+const areas=["room","flowers","farm"];
+function furnished() {
+  const s=fresh();
+  s.cottage.owned=FURNITURE.map(f=>f.id);
+  s.cottage.layout=s.cottage.owned.slice();
+  s.cottage.guest=0;
+  s.life.wild.cat.adopted=s.life.wild.fox.adopted=true;
+  return s;
+}
+
+// Stub the DOM and painting only. Use the real estate, player rig, inventory,
+// pathfinder, input dispatch and close-ups. No timers or network requests.
+function setup(t,area,s=fresh()) {
+  for(const name of ["document","Image","devicePixelRatio"]) {
+    const descriptor=Object.getOwnPropertyDescriptor(globalThis,name);
+    t.after(()=>descriptor ? Object.defineProperty(globalThis,name,descriptor) : delete globalThis[name]);
+  }
+  const noop=()=>{};
+  const context=new Proxy({},{get:()=>noop});
+  function element() {
+    const children=new Map();
+    return {
+      style:{},dataset:{},classList:{add:noop,remove:noop,toggle:noop},
+      append:noop,setAttribute:noop,contains:()=>false,getContext:()=>context,
+      firstElementChild:{setAttribute:noop},clientWidth:900,clientHeight:600,
+      querySelector(sel) {
+        if (!children.has(sel)) children.set(sel,element());
+        return children.get(sel);
+      },
+    };
+  }
+  globalThis.Image=class {naturalWidth=1536;};
+  globalThis.document={activeElement:null,createElement:element};
+  globalThis.devicePixelRatio=1;
+  const events={saves:0,leaves:0};
+  const e=new Estate(element(),s,null,false,true,()=>events.saves++,area,()=>events.leaves++);
+  return {s,e,events};
+}
+function site(e,id) {
+  const o=e.list.find(a=>a.id===id);
+  assert.ok(o,e.area+" / "+id);
+  return o;
+}
+function finishWalk(e) {
+  const zone=e.area;
+  for(let i=0;e.path.length;i++) {
+    assert.ok(i<12/FIXED_DT,"walk stalled in "+zone);
+    const {x,y}=e.p;
+    e.step();
+    if (e.area!==zone) break; // Doorways place the player beside the destination gate.
+    assert.ok(walkable(zone,e.list,e.p.x,e.p.y),"walk crossed a footprint in "+zone);
+    assert.ok(Math.hypot(e.p.x-x,e.p.y-y)<250*FIXED_DT,"walk skipped a movement step");
+    if(i%8===7) e.updateInfo();
+  }
+  e.updateInfo();
+}
+function clickSite(e,id) {
+  const o=site(e,id);
+  e.canvas.onclick({offsetX:(o.x-e.camX)*e.scale,offsetY:(o.y-o.h/2-e.camY)*e.scale});
+  finishWalk(e);
+}
+
+test("The HUD has no remote estate shortcuts and neither scene nor close-up exposes a tab strip",()=>{
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const menu=html.match(/<nav\b[^>]*\bid="menu"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(menu);
+  assert.doesNotMatch(menu,/data-action="(?:home|cottage|farm|farmland|flowers|garden|market|tank|closet|mail)\b/);
+  assert.doesNotMatch(estateHtml+hearthHtml,/hearth-tabs|home:(?:tab|plant|water|harvest|garden|kitchen)\b/);
+  assert.match(estateHtml,/data-action="home:use"/);
+  assert.match(hearthHtml,/data-action="home:back"/);
+});
+
+for(const area of areas) test(area+" · each door and facility is reachable from every entrance without clipping",()=>{
+  const list=makeSites(area,furnished()), {bounds:[l,t,r,b],spawn:[x,y]}=locations[area];
+  for(const [u,v] of [[l-1,y],[r+1,y],[x,t-1],[x,b+1]]) assert.equal(walkable(area,list,u,v),false);
+  const doors=list.filter(o=>o.id.startsWith("to:"));
+  assert.deepEqual(doors.map(o=>o.id).sort(),[...areas,"town"].filter(a=>a!==area).map(a=>"to:"+a).sort());
+  const starts=[{id:"spawn",ax:x,ay:y},...doors,...list.filter(o=>o.solid===1)];
+  const failures=[];
+  for(const o of list) {
+    assert.equal(atPoint(list,o.x,o.y-o.h/2)?.id,o.id,"hit target "+o.id);
+    if(o.solid) assert.equal(walkable(area,list,o.x,o.y-(o.solid===1?o.h*.5:10)),false,o.id);
+    assert.ok(walkable(area,list,o.ax,o.ay),"approach to "+o.id);
+    for(const start of starts) {
+      let p={x:start.ax,y:start.ay};
+      const path=route(area,list,p,o.ax,o.ay), label=start.id+" → "+o.id;
+      assert.ok(walkable(area,list,p.x,p.y),start.id);
+      while(path.length) {
+        const q=path.pop(), dx=q.x-p.x, dy=q.y-p.y;
+        const samples=Math.ceil(Math.hypot(dx,dy)/2);
+        for(let i=1;i<=samples;i++) {
+          assert.ok(walkable(area,list,p.x+dx*i/samples,p.y+dy*i/samples),label);
+        }
+        p=q;
+      }
+      assert.ok(proximity(o,p.x,p.y)<=60,label);
+      const n=nearby(list,p); // after a close-up, the prior prompt is cleared
+      if(n!==o) failures.push(label+" yields "+n?.id);
+    }
+  }
+  assert.deepEqual(failures,[]);
+});
+
+test("Every doorway walks into its own destination, and the town gate exits exactly once",t=>{
+  const {e,events}=setup(t,"room");
+  for(const from of areas) for(const to of [...areas,"town"]) {
+    if(from===to) continue;
+    e.enter(from);
+    const before=events.leaves;
+    e.act("walk:to:"+to);
+    finishWalk(e);
+    if(to==="town") assert.equal(events.leaves,before+1);
+    else {
+      assert.equal(e.area,to);
+      assert.equal(events.leaves,before);
+      assert.ok(walkable(to,e.list,e.p.x,e.p.y));
+      assert.ok(proximity(site(e,"to:"+from),e.p.x,e.p.y)<60);
+    }
+    assert.equal(e.path.length,0);
+    assert.ok(!e.sheet);
+  }
+});
+
+test("Only a walk to the selected facility opens its close-up, then back restores the actor",t=>{
+  const {e,events}=setup(t,"room",furnished());
+  for(const [area,ids] of Object.entries({
+    room:["closet","tank","kitchen","echoes","dragon","room"],flowers:["mail","wild"],farm:["market"],
+  })) {
+    e.enter(area);
+    for(const id of ids) {
+      e.act("walk:"+id);
+      finishWalk(e);
+      assert.equal(e.sheet?.tab,id);
+      const {x,y}=e.p;
+      assert.ok(proximity(site(e,id),x,y)<=60);
+      e.act("back");
+      assert.ok(!e.sheet);
+      assert.deepEqual([e.p.x,e.p.y],[x,y]);
+      assert.equal(e.area,area);
+    }
+  }
+  assert.equal(events.leaves,0);
+});
+
+test("Distant facilities, gates and crops reject use, and steering cancels click-to-walk before arrival",t=>{
+  const {e,s,events}=setup(t,"room");
+  const before=JSON.stringify(s);
+  for(const [area,ids] of Object.entries({
+    room:["to:farm","to:town","kitchen"],flowers:["to:room","mail","bed:0"],farm:["to:flowers","market","plot:0"],
+  })) {
+    e.enter(area);
+    for(const id of ids) {
+      const o=site(e,id);
+      assert.ok(proximity(o,e.p.x,e.p.y)>65,id);
+      e.use(o);
+      assert.equal(e.area,area);
+      assert.ok(!e.sheet);
+      e.act("walk:"+id);
+      assert.ok(e.path.length);
+      e.step();
+      e.key("KeyA");
+      assert.equal(e.path.length,0);
+      assert.ok(!e.target);
+      e.stop();
+      assert.equal(e.area,area);
+      assert.ok(!e.sheet);
+    }
+  }
+  assert.equal(events.leaves,0);
+  assert.equal(events.saves,0);
+  assert.equal(JSON.stringify(s),before);
+});
+
+function clock(t) {
+  let time=1_700_000_000_000;
+  const realNow=Date.now;
+  Date.now=()=>time;
+  t.after(()=>{Date.now=realNow;});
+  return ms=>{time+=ms;};
+}
+
+test("Adjacent plots keep the selected row through planting, E watering, ripening and collecting once",t=>{
+  const advance=clock(t);
+  const {e,s,events}=setup(t,"farm"), c=s.cottage, gold=s.coins;
+  const initial={...c.pantry};
+  // Do not reset to spawn. Each click must reach its own plot even when the
+  // next interaction falls within the range of the previous row as well.
+  const order=[0,3,6,7,4,1,2,5,8];
+  for(const i of order) {
+    const crop=CROPS[i];
+    e.key("Digit"+(i+1));
+    assert.equal(e.choice,i);
+    clickSite(e,"plot:"+i);
+    assert.equal(e.near?.id,"plot:"+i);
+    assert.equal(c.plots[i]?.crop,crop.id);
+    assert.match(e.prompt.innerHTML,/浇水/);
+    e.key("KeyE");
+    assert.equal(c.plots[i].watered,true);
+    assert.equal(c.plots[i].readyAt,Date.now()+crop.seconds*1000*2/3);
+    assert.equal(e.prompt.disabled,true);
+    e.act("use");
+    assert.equal(c.plots[i].crop,crop.id);
+  }
+  assert.equal(events.saves,18);
+  assert.equal(s.coins,gold);
+  assert.deepEqual(c.pantry,initial);
+  const last=c.plots[8];
+  advance(last.readyAt-Date.now()-1);
+  e.updateInfo();
+  assert.equal(e.prompt.disabled,true);
+  advance(1);
+  e.updateInfo();
+  assert.match(e.prompt.innerHTML,/采收/);
+  assert.equal(e.prompt.disabled,false);
+  e.act("use");
+  for(const i of order.slice(0,-1)) {
+    clickSite(e,"plot:"+i);
+    assert.equal(c.plots[i],null);
+  }
+  assert.deepEqual(c.plots,Array(9).fill(null));
+  assert.equal(events.saves,27);
+  assert.equal(s.coins,gold+27);
+  for(const crop of CROPS) assert.equal(c.pantry[crop.id],initial[crop.id]+2);
+});
+
+test("The flower beds use their own seeds, watering and flower album with no remote harvesting",t=>{
+  const advance=clock(t);
+  const {e,s}=setup(t,"flowers"), terrace=s.life.terrace;
+  const farm=JSON.stringify(s.cottage);
+  for(let i=0;i<flowers.length;i++) {
+    e.act("seeds");
+    assert.equal(e.picker.hidden,false);
+    e.act("choose:"+i);
+    assert.equal(e.picker.hidden,true);
+    clickSite(e,"bed:"+i);
+    assert.equal(e.near?.id,"bed:"+i);
+    assert.equal(terrace.flowers[i]?.type,i);
+    e.act("use");
+    assert.equal(terrace.flowers[i].watered,true);
+    assert.equal(terrace.flowers[i].readyAt,Date.now()+flowers[i].seconds*500);
+  }
+  assert.deepEqual(terrace.album,[false,false,false]);
+  advance(Math.max(...flowers.map(f=>f.seconds))*500);
+  e.updateInfo();
+  assert.match(e.prompt.innerHTML,/花签/);
+  e.key("KeyE");
+  clickSite(e,"bed:1");
+  clickSite(e,"bed:0");
+  assert.deepEqual(terrace.album,[true,true,true]);
+  assert.equal(JSON.stringify(s.cottage),farm);
+});
+
+test("Direct movement stops at a field edge at both walking and running speeds",t=>{
+  const {e}=setup(t,"farm");
+  const middle=site(e,"plot:7");
+  for(const fast of [false,true]) {
+    e.enter("farm");
+    if(fast) e.key("ShiftLeft");
+    e.key("ArrowUp");
+    for(let i=0;i<2/FIXED_DT;i++) {
+      e.step();
+      assert.ok(walkable("farm",e.list,e.p.x,e.p.y));
+      assert.ok(e.p.y>middle.y-middle.h/2);
+    }
+    e.updateInfo();
+    assert.equal(e.near?.id,middle.id);
+    assert.ok(!walkable("farm",e.list,e.p.x,e.p.y-2));
+  }
+});
+
+test("Placed furniture, a visiting friend and both pets respond to clicks in the room",t=>{
+  const {e,events}=setup(t,"room",furnished());
+  for(const id of [...FURNITURE.map(f=>"use:"+f.id),"visit","pet:cat","pet:fox"]) {
+    e.tip.textContent="";
+    clickSite(e,id);
+    assert.equal(e.near?.id,id);
+    assert.ok(e.tip.textContent,id);
+    assert.ok(!e.sheet);
+  }
+  assert.equal(e.dim,true);
+  assert.equal(events.leaves,0);
+  e.act("decorate");
+  assert.equal(e.sheet?.tab,"decor");
+  e.act("back");
+  for(const outside of ["flowers","farm"]) {
+    e.enter(outside);
+    e.act("decorate");
+    assert.ok(!e.sheet);
+  }
+});

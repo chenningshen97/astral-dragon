@@ -1,20 +1,34 @@
+import { OUTFITS, prepareOutfit } from "./wardrobe.js";
+import { renderWild } from "./wild.js";
+import { terracePage, terraceAction, tickTerrace, terraceDeadline } from "./terrace.js";
 import { Room, itemIcon, spots, eggStages } from "./room.js";
 import { CROPS, RECIPES, FURNITURE, ANCHORS, canInvite, hasTrophy, cottageAction,
-  plotStatus, dragonStatus } from "./cottage.js";
+  dragonStatus } from "./cottage.js";
+import { prepareHarvest, cropIcon } from "./harvest.js";
+import { paintFarm } from "./estateArt.js";
+import { prepareLife } from "./lifeArt.js";
 import { renderEchoes, ECHOES, trophyIcon } from "./encounters.js";
 import { weatherAt,timeSkip } from "./weather.js";
 import { sound } from "./audio.js";
 
-// Pausing the world for a visit leaves the slot, the hero and the route intact.
-const tabs = [
-  ["room","起居","M2 12 12 3l10 9M5 10v11h14V10M10 21v-7h4v7M17 7V4h2v5"],
-  ["decor","布置","M5 12V7Q5 4 8 4h8q3 0 3 3v5M6 15h12v-3a2 2 0 0 1 4 0v5l-2 2H4l-2-2v-5a2 2 0 0 1 4 0zM6 19v2m12-2v2"],
-  ["farm","田园","M12 21v-7Q4 14 3 6q7 0 9 6Q13 3 22 3q0 9-10 11M5 21q7-5 14 0"],
-  ["dragon","育龙","M12 2C18 3 24 18 16 21Q12 23 8 21C0 18 6 3 12 2zM8 14l3-1 1-4 1 4 3 1-3 1-1 3-1-3z"],
-  ["echoes","奇遇","M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M15 9h4m-4 4h3"],
-];
+// An estate interaction selects one facility for the lifetime of this close-up.
+// Going back restores the scene rather than exposing other facilities here.
+const titles = {
+  room:"起居室", decor:"布置小屋", dragon:"雾铃的窝", kitchen:"小厨房", market:"丰收集市",
+  closet:"衣橱", tank:"观赏鱼缸", mail:"来信", wild:"星野手记", echoes:"风物志",
+};
+const actions = {
+  room:["rest","invite","trophy"],
+  decor:["pick","buy","place","store","cancel"],
+  dragon:["warm","hatch","feed"],
+  kitchen:["cook"],
+  market:["sell","sellall"],
+  closet:["wear","suit","turn"],
+};
+const roomGestures = ["poke","pet","visit","use"];
+const scenic = new Set(["tank","closet","market"]);
 const phases = [["dawn","黎明"],["day","白昼"],["dusk","黄昏"],["night","夜晚"]];
-const poseNames = { warm:"hold",hatch:"playStarlight",water:"water",plant:"water",harvest:"flapWings",
+const poseNames = { warm:"hold",hatch:"playStarlight",
   cook:"mix",feed:"lookPet",invite:"lookPet",place:"fixHair",buy:"playStarlight" };
 const button=(id,label,cls="",disabled=false)=>`<button type="button" data-action="home:${id}" class="${cls}"${disabled?" disabled":""}>${label}</button>`;
 const stamp=path=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -26,11 +40,12 @@ const weatherIcon={
   mist:"M6 8q1-5 6-5t6 5M2 12h16M6 16h16M3 20h13",
   snow:"M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3",
 };
-export const hearthHtml=`<section class="hearth" role="dialog" aria-label="龙娘的小屋">
+export const hearthHtml=`<section class="hearth" role="dialog" aria-labelledby="home-title">
   <header class="hearth-head">
-    ${stamp(tabs[0][2])}<h2>龙娘的小屋</h2>
+    ${stamp("M2 12 12 3l10 9M5 10v11h14V10M10 21v-7h4v7M17 7V4h2v5")}<h2 id="home-title"></h2>
     <span class="purse"><i data-i="0"></i><b id="home-coins"></b></span>
-    <button aria-label="关闭" data-action="close">×</button>
+    <button type="button" class="hearth-camera" data-action="photo" aria-label="拍照">${stamp("M3 7h4l2-3h6l2 3h4v13H3zM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0")}<span>拍照</span></button>
+    <button type="button" aria-label="返回场景" data-action="home:back">‹</button>
   </header>
   <div class="parlour">
     <div class="house-window">
@@ -43,9 +58,6 @@ export const hearthHtml=`<section class="hearth" role="dialog" aria-label="龙�
     <div class="hearth-notes"></div>
   </div>
   <div class="hearth-book">
-    <div role="group" class="hearth-tabs" aria-label="小屋活动">
-      ${tabs.map(([id,name,path])=>button("tab:"+id,stamp(path)+name,'hearth-tab')).join("")}
-    </div>
     <div id="home-page"></div>
   </div>
 </section>`;
@@ -59,33 +71,22 @@ export function homeReady(c,now=Date.now()) {
 function meter(fraction,id) {
   return `<div class="care-meter"><i id="${id}" style="transform:scaleX(${fraction})"></i></div>`;
 }
-function pantry(c){
-  return `<div class="larder">${CROPS.map(a=>`<span>${itemIcon(a.id)}${a.name} <b>${c.pantry[a.id]}</b></span>`).join("")}</div>`;
-}
-function living(s,now) {
-  const c=s.cottage,d=dragonStatus(c,now), sky=weatherAt(s);
-  const title=d.level?"雾铃的晚餐":d.ready?"听，蛋壳在响":d.started?"孵化中的龙蛋":"壁炉边的龙蛋";
-  const line=d.level===3?"小家伙在窗台上练习起飞。":d.level?"喂它吃些果实，陪它长大。":
-    d.ready?"小家伙在里面等你呢。":d.started?"收菜或料理能加快孵化。":"给它一点温暖，唤醒小龙雾铃。";
-  const guest=c.guest;
-  return `<div class="hearth-feature">${itemIcon(eggStages[d.level])}
-    <div><h3>${title}</h3><p>${line}</p></div>
-    ${button(d.level||d.started&&!d.ready?"tab:dragon":d.ready?"hatch":"warm",d.level?"照料":d.ready?"破壳":d.started?"查看":"温蛋","honey")}
-    </div>
-    <h4>篱下小憩<small>现在 · ${sky.phaseName}${sky.weatherName}</small></h4>
+function living(s) {
+  const c=s.cottage, sky=weatherAt(s), guest=c.guest;
+  return `<h3>篱下小憩<small>现在 · ${sky.phaseName}${sky.weatherName}</small></h3>
     <div class="rests">${phases.map(([id,label])=>button('rest:'+id,label,id===sky.phase?'current':'',id===sky.phase)).join("")}</div>
     <p>休息至所选时段。作物和龙蛋按真实时间生长。</p>
     <h4>邀请伙伴<small>${guest===-1?"小屋里还有空位":(guest?"青羽":"小满")+"正在作客"}</small></h4>
     <div class="visitors">${["小满","青羽"].map((name,i)=>button("invite:"+(guest===i?-1:i),
       `<i class="home-friend friend-${i}"></i><span>${name}<small>${guest===i?"送客":canInvite(s,i)?"请来作客":i?"重奏星门后":"唤醒小满后"}</small></span>`,guest===i?"current":"",!canInvite(s,i))).join("")}</div>
     <h4>旅途珍藏<small>${s.echoes.won.filter(Boolean).length+Number(hasTrophy(s))} / 5</small></h4>
-    <div class="curios">${ECHOES.map((e,z)=>button("tab:echoes",trophyIcon(z)+e.trophy,s.echoes.won[z]?"":"locked")).join("")}
+    <div class="curios">${ECHOES.map((e,z)=>button("trophy:"+z,trophyIcon(z)+e.trophy,s.echoes.won[z]?"":"locked")).join("")}
     ${button("trophy",'<img alt="" src="art/mat_soulcore.webp">龙魂芯',hasTrophy(s)?"":"locked")}</div>`;
 }
 function studio(s,selected) {
   const c=s.cottage;
   const chosen=FURNITURE.find(f=>f.id===selected);
-  return `<h3>${chosen ? "放置 · "+chosen.name : "铃兰木作坊"}<small>已收集 ${c.owned.length} / 9</small></h3>
+  return `<h3>${chosen ? "放置 · "+chosen.name : "铃兰木作坊"}<small>已收集 ${c.owned.length} / ${FURNITURE.length}</small></h3>
     <p>${chosen?"点小屋里的金色位置摆放，已有家具可交换。":"选家具，再点屋里想摆放的位置。点屋里的家具，还能和它互动。"}</p>
     ${chosen?`<div class="place-actions">${button("cancel","取消摆放")}${c.layout.includes(selected)?button("store:"+selected,"收进仓库"):""}</div>`:""}
     <div class="deco-grid">${FURNITURE.map(f=>{
@@ -93,25 +94,53 @@ function studio(s,selected) {
       const state=c.layout.includes(f.id)?"已摆放":owned?"可摆放":"购买 · "+f.price+" 金";
       return button((owned?"pick:":"buy:")+f.id, itemIcon(f.id)+`<span>${f.name}</span><small>${state}</small>`,
         (owned?"owned ":"")+(selected===f.id?"current":""), !owned && s.coins<f.price);
-    }).join("")}</div><p>田园每次采收可获得 3 金币。家具可以重复挪动，不用再次购买。</p>`;
+    }).join("")}</div><p>田里收获的作物可以在集市换金币。家具买下后能反复挪动。</p>`;
 }
 
-function farm(c,seed,kitchen,now) {
-  let html=`<div class="home-toggles">${button("garden","种植床",!kitchen?"current":"")}${button("kitchen","小厨房",kitchen?"current":"")}</div>${pantry(c)}`;
-  if (kitchen) return html+`<div class="recipes">${RECIPES.map(r=>{
-    const needs=CROPS.filter(a=>r.needs[a.id]);
+function kitchen(c) {
+  const stock=CROPS.map(a=>`<span>${cropIcon(a.id)}${a.name} <b>${c.pantry[a.id]}</b></span>`).join("");
+  const dishes=RECIPES.map(r=>{
+    const needs=Object.keys(r.needs).map(id=>CROPS.find(a=>a.id===id));
     const enough=needs.every(a=>c.pantry[a.id]>=r.needs[a.id]);
-    return `<div>${itemIcon(r.id)}<div><h4>${r.name}</h4>
+    const icon=["jam","bread","tea"].includes(r.id)?itemIcon(r.id):cropIcon(needs[0].id);
+    return `<div>${icon}<div><h4>${r.name}</h4>
     <p>${needs.map(a=>a.name+" ×"+r.needs[a.id]).join(" · ")}</p>
     <small>${r.effect}</small></div>${button("cook:"+r.id,enough?"制作":"缺材料","honey",!enough)}</div>`;
-  }).join("")}</div><p>果酱会放进行囊的药水栏，花蜜糕和星茶可在「伙伴」里赠送。每做一份，孵化缩短 8 秒。</p>`;
-  return html+`<h4>选种<small>种子免费 · 浇水缩短三分之一</small></h4>
-    <div class="seed-grid">${CROPS.map(a=>button("seed:"+a.id,itemIcon(a.id)+`<b>${a.name}</b><small>${a.seconds} 秒</small>`,seed===a.id?"current":"")).join("")}</div>
-    <div class="beds">${c.plots.map((plot,i)=>{
-      const v=plotStatus(plot,now), label=CROPS.find(a=>a.id===plot?.crop)?.name;
-      return `<div><b>0${i+1}</b><div>${plot?`<span>${label} <small id="bed-${i}">${v.ready?"可采收":v.remaining+" 秒"}</small></span>${meter(v.progress,"growth-"+i)}`:"空地"}</div>${!plot?
-        button("plant:"+i+":"+seed,"播种","honey"):v.ready?button("harvest:"+i,"采收","honey"):button("water:"+i,plot.watered?"已浇水":"浇水","",plot.watered)}</div>`;
-    }).join("")}</div><p>每块田收获 2 份作物与 3 金币，另使孵化缩短 5 秒。</p>`;
+  }).join("");
+  return `<h3>食材篮<small>家常食谱 · ${RECIPES.length} 道</small></h3>
+    <div class="larder">${stock}</div>
+    <div class="recipes">${dishes}</div>
+    <p>药水会放进行囊，花蜜糕和星茶可在「伙伴」里赠送。</p>`;
+}
+
+function market(c) {
+  const total=CROPS.reduce((sum,a)=>sum+c.pantry[a.id]*a.price,0);
+  return `<h3>今日收购<small>库存共值 ${total} 金</small></h3>
+    <p>「全卖」只卖出这一种作物。记得给厨房和雾铃留几份。</p>
+    <div class="recipes market-list">${CROPS.map(a=>{
+      const n=c.pantry[a.id];
+      return `<div>${cropIcon(a.id)}<div><h4>${a.name} ×${n}</h4>
+        <small>每份 ${a.price} 金 · 共 ${n*a.price} 金</small></div>
+        ${button("sell:"+a.id,"售一份","honey",!n)}${button("sellall:"+a.id,"全卖","",!n)}</div>`;
+    }).join("")}</div>`;
+}
+
+// Render the actual fields on the left while trading. One redraw per
+// second is enough for the four growth stages when the preview is still.
+function marketCover(room) {
+  const im=prepareLife("farm"), cv=room.canvas;
+  if (!im?.naturalWidth || !prepareHarvest()?.naturalWidth || !cv.clientWidth) return;
+  const width=Math.min(im.naturalWidth, Math.ceil(cv.clientWidth*Math.min(devicePixelRatio||1,room.low?1.4:2.5)));
+  const now=Date.now();
+  if (!room.dirty && cv.width===width && now-room.lastMarket<1000) return;
+  if(cv.width!==width || cv.height!==Math.round(width*2/3)) {
+    cv.width=width;
+    cv.height=Math.round(width*2/3);
+  }
+  room.ctx.setTransform(cv.width/900,0,0,cv.height/600,0,0);
+  paintFarm(room.ctx,room.s,0,true,now);
+  room.lastMarket=now;
+  room.dirty=false;
 }
 
 function dragon(c,now) {
@@ -123,17 +152,16 @@ function dragon(c,now) {
     <h3>${stage}</h3><p>${intro}</p>
     ${meter(d.progress,"egg-meter")}<b id="egg-time">${status}</b></div>`+
     (!d.level?`${button(d.ready?"hatch":"warm",d.ready?"轻叩蛋壳":d.warmIn?"等待 "+d.warmIn+" 秒":"温暖龙蛋","honey nest-main",!!d.warmIn)}
-    <p>第一次温蛋后约两分钟孵化。每隔 20 秒可以温蛋一次，缩短 12 秒。离开游戏也会继续孵化。</p>${button("tab:farm","去种植和料理 ›","text-link")}`:
+    <p>第一次温蛋后约两分钟孵化。每隔 20 秒可以温蛋一次，缩短 12 秒。离开游戏也会继续孵化。</p>`:
     d.level<3?`<h4>喂食<small>每份作物增加 1 点成长</small></h4>
-      <div class="seed-grid">${CROPS.map(a=>button("feed:"+a.id,itemIcon(a.id)+a.name+" ×"+c.pantry[a.id],"",!c.pantry[a.id])).join("")}</div>
-      ${button("tab:farm","去种植更多作物 ›","text-link")}`:
+      <div class="seed-grid">${CROPS.map(a=>button("feed:"+a.id,cropIcon(a.id)+a.name+" ×"+c.pantry[a.id],"",!c.pantry[a.id])).join("")}</div>
+      <p>作物吃完了，就去农场采收一些吧。</p>`:
       button("pet","摸摸雾铃","honey nest-main"));
 }
 
 
 const words = [
   "「这段故事，我想念给雾铃听。」","「再看一页……就一页。」","壁炉里的火，正好够做一个暖梦。",
-  "「铃兰和小龙，谁会先长高呢？」","「给你留了一块最大的小蛋糕。」",
 ];
 // The same nine anchors drive painting, tap targets and keyboard focus.
 export function roomButtons(c, selected) {
@@ -146,16 +174,65 @@ export function roomButtons(c, selected) {
     return `<button class="touch-prop" style="left:${x/9}%;top:${(y-74)/6}%" aria-label="${label}" title="${label}" data-action="home:use:${id}"></button>`;
   }).join("");
   const guest=c.guest===-1?"":`<button class="touch-guest" aria-label="和${c.guest?"青羽":"小满"}打招呼" data-action="home:visit"></button>`;
-  return props+guest+'<button aria-label="和露弥互动" class="touch-lumi" data-action="home:poke"></button><button aria-label="照顾雾铃" class="touch-egg" data-action="home:tab:dragon"></button>';
+  return props+guest+'<button aria-label="和露弥互动" class="touch-lumi" data-action="home:poke"></button><button aria-label="轻抚龙窝" class="touch-egg" data-action="home:pet"></button>';
 }
 const homeScenes={
   shelf:["read","「上次读到……小星龙第一次飞过山顶。」"],
   chair:["yawn","「这把椅子有个咒语，坐下就会打哈欠。」"],
   bed:["sleep","「等铃兰醒了，记得叫醒我……」"],
+  desk:["read","「食谱的页脚画着一只偷吃果酱的小龙。」"],
+  planter:["water","水珠落进叶心，铃兰轻轻点了点头。"],
+  globe:["lookAround","银轨转过一圈，指针又停在了家的方向。"],
   harp:["playStarlight","竖琴轻轻一响，屋里的星光也跟着颤了一下。"],
   pond:["lookAround","水面映出第二个月亮。你眨了眨眼，它也眨了眨眼。"],
 };
 
+
+const parts={hair:"发型",dress:"裙装",wings:"羽翼",weapon:"剑装"};
+const suits=["初见","花朝","潮汐"];
+const notes={
+  room:"轻触露弥、家具或伙伴，看看有什么变化。",
+  decor:"每件家具都能在九个位置之间移动。",
+  kitchen:"每做一道料理，龙蛋的孵化时间就会缩短 8 秒。",
+  market:"风铃一响，今天的第一篮果子就送到了。",
+  dragon:"从一枚蛋开始，等一声小小的龙吟。",
+  echoes:"留一盏灯，等远方的故事回家。",
+  tank:"轻触水面，给游过来的小鱼喂食。",
+  mail:"每封信都藏着旅途中一个被记住的瞬间。",
+  wild:"跟着地上的爪印，结识新朋友。",
+  closet:"点露弥切换朝向，试试不同的搭配。",
+};
+function closetPage(outfit) {
+  const palette=(slot,i)=>`<i style="--swatch:${OUTFITS[slot][i].color}"></i>`;
+  const picks=suits.map((label,i)=>button("suit:"+i,label,
+    Object.keys(parts).every(key=>outfit[key]===i)?"current":"")).join("");
+  const rows=Object.entries(parts).map(([key,label])=>`<div class="fit-row"><b>${label}</b>${
+    OUTFITS[key].map((item,i)=>button("wear:"+key+":"+i,palette(key,i)+item.name,
+      outfit[key]===i?"current":"")).join("")}</div>`).join("");
+  return `<h3>星纱衣橱<small>外观搭配 · 不影响战力</small></h3>
+    <div class="suits">${picks}</div>${rows}
+    <p>点选穿戴，轻点画面转身。搭配自动保存，收剑后隐藏剑装。</p>
+    <button type="button" class="honey nest-main" data-action="photo">穿这身去拍照</button>`;
+}
+export function styleChoice(outfit,id) {
+  if (/^suit:[012]$/.test(id)) {
+    for (const key of Object.keys(parts)) outfit[key]=Number(id.at(-1));
+    return true;
+  }
+  if (!/^wear:(hair|dress|wings|weapon):[012]$/.test(id)) return false;
+  const [,key,n]=id.split(":");
+  outfit[key]=Number(n);
+  return true;
+}
+function stageButtons(tab,s,selected) {
+  if (tab==="tank") return '<button class="touch-canvas" data-action="terrace:feed" aria-label="投喂观赏鱼"></button>';
+  if (tab==="market") return "";
+  if (tab==="closet") return '<button class="touch-canvas" aria-label="切换朝向" data-action="home:turn"></button>';
+  let html=roomButtons(s.cottage,selected);
+  if (!selected) for (const key of ["cat","fox"]) if(s.life.wild[key].adopted)
+    html+=`<button class="touch-pet ${key}" aria-label="摸摸${key==="cat"?"泡芙":"柚灯"}" data-action="home:pet:${key}"></button>`;
+  return html;
+}
 
 export class Hearth {
   constructor(root,s,assets,low,reduced,commit,tab) {
@@ -167,10 +244,11 @@ export class Hearth {
     this.lastTime=0;
     this.tipTime=0;
     this.room=new Room(root.querySelector("#home-stage"),s,assets,low,reduced);
-    this.tab=tab==="echoes"?"echoes":"room";
+    this.tab=Object.hasOwn(titles,tab)?tab:"room";
+    root.querySelector(".hearth").dataset.facility=this.tab;
+    root.querySelector("#home-title").textContent=titles[this.tab];
+    if (this.tab==="market") {prepareLife("farm");prepareHarvest();}
     this.selected="";
-    this.seed="berry";
-    this.kitchen=false;
     this.poke=0;
     this.refresh();
   }
@@ -179,11 +257,42 @@ export class Hearth {
     this.tip.textContent=msg;
     this.tipTime=performance.now()+2700;
   }
+  terrace(cmd) {
+    const verb=cmd.split(":")[0];
+    if (this.tab==="tank") {
+      if (!["feed","stock","take"].includes(verb)) return;
+    } else if (this.tab!=="mail" || !["open","claim","back"].includes(verb)) return;
+    const result=terraceAction(this.s,cmd);
+    if (result.msg) this.say(result.msg);
+    else this.tip.hidden=true;
+    if (!result.ok) return;
+    this.commit();
+    sound(cmd.startsWith("claim:")?1175:786,.23,.019,1.25);
+    this.refresh(cmd.startsWith("open:") || cmd==="back");
+  }
   act(id) {
     const [verb,key]=id.split(":");
+    const gesture=!scenic.has(this.tab) && roomGestures.includes(verb);
+    if (!gesture && !actions[this.tab]?.includes(verb)) return;
     this.tip.hidden=true;
     sound(642,.11,.016,1.25);
     const c=this.s.cottage;
+    if (this.tab==="closet") {
+      if (id==="turn") {
+        this.room.turn();
+        return;
+      }
+      if (styleChoice(this.s.life.outfit,id)) {
+        prepareOutfit(this.room.opts.atlas,this.s.life.outfit);
+        this.commit();
+        this.refresh();
+        return;
+      }
+    }
+    if (verb==="pet" && (key==="cat" || key==="fox") && this.s.life.wild[key].adopted) {
+      this.room.animate("lookPet");
+      return this.say(key==="cat"?"泡芙把小爪子搭在你手上，呼噜声越来越响。":"柚灯用尾巴轻轻扫过你的鼻尖。");
+    }
     if (id==="visit" && c.guest!==-1) {
       this.room.animate("lookPet");
       const late=weatherAt(this.s).night;
@@ -192,12 +301,6 @@ export class Hearth {
     }
     if (verb==="use") {
       if (this.selected || !c.layout.includes(key)) return;
-      if (key==="desk" || key==="planter" || key==="globe") {
-        this.tab=key==="globe"?"echoes":"farm";
-        this.kitchen=key==="desk";
-        this.room.animate(key==="planter"?"water":"read");
-        return this.refresh(true);
-      }
       if (key==="lamp") {
         this.room.dim=!this.room.dim;
         this.room.dirty=true;
@@ -208,18 +311,17 @@ export class Hearth {
       this.room.animate(pose,3.6);
       return this.say(line);
     }
-    if (verb==="tab" && tabs.some(a=>a[0]===key)) {
-      this.tab=key;
-      this.selected="";
-      this.kitchen=false;
-      this.refresh(true);
-      return;
+    if (verb==="trophy") {
+      if (id==="trophy") return this.say(hasTrophy(this.s)?"龙魂芯 · 第一次击败星龙的见证":"击败噬音星龙后带回这枚纪念章。");
+      if (!/^[0-3]$/.test(key)) return;
+      const e=ECHOES[key];
+      return this.say(this.s.echoes.won[key]?e.endings[this.s.echoes.choice[key]]:e.place+" · "+e.forecast);
     }
-    if (id==="trophy") return this.say(hasTrophy(this.s)?"龙魂芯 · 第一次击败星龙的见证":"击败噬音星龙后带回这枚纪念章。");
     if (id==="poke" || id==="pet") {
       const i=this.poke++%3;
       this.room.animate(id==="pet"?"lookPet":["read","yawn","sleep"][i],3.6);
-      return this.say(id==="pet"?"雾铃用小角轻轻蹭了蹭露弥。":words[i]);
+      if (id==="pet") return this.say(c.dragon.level?"雾铃用小角轻轻蹭了蹭露弥。":"蛋壳贴着手心，传来一阵暖意。");
+      return this.say(words[i]);
     }
     if (verb==="rest" && phases.some(a=>a[0]===key)) {
       const dt=timeSkip(this.s,key);
@@ -231,17 +333,14 @@ export class Hearth {
       this.commit();
     } else if (id==="cancel") this.selected="";
     else if (verb==="pick" && c.owned.includes(key)) this.selected=this.selected===key?"":key;
-    else if (verb==="seed" && CROPS.some(a=>a.id===key)) this.seed=key;
-    else if (id==="garden" || id==="kitchen") this.kitchen=id==="kitchen";
     else {
       const result=cottageAction(this.s,id);
       this.say(result.msg);
       if(!result.ok) return;
       if (verb==="buy") this.selected=key;
       if (verb==="place" || verb==="store") this.selected="";
-      if (verb==="hatch" || verb==="warm") this.tab="dragon";
-      this.room.animate(poseNames[verb],verb==="warm"?2.9:2.2);
-      if(verb==="hatch" || verb==="harvest" || verb==="cook") sound(1120,.4,.035,1.48,.055);
+      if (poseNames[verb]) this.room.animate(poseNames[verb],verb==="warm"?2.9:2.2);
+      if(verb==="hatch" || verb==="cook" || this.tab==="market") sound(1120,.4,.035,1.48,.055);
       this.commit();
     }
     this.refresh();
@@ -254,49 +353,49 @@ export class Hearth {
     this.root.querySelector("#home-sky").innerHTML=stamp(weatherIcon[sky.night&&sky.weather==="clear"?"night":sky.weather])+sky.phaseName+" · "+sky.weatherName;
     this.root.querySelector("#home-rail").innerHTML=ECHOES.map((e,z)=>this.s.echoes.won[z]?trophyIcon(z):"").join("")+
       (hasTrophy(this.s)?'<img src="art/mat_soulcore.webp" alt="龙魂芯">':"");
-    this.room.dirty=true;
+    if (this.tab!=="market") this.room.dirty=true;
     this.room.editing=!!this.selected;
-    this.root.querySelector("#home-items").innerHTML=roomButtons(c,this.selected);
-    const d=dragonStatus(c,now);
-    this.nextRefresh=Math.min(
-      ...c.plots.map(p=>p && p.readyAt>now?p.readyAt:Infinity),
-      d.started&&!d.ready?c.dragon.readyAt:Infinity,
-      d.warmIn?c.dragon.warmedAt+20000:Infinity
-    );
-    this.root.querySelectorAll(".hearth-tab").forEach((b,i)=>{
-      const id=tabs[i][0];
-      b.setAttribute("aria-pressed",String(this.tab===id));
-      b.classList.toggle("waiting",id==="dragon"?d.ready:id==="farm"&&c.plots.some(p=>p&&p.readyAt<=now));
-    });
+    this.room.setTab(this.tab);
+    const hide=scenic.has(this.tab);
+    this.root.querySelector("#home-rail").hidden=hide;
+    this.root.querySelector("#home-sky").hidden=hide;
+    this.root.querySelector("#home-stage").setAttribute("aria-label",titles[this.tab]+"特写");
+    this.root.querySelector("#home-items").innerHTML=stageButtons(this.tab,this.s,this.selected);
+    this.nextRefresh=Infinity;
+    if (this.tab==="tank") this.nextRefresh=terraceDeadline(this.s,now);
+    if (this.tab==="dragon") {
+      const d=dragonStatus(c,now);
+      this.nextRefresh=Math.min(
+        d.started&&!d.ready?c.dragon.readyAt:Infinity,
+        d.warmIn?c.dragon.warmedAt+20000:Infinity
+      );
+    }
     let content;
-    if (this.tab==="room") content=living(this.s,now);
+    if (this.tab==="wild") content=renderWild(this.s);
+    if (this.tab==="closet") content=closetPage(this.s.life.outfit);
+    if (this.tab==="tank" || this.tab==="mail") content=terracePage(this.s,this.tab,now);
+    if (this.tab==="room") content=living(this.s);
     if (this.tab==="decor") content=studio(this.s,this.selected);
-    if (this.tab==="farm") content=farm(c,this.seed,this.kitchen,now);
+    if (this.tab==="kitchen") content=kitchen(c);
+    if (this.tab==="market") content=market(c);
     if (this.tab==="dragon") content=dragon(c,now);
     if (this.tab==="echoes") content=`<h3>四境风物志<small>已寻回 ${this.s.echoes.won.filter(Boolean).length} / 4</small></h3><p>循着天气与时辰，寻找四个遗落的故事。</p>`+renderEchoes(this.s);
     this.page.innerHTML=content;
     this.page.scrollTop=top;
     if(focus) for (const el of this.page.querySelectorAll("button")) if(el.dataset.action===focus) el.focus({preventScroll:true});
     this.root.querySelector(".hearth-notes").textContent=this.selected?"选一个金色位置摆放家具。":
-      ["轻触露弥、家具或伙伴，看看有什么变化。","每件家具都能在九个位置之间移动。","收菜与料理的温度会传到龙蛋里。","从一枚蛋开始，等一声小小的龙吟。","留一盏灯，等远方的故事回家。"][tabs.findIndex(a=>a[0]===this.tab)];
+      notes[this.tab];
   }
   tick(dt) {
-    this.room.tick(dt);
+    if (this.tab==="market") marketCover(this.room);
+    else this.room.tick(dt);
     const t=performance.now();
     if (t<this.lastTime+200) return;
     this.lastTime=t;
     if (!this.tip.hidden && t>=this.tipTime) this.tip.hidden=true;
     const now=Date.now(), c=this.s.cottage;
     if (now>=this.nextRefresh) return this.refresh();
-    if (this.tab==="farm"&&!this.kitchen) {
-      for (let i=0;i<3;i++) {
-        const plot=c.plots[i];
-        if(!plot || plot.readyAt<=now) continue;
-        const v=plotStatus(plot,now);
-        this.page.querySelector("#bed-"+i).textContent=v.remaining+" 秒";
-        this.page.querySelector("#growth-"+i).style.transform="scaleX("+v.progress+")";
-      }
-    }
+    if (this.tab==="tank") tickTerrace(this.page,now);
     if (this.tab==="dragon" && c.dragon.startedAt!==null && c.dragon.readyAt>now) {
       const v=dragonStatus(c,now);
       this.page.querySelector("#egg-time").textContent="还有 "+v.remaining+" 秒";
