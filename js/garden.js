@@ -519,9 +519,34 @@ function drawPortal(view,k,time,climate) {
   }
 }
 
+// A single, lantern-lit trail sign stands at the south exit. Reuse the
+// estate's hand-painted prop so the same wood and gold reappear in the yard.
+function drawTrailSign(v,o,time,climate) {
+  const c=v.c,quiet=v.vfx.lite||!v.preset.weather,t=quiet?0:time;
+  c.save();
+  c.translate(o.x,o.y);
+  v.circle(1,-3,41,"#46213d64",null,0,7);
+  drawProp(c,"bush",26,-3,32);
+  drawProp(c,"sign",0,1,74);
+  drawLife(c,"flower0",-25,0,21,true);
+  drawLife(c,"flower1",17,2,13);
+  const pulse=Math.sin(t*2.4);
+  v.localGlow(-20,-55,(climate?.night?48:22)+pulse*3,"#ffea8ea8");
+  glint(c,-20,-55,6+.9*pulse,t*.52,.5);
+  glint(c,20,-51,3.2+1.9*Math.sin(t*2.3),t*.29,.29);
+  if(!quiet) {
+    for(let j=0;j<4;j++){
+      const f=(j*.25+t*.19)%1;
+      glint(c,-28+9*Math.sin(4*f+j*3+t*.52),-6-f*57,3.3*Math.sin(Math.PI*f),t*.45+j,.27);
+    }
+  }
+  c.restore();
+}
+
 export const SHIP_LIFT = 83;
 
 export function drawLandmark(view, o, time, climate) {
+  if (o.id==="overland") return drawTrailSign(view,o,time,climate);
   if (o.sprite===-8) {
     const k=o.id==="blossom"?5:o.id==="farmland"?6:4;
     if(!landmarks[k]) return;

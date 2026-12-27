@@ -116,7 +116,9 @@ test("All eleven home areas and four residents have reachable interaction points
   for(const area of ROOMS){
     const list=makeSites(area,saved(s)),[x,y]=locations[area].spawn;
     assert.ok(walkable(area,list,x,y));
-    assert.ok(list.some(v=>v.id==="stairs"));
+    const inside=!["glass","springhouse","pasture","pier"].includes(area);
+    assert.equal(list.some(v=>v.id==="stairs"),inside);
+    assert.ok(list.some(v=>v.id===(inside&&area!=="room"?"to:room":"to:field")));
     for(const o of list){
       if(o.id.startsWith("guest:"))residents++;
       assert.ok(walkable(area,list,o.ax,o.ay),area+" "+o.id);

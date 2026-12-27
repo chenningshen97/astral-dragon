@@ -10,14 +10,14 @@ const shades=["#b4a09c","#a79ca4","#bd9f91","#c6b197"];
 const houses=["溪畔木屋","朱檐青瓦","藤萝小楼"];
 const trim=["原木门窗","金铃红绸","星夜风灯"];
 const size=[0,141,137,154,118,83,77];
-const fixtures=new Set([6,26,38,97]);
+const fixtures=new Set([6,97]);
 export function editTile(s,index,type,turn){
   if(!Number.isInteger(index)||index<0||index>=gardenCells||!Number.isInteger(type)||type< -1||type>6||
     !Number.isInteger(turn)||turn<0||turn>3)return false;
   const v=s.cottage.acre,old=v.tiles.find(a=>a.index===index);
   if(old?.type===type&&old.turn===turn||!old&&type===-1)return false;
   if(type>0){
-    if(fixtures.has(index)||index===39||index===51||index===84&&type!==2)return false;
+    if(fixtures.has(index)||index===84&&type!==2)return false;
     const x=cellX(index),y=cellY(index);
     for(const a of v.tiles){
       if(!a.type||a.index===index)continue;
@@ -32,8 +32,9 @@ export function editTile(s,index,type,turn){
   if(type>0&&type!==2){
     const list=makeSites("yard",s);
     const [x,y]=locations.yard.spawn;
-    // Keep all four gateways usable, including after several rows of fences.
-    if(!walkable("yard",list,x,y)||list.slice(0,4).some(o=>{
+    // Keep the path to both the cottage and the valley clear after fencing.
+    if(!walkable("yard",list,x,y)||list.some(o=>{
+      if(!o.id.startsWith("gate:")&&!o.id.startsWith("to:"))return false;
       if(!walkable("yard",list,o.ax,o.ay))return true;
       const p=route("yard",list,{x,y},o.ax,o.ay)[0];
       return !p||Math.hypot(p.x-o.ax,p.y-o.ay)>12;
@@ -99,7 +100,7 @@ export function yard(c,s,t,lite,actor,sky){
   c.save();
   for(const a of v.tiles)if(!a.type)paving(c,cellX(a.index),cellY(a.index),a.index,a.turn);
   cottage(c,v,t);
-  drawProp(c,"sign",65,311,65);drawProp(c,"arch",836,308,82);drawProp(c,"rest",450,590,102);
+  drawProp(c,"rest",450,590,102);
   const rows=actor?.scenery??v.tiles.filter(a=>a.type).sort((a,b)=>a.index-b.index);
   let player=actor;
   for(const a of rows){

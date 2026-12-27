@@ -1,3 +1,4 @@
+import {trailState} from "./roads211.js";
 import {summerState} from "./tides21.js";
 import {skyState} from "./sky2.js";
 import {CITIES as SKY_NAMES} from "./saga2Story.js";
@@ -243,7 +244,7 @@ export function fresh() {
     festival: festivalState(),
     spring: springState(),
     nian: nianState(),
-    summer: summerState(), sky: skyState(), odyssey: odysseyState(), arsenal: arsenalState(), moments: momentsState(), decor: decorState(),
+    trail: trailState(), summer: summerState(), sky: skyState(), odyssey: odysseyState(), arsenal: arsenalState(), moments: momentsState(), decor: decorState(),
     life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
   };
 }
@@ -374,6 +375,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if (!old.odyssey || !old.arsenal || !old.decor || !old.moments) suffix = ".pre199";
   else if (!old.sky) suffix = ".pre200";
   else if (!old.summer) suffix = ".pre210";
+  else if (!old.trail) suffix = ".pre211";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -408,7 +410,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
     );
   } catch {
     return false;
@@ -509,6 +511,7 @@ export function parseSave(raw) {
   x.nian=nianState(x.nian);
   x.sky=skyState(x.sky);
   x.summer=summerState(x.summer);
+  x.trail=trailState(x.trail);
   x.odyssey=odysseyState(x.odyssey);
   x.arsenal=arsenalState(x.arsenal);
   x.moments=momentsState(x.moments);

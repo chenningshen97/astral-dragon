@@ -1,6 +1,6 @@
 import { herdDraw } from "./homeRanch21.js";
 import { defaults, vista, resident, attractions } from "./homeArt2.js";
-import { lodgings } from "./estateMap.js";
+import { houseRooms, lodgings } from "./estateMap.js";
 import { drawLife } from "./lifeArt.js";
 import { WINGS, byPiece, chamber } from "./decor.js";
 import { glint } from "./actors.js";
@@ -193,7 +193,7 @@ export function stageProps(s,area){
 export function paintChamber(c,s,area,t,lite,actor,sky,now){
   roomFinish(c,s,area,t,lite,sky);
   drawProp(c,"rest",450,584,107);
-  drawProp(c,"arch",823,474,95);
+  if(houseRooms.includes(area))drawProp(c,"arch",823,474,95);
   if(area==="bedroom"){
     stamp(c,7,244,343,204);
     stamp(c,0,105,302,124);
@@ -211,7 +211,6 @@ export function paintChamber(c,s,area,t,lite,actor,sky,now){
     stamp(c,5,790,274,93);
     stamp(c,4,250,308,66);
   } else if(area==="orchard"){
-    drawProp(c,"arch",73,486,98);
     drawProp(c,"scope",155,295,121);
     drawProp(c,"mail",728,297,114);
     drawProp(c,"bush",808,278,87);
@@ -219,7 +218,7 @@ export function paintChamber(c,s,area,t,lite,actor,sky,now){
   }else attractions(c,area,actor,lite?1:t,s,now);
   actor?.fx?.ground(c,actor);
   if(area==="pasture"){
-    drawProp(c,"arch",71,482,90);drawProp(c,"book",649,495,82);
+    drawProp(c,"book",649,495,82);
     herdDraw(c,actor,t,now,false);
   }
   let drawn=false;

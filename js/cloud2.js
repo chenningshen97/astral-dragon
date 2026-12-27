@@ -49,7 +49,7 @@ function journal(s,key,btn,waiting){
  card("武殿 · 星塔 "+b.floor+" 层","六类兵器，十二条流派，八位守关人和四位世界首领。记录最近四秒的动作，按 "+label(s,"Digit0")+" 唤回旧影。",cmd("duels","启封武殿"))+
  card("旅伴 · "+c.side.filter(v=>v===3).length+" / 36","从云海到永冬，旅途中结识的朋友会写信，也能一起回家。",cmd("saga","拜访旅伴"))+
  card("公会 · "+a.jobs.reduce((x,y)=>x+y,0)+" 份委托",jobHint(s),cmd("guild","前往公会")))+
- '<div class="options">'+cmd("dest","云舟航线")+btn("atlas","世界地图")+cmd("travel:0","回到铃谷")+btn("settings","设置与存档")+'</div>';
+ '<div class="options">'+cmd("dest","云舟航线")+btn("map","世界地图")+cmd("travel:0","回到铃谷")+btn("settings","设置与存档")+'</div>';
  if(key==="dest")return '<p>云舟停靠于各地的东侧。西侧的秘径藏着风印，沿途还有只在特定天气开启的宝箱。</p>'+grid(SKY_NAMES.map((name,j)=>{
   const w=weatherAt({...s,zone:7+j});
   return '<button class="island2" data-action="sky:travel:'+(j+7)+'" style="background-image:linear-gradient(0deg,#110e29e8,transparent 80%),url(./art/realm'+j+'.webp)"><small>'+w.phaseName+" · "+w.weatherName+'</small><strong>'+name+(j===i?"　◆":"")+'</strong><span>探索 '+explored(s,j+7)*20+'%　·　'+(j===t.zone-7?"当前目标":PETS[j]+"出没")+'</span></button>';
@@ -65,8 +65,8 @@ function journal(s,key,btn,waiting){
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>花火特别篇　　 ✦　　 2.1.0</small><h1>铃谷纪行</h1><h2>月 下 花 火　·　万 家 灯 明</h2><p>「花火升空的那一刻，<br>无论发生什么，都不要松开它的手。」</p>'+
- '<button data-action="hanabi" class="btn primary">前往花火长街　 ›</button>'+cmd("track","前往云上铃都")+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
+ return '<div class="start2"><div><small>原野篇　　 ✦　　 2.1.1</small><h1>铃谷纪行</h1><h2>山海行旅　·　风起铃谷</h2><p>从南门走出去，<br>沿着风车和灯火去找回家的路。</p>'+
+ '<button data-action="overland" class="btn primary">踏上原野　 ›</button><button data-action="world" class="btn">世界地图　 ·　M</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){
  return '<section class="dialog cloud2" role="dialog"><header><h2>云上铃都</h2><small>'+ (title2(s)||"第十三声钟响") +'　 /　 '+s.coins+' 星币</small><button data-action="close" aria-label="关闭">×</button></header><nav>'+

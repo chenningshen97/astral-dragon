@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../js/engine.js";
 import { fresh } from "../js/story.js";
-import { HOME_PORTALS, places, walk, dist, route, spawns } from "../js/world.js";
+import { OVERLAND_GATE, HOME_PORTALS, places, walk, dist, route, spawns } from "../js/world.js";
 import { FIXED_DT } from "../js/perf.js";
 
 const doors = {cottage:"room", blossom:"flowers", farmland:"farm"};
@@ -22,16 +22,19 @@ function play(data = {}) {
   return {s, game, panels, zones, finishWalk};
 }
 
-test("Three permanent thresholds align with the walkable town and keep quest objects distinct", () => {
+test("One permanent south sign replaces the three thresholds without displacing quest objects", () => {
   const s = fresh();
-  assert.deepEqual(Object.fromEntries(HOME_PORTALS.map(o=>[o.id,o.home])), doors);
-  for (const zone of [1,2,3]) assert.equal(places({...s,zone}).filter(o=>o.home).length,0);
+  assert.deepEqual(HOME_PORTALS,[OVERLAND_GATE]);
+  assert.equal(OVERLAND_GATE.label,"铃谷原野");
+  for (let zone=1;zone<13;zone++) assert.equal(places({...s,zone}).filter(o=>o.home).length,0);
   for (const stage of [0,11]) {
     s.stage = stage;
     s.dragon.stage = 3;
     for (const clock of [0,900]) {
       s.clock = clock;
       const markers = places(s);
+      assert.deepEqual(markers.filter(o=>o.home),[OVERLAND_GATE]);
+      for(const key of Object.keys(doors))assert.ok(!markers.some(o=>o.id===key));
       for (const portal of HOME_PORTALS) {
         const id = portal.id;
         assert.equal(markers.filter(o => o.id===id).length,1);
@@ -53,8 +56,8 @@ test("Three permanent thresholds align with the walkable town and keep quest obj
   }
 });
 
-test("Clicking from the square walks to the right door and E can re-enter without retriggering a quest", () => {
-  for (const [id,key] of Object.entries(doors)) {
+test("Clicking from the square walks to the trail sign and F can re-enter without retriggering a quest", () => {
+  for (const {id,home:key} of HOME_PORTALS) {
     const {game,s,panels,finishWalk} = play();
     const marker = game.objects.find(o => o.id===id);
     game.go(marker);
@@ -63,9 +66,9 @@ test("Clicking from the square walks to the right door and E can re-enter withou
     assert.ok(dist(game.p,marker.approach)<8);
     assert.ok(game.p.y>marker.y && dist(game.p,marker)<87);
     assert.equal(game.nearby()?.id,id);
-    assert.deepEqual(panels,[["cottage",key]]);
+    assert.deepEqual(panels,[["overland",key]]);
     game.interact();
-    assert.deepEqual(panels,[["cottage",key],["cottage",key]]);
+    assert.deepEqual(panels,[["overland",key],["overland",key]]);
     assert.equal(s.garden,0);
     assert.equal(s.stage,0);
     assert.equal(game.goal().id,"mira");
@@ -73,8 +76,8 @@ test("Clicking from the square walks to the right door and E can re-enter withou
 });
 
 test("Home travel uses the connected exits, keeps the quest, and cancels on manual movement", () => {
-  const expected = [[0],[1,0],[2,1,0],[3,0]];
-  for (const zone of [0,1,2,3]) {
+  for (let zone=0;zone<13;zone++) {
+    const expected = !zone?[0]:zone===2?[2,1,0]:[zone,0];
     for (const [id,key] of Object.entries(doors)) {
       const {game,s,panels,zones,finishWalk} = play({zone,stage:11});
       const tracking = s.side.track;
@@ -82,10 +85,10 @@ test("Home travel uses the connected exits, keeps the quest, and cancels on manu
       assert.equal(s.zone,zone);
       assert.deepEqual(panels,[]);
       finishWalk();
-      assert.deepEqual(zones,expected[zone]);
-      assert.deepEqual(panels,[["cottage",key]]);
+      assert.deepEqual(zones,expected);
+      assert.deepEqual(panels,[["overland",key]]);
       assert.equal(s.side.track,tracking);
-      assert.equal(game.nearby()?.id,id);
+      assert.equal(game.nearby(),OVERLAND_GATE);
     }
     const {game,s,panels} = play({zone,stage:11});
     assert.ok(game.seekHome());
@@ -110,13 +113,32 @@ test("Travel cannot interrupt the dragon fight, trials, KO or a battle started i
   crossing.game.interact(crossing.game.target);
   assert.equal(crossing.game.target,null);
   assert.equal(crossing.s.zone,3);
-  for (const lock of ["ko","arena","trial","evoTrial"]) {
+  for (const lock of ["ko","arena","trial","evoTrial","traverse2","duel","nian","crossing","run199","parade"]) {
     const run = play();
     run.game[lock] = true;
     assert.equal(run.game.seekHome("farmland"),false);
-    Object.assign(run.game.p,{x:345,y:319});
+    Object.assign(run.game.p,OVERLAND_GATE.approach);
     run.game.interact();
     assert.deepEqual(run.panels,[]);
+  }
+});
+
+test("A route cannot survive a sky challenge or a stale door from another zone",()=>{
+  for(const zone of [0,4,7,12]){
+    const {game,s,panels}=play({zone,stage:11});
+    assert.ok(game.seekHome("blossom"));
+    const old=game.target;
+    Object.assign(game.p,{x:old.x,y:old.y});
+    game.duel=true;
+    game.interact(old);
+    assert.equal(game.target,null);
+    assert.equal(s.zone,zone);
+    game.duel=null;
+    game.load(zone===12?5:12);
+    Object.assign(game.p,{x:old.x,y:old.y});
+    game.interact(old);
+    assert.equal(s.zone,zone===12?5:12);
+    assert.deepEqual(panels,[]);
   }
 });
 
@@ -133,10 +155,10 @@ test("Old field retains its separate harvest timer and never opens the farm view
   assert.ok(game.seekHome("farmland"));
   finishWalk();
   assert.equal(s.garden,before);
-  assert.deepEqual(panels,[["cottage","farm"]]);
+  assert.deepEqual(panels,[["overland","farm"]]);
 });
 
-test("Thresholds reuse the estate and crop art and bake their gradients once", async t => {
+test("The trail sign and original threshold sprites reuse atlases and bake their gradients once", async t => {
   const { bakeGarden, drawLandmark } = await import("../js/garden.js");
   const keep = ["document","Path2D","Image"].map(key=>[key,globalThis[key]]);
   t.after(()=>{
@@ -165,7 +187,7 @@ test("Thresholds reuse the estate and crop art and bake their gradients once", a
   bakeGarden();
   warmed = true;
   const v={ c:ctx, preset:{weather:true}, vfx:{lite:false}, circle:finite, localGlow:finite };
-  for (const portal of HOME_PORTALS) {
+  for (const portal of [OVERLAND_GATE,...Object.keys(doors).map(id=>({id,x:0,y:0,sprite:-8}))]) {
     const sample = time => {
       angles.length=0;
       drawLandmark(v,portal,time,{night:true,weather:"clear"});
@@ -180,9 +202,10 @@ test("Thresholds reuse the estate and crop art and bake their gradients once", a
   assert.deepEqual([...sources].sort(),["./art/estate.webp","./art/harvest.webp","./art/life.webp"]);
 });
 
-test("Leaving by any estate door returns to its own town approach, never teleports from the wild",()=>{
+test("Returning from a direct estate link re-enters town by its shared sign and never warps the wild",()=>{
   const {game}=play();
-  for (const {id,home,approach} of HOME_PORTALS) {
+  const {id,approach}=OVERLAND_GATE;
+  for (const home of [...Object.values(doors),"pasture","yard"]) {
     game.seekHome();
     assert.ok(game.leaveHome(home));
     assert.equal(game.p.x,approach.x);

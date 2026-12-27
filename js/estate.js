@@ -6,7 +6,7 @@ import {sleep21,season21,hour21,stamp21} from "./calendar21.js";
 import { DecorStudio, Loft } from "./decorStudio.js";
 import { chamber, furnishedRoom } from "./decor.js";
 import { stageProps, loftSheet } from "./decorArt.js";
-import { locations, makeSites, walkable, proximity, nearby, atPoint, route } from "./estateMap.js";
+import { houseRooms, locations, makeSites, walkable, proximity, nearby, atPoint, route } from "./estateMap.js";
 import { Fireside, EstateCub } from "./estateLife.js";
 import { bakeHearth, paintRest, paintFriend, fitRestLook } from "./estateLifeArt.js";
 import { landscape } from "./estateArt.js";
@@ -47,7 +47,8 @@ export const estateHtml=`<section id="estate" aria-label="家园探索">
     <button data-action="home:dawn" hidden>睡到明早</button>
     <button data-action="home:decorate">${propIcon("desk")}布置</button>
     <button data-action="photo" title="拍照 · Z">${lifeIcon("camera")}拍照</button>
-    <button data-action="home:leave" title="回到小镇 · Esc">‹　离开</button>
+    <button data-action="home:map" title="查看世界地图 · M">世界地图 <kbd>M</kbd></button>
+    <button data-action="home:leave" title="返回铃谷原野">‹　离开</button>
   </aside>
   <div class="seed-case" hidden></div>
   <div class="seed-picker" hidden></div>
@@ -98,7 +99,7 @@ export class Estate {
     this.canvas.onpointermove=e=>{
       if(this.sheet || !this.picker.hidden) return;
       const o=this.hit(e.offsetX/this.scale+this.camX,e.offsetY/this.scale+this.camY);
-      this.hover=o?.solid===1?o:null;
+      this.hover=this.area==="room"||o?.solid===1?o:null;
       this.canvas.style.cursor=o?"pointer":"";
     };
     this.canvas.onpointerleave=()=>{this.hover=null;this.canvas.style.cursor="";};
@@ -210,7 +211,7 @@ export class Estate {
       const b=document.createElement("button");
       b.dataset.action="home:walk:"+o.id;
       b.textContent=o.name;
-      b.dataset.kind=o.id==="stairs"?"loft":o.id.startsWith("to:")?"door":"place";
+      b.dataset.kind=o.id==="stairs"?"loft":o.id.startsWith("to:")||o.id.startsWith("gate:")?"door":"place";
       if(o.id==="mail" && this.letter) b.classList.add("new");
       this.signs.append(b);
       this.labels.push({o,b});
@@ -266,8 +267,7 @@ export class Estate {
     }
     if (!this.picker.hidden) return this.toggleSeeds();
     if(this.lounge.prop) return this.stand();
-    if(!this.sheet&&this.area==="yard")return this.enter("flowers","yard");
-    if(!this.sheet && chamber(this.area))return this.enter("room",this.area);
+    if(!this.sheet && this.area!=="room"&&houseRooms.includes(this.area))return this.enter("room",this.area);
     if(!this.sheet) return this.leave();
     this.dim=this.sheet.room.dim;
     this.sheet.destroy?.();
@@ -292,9 +292,10 @@ export class Estate {
   act(id) {
     if(id==="back") return this.back();
     if(this.sheet) return this.sheet.act(id);
-    if(id==="leave"){
-      if(chamber(this.area)||this.area==="yard")this.area="room";
-      return this.leave();
+    if(id==="leave"||id==="map"){
+      this.stop();
+      this.line=null;
+      return id==="map"?this.leave("map"):this.leave();
     }
     if(id==="lights"&&furnishedRoom(this.area))return this.lights();
     if(id==="dawn"&&this.lounge.pose==="sleep"){
@@ -315,6 +316,7 @@ export class Estate {
     if(this.sheet?.bath) return this.sheet.key(k);
     if(k==="Escape") return this.back();
     if(this.sheet) return this.sheet.key?.(k);
+    if(k==="KeyM") return this.act("map");
     if(k==="KeyT" && this.lounge.prop) return this.lounge.drink();
     if(k==="KeyQ" && !indoor(this.area)) return this.toggleSeeds();
     if(/^Digit[1-9]$/.test(k)) return this.choose(Number(k.at(-1))-1);
@@ -481,12 +483,13 @@ export class Estate {
     if(type==="barn")return ["翻开牧场手帐",null,"领养、照料与收获"];
     const action=visitTask(this,type,key,now);
     if(action)return action;
-    if(type==="to"||type==="gate") return ["前往"+o.name];
+    if(type==="gate")return ["前往"+o.name,null,"出门后跟随原野路标"];
+    if(type==="to") return ["前往"+o.name];
     if(o.id==="rest:nest") return ["摸摸"+this.cub.name];
     if(o.id==="use:chair"||o.id.startsWith("use:suite15_")) return ["坐上"+o.name,null,"坐下后可以喝茶"];
     if(o.id==="rest:fire") return ["围炉烤火",null,"坐下后可以喝茶"];
     if(o.id==="use:bed"||o.id.startsWith("use:suite5_")||o.id==="rest:mat")return ["躺下休息",null,"躺下后可以睡到明早"];
-    if(type==="stairs")return ["选择房间",null,"小屋 · 庭院 · 牧场等 12 处"];
+    if(type==="stairs")return ["选择房间",null,"卧室 · 书房 · 收藏室等"];
     if(type==="festival") return [o.name,null,"放飞星灯，沿途收集星光"];
     if(type!=="plot" && type!=="bed") return [o.name];
     const farm=type==="plot";
@@ -540,7 +543,7 @@ export class Estate {
     if(visitExtra(this,o,type,key))return;
     if(type==="festival") return this.festival?.();
     if(type==="to") {
-      if(key==="town") return this.leave();
+      if(key==="field") return this.leave();
       return this.enter(key,this.area);
     }
     if(type==="plot" || type==="bed") {
@@ -679,22 +682,22 @@ export class Estate {
   positionSigns() {
     if(!this.width) return;
     for(const {o,b} of this.labels) {
-      const exit=o.id==="to:town" && this.area!=="flowers";
-      let x=(o.x-this.camX)*this.scale+(exit?this.width*.14:0);
+      // The south door shares the player's arrival point and the bottom-centre E prompt.
+      const exit=(o.id==="to:field" || o.id==="to:room") && this.area!=="flowers";
+      const x=(o.x-this.camX)*this.scale+(exit?Math.min(158,this.width*.15):0);
       let y=(o.y-o.h-this.camY)*this.scale;
       // Keep a door hint readable when the camera crops a roof on wide monitors.
-      if(o.id==="to:room" || o.id==="closet") y=Math.max(130,y);
-      if(this.area==="room"){
-        if(o.id==="stairs")y-=16;
-        if(o.id==="to:flowers"){x-=83;y+=30;}
-      }
+      if(o.id==="gate:room" || o.id==="closet") y=Math.max(130,y);
+      if(o.id==="to:field"&&this.area==="flowers")y=Math.max(116,y);
+      if(o.id==="stairs"&&this.area==="room")y-=16;
       if(chamber(this.area))y=Math.max(124,y);
       if(o.id.startsWith("guest:")||o.id.startsWith("arm:"))y-=38*this.scale;
       if(o.id==="buddy")y-=20*this.scale;
       if(this.area==="farm"&&o.x>800)y=Math.max(o.id==="wheel"?113:o.id==="helper"?226:169,y);
       if(o.id==="kitchen" || o.id==="tank") y=Math.max(112,y);
       b.hidden=x<0 || x>this.width || (y>this.height+85 && !exit) || y< -120;
-      b.style.left=Math.min(this.width-48,Math.max(48,x))+"px";
+      const margin=b.dataset?.kind==="door"?65:48;
+      b.style.left=Math.min(this.width-margin,Math.max(margin,x))+"px";
       b.style.top=Math.max(49,Math.min(this.height-14,y+2))+"px";
     }
   }
@@ -715,7 +718,9 @@ export class Estate {
         this.prompt.disabled=o.solid===1&&!cmd;
       }
     }
-    for(const label of this.labels) label.b.classList.toggle("near",label.o===o);
+    // Resolve the full prop silhouette as well as the small star above it.
+    const highlight=this.area==="room"&&this.hover||o;
+    for(const label of this.labels) label.b.classList.toggle("near",label.o===highlight);
     if(this.area==="flowers" && !this.picker.hidden && this.t>=this.guideTime) {
       this.guideTime=this.t+.25;
       const now=Date.now();

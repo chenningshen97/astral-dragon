@@ -146,7 +146,7 @@ import {
   move,
   spawns,
   places,
-  HOME_PORTALS, SPRING_FAIR,
+  OVERLAND_GATE, SPRING_FAIR,
   unit,
   pos,
   explorationDefs,
@@ -233,6 +233,10 @@ const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1, 5, 5];
 const mobXp = [18, 24, 36, 130, 32, 42, 38, 0, 220, 0];
 const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0, 280, 0];
 
+// Keep old journal/shortcut ids as destinations, never as town fixtures.
+const trailHeads = new Map([
+  ["overland", "zone0"], ["cottage", "room"], ["blossom", "flowers"], ["farmland", "farm"],
+]);
 const RESIDENT_KEYS = ["mira", "fox", "bird"];
 
 export class Game {
@@ -1790,23 +1794,26 @@ export class Game {
   // Carry the destination on the current exit only. Moving manually, fighting
   // or following another quest drops it together with the regular waypoint.
   seekHome(id = "cottage") {
-    if (this.journeyBlocked() || !HOME_PORTALS.some(o => o.id === id)) return false;
+    if (this.homeBlocked() || !trailHeads.has(id)) return false;
     const z = this.s.zone;
-    const next = z === 0 ? id : exitToward(z, 0);
+    const next = z === 0 ? OVERLAND_GATE.id : exitToward(z, 0);
     const target = this.objects.find(o => o.id === next);
     if (!target) return false;
-    this.go(z === 0 ? target : { ...target, homeTo: id });
+    this.go({ ...target, homeTo:id, homeFrom:z });
     return this.path.length > 0;
   }
 
+  homeBlocked() {
+    return this.journeyBlocked() || this.nian || this.parade || this.room2;
+  }
+
   leaveHome(area) {
-    // Travelling from one side of the estate to another changes the town
-    // exit. A journal opened in the wild must not warp the player out of it.
-    if (this.s.zone !== 0 || this.journeyBlocked()) return false;
-    const door=HOME_PORTALS.find(o=>o.home===area);
-    if (!door) return false;
+    // Returning from a direct link may approach the south sign in town,
+    // but must never warp an expedition or abandon a battle in another zone.
+    if (this.s.zone !== 0 || this.homeBlocked() ||
+        !["room","flowers","farm","pasture","yard"].includes(area)) return false;
     this.stop();
-    Object.assign(this.p,door.approach,{vx:0,vy:0});
+    Object.assign(this.p,OVERLAND_GATE.approach,{vx:0,vy:0});
     return true;
   }
 
@@ -1946,6 +1953,7 @@ export class Game {
   }
 
   interact(o = this.nearby()) {
+    if ((o?.homeTo || o === OVERLAND_GATE) && this.homeBlocked()) return this.stop();
     if (!o || this.traverse2 || this.duel || this.nian || this.crossing || this.run199) return;
     const s = this.s,
       n = s.stage,
@@ -1959,29 +1967,37 @@ export class Game {
       (id !== "gate" || s.stage >= 7)
     )
       this.guiding = true;
-    if(o.sky||o.saga){
-      if(o.sky==="home") { this.change(0); if(o.homeTo)this.seekHome(o.homeTo);return; }
-      return this.emit("sky2",o);
-    }
-    if (o.road&&!o.homeTo&&!o.wildTo&&!Number.isInteger(o.echoTo)){
-      if(follow&&o.to>=0)this.guiding=true;
-      return visitRoad(this,o);
-    }
     if (o.homeTo) {
-      const from = s.zone;
-      if (this.journeyBlocked() || !from || id !== exitToward(from,0) ||
-          !HOME_PORTALS.some(site => site.id === o.homeTo)) return;
+      // Resolve this before ordinary sky/road exits so a cutscene or
+      // challenge starting en route cannot turn a waypoint into a warp.
+      const from=s.zone,area=trailHeads.get(o.homeTo);
+      if (!area || from!==o.homeFrom) return;
+      const gate=this.objects.find(site=>site.id===id);
+      if (!gate || dist(this.p,gate)>110) return;
+      if (!from) {
+        if (gate === OVERLAND_GATE) this.emit("panel","overland",area);
+        return;
+      }
+      if (id !== exitToward(from,0)) return;
       this.change(id === "back" ? 1 : 0);
       if (s.zone !== from) this.seekHome(o.homeTo);
       return;
+    }
+    if(o.sky||o.saga){
+      if(o.sky==="home") return this.change(0);
+      return this.emit("sky2",o);
+    }
+    if (o.road&&!o.wildTo&&!Number.isInteger(o.echoTo)){
+      if(follow&&o.to>=0)this.guiding=true;
+      return visitRoad(this,o);
     }
     if (id === "spring") {
       if (o !== SPRING_FAIR || s.zone !== 0 || s.spring?.decor === false || this.journeyBlocked()) return;
       return this.emit("panel","spring");
     }
     if (o.approach && o.home) {
-      if (s.zone !== 0 || this.journeyBlocked() || !HOME_PORTALS.includes(o)) return;
-      return this.emit("panel", "cottage", o.home);
+      if (s.zone !== 0 || o !== OVERLAND_GATE) return;
+      return this.emit("panel","overland",o.home);
     }
     if (o.wildTo) {
       if (this.wildBlocked()) return;

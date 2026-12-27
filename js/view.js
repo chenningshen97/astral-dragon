@@ -65,7 +65,7 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps, "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
+      ...maps,"valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",

@@ -52,11 +52,13 @@ test("Legacy migration, malformed puzzle seeds, one-way trophies and isolated pr
   assert.deepEqual(fresh().echoes, createEchoes());
 });
 
-test("Cottage and four encounter anchors are reachable; weather can be awaited without aging crops or bounties", () => {
+test("Overland entrance and four encounter anchors are reachable; weather can be awaited without aging crops or bounties", () => {
   const { g, s, panels, walkPath } = fixture({ clock: 59.999 });
-  g.go(g.objects.find(o => o.id === "cottage"));
+  const sign=g.objects.find(o => o.id === "overland");
+  assert.equal(sign.home,"zone0");
+  g.go(sign);
   walkPath();
-  assert.equal(panels.at(-1), "cottage");
+  assert.equal(panels.at(-1), "overland");
   for (let z = 0; z < 4; z++) {
     const d = ECHOES[z];
     assert.ok(walk(z, d.x, d.y));

@@ -1,3 +1,4 @@
+import { bakeLight, castLight, chargeLight, weaponTrail, paintTail, raiseFault } from "./bladeLight.js";
 // The blade, grip, tassel, projectile and impact share a five-colour enamel
 // ramp. All metallic and atmospheric gradients are baked at preload.
 const { PI,sin,cos,min,max,atan2 }=Math;
@@ -249,6 +250,7 @@ function rupture(c,v,f,u,lite){
   c.restore();
   ring(c,6,0,0,size,u,.63);
   if(lite)return;
+  raiseFault(c,v,u,lite);
   const hump=4*u*(1-u);
   for(let j=0;j<13;j++){
     const a=j*2.4,r=f*v.size*(106+104*cos(14*j)*cos(14*j));
@@ -268,6 +270,7 @@ export function bakeArsenal(){
   cache[4].crest=sunCrest();
   cache[5].case=scabbard();
   cache[6].crack=shatter();
+  bakeLight(plate,enamel,ramp);
 }
 // Second hilt, measured independently from the dominant grip in each
 // 314px source cell. Back-facing and two-handed poses hide the far knife.
@@ -371,6 +374,7 @@ export function drawResonance(c,p,t,cub,lite){
     }
     c.restore();
   }
+  if(p.charging)chargeLight(c,p,t,lite);
   if(p.charging&&a.weapon>=4){
     c.save();
     c.globalAlpha=lite?.37:.7;
@@ -379,16 +383,11 @@ export function drawResonance(c,p,t,cub,lite){
   }
   const s=a.skill;
   if(s.life<=0)return;
+  castLight(c,s,lite);
   c.save();
-  c.globalAlpha=min(1,s.life*4)*(lite?.56:.9);
+  c.globalAlpha=min(1,s.life*4)*(lite?.31:.67);
   if(s.weapon===3){
     ring(c,3,s.x,s.y,148,lite?0:-s.age*1.4);
-    const phase=(s.age/.43)%1;
-    if(!lite&&s.index<4){
-      const x=s.x+50*cos(s.age*13),y=s.y-234*(1-min(1,phase/.38));
-      c.save();c.translate(x,y-31);c.rotate(1.85);c.scale(1.45,1.45);
-      c.drawImage(cache[3].bolt,-78,-36,120,72);c.restore();
-    }
   } else if(s.weapon===1||s.weapon===4){
     ring(c,s.weapon,s.x,s.y,lerp(72,180,min(1,s.age*3)),lite?0:s.age*4.3);
   }else if(s.weapon===5&&s.index===0){
@@ -432,6 +431,7 @@ export function drawArms(c,p,lite,back=false){
   if(!cache.length||!p.ars)return;
   const a=p.ars;
   if(!back)for(const b of a.bolts){
+    if(!lite&&b.weapon===3&&(b.life>0||b.tail>0))paintTail(c,b);
     if(b.life<=0)continue;
     c.save();
     c.translate(b.x,b.y-38-15*sin(PI*b.age/b.span));
@@ -444,62 +444,28 @@ export function drawArms(c,p,lite,back=false){
     const hand=v.kind===1||v.kind===2||v.kind===5||v.kind===10||v.kind===12;
     if(floor?!back:back&&!hand)continue;
     const u=1-v.life/v.span,f=1-(1-u)**2,w=v.weapon;
-    c.save();c.translate(v.x,v.y-(v.kind===1||v.kind===2||w>=5 ? 53 : 39));
+    if(hand||v.kind===3){weaponTrail(c,v,u,lite,!back);continue;}
+    c.save();c.translate(v.x,v.y-(w>=5 ? 53 : 39));
     c.globalAlpha=(1-u*u)*(lite?.5:.83);
     if(v.kind===9){c.globalAlpha*=.72;finisher(c,w,u,lite);}
-    else if(v.kind===0||v.kind===3||v.kind===4){
+    else if(v.kind===0||v.kind===4){
       const s=v.size*(44+96*f);
       ring(c,w,0,v.kind?34:6,s,lite?0:f*1.54,v.kind?.59:.85);
-    }else if(v.kind===2){
-      c.rotate(v.angle);c.translate(47,0);
-      c.scale((.57+.27*f)*v.size,v.size*(.85-u*.36));
-      if(back)c.drawImage(cache[2].plume,-82,-140,370,280);
-      else{
-        c.globalAlpha*=.72;
-        c.drawImage(cache[2].plume,224,135,220,80,97,-32,176,64);
-      }
     }else if(v.kind===11){
       // Undo the hand height before rotating to keep the epicentre grounded.
       c.translate(0,53);
+      if(v.tier){
+        // Charged earth cleaves cover the forward sector. K is radial.
+        c.beginPath();c.moveTo(0,0);c.arc(0,0,380,v.angle-1.813,v.angle+1.813);c.closePath();c.clip();
+      }
       rupture(c,v,f,u,lite);
-    }else if(w>=5&&(v.kind===5||v.kind===12||v.kind===10)){
-      c.rotate(v.angle);
-      if(w===5){
-        const length=v.kind===10?1.19:.79;
-        c.rotate((back?.21:-.18)*(1-f));c.scale(v.size*length,back?1.02:.76);
-        if(back)c.scale(1,-1);
-        if(!back)c.globalAlpha*=.67;
-        if(!lite&&back&&v.kind===10){
-          c.fillStyle="#e7ffff";c.strokeStyle="#c8eeff";c.lineWidth=1.4;
-          c.beginPath();c.moveTo(-55,15);c.quadraticCurveTo(75,-67,254,-9);c.stroke();
-          c.beginPath();c.moveTo(0,-28);c.quadraticCurveTo(79,61,261,1);c.stroke();
-          for(let j=0;j<10;j++){
-            const x=7+24*j,y=(.55+u)*(35*sin(j*4.1)-18);
-            highlight(c,x,y,(6+5*cos(j*9))*sin(PI*u));
-          }
-        }
-        c.drawImage(cache[w].plume,-82,-140,370,280);
-      }else{
-        c.globalAlpha*=back?.81:.51;
-        c.scale(v.size*(back?1.22:.91),(p.combo%2?-1:1)*v.size);
-        if(!back)c.rotate(.24);
-        sweep(c,cache[w].plume,f,1);
-      }
-    }else if(v.kind===1){
-      c.rotate(v.angle);
-      if(back)sweep(c,cache[1].plume,f,v.size*.89);
-      else{
-        c.globalAlpha*=v.size>1.3?.53:.7;
-        c.scale(1,-1);
-        sweep(c,cache[1].plume,f,v.size*.65);
-      }
     }else{
-      c.rotate(v.angle);c.scale(v.size*.73,v.size*.73);
+      c.rotate(v.angle);c.scale(v.size*.47,v.size*.47);
       c.fillStyle=palette[w][2];
       c.save();c.scale(1.1,1.8);highlight(c,0,0,48*(1-u));c.restore();
       c.fillStyle=palette[w][3];highlight(c,0,0,38*(1-u));c.rotate(PI/2);highlight(c,0,0,44*(1-u));
     }
-    if(!lite&&v.kind!==0&&(floor||!back)){
+    if(!lite&&v.kind!==0&&v.kind!==6){
       for(let j=0;j<(v.kind===9?21:7);j++){
         const q=j*2.4+v.angle*.15;
         const d=f*(24+(j*63)%75)*(v.kind===9?3:v.size);

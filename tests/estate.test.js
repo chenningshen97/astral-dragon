@@ -46,7 +46,7 @@ function setup(t,area,s=fresh()) {
   globalThis.document={activeElement:null,createElement:element};
   globalThis.devicePixelRatio=1;
   const events={saves:0,leaves:0};
-  const e=new Estate(element(),s,null,false,true,()=>events.saves++,area,()=>events.leaves++);
+  const e=new Estate(element(),s,null,false,true,()=>events.saves++,area,dest=>{events.leaves++;events.destination=dest;});
   return {s,e,events};
 }
 function site(e,id) {
@@ -80,6 +80,7 @@ test("The HUD has no remote estate shortcuts and neither scene nor close-up expo
   assert.doesNotMatch(menu,/data-action="(?:home|cottage|farm|farmland|flowers|garden|market|tank|closet|mail)\b/);
   assert.doesNotMatch(estateHtml+hearthHtml,/hearth-tabs|home:(?:tab|plant|water|harvest|garden|kitchen)\b/);
   assert.match(estateHtml,/data-action="home:use"/);
+  assert.match(estateHtml,/data-action="home:map".*<kbd>M<\/kbd>/);
   assert.match(hearthHtml,/data-action="home:back"/);
 });
 
@@ -87,7 +88,7 @@ for(const area of areas) test(area+" · each door and facility is reachable from
   const list=makeSites(area,furnished()), {bounds:[l,t,r,b],spawn:[x,y]}=locations[area];
   for(const [u,v] of [[l-1,y],[r+1,y],[x,t-1],[x,b+1]]) assert.equal(walkable(area,list,u,v),false);
   const doors=list.filter(o=>o.id.startsWith("to:"));
-  assert.deepEqual(doors.map(o=>o.id).sort(),[...areas,"town"].filter(a=>a!==area).map(a=>"to:"+a).sort());
+  assert.deepEqual(doors.map(o=>o.id),["to:field"]);
   const starts=[{id:"spawn",ax:x,ay:y},...doors,...list.filter(o=>o.solid===1)];
   const failures=[];
   for(const o of list) {
@@ -114,24 +115,101 @@ for(const area of areas) test(area+" · each door and facility is reachable from
   assert.deepEqual(failures,[]);
 });
 
-test("Every doorway walks into its own destination, and the town gate exits exactly once",t=>{
+test("Each homestead is a separate stop. Door, map, Esc and Leave preserve the origin",t=>{
   const {e,events}=setup(t,"room");
-  for(const from of areas) for(const to of [...areas,"town"]) {
-    if(from===to) continue;
-    e.enter(from);
-    const before=events.leaves;
-    e.act("walk:to:"+to);
+  const trails={yard:"room",farm:"glass",glass:"farm"};
+  for(const area of ["room","yard","farm","flowers","glass","pier","pasture","springhouse"]){
+    e.enter(area);
+    const dest=trails[area],before=events.leaves;
+    assert.deepEqual(e.list.filter(o=>o.id.startsWith("gate:")).map(o=>o.id),dest?["gate:"+dest]:[]);
+    assert.deepEqual(e.list.filter(o=>o.id.startsWith("to:")).map(o=>o.name),["铃谷原野"]);
+    assert.equal(e.list.some(o=>o.id==="stairs"),area==="room");
+    e.act("walk:to:field");
     finishWalk(e);
-    if(to==="town") assert.equal(events.leaves,before+1);
-    else {
-      assert.equal(e.area,to);
-      assert.equal(events.leaves,before);
-      assert.ok(walkable(to,e.list,e.p.x,e.p.y));
-      assert.ok(proximity(site(e,"to:"+from),e.p.x,e.p.y)<60);
+    assert.equal(events.leaves,before+1);
+    assert.equal(events.destination,undefined);
+    assert.equal(e.area,area);
+    e.key("KeyM");
+    assert.equal(events.destination,"map");
+    e.key("Escape");
+    assert.equal(events.destination,undefined);
+    e.act("map");
+    assert.equal(events.destination,"map");
+    e.act("leave");
+    assert.equal(events.destination,undefined);
+    assert.equal(events.leaves,before+5);
+    if(dest){
+      e.act("walk:gate:"+dest);
+      finishWalk(e);
+      assert.equal(events.leaves,before+6);
+      assert.equal(events.destination,dest);
     }
+    assert.equal(e.area,area);
     assert.equal(e.path.length,0);
     assert.ok(!e.sheet);
   }
+});
+
+test("The stairs link the six rooms only. Escape returns to the ground floor",t=>{
+  const {e,events}=setup(t,"room");
+  for(const room of ["pantry","study","bedroom","orchard","gallery","vault"]){
+    e.act("walk:stairs");
+    finishWalk(e);
+    assert.equal(e.sheet?.tab,"stairs");
+    assert.doesNotMatch(e.host.innerHTML,/door:(?:farm|flowers|yard|glass|springhouse|pasture|pier)/);
+    e.key("KeyM");
+    e.act("door:pasture");
+    assert.equal(e.area,"room");
+    e.act("door:"+room);
+    assert.equal(e.area,room);
+    assert.ok(walkable(room,e.list,e.p.x,e.p.y));
+    assert.equal(e.list.some(o=>o.id.startsWith("gate:")||o.id==="to:field"),false);
+    e.key("Escape");
+    assert.equal(e.area,"room");
+    assert.equal(events.leaves,0);
+  }
+  e.enter("study");
+  e.key("KeyM");
+  assert.equal(events.destination,"map");
+  assert.equal(e.area,"study");
+});
+
+test("The map respects active rooms, fishing lines and seed queues",t=>{
+  const {e,events}=setup(t,"pier");
+  clickSite(e,"rod:1");
+  assert.ok(e.line);
+  e.key("Escape");
+  assert.equal(events.leaves,0);
+  assert.equal(e.line,null);
+  e.key("KeyE");
+  assert.ok(e.line);
+  e.key("KeyM");
+  assert.equal(events.destination,"map");
+  assert.equal(e.line,null);
+  e.enter("farm");
+  e.act("walk:plot:1");
+  assert.ok(e.path.length>0);
+  e.act("map");
+  assert.equal(e.path.length,0);
+  assert.equal(e.orders.length,0);
+  assert.equal(events.saves,0);
+  assert.equal(events.leaves,2);
+});
+
+test("Pointing at room furnishings reveals the matching star without activating it",t=>{
+  const {e,events}=setup(t,"room");
+  const closet=site(e,"closet");
+  const labels=new Set();
+  for(const {b,o} of e.labels)b.classList.toggle=(name,on)=>{if(name==="near")on?labels.add(o.id):labels.delete(o.id);};
+  e.canvas.onpointermove({offsetX:(closet.x-e.camX)*e.scale,offsetY:(closet.y-closet.h/2-e.camY)*e.scale});
+  e.updateInfo();
+  assert.deepEqual([...labels],["closet"]);
+  e.canvas.onpointerleave();
+  e.updateInfo();
+  assert.equal(labels.has("closet"),false);
+  assert.equal(e.path.length,0);
+  assert.equal(events.saves,0);
+  assert.ok(!e.sheet);
 });
 
 test("Only a walk to the selected facility opens its close-up, then back restores the actor",t=>{
@@ -159,7 +237,7 @@ test("Distant facilities, gates and crops reject use, and steering cancels click
   const {e,s,events}=setup(t,"room");
   const before=JSON.stringify(s);
   for(const [area,ids] of Object.entries({
-    room:["to:farm","to:town","kitchen"],flowers:["to:room","mail","bed:0"],farm:["to:flowers","market","plot:0"],
+    room:["stairs","to:field","kitchen"],flowers:["wild","mail","bed:0"],farm:["wheel","market","plot:0"],
   })) {
     e.enter(area);
     for(const id of ids) {
@@ -448,8 +526,9 @@ test("The returning cub paths to its own cushion. Nest pats and naps reward once
   assert.equal(s.nian.mood,25);
   e.key("KeyE");
   assert.equal(s.nian.mood,25);
-  clickSite(e,"to:farm");
-  clickSite(e,"to:room");
+  clickSite(e,"stairs");
+  e.act("door:study");
+  e.key("Escape");
   spend(e,9);
   assert.equal(s.nian.mood,25);
 });
@@ -499,10 +578,10 @@ test("A chair and hearth offer shared tea, a mat and canopy bed let Lumi sleep. 
 test("Companions play with butterflies on dry days and stay close in a downpour. A resting cub stays indoors",t=>{
   const {s,e}=setup(t,"farm",withNian(false));
   assert.equal(e.cub,null);
-  clickSite(e,"to:room");
+  e.enter("room");
   assert.equal(e.cub.state,"nap");
   s.nian.follow=true;
-  clickSite(e,"to:flowers");
+  e.enter("flowers");
   e.sky={weather:"storm"};
   spend(e,6);
   assert.equal(e.cub.state,"follow");

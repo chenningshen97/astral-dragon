@@ -56,7 +56,7 @@ for(const area of WINGS)test(area+" · each painted room and each usable furnish
   assert.deepEqual(copy.decor.placed,[placement(area,"chair",3)]);
   const list=makeSites(area,copy);
   assert.ok(list.some(o=>o.id==="stairs"));
-  assert.ok(list.some(o=>o.id===(area==="room"?"to:town":"to:room")));
+  assert.ok(list.some(o=>o.id===(area==="room"?"to:field":"to:room")));
   assert.equal(list.filter(o=>o.id==="use:chair").length,1);
   assert.equal(stageProps(copy,area).filter(o=>o.id==="chair").length,1);
   const [x,y]=locations[area].spawn;

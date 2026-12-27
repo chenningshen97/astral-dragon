@@ -1,10 +1,13 @@
 // Art-space coordinates. Each prop has a painted footprint and a separate
 // approach point. Keyboard movement and click paths share the same collision map.
 import { FURNITURE } from "./cottage.js";
-import { byPiece, chamber, furnishedRoom, putAway } from "./decor.js";
+import { WINGS, byPiece, chamber, furnishedRoom, putAway } from "./decor.js";
 import {gardenTools,cellX,cellY} from "./homestead21.js";
 import { spots } from "./room.js";
 
+// ROOMS in decor.js also contains freestanding buildings for old saves.
+// Only these rooms are reachable without going through the valley.
+export const houseRooms=WINGS.concat("vault","gallery");
 export const residents=["璃音","洛笙","霜翎","阿绒"];
 export const lodgings=["study","orchard","bedroom","pantry"];
 const wing=title=>({title,bounds:[48,239,852,563],spawn:[458,465]});
@@ -30,20 +33,15 @@ const farm=[
   site("gate:glass","玻璃花房",817,243,87,88,775,249,true),
   site("wheel","灌溉水车",826,136,86,88,775,144,true),
   site("helper","小年兽帮手",823,401,84,81,775,397,true),
-  site("to:room","小屋",88,178,70,92,130,195,true),
-  site("to:flowers","花园",450,135,98,93,450,136,true),
   site("market","收购摊",65,368,122,137,126,357,true),
-  site("to:town","铃兰小镇",450,555,100,36,450,530,true),
+  site("to:field","铃谷原野",450,555,100,36,450,530,true),
 ];
 for (let i=0;i<9;i++) {
   const x=[251,450,651][i%3]-(i>=3?3:0),y=[202,306,416][Math.floor(i/3)];
   farm.push(site("plot:"+i,"田地 "+(i+1),x,y+37,165,75,x,y+39,false,1));
 }
 const flowers=[
-  site("gate:yard","星照庭院",825,541,85,80,829,545,true),
-  site("to:room","小屋",53,312,95,148,75,329,true),
-  site("to:town","铃兰小镇",522,289,155,76,522,313,true),
-  site("to:farm","农场",840,355,112,127,814,372,true),
+  site("to:field","铃谷原野",838,355,112,127,814,372,true),
   site("mail","信箱",230,322,76,95,230,345,true,.65),
   site("festival","星灯夜航",376,319,80,100,425,342,true),
   site("wild","星野手记",683,323,91,107,685,349,true,.65),
@@ -54,10 +52,8 @@ for(let i=0;i<3;i++) {
 }
 export const spotsAtNest=site("rest:nest","年兽小窝",508,345,83,65,508,386,true);
 const indoor=[
-  site("stairs","阁楼",856,432,58,65,852,437,true),
-  site("to:town","铃兰小镇",450,588,126,36,450,553,true),
-  site("to:flowers","花园",844,515,99,125,799,535,true),
-  site("to:farm","农场",53,518,103,124,91,533,true),
+  site("stairs","楼梯",856,432,58,65,852,437,true),
+  site("to:field","铃谷原野",450,588,126,36,450,553,true),
   site("closet","衣橱",226,239,80,112,226,271,true),
   site("tank","鱼缸",528,239,98,86,532,269,true),
   site("rest:fire","烤火",750,291,74,40,739,311,true),
@@ -78,7 +74,6 @@ const suite={
     site("rest:fire","围炉煮茶",177,373,88,45,177,400,true)
   ],
   pasture:[
-    site("gate:yard","庭院",71,481,88,91,92,500,true),
     site("barn","牧场手帐",649,494,76,80,647,515,true),
     site("ranch:coop","养鸡",164,301,121,103,164,329,true,.7),
     site("buddy","陪它玩",452,340,100,102,452,370,true),
@@ -88,7 +83,7 @@ const suite={
     site("ranch:apple","苹果树",165,316,139,142,165,347,true,.73),
     site("ranch:peach","蜜桃树",450,307,144,141,450,338,true,.75),
     site("ranch:pear","秋梨树",727,316,139,142,727,347,true,.73),
-    site("to:farm","风铃农场",71,478,91,107,91,497,true)
+    site("gate:farm","风铃农场",71,478,91,107,91,497,true)
   ],
   pier:[
     site("rod:0","浅滩",148,304,116,69,148,333,true),
@@ -115,8 +110,7 @@ const suite={
   ],
   orchard:[
     site("telescope","观云望星",155,295,120,138,155,325,true,.65),
-    site("mail","云上信箱",728,297,106,112,728,326,true,.7),
-    site("to:flowers","花园",73,486,105,110,92,512,true)
+    site("mail","云上信箱",728,297,106,112,728,326,true,.7)
   ]
 };
 function placedSites(list,area,s){
@@ -132,10 +126,8 @@ function placedSites(list,area,s){
 export function makeSites(area,s) {
   if(area==="yard"){
     const list=[
-      site("to:room","小屋",450,184,174,149,450,214,true),
-      site("to:flowers","花园",449,586,112,54,450,554,true),
-      site("gate:pasture","牧场",835,307,64,93,809,322,true),
-      site("to:farm","农场",66,306,75,98,75,321,true)
+      site("gate:room","龙娘的小屋",450,184,174,149,450,214,true),
+      site("to:field","铃谷原野",449,586,112,54,450,554,true)
     ];
     for(const tile of s.cottage.acre.tiles){
       if(!tile.type)continue;
@@ -151,11 +143,11 @@ export function makeSites(area,s) {
     const guest=lodgings.indexOf(area);
     const visitors=guest>=0&&s.sky?.saga?.house?.[guest]?
         [site("guest:"+guest,residents[guest],299,442,85,100,299,468,true)]:[];
-    return placedSites([
-    site("to:room","小屋",450,568,112,56,450,535,true),
-    site("stairs","换房间",823,473,92,115,806,495,true),
-    ...suite[area],...visitors
-    ],area,s);
+    const doors=houseRooms.includes(area)?[
+      site("to:room","小屋",450,568,112,56,450,535,true),
+      site("stairs","楼梯",823,473,92,115,806,495,true)
+    ]:[site("to:field","铃谷原野",450,568,112,56,450,535,true)];
+    return placedSites([...doors,...suite[area],...visitors],area,s);
   }
   const list=indoor.slice();
   // A guest futon fills one empty space until the owner puts up a canopy

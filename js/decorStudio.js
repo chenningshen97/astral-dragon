@@ -1,11 +1,11 @@
 import {backdropReady} from "./homeArt2.js";
-import { ROOMS, pieces, byPiece, finishes, nestOptions, craft, putAway, setFinish, setFrame } from "./decor.js";
+import { pieces, byPiece, finishes, nestOptions, craft, putAway, setFinish, setFrame } from "./decor.js";
 import { CROPS } from "./cottage.js";
 import { itemIcon, roomReady } from "./room.js";
 import { propIcon } from "./estateAtlas.js";
 import { landscape } from "./estateArt.js";
 import { loftSheet, drawFurniture } from "./decorArt.js";
-import { locations, makeSites, relocate, freeSpot } from "./estateMap.js";
+import { houseRooms, locations, makeSites, relocate, freeSpot } from "./estateMap.js";
 import { sound } from "./audio.js";
 import { paintCub } from "./nianArt.js";
 import { stageOf } from "./nian.js";
@@ -22,8 +22,7 @@ function catalogIcon(o){
   const b=typeof o.accent==="number"?itemIcon("planter"):lifeIcon(o.accent);
   return `<span class="dc-motif">${a}${b}</span>`;
 }
-const attic=ROOMS.concat("yard");
-const course=["一层起居室","烹饪 · 卖菜 · 烤火","睡眠 · 更衣","风物志 · 邀约","远眺 · 收信 · 去花园","标本 · 珍藏 · 图鉴","沐足 · 泡澡 · 煮茶","养蜂 · 动物 · 散步","栽果树 · 摘鲜果","浅滩 · 长堤 · 深湾","挑选藏品 · 布展","铺路 · 造景 · 改建"];
+const course=["一层起居室","烹饪 · 卖菜 · 烤火","睡眠 · 更衣","风物志 · 邀约","远眺 · 收信","标本 · 珍藏 · 图鉴","挑选藏品 · 布展"];
 const category=["家具","软装","小窝","相框"];
 const move={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]};
 
@@ -38,12 +37,12 @@ export class Loft {
     this.e.host.innerHTML=`<section class="lf-board">
       <header class="dc-head"><span>${propIcon("closet")} 风铃阁楼</span><small>沿着木梯，听见每间屋子的声音。</small>
       ${button("back","返回")}</header>
-      <div class="lf-map">${attic.map(card).join("")}</div>
+      <div class="lf-map">${houseRooms.map(card).join("")}</div>
     </section>`;
   }
   act(id){
     const [cmd,a]=id.split(":");
-    if(cmd!=="door"||!attic.includes(a)||a===this.e.area)return;
+    if(cmd!=="door"||!houseRooms.includes(a)||a===this.e.area)return;
     const from=this.e.area;
     this.e.back();
     this.e.enter(a,from);

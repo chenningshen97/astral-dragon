@@ -78,7 +78,7 @@ test("Widescreen framing reveals both Spring Festival verses and follows the pla
   for (const [width,height] of [[1440,900],[1920,1080],[2560,1440],[3440,1440]]) {
     const s=fresh(), p={x:450,y:465};
     s.spring={decor:true};
-    const exit={o:{id:"to:town",x:450,y:588,h:36},b:{style:{}}};
+    const exit={o:{id:"to:field",x:450,y:588,h:36},b:{style:{}}};
     const e=Object.assign(Object.create(Estate.prototype),{
       s,p,width,height,area:"room",scale:Math.max(width/900,height/600),labels:[exit],
     });

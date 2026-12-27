@@ -463,11 +463,10 @@ export const SPRING_FAIR = Object.freeze({
   id:"spring", label:"新春年集", x:914, y:486, size:133, sprite:-11,
   approach:Object.freeze(pos(875,549)),
 });
-export const HOME_PORTALS = Object.freeze([
-  threshold("cottage", "room", "龙娘的小屋", 345,319,129, 407,360),
-  threshold("blossom", "flowers", "花园", 1088,366,110, 1036,412),
-  threshold("farmland", "farm", "农场", 1041,680,106, 1000,709),
-]);
+// Only the south road now leads out to the estate. The sign is east of
+// the quest field and below the seasonal wishing stone, clear of both.
+export const OVERLAND_GATE = threshold("overland", "zone0", "铃谷原野", 846,838,96, 796,848);
+export const HOME_PORTALS = Object.freeze([OVERLAND_GATE]);
 
 export function places(s, now = Date.now()) {
   const z = s.zone,

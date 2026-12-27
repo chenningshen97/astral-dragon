@@ -37,8 +37,6 @@ function interior(c,s,t,lite,actor,sky) {
   drawProp(c,"sign",856,432,59);
   drawProp(c,"book",314,242,60);
   drawProp(c,"rest",450,586,82);
-  drawProp(c,"arch",844,515,108);
-  drawProp(c,"arch",53,517,105);
   drawProp(c,"bush",7,541,82);
   drawProp(c,"bush",898,540,86);
   if (!lite) {
@@ -166,7 +164,6 @@ export function landscape(c,area,s,t,lite,now,sky,actor=null) {
   }
   else {
     drawMeadow(c,s,t,lite,now,actor);
-    drawProp(c,"arch",825,544,93);
     if(actor?.letter ?? terraceMailReady(s)) glint(c,233,253,9+Math.sin(t*4)*4,t*.36);
   }
   seasonWash(c,season21(s),t,lite);

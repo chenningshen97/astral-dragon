@@ -130,7 +130,7 @@ test("牧场 · 五种伙伴分别领养、取名、跟随、休眠、互动、�
   }
 });
 
-test("庭院 · 自由造景、旋转与撤走设施必须保留四个出入口",()=>{
+test("庭院 · 自由造景、旋转与撤走设施必须保留通往小屋和原野的路",()=>{
   const s=land();
   s.cottage.acre.tiles=[];
   for(const [index,type] of [1,2,3,4,5,6,0].entries()){
@@ -147,7 +147,9 @@ test("庭院 · 自由造景、旋转与撤走设施必须保留四个出入口"
   assert.deepEqual(s.cottage.acre.tiles,before);
   const list=makeSites("yard",s);
   const [x,y]=locations.yard.spawn;
-  for(const o of list.slice(0,4)){
+  const doors=list.filter(o=>o.id.startsWith("gate:")||o.id.startsWith("to:"));
+  assert.deepEqual(doors.map(o=>o.id),["gate:room","to:field"]);
+  for(const o of doors){
     assert.ok(walkable("yard",list,o.ax,o.ay));
     const dest=route("yard",list,{x,y},o.ax,o.ay)[0];
     assert.ok(Math.hypot(dest.x-o.ax,dest.y-o.ay)<12);

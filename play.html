@@ -27,7 +27,8 @@
     <link rel="stylesheet" href="./js/cloud2.css" />
     <link rel="stylesheet" href="./js/tailor21.css" />
     <link rel="stylesheet" href="./js/hanabi21.css" />
-    <title>铃谷纪行 · 月下花火 | 万家灯明</title>
+    <link rel="stylesheet" href="./js/overland211.css" />
+    <title>铃谷纪行 · 风起铃谷 | 山海行旅</title>
   </head>
   <body>
     <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
@@ -59,7 +60,7 @@
           <button id="kin-ride" data-action="ride" title="骑乘或下骑 · 2" hidden><kbd>2</kbd><span id="kin-travel">骑乘</span></button>
           <button id="kin-pair" data-action="pair" title="铃火同心 · 合击附近敌人，冷却 18 秒" hidden><kbd>3</kbd><span id="kin-cd">合击</span></button>
         </div>
-        <div id="trailBar" hidden><button data-action="atlas">山海行纪 <kbd>M</kbd></button><button data-action="memories" title="同行相册">相册</button></div>
+        <div id="trailBar" hidden><button data-action="map">世界地图 <kbd>M</kbd></button><button data-action="memories" title="同行相册">相册</button></div>
         <button data-action="sky:book" id="cloudKey">云上铃都 <kbd>Tab</kbd></button><button data-action="sky:echo" id="echoKey">时之回响　0</button>
         <button id="task" data-action="guide">
           <i data-i="15"></i
@@ -305,7 +306,7 @@
     <div id="popup" hidden></div>
     <div id="toast" hidden></div>
     <div id="load">
-      <div id="cloudTitle"><small>月 下 花 火　　 /　　 2.1.0</small><h1>铃谷纪行</h1><em>万 家 灯 明</em></div>
+      <div id="cloudTitle"><small>山 海 行 旅　　 /　　 2.1.1</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
       <div id="loading">正在唤醒铃兰小镇…</div>
     </div>
     <input type="file" accept=".json" hidden id="file" />

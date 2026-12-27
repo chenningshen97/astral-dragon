@@ -51,7 +51,7 @@ export class River21{
   this.look={outfit:this.s.life.outfit,atlas:this.assets,player:this.p,appearance:this.s.dragon?.appearance||1,scale:1.13,lite:this.lite,drawShadow:true,face:1};
   bakeLights21();
   env.show("river21",`<canvas id="strand21"></canvas><div id="street21">
-   <header><div id="hour21"></div><div class="bar21">${btn("guide","花火录　M")}${btn("buddy","小年兽　B")}${btn("book","旅行日记　F7")}${btn("wait","时辰　T")}${btn("leave","离开")}</div></header>
+   <header><div id="hour21"></div><div class="bar21">${btn("world","世界地图")}${btn("guide","花火录　M")}${btn("buddy","小年兽　B")}${btn("book","旅行日记　F7")}${btn("wait","时辰　T")}${btn("leave","离开")}</div></header>
    <button id="goal21" data-action="river:seek"></button><footer id="prompt21"></footer>
    </div><div id="sheet21" hidden></div><div id="tip21" hidden></div>`);
   this.canvas=document.querySelector("#strand21");this.c=this.canvas.getContext("2d",{alpha:false});
@@ -244,6 +244,7 @@ export class River21{
  click(id){
   const [key,raw]=id.split(":"),i=+raw,a=this.a,s=this.s;
   switch(key){
+   case "world":this.save();return this.env.world();
    case "leave":return this.leave();
    case "outside":return this.door(-1);
    case "exitRoom":return this.room>=0?this.door(-1):this.walk();

@@ -18,15 +18,19 @@ export function initArms(s){
     linkWindow:0,link:0,guard:0,buffSerial:-1,mult:1,spin:0,flip:0,air:0,
     // Fixed pools: eight concurrent bolts and two late blade returns suffice
     // even with the highest attack speed, and sixteen independent light accents.
-    bolts:Array.from({length:8},()=>({life:0})),deferred:[{left:0},{left:0}],
+    bolts:Array.from({length:8},()=>({life:0,trail:new Float32Array(24),samples:0,head:0,tail:0})),deferred:[{left:0},{left:0}],
     blooms:Array.from({length:16},()=>({life:0})),idx:0,
     skill:{life:0},nextPet:0,drift:0};
 }
 // Technique and paint ID 4 belongs to the mount. Keep saved form IDs contiguous.
 const paintId=w=>w>=4?w+1:w;
-function bloom(p,kind,x,y,span,angle=0,size=1,weapon=paintId(p.ars.weapon)){
+function bloom(p,kind,x,y,span,angle=0,size=1,weapon=paintId(p.ars.weapon),pulse=0,tier=0){
   const a=p.ars,v=a.blooms[a.idx++&15];
   v.life=v.span=span;v.kind=kind;v.x=x;v.y=y;v.angle=angle;v.size=size;v.weapon=weapon;
+  // A cut must not inherit orientation, rank or charge from a later swing.
+  v.beat=p.combo||0;v.rank=p.tier?.rank||0;v.pulse=pulse;v.tier=tier;
+  v.precise=!!(tier&&p.exactCharge);
+  return v;
 }
 export function equipForm(g,w){
   const p=g.p,a=p.ars;
@@ -71,7 +75,7 @@ export function disciplineHit(g,m,source,d,meta){
     }
     if(sky&&a.weapon){
       a.air=.25;
-      bloom(p,paintId(a.weapon),m.x,m.y-(p.airLift||0),.25,atan2(m.y-p.y,m.x-p.x),.86);
+      bloom(p,a.weapon===5?12:paintId(a.weapon),m.x,m.y-(p.airLift||0),.25,atan2(m.y-p.y,m.x-p.x),.86);
     }
   }
   a.linkWindow=.8;
@@ -125,6 +129,7 @@ function bolt(g,tar,w,power,origin,serial,critical,dir,beat,offset=0){
   const p=g.p;
   const b=p.ars.bolts.find(b=>b.life<=0);
   if(!b)return;
+  b.head=b.samples=b.tail=0;
   b.weapon=w;b.x=origin.x;b.y=origin.y;b.damage=power;
   b.life=b.span=w===4?.46:.49;
   const theta=atan2(dir.y,dir.x)+offset;
@@ -133,6 +138,13 @@ function bolt(g,tar,w,power,origin,serial,critical,dir,beat,offset=0){
   b.beat=beat;b.serial=serial;b.crit=critical;
 }
 function tickBolt(g,b,dt){
+  // Sample before steering. Stamps use the actual simulated path, including
+  // the rise/fall of the projectile, irrespective of the monitor refresh rate.
+  const k=b.head*2;
+  b.trail[k]=b.x;
+  b.trail[k+1]=b.y-38-15*Math.sin(Math.PI*b.age/b.span);
+  b.head=(b.head+1)%12;
+  b.samples=min(12,b.samples+1);b.tail=.091;
   const m=b.target;
   if(readyTarget(g,m)){
     const dx=m.x-b.x,dy=m.y-b.y,r=hypot(dx,dy)||1;
@@ -206,7 +218,7 @@ export function formStrike(g,st){
   }
   if(connected&&w===1){
     const b=p.ars.deferred.find(o=>!o.left);
-    if(b){b.left=.07;b.x=p.x;b.y=p.y;b.serial=serial;b.dmg=max(1,round(value*.79));b.ang=ang;b.radius=radius;}
+    if(b){b.left=.07;b.x=p.x;b.y=p.y;b.serial=serial;b.dmg=max(1,round(value*.79));b.ang=ang;b.radius=radius;b.beat=k;}
   }
   if(connected)p.buff=0;
 }
@@ -277,7 +289,7 @@ function technique(g,b,dt){
   }
   const r=w===1?179:w===2?356:w===3?135:163;
   const value=w===1?(close?2.15:1.45):w===2?5.5:w===3?1.25:3.8;
-  bloom(p,w,b.x,b.y,.32,atan2(b.dy,b.dx)+ (w===1?(b.index-2)*1.15:0),r/(w===2?263:w===1?129:124),w);
+  bloom(p,w,b.x,b.y,.32,atan2(b.dy,b.dx)+ (w===1?(b.index-2)*1.15:0),r/(w===2?263:w===1?129:124),w,b.index);
   g.emit("fx",w===4?"bellBloom":"formBeat",p,w);
   for(let i=g.mobs.length-1;i>=0;i--){
     const m=g.mobs[i];
@@ -310,12 +322,15 @@ export function tickForms(g,dt,st){
   }
   for(const v of a.blooms)if(v.life>0)v.life=max(0,v.life-dt);
   if(a.skill.life>0)technique(g,a.skill,dt);
-  for(const b of a.bolts)if(b.life>0)tickBolt(g,b,dt);
+  for(const b of a.bolts){
+    if(b.life>0)tickBolt(g,b,dt);
+    else if(b.tail>0)b.tail=max(0,b.tail-dt);
+  }
   for(const b of a.deferred){
     if(!b.left)continue;
     b.left=max(0,b.left-dt);
     if(b.left)continue;
-    bloom(p,1,b.x,b.y,.18,b.ang+Math.PI*.5,.98);
+    bloom(p,1,b.x,b.y,.18,b.ang,.98,1,-1).beat=b.beat;
     for(let i=g.mobs.length-1;i>=0;i--){
       const m=g.mobs[i];
       if(m?.hitMeta?.swingSerial===b.serial&&ready(m)&&dist(m,b)<b.radius+62&&visible(g.s.zone,b,m))
@@ -367,7 +382,7 @@ export function finale(p){
 function crescent(g,w,b,value,r,follow,tier,counter,charged){
   const p=g.p,katana=w===5,crit=follow||counter||tier>=2;
   const angle=atan2(b.dy,b.dx);
-  bloom(p,katana?10:11,b.x,b.y,katana?.33:.53,angle,r/(katana?320:220),w);
+  bloom(p,katana?10:11,b.x,b.y,katana?.33:.53,angle,r/(katana?320:220),w,follow?2:1,charged?tier:0);
   g.emit("fx","formBeat",p,w-1);
   for(let i=g.mobs.length-1;i>=0;i--){
     const m=g.mobs[i];

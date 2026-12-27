@@ -1,3 +1,5 @@
+import {Overland211} from "./overland211.js";
+import {ports} from "./roads211.js";
 import {River21} from "./hanabi21.js";
 import {chronicle} from "./album21.js";
 let river=null;
@@ -287,6 +289,7 @@ const HERO_CELL = 128;
 let reel = null;
 let reelFromHero = false;
 let hearth = null;
+let roam = null;
 let spring=null, festivalGame=null, nianOutcome=null;
 function nianPage(screen="hub",result=null){
   show("spring",'<section id="lunar" role="dialog" aria-label="春雷惊岁"></section>');
@@ -343,7 +346,7 @@ let festival = null, festivalReturn = null;
 let bath = null;
 let studio = null;
 let returnTab = "";
-const homeLinks = new Map(["yard","pasture","home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
+const homeLinks = new Map(["glass","pier","springhouse","yard","pasture","home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
 const previewPose = {
   drawn: 0,
   vx: 0,
@@ -848,6 +851,7 @@ function events(event, ...args) {
 }
 
 function resetInput() {
+  roam?.blur();
   if(river)river.keys={};
   spring?.blur();
   festival?.blur();
@@ -862,6 +866,7 @@ function resetInput() {
 }
 
 function show(page, html) {
+  if(page!=="roads211")roam=null;
   if (spring) { spring.destroy(); spring=null; }
   if (page !== "moonrise") reel = null;
   if (page !== "photo" && studio) { studio.dispose(); studio=null; }
@@ -889,6 +894,10 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="roads211"){
+    roam=null;
+    if(["#world","#overland"].includes(location.hash))history.replaceState(history.state,"",location.pathname+location.search);
+  }
   if(active==="river21"){
     river=null;
     if(location.hash==="#hanabi"||location.hash==="#diary")history.replaceState(history.state,"",location.pathname+location.search);
@@ -1359,7 +1368,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "月下花火　2.1.0",
+      "风起铃谷　2.1.1",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1482,7 +1491,32 @@ function inChallenge() {
     game.mobs.some(m=>m.hp>0 && (m.nightEcho || m.type===3 || m.type===8));
 }
 
+function openRoad(start,mode,dest){
+  if(!ready||scene.running||festivalGame||roam)return;
+  if(game.homeBlocked()||game.inCombat()||game.p.attack||game.p.flying||game.p.mounted){
+    if(mode==="peek")return act("atlas");
+    return note("请先落地、下骑并结束当前战斗或挑战");
+  }
+  game.stop();
+  clearModalNote();
+  roam=new Overland211({
+    ...cloudEnv(),lite:settings.reducedFx||view.vfx.lite,sound:fxAudio,
+    back(local){
+      s.trail.position=null;save();close();hud(true);
+      if(local)act("atlas");
+    },
+    enter(o){
+      s.trail.position=null;save();close();
+      if(o.id==="hanabi")return act("hanabi");
+      if(o.index>=13)return panel("cottage",o.id);
+      if(s.zone!==o.index)game.change(o.index);
+      if(o.index===0)game.leaveHome("room");
+      view.reset();hud(true);
+    },
+  },start||ports["zone"+s.zone],mode,dest);
+}
 function panel(id, key) {
+  if(id==="overland")return openRoad(null,"walk",key==="zone0"?null:ports[key]);
   if(id==="spring")return act("spring");
   const a = stats(s),
     n = s.stage;
@@ -1505,9 +1539,10 @@ function panel(id, key) {
       clearModalNote();
       show(id, estateHtml);
       hearth = new Estate(popup, s, assets, view.preset.id === "low", settings.reducedFx,
-        () => { game.refresh(); save(); }, key, () => {
-          if (game.leaveHome(hearth.area)) view.reset();
+        () => { game.refresh(); save(); }, key, dest => {
+          const from=ports[hearth.area]||ports.room;
           close();
+          openRoad(from,dest==="map"?"map":"walk",ports[dest]);
         });
       hearth.festival=()=>act("festival");
       return;
@@ -1624,7 +1659,7 @@ function panel(id, key) {
         HOME_PORTALS.map(o=>btn("visit:"+o.id,o.label)).join("")+"</div>" +
         row(15, target, chapters[chapter(n)], btn("track:main", "主线", true)) +
         journal() +
-        (s.zone>=4 ? row(7,"山海行纪","三铃、守境与灵兽",btn("atlas","大地图")) : s.zone === 3
+        (s.zone>=4 ? row(7,"山海行纪","三铃、守境与灵兽",btn("map","大地图")) : s.zone === 3
           ? row(
               fishArt(1),
               "海湾垂钓",
@@ -1730,8 +1765,8 @@ function panel(id, key) {
       title = "冒险与战斗指南";
       body = [
         "【1.9.9 山海共鸣】",
-        "M 打开山海行纪。滚轮缩放，点击标记，任务与寻路可查看旧手记。从铃兰小镇东南的山海古道出发。进入新地图后，点上方提示能走向下一个目标。秘径按 W 前进，A、D 侧移穿过两圈星光。旗阵守住 8 秒并击退敌人，之后能召唤龙君。",
-        "4 星剑　5 双刀　6 长枪　7 法杖。J 连招，命中后 0.8 秒内换武衔接，U 完美格挡后接 J。K 放武技，龙息满时 K 或 R 放断夜。骑乘中 V 腾空或着陆，K 踏焰冲击。合击后 10 秒进入焰冠。",
+        "M 打开行旅图。选地标按 Q 导航，右键立路标。区域详图保留探索标记和任务手记。从铃兰小镇东南的山海古道出发。进入新地图后，点上方提示能走向下一个目标。秘径按 W 前进，A、D 侧移穿过两圈星光。旗阵守住 8 秒并击退敌人，之后能召唤龙君。",
+        "4 星剑　5 双刀　6 长枪　7 法杖　[ 太刀　] 巨剑。J 连招，命中后 0.8 秒内换武衔接，U 完美格挡后接 J。K 放武技，龙息满时 K 或 R 放断夜。骑乘中 V 腾空或着陆，K 踏焰冲击。合击后 10 秒进入焰冠。",
         "按 8 陪小年兽追逐，9 抛绣球，金圈时再按 9 接住。在月林或青篁溪找到月隐温泉，按 F 泡脚。打开相册查看同行回忆。回家走进阁楼布置新房间，拍照后可装裱挂墙。",
         "【1.9.6 万物有灵】",
         "按 F4 看望小年兽。守岁首胜后可以喂食、听铃、改变性格。跟随时按 1 贴贴，雨天站一会儿，它会躲进翅膀下。亲密 30 解锁 3 铃火同心，攻击附近目标两次，冷却 18 秒，高兴、吃饱都有加成。满 90 按 2 骑乘，攻击或闪避自动下骑。离线不扣饱腹。",
@@ -1744,7 +1779,7 @@ function panel(id, key) {
         "镇上按 F2 或走到花园里的狐灯旁，任选已开放的航线。WASD 或方向键掌舵，空格冲刺破棘。收集足够的星星并活着抵达终点。Esc 暂停，切出窗口也会暂停。",
         "农场按住 Shift 再依次点击田地，可以让露弥连续劳作。带一颗绯星莓可增加一格灯心，月薄荷能扩大吸星范围。也可以不带补给。",
         "【1.7.5 星海日常】",
-        "从铃兰小镇西北进小屋，东北进花园，东南进农场。P 自动寻路回家，靠近入口按 E。用 WASD 移动、Shift 跑步，点击设施也能走过去。Esc 退出特写或离开家园。",
+        "从铃兰小镇南门踏上原野。西北风车旁是农场，西南海岸有小屋，沿河向南可到花园。P 导航回家，到门口按 F 或 E。用 WASD 移动、Shift 跑步，点击设施也能走过去。Esc 退出特写或离开家园。",
         "农场有九块田。按 Q 打开种子袋，用 1 到 9 或滚轮换种。靠近后按 E 播种、浇水、采收。庄稼离线也会长大。收成可以拿到摊位卖，或在厨房做料理、喂给雾铃。",
         "在花园种花、制花签，到信箱取信，望远镜能追踪流星雨与动物。进小屋找衣橱、鱼缸和龙窝。按 Z 拍照、滚轮缩放、空格拍摄。",
         "地名下方显示时段与天气。到小屋翻开蓝色手记追踪当地传闻，完成四地故事，带回纪念物。休息能改变天色，不推进作物、龙蛋和委托倒计时。",
@@ -1964,13 +1999,19 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(ready&&id.startsWith("road:"))return roam?.click(id.slice(5));
+  if(ready&&["map","world","overland"].includes(id))
+    return openRoad(id==="map"?null:s.trail.position,id==="map"?"peek":id==="world"?"map":"walk");
   if(ready&&river&&id.startsWith("river:"))return river.click(id.slice(6));
   if(ready&&(id==="hanabi"||id==="diary")){
     if(river||game.journeyBlocked()||game.nian||game.parade||scene.running||game.inCombat()||game.p.flying||game.p.mounted){
       note("请先落地、下骑并结束当前战斗或挑战");return;
     }
     game.stop();
-    river=new River21({...cloudEnv(),sound:fxAudio,lite:settings.reducedFx||view.vfx.lite},id==="diary"?"book":"walk");
+    river=new River21({...cloudEnv(),sound:fxAudio,
+      world(){close();openRoad(ports.hanabi,"map");},
+      close(){close();if(id==="hanabi")openRoad(ports.hanabi,"walk");},
+      lite:settings.reducedFx||view.vfx.lite},id==="diary"?"book":"walk");
     return;
   }
   if(ready&&id==="saveNow2"){save();if(!outdated&&!unavailable&&snapshot===JSON.stringify(s))note("存档已写入此浏览器");return;}
@@ -2849,13 +2890,16 @@ window.onkeydown = (e) => {
   if (!ready) return;
   const mod=e.ctrlKey||e.altKey||e.metaKey;
   const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
+  if(!mod&&active==="roads211"&&roam){
+    e.preventDefault();roam.key(k,e.repeat);return;
+  }
   if(!mod&&active==="river21"&&river){
     e.preventDefault();
     river.key(k,e.repeat);return;
   }
   if(!mod&&!festivalGame&&!scene.running&&!game.ko){
-    if((!active||active==="opening2")&&(k==="F6"||k==="F7"||(active==="opening2"&&(k==="Enter"||k==="Space")))){
-      e.preventDefault();if(!e.repeat)act(k==="F7"?"diary":"hanabi");return;
+    if((!active||active==="opening2")&&(k==="F6"||k==="F7"||(active==="opening2"&&(k==="Enter"||k==="Space"||k==="KeyM")))){
+      e.preventDefault();if(!e.repeat)act(k==="F7"?"diary":k==="F6"?"hanabi":k==="KeyM"?"world":"overland");return;
     }
     if(e.repeat&&(k==="Tab"||active==="scene2")){e.preventDefault();return;}
     if(!e.repeat&&cloudKey(cloudEnv(),k,e)){e.preventDefault();awaken();return;}
@@ -2923,8 +2967,7 @@ window.onkeydown = (e) => {
   if(k==="F3" && !scene.running && s.zone===0){e.preventDefault();return act("spring");}
   if(k==="F2" && !scene.running && s.zone===0) return act("festival");
   if(k==="KeyP" && !scene.running) {
-    if(!game.seekHome()) note("战斗结束后再回小屋吧");
-    return;
+    return openRoad(null,"walk",ports.room);
   }
   if(k==="KeyE" && !scene.running){
     const o=game.nearby();
@@ -2950,6 +2993,7 @@ window.onkeydown = (e) => {
     );
 };
 window.onkeyup = (e) => {
+  if(roam)delete roam.keys[e.code];
   if(river)delete river.keys[e.code];
   spring?.release(e.code);
   festival?.release(e.code);
@@ -2979,11 +3023,11 @@ window.visualViewport?.addEventListener("resize", invalidateHeroStage);
 window.onpagehide = () => {
   scene.film.pause();
   resetInput();
-  save();
+  if(roam)roam.save();else save();
 };
 document.onvisibilitychange = () => {
   resetInput();
-  save();
+  if(roam)roam.save();else save();
   if (document.hidden) {
     pauseNian();
     scene.film.pause();
@@ -3471,9 +3515,7 @@ function hud(force = false) {
           chest: "打开宝箱",
           bed: "休息",
           spring: "E　逛年集",
-          cottage: "E　进小屋",
-          blossom: "E　进花园",
-          farmland: "E　进农场",
+          overland: "E　踏上原野",
           garden: o.label,
           dragon: o.label,
           gate: n < 7 ? "调查星门" : "进入王庭",
@@ -3624,6 +3666,7 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if(active==="roads211"&&roam){if(!document.hidden)roam.tick(dt);return;}
   if(active==="river21"&&river){if(!document.hidden)river.tick(dt);return;}
   if (active==="onsen" && bath) {
     if(!document.hidden)bath.tick(dt);
@@ -3721,7 +3764,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if (ready&&!active&&(link==="#hanabi"||link==="#diary"))return act(link.slice(1));
+  if (ready&&!active&&(link==="#world"||link==="#overland"||link==="#hanabi"||link==="#diary"))return act(link.slice(1));
   if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
@@ -3754,6 +3797,7 @@ async function run() {
   if (location.pathname.endsWith("/battle.html") && !active) act("spar");
   else if(!active&&location.hash==="#cloud")act("sky:book");
   else if(!active&&!location.hash&&!location.pathname.endsWith("play.html"))act("sky:titleScreen");
+  else if(!active&&!location.hash&&s.trail.position)act("overland");
   else openShowcaseLink();
   music(() => s.zone, () => s.soundscape?.unlocked);
   hud(true);
@@ -3775,7 +3819,7 @@ if ("serviceWorker" in navigator) {
   let seen = !!sw.controller;
   sw.addEventListener("controllerchange", () => {
     if (seen) {
-      save();
+      if(roam)roam.save();else save();
       location.reload();
     }
     seen = true;

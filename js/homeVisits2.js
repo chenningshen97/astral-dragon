@@ -22,7 +22,7 @@ export function visitTask(e,type,key,now){
 }
 export function visitExtra(e,o,type,key){
   if(type==="gate"){
-    e.enter(key,e.area);
+    e.leave(key);
   }else if(type==="guest"){
     const verses=e.verses??=new Uint8Array(4);
     const n=verses[key]++;
