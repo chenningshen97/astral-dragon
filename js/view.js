@@ -14,6 +14,7 @@ import { StageFX, bake, bakeEffects, bakeMoon } from "./vfx.js";
 import { W, H, clamp, pos } from "./world.js";
 import { qualityPreset } from "./settings.js";
 import { stats } from "./story.js";
+import { drawFestivalLamp, lanternSky, prepareLantern, prepareSky } from "./lantern.js";
 import { LumiRig, drawDragonAvatar, drawLumiCell, prepareLumi, usesWingRig } from "./rig.js";
 import { readyCanvasAssetEntries } from "./assets150.js";
 import { ELITE_AFFIXES } from "./difficulty.js";
@@ -92,6 +93,8 @@ export async function preload() {
       }
     }),
   );
+  prepareLantern();
+  prepareSky();
   prepareLumi(assets);
   prepareActors(assets);
   bakeGarden();
@@ -915,6 +918,12 @@ export class View {
             drawShadow: this.preset.shadows,
             styleRank,
           });
+          if (s.festival?.equipped && z===0 && !game.arena) {
+            const vx=Math.sign(p.vx||0) || p.face || 1;
+            const goal=66*vx;
+            this.lampX=(this.lampX??goal)+(goal-(this.lampX??goal))*(1-Math.exp(-dt*6));
+            drawFestivalLamp(c,x-this.lampX,y-61-(p.flyHeight||0)-72*(1-Math.abs(this.lampX)/66),fx.lite?0:t,46,s.festival.wish);
+          }
           if (reacting && (this.rig.state === "Idle" || this.rig.state === "Blink")
               && usesWingRig(this.rig.sprite.sheet, this.rig.sprite.index))
             weatherReaction(this,p,this.rig,reacting);
@@ -1574,6 +1583,8 @@ export class View {
 
     fx.paint(this, assets, bladeDt, game, false, dt);
 
+    if (s.festival?.medals[1] && z===0 && climate?.night && climate.weather!=="storm" && !fx.lite)
+      lanternSky(c,t,this.x,this.y,this.w,this.h,lowQuality);
     // Ambient fireflies & drifting petals (time-driven, scaled by quality preset, culled to viewport)
     const wet = climate && (climate.weather === "rain" || climate.weather === "storm" || climate.weather === "snow");
     const amb = fx.lite ? 0 : wet ? 6 : this.preset.ambientCount;

@@ -1,3 +1,4 @@
+import { drawFestivalLamp, prepareLantern } from "./lantern.js";
 import { landscape } from "./estateArt.js";
 import { prepareHarvest } from "./harvest.js";
 import { W, H, clamp } from "./world.js";
@@ -168,6 +169,11 @@ export class PhotoStudio {
       r.opts.scale=[1.52,1.54,1.28,1.94,1.18][scene];
       r.opts.drawShadow=scene!==3;
       r.rig.draw(c,0,0,r.opts);
+      if (s.festival?.equipped) {
+        const lamp=prepareLantern();
+        this.dirty ||= !lamp.complete;
+        drawFestivalLamp(c,-77*r.opts.scale,-57*r.opts.scale,0,50*r.opts.scale,s.festival.wish);
+      }
     }
     c.restore();
     finish(c,this.filter,w,h);

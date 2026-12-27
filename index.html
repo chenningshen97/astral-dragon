@@ -12,6 +12,8 @@
     <link rel="icon" href="./art/bell.png" />
     <link rel="apple-touch-icon" href="./art/bell.png" />
     <link rel="stylesheet" href="./bell.css" />
+    <link rel="stylesheet" href="./js/desktop.css" />
+    <link rel="stylesheet" href="./js/festival.css" />
     <title>铃谷纪行 · 失声的星钟</title>
   </head>
   <body>
@@ -50,6 +52,9 @@
         <button id="blade" hidden data-action="practice"></button>
         <div id="dps-hud" hidden></div>
       </section>
+      <button id="festival-open" data-action="festival" title="星灯夜航 · F2">
+        <img src="./art/foxLight.webp" alt="">星灯夜航 <kbd>F2</kbd>
+      </button>
       <div id="fps-badge" hidden></div>
       <div id="perf-panel" hidden></div>
       <div id="hint-banner" hidden role="status" aria-live="polite"></div>
@@ -95,16 +100,16 @@
         <span>W A S D</span>
       </div>
       <nav id="menu">
-        <button data-action="hero">
+        <button data-action="hero" data-key="C" title="养成 · C">
           <i data-i="6"></i><span>养成</span><b id="point" hidden></b>
         </button>
-        <button data-action="gear">
+        <button data-action="gear" data-key="E" title="装备 · E">
           <i data-i="8"></i><span>装备</span><b id="mail-dot" hidden></b>
         </button>
         <button data-action="pet"><i data-i="13"></i><span>伙伴</span></button>
-        <button data-action="bag"><i data-i="4"></i><span>行囊</span></button>
+        <button data-action="bag" data-key="B" title="行囊 · B"><i data-i="4"></i><span>行囊</span></button>
         <button data-action="log"><i data-i="5"></i><span>手记</span></button>
-        <button data-action="map"><i data-i="7"></i><span>地图</span></button>
+        <button data-action="map" data-key="M" title="地图 · M"><i data-i="7"></i><span>地图</span></button>
       </nav>
       <section id="pad">
         <button

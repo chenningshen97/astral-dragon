@@ -1,3 +1,4 @@
+import { drawFestivalLamp, prepareLantern } from "./lantern.js";
 import { drawProp } from "./estateAtlas.js";
 import { drawCrop } from "./harvest.js";
 import { prepareLife, drawLife, fishIds, flowerIds } from "./lifeArt.js";
@@ -13,6 +14,7 @@ export function prepareScenes() {
   prepareLife("lagoon");
   prepareLife("meadow");
   prepareLife("farm");
+  prepareLantern();
 }
 
 export function pet(c,id,x,y,size,t,flip=false) {
@@ -82,11 +84,13 @@ function butterfly(c,x,y,t) {
 export function drawMeadow(c,s,t,lite,now=Date.now(),actor=null) {
   const bg=prepareLife("meadow");
   if (bg?.naturalWidth) c.drawImage(bg,0,0,900,600);
+  actor?.fx?.ground(c,actor);
+  drawFestivalLamp(c,376,319,t,82);
   drawProp(c,"mail",230,322,65);
   drawProp(c,"scope",683,323,80);
   drawProp(c,"arch",838,355,117);
   drawProp(c,"bush",875,380,75);
-  const focus=actor?.target||actor?.near;
+  const focus=actor?.hover||actor?.target||actor?.near;
   if(focus?.solid===1) {
     c.strokeStyle="#ffe59a";c.lineWidth=3;
     c.beginPath();c.ellipse(focus.x,focus.y-36,94,49,0,0,Math.PI*2);c.stroke();
@@ -102,7 +106,8 @@ export function drawMeadow(c,s,t,lite,now=Date.now(),actor=null) {
     c.save();c.translate(x,y+8);
     c.rotate(.039*Math.cos(t*1.77+3*i));
     if (k<.46) {
-      drawCrop(c,"berry",k<.21?0:1,0,0,82+64*k,t+i,lite);
+      const rise=actor?.fx?.sprout(i,0,actor.t)??1;
+      drawCrop(c,"berry",k<.21?0:1,0,0,(82+64*k)*rise,t+i,lite);
     } else drawLife(c,flowerIds[f.type],0,0,44+k*94);
     c.restore();
     if(!lite && k>=1) glint(c,x+Math.sin(t+i)*65,y-119+20*Math.cos(i+t),11+6*Math.cos(t*3+i),i+t*.4);

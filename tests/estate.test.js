@@ -27,7 +27,9 @@ function setup(t,area,s=fresh()) {
     t.after(()=>descriptor ? Object.defineProperty(globalThis,name,descriptor) : delete globalThis[name]);
   }
   const noop=()=>{};
-  const context=new Proxy({},{get:()=>noop});
+  const gradient=()=>({addColorStop:noop});
+  const context=new Proxy({createLinearGradient:gradient,createRadialGradient:gradient},
+    {get:(obj,key)=>obj[key]??noop});
   function element() {
     const children=new Map();
     return {
@@ -298,4 +300,124 @@ test("Placed furniture, a visiting friend and both pets respond to clicks in the
     e.act("decorate");
     assert.ok(!e.sheet);
   }
+});
+
+function pointAtPlot(e,index,shiftKey=true) {
+  const o=site(e,"plot:"+index);
+  e.canvas.onclick({
+    offsetX:(o.x-e.camX)*e.scale,
+    offsetY:(o.y-o.h/2-e.camY)*e.scale,
+    shiftKey,
+  });
+}
+function finishOrders(e) {
+  for(let n=0;e.orders.length;n++) {
+    assert.ok(n<60/FIXED_DT,"queue stalled");
+    const x=e.p.x,y=e.p.y;
+    e.step();
+    assert.ok(walkable(e.area,e.list,e.p.x,e.p.y));
+    assert.ok(Math.hypot(e.p.x-x,e.p.y-y)<=250*FIXED_DT);
+  }
+}
+
+test("Shift clicks visit the selected plots in order, retaining seed choices and paying only on arrival",t=>{
+  const advance=clock(t);
+  const {e,s,events}=setup(t,"farm"), gold=s.coins, first={...s.cottage.pantry};
+  const order=[0,3,6,7,4,1,2,5,8], visits=[];
+  e.commit=()=>{
+    const i=Number(e.near.id.split(":")[1]);
+    assert.ok(proximity(site(e,"plot:"+i),e.p.x,e.p.y)<43);
+    visits.push(i);
+    events.saves++;
+  };
+  for(const i of order) {
+    e.key("Digit"+(i+1));
+    pointAtPlot(e,i,i!==0);
+    pointAtPlot(e,i); // Repeating a destination does not repeat the action.
+  }
+  assert.equal(e.orders.length,9);
+  assert.equal(events.saves,0);
+  assert.deepEqual(s.cottage.plots,Array(9).fill(null));
+  finishOrders(e);
+  assert.deepEqual(visits,order);
+  assert.deepEqual(s.cottage.plots.map(p=>p.crop),CROPS.map(c=>c.id));
+  assert.equal(s.coins,gold);
+  for(const i of order) pointAtPlot(e,i);
+  finishOrders(e);
+  assert.ok(s.cottage.plots.every(p=>p.watered));
+  assert.equal(s.coins,gold);
+  advance(200_000);
+  for(const i of order) pointAtPlot(e,i);
+  finishOrders(e);
+  assert.deepEqual(visits,[...order,...order,...order]);
+  assert.equal(events.saves,27);
+  assert.equal(s.coins,gold+27);
+  assert.equal(Number(e.find(".estate-gold b").textContent),s.coins);
+  for(const {id} of CROPS) assert.equal(s.cottage.pantry[id],first[id]+2);
+});
+
+test("A queued watering cannot turn into a harvest while walking, even at the exact deadline",t=>{
+  const advance=clock(t);
+  const {e,s,events}=setup(t,"farm"), gold=s.coins;
+  clickSite(e,"plot:0");
+  const crop=s.cottage.plots[0];
+  pointAtPlot(e,8);
+  pointAtPlot(e,0);
+  advance(crop.readyAt-Date.now());
+  finishOrders(e);
+  assert.equal(events.saves,2);
+  assert.equal(s.cottage.plots[0],crop);
+  assert.equal(crop.watered,false);
+  assert.equal(s.coins,gold);
+  assert.match(e.tip.textContent,/跳过/);
+  e.key("KeyE");
+  assert.equal(s.coins,gold+3);
+});
+
+test("Esc, manual steering, blur and plain clicks cancel unattended orders. E affects only one nearby plot",t=>{
+  clock(t);
+  const {e,s,events}=setup(t,"farm");
+  const pair=()=>{pointAtPlot(e,0);pointAtPlot(e,2);};
+  for(const interrupt of ["Escape","KeyD","KeyQ","blur"]) {
+    pair();
+    if(interrupt==="blur") e.stop();
+    else e.key(interrupt);
+    if(!e.picker.hidden) e.toggleSeeds();
+    assert.equal(e.orders.length,0);
+    assert.equal(e.path.length,0);
+    assert.equal(events.leaves,0);
+    assert.equal(events.saves,0);
+  }
+  pair();
+  e.key("KeyE");
+  assert.equal(e.orders.length,0);
+  assert.equal(events.saves,1);
+  assert.ok(s.cottage.plots[7]);
+  pair();
+  clickSite(e,"plot:5");
+  assert.equal(e.orders.length,0);
+  assert.equal(events.saves,2);
+  assert.ok(s.cottage.plots[5]);
+  assert.equal(s.cottage.plots[0],null);
+  assert.equal(s.cottage.plots[2],null);
+  e.key("Escape");
+  assert.equal(events.leaves,1);
+});
+
+test("Festival is reached by walking to its lantern. Entering the garden drops the previous farm toast.",t=>{
+  const {e}=setup(t,"farm");
+  let seen=0;
+  e.festival=()=>seen++;
+  e.say("previous harvest");
+  e.enter("flowers");
+  e.updateInfo();
+  assert.equal(e.tip.hidden,true);
+  assert.equal(e.workHint.hidden,true);
+  e.use(site(e,"festival"));
+  assert.equal(seen,0);
+  clickSite(e,"festival");
+  assert.equal(seen,1);
+  assert.match(e.prompt.innerHTML,/星灯夜航/);
+  e.key("KeyE");
+  assert.equal(seen,2);
 });

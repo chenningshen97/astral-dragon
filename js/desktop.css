@@ -1,0 +1,356 @@
+/* Bellvale • the astrolabe
+ * Keyboard and mouse HUD. Keep world clicks between instrument clusters,
+ * original data-action, pointer capture, cooldown and combat state intact.
+ */
+@media (hover:hover) and (pointer:fine) and (min-width:920px) {
+  /* The toast sits beside #hud in the DOM and shares the dock offset. */
+  body {--dock:clamp(65px,5.45vw,82px)}
+  #hud {
+    --festival-top:calc(var(--top) + 110px);
+    --ink:#11162def;
+    --sand:#ffdf97;
+    --brass:#ffda909c;
+    --deck:linear-gradient(125deg,#1b2641ed,#161936e6 65%,#2c2544e6);
+    --etch:inset 0 0 0 2px #11152fa8,inset 0 0 0 3px #fff6db24,0 3px 10px #12132a48;
+    --title:"Songti SC","STSong","Noto Serif CJK SC",serif;
+    --small:clamp(12px,.94vw,15px);
+    --seal:clamp(36px,3.6vw,59px);
+    --frame:clamp(240px,20vw,290px);
+  }
+  #hud button:focus-visible {
+    outline:2px solid #ffe7ab;
+    outline-offset:3px;
+  }
+  #hud #top {
+    position:absolute; inset:0; display:block; margin:0;
+    transform:none; zoom:1; width:auto; height:auto; pointer-events:none;
+  }
+
+  /* One light, face-first status frame. At the cottage the welcome mat
+     and its hanging sign must both stay visible at the starting camera. */
+  #hud #top.town {
+    --dock-y:clamp(var(--top),calc(50vh - min(max(18.93vw,24.68vh),321.75px) + 16px),34vh);
+    /* Let large coin balances push the T shortcut over naturally. */
+    display:flex; align-items:flex-start; gap:9px;
+    padding:calc(var(--dock-y) + 73px) 0 0 var(--left);
+  }
+  #hud #top #hero {
+    position:absolute; left:var(--left); top:var(--dock-y,var(--top));
+    width:var(--frame); height:61px; padding:0; margin:0;
+    border-radius:34px 5px 19px 34px;
+    border:1px solid var(--brass);
+    background:linear-gradient(103deg,#27294de6,#121e35ed 57%,#243258de);
+    box-shadow:var(--etch);
+  }
+  #hud #top #hero::after {
+    content:""; position:absolute; right:-4px; top:17px;
+    width:6px; height:6px; rotate:45deg; border:1px solid #614672;
+    background:#fff6c6; box-shadow:0 0 0 1px #fde5a9,0 0 6px #ffd077;
+    pointer-events:none;
+  }
+  #hud #top .avatar {
+    width:67px; height:67px;
+    background:radial-gradient(ellipse at top,#ffecc6,#aa94df 48%,#674b9f);
+    border:1px solid #ffe2a1; outline:2px solid #21203e;
+    box-shadow:0 0 0 3px #f8d28d,0 2px 9px #1b153ec4;
+  }
+  #hud #top #status {margin:0 15px 1px 12px; line-height:1.3}
+  #hud #top #hero b {font-size:18px; color:#fff6db; letter-spacing:3px}
+  #hud #level {font:700 13px/21px system-ui; color:var(--sand)}
+  #hud #status .bar {
+    height:13px; margin:3px 0 0; border-radius:1px 5px;
+    background:#0f1631; box-shadow:0 0 0 1px #ffffff38;
+  }
+  #hud #status #health {
+    background:linear-gradient(0deg,#2d917e,#66ddb7 80%,#dcffdf);
+    box-shadow:inset 0 -2px #00666666;
+  }
+  #hud #hp {font:750 11px/13px system-ui; text-shadow:0 1px 2px #05182d,0 0 4px #081328}
+  #hud #status .exp {height:3px; margin-top:5px}
+  #hud #xp {background:linear-gradient(90deg,#f0b665,#ffefaf)}
+
+  #hud #top #money {
+    position:absolute; left:var(--left); top:calc(var(--dock-y,var(--top)) + 73px);
+    margin:0; gap:0; border:1px solid #f6ce8469;
+    background:var(--deck); border-radius:16px 4px 16px 4px;
+    box-shadow:0 2px 6px #11183344;
+  }
+  #hud #top #money button {
+    height:27px; min-width:72px; padding-right:11px; border:0;
+    font:700 var(--small)/1 system-ui; font-variant-numeric:tabular-nums;
+    border-radius:0; background:none; box-shadow:none;
+  }
+  #hud #top #money i {font-size:28px; margin:0 5px 0 1px}
+  #hud #top #money button + button::before {
+    content:""; height:14px; width:1px; margin:0 5px 0 0; background:#f4da8e65;
+  }
+
+  /* Objective sits just above the journal. The alert and route are one
+     original interactive target and can wrap onto a second line. */
+  #hud #top #task {
+    position:absolute; left:var(--left);
+    bottom:calc(var(--bottom) + var(--dock) + 13px);
+    width:max-content; min-width:var(--frame); max-width:min(31vw,384px);
+    align-items:center; margin:0; padding:9px 13px 10px 8px; gap:9px;
+    font-size:var(--small); line-height:1.48; letter-spacing:.45px;
+    text-align:left; color:#f3f5ff; border:0; border-left:2px solid #f8cf78;
+    border-radius:0 9px 9px 0;
+    background:linear-gradient(110deg,#141835f0,#17233be8 63%,#1c203ded);
+    box-shadow:0 3px 10px #11173040,inset 0 1px #f9da9d99,inset 0 -1px #f9da9d78;
+  }
+  #hud #top #task::before {
+    content:""; position:absolute; left:-5px; width:5px; height:5px;
+    border:1px solid #fff4c2; rotate:45deg; background:#ffa45c;
+    box-shadow:0 0 5px #ffa45c;
+  }
+  #hud #top #task i {font-size:35px; filter:drop-shadow(0 2px 4px #171122)}
+  #hud #top #chapter {
+    color:#ffe2a2; font:700 clamp(14px,1.08vw,18px)/1.3 var(--title);
+    letter-spacing:1px; margin-bottom:3px;
+  }
+  #hud #task strong {padding-left:0; font-weight:400; font-size:21px}
+  #hud #task[data-action=guide] strong {display:none}
+  #hud #task[data-action=guide]::after,
+  #hud #top #spar::after,
+  #hud #menu button[data-key]::after {
+    min-width:18px; text-align:center; letter-spacing:0;
+    font:650 11px/17px system-ui; color:#fff3ca;
+    border:1px solid #debc787d; border-radius:5px;
+    background:#1f2740; box-shadow:0 1px #80673c;
+  }
+  #hud #task[data-action=guide]::after {content:"Q"; margin-left:auto}
+  #hud #top #spar {
+    height:29px; margin:0; padding:0 6px 0 3px; gap:4px;
+    background:linear-gradient(110deg,#23233dfb,#4e366bed);
+    color:#fff1c9; font-size:12px; letter-spacing:1px;
+    border:1px solid var(--brass); border-radius:14px 4px;
+    box-shadow:0 2px 6px #10112c55;
+  }
+  #hud #top #spar i {font-size:25px}
+  #hud #top #spar span {display:none}
+  #hud #top #spar::after {content:"T"}
+  #hud #top.town #money {
+    position:relative; inset:auto; min-width:calc(var(--frame) - 123px);
+    justify-content:space-around;
+  }
+  #hud #top.town #money button {min-width:62px; padding-right:6px; font-size:12px}
+  #hud #top.town #money i {font-size:24px; margin-right:2px}
+
+  /* Cartography and weather */
+  #hud #top ~ aside {
+    display:grid; grid-template-columns:35px 97px;
+    grid-template-rows:40px 40px; align-items:center;
+    max-width:none; width:142px; gap:4px 10px; height:98px;
+    align-content:center; zoom:1; transform:none;
+  }
+  #hud aside .mini {
+    width:35px; height:35px; font-size:18px; color:#ffeac4;
+    background:var(--deck); border:1px solid var(--brass);
+    box-shadow:var(--etch);
+  }
+  #hud aside .mini svg {width:20px}
+  #hud aside #map {
+    grid-area:1/2/3/3; width:97px; height:97px; padding:4px;
+    background:var(--ink); border:1px solid #ffdf94;
+    box-shadow:0 0 0 2px #182434ca, inset 0 0 0 2px #11172f,inset 0 0 0 3px #ffe6a985,0 5px 13px #11183655;
+  }
+  #hud aside #map b {
+    display:block; top:-8px; font-size:10px;
+    width:18px; height:18px; line-height:16px;
+  }
+  #hud #location {
+    top:var(--top); padding:6px 37px 8px; font-size:clamp(17px,1.38vw,23px);
+    letter-spacing:3px; color:#fff8e1; text-shadow:0 2px 5px #161333;
+    background:linear-gradient(90deg,transparent,#121a34cc 20%,#171c3cdb 50%,#121a34cc 80%,transparent);
+  }
+  #hud #sky-now {font-size:var(--small); letter-spacing:1.5px}
+  #hud #top.town ~ #location {left:min(67%,calc(50% + 238px)); padding-inline:24px}
+  #hud #festival-open kbd {
+    position:static; transform:none; min-width:19px; padding:0 2px;
+    font:650 11px/17px system-ui; border-radius:4px; border-color:#debc7899;
+  }
+  /* Diagnostics stack away from the boss and the style meter. */
+  #hud #fps-badge, #hud #perf-panel {right:auto; left:var(--left)}
+  #hud #fps-badge {top:calc(var(--top) + 115px)}
+  #hud #perf-panel {top:calc(var(--top) + 142px)}
+  #hud #top.town ~ #fps-badge, #hud #top.town ~ #perf-panel {
+    left:auto; right:var(--right);
+  }
+  #hud #top.town ~ #fps-badge {top:calc(var(--festival-top) + 56px)}
+  #hud #top.town ~ #perf-panel {top:calc(var(--festival-top) + 83px)}
+
+  /* Paired engraved rails. Buttons keep their original event handlers. */
+  #hud #menu, #hud #top ~ #pad {
+    bottom:var(--bottom); width:auto; height:var(--dock); zoom:1;
+    transform:none; align-items:center; justify-content:center;
+    padding:0 clamp(9px,1vw,17px); gap:clamp(5px,.72vw,13px);
+    border:1px solid var(--brass); border-image:none; border-radius:8px 18px;
+    background:var(--deck); box-shadow:var(--etch);
+  }
+  #hud #menu {left:var(--left); transform-origin:bottom left}
+  #hud #menu::before,#hud #top ~ #pad::before,
+  #hud #menu::after,#hud #top ~ #pad::after {
+    content:""; pointer-events:none; position:absolute; top:50%; margin-top:-5px;
+    width:7px; height:7px; rotate:45deg; background:#5a538e;
+    border:1px solid #ffe1a2; box-shadow:0 0 0 2px #13172e, inset 2px 2px #dbdfff;
+  }
+  #hud #menu::before,#hud #top ~ #pad::before {left:-5px}
+  #hud #menu::after,#hud #top ~ #pad::after {right:-5px}
+  #hud #menu button {
+    flex:none; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; width:clamp(40px,3.85vw,65px); height:100%;
+    color:#ffefcf; font-size:var(--small); letter-spacing:1.5px;
+  }
+  #hud #menu button+button::before {
+    content:""; width:1px; height:64%; position:absolute;
+    left:clamp(-7px,-.36vw,-3px); top:18%;
+    background:linear-gradient(transparent,#ffe1a859,transparent);
+  }
+  #hud #menu i {
+    font-size:calc(var(--dock) * .56); margin:0;
+    transition:transform .15s ease-out;
+  }
+  #hud #menu button[data-key]::after {
+    position:absolute; right:-2px; top:-10px; content:attr(data-key);
+    opacity:0; transform:translateY(3px); transition:opacity .13s, transform .13s;
+  }
+  #hud #menu:is(:hover,:focus-within) button[data-key]::after {opacity:1; transform:none}
+  #hud #menu button:is(:hover,:focus-visible) {
+    background:linear-gradient(transparent,#866b9b61 90%,#eeb56e8a);
+    color:white;
+  }
+  #hud #menu button:is(:hover,:focus-visible) i {transform:translateY(-2px) scale(1.08)}
+  #hud #point, #hud #mail-dot {right:1px; top:6px; width:10px; height:10px; z-index:1}
+  .in-combat #hud #menu {transform:translateY(10px) scale(.95)}
+  .in-combat #hud #top #task[data-action=guide] {opacity:.68}
+  .in-combat #hud #top #task[data-action=guide]:hover {opacity:1}
+
+  #hud #top ~ #pad {
+    right:var(--right); display:flex;
+    border-radius:18px 8px; padding-bottom:8px;
+    background:linear-gradient(165deg,#243254bf,#181c3cca 64%,#201835eb);
+  }
+  #hud #top ~ #pad button.action {
+    position:relative; inset:auto; flex:none; font-size:var(--seal);
+    width:1em; height:1em;
+    transition:filter .14s, scale .1s, translate .14s;
+  }
+  #hud #top ~ #pad button.action:not(.art):not(#execute):not(.charged) {
+    border:1px solid #f5d693;
+    box-shadow:inset 0 0 0 2px #151730,inset 0 0 0 3px #fff7cc52,inset 0 0 12px #10152a93,0 2px 6px #12112a75;
+  }
+  #hud #pad button.action:not(.art) > i {font-size:.79em}
+  #hud #pad .art:not(.lit):not(.active):not(.ready) {
+    background:#171633; box-shadow:0 0 0 1px #c9b89f62;
+  }
+  #hud #pad .art.hungry img {opacity:.67; filter:saturate(.66)}
+  #hud #pad .action strong {font-size:clamp(13px,1.14vw,18px)}
+  #hud #top ~ #pad kbd {
+    z-index:3; bottom:-10px; font:700 clamp(10px,.84vw,13px)/1.35 system-ui;
+    padding:1px 4px; min-width:20px; text-align:center;
+    color:#fff3cf; border:1px solid #e7c184b8; border-radius:4px;
+    background:linear-gradient(#28314b,#161934);
+    box-shadow:0 2px #080e25b8;
+  }
+  #hud #pad #guard:not(:first-child) {margin-left:.09em}
+  #hud #pad #skill {margin:0 .04em}
+  #hud #pad #skill:before {inset:-4px}
+  #hud #top ~ #pad #count {
+    font-size:12px; right:-2px; bottom:auto; top:-4px; line-height:16px;
+    padding:0 4px; background:#441b32; border-radius:6px; box-shadow:0 0 0 1px var(--brass);
+  }
+  #hud #pad #mana {top:-11px; font-size:12px; border:1px solid var(--brass)}
+  #hud #top ~ #pad #execute.action {
+    position:absolute; inset:auto 10px calc(100% + 35px) auto;
+    font-size:clamp(48px,4.5vw,70px);
+  }
+  #hud #top ~ #pad button.action:not(:disabled):hover {translate:0 -3px}
+  #hud #top ~ #pad button.action:is(:active,.pressed) kbd {
+    background:#f1ce8d; color:#17162f; text-shadow:none;
+  }
+  #hud #pad #opening {bottom:auto; top:-14px}
+  #hud #use {
+    zoom:1; bottom:max(22%,calc(var(--bottom) + var(--dock) + 24px));
+    border:1px solid #401f2dc9; border-radius:16px 5px;
+    font-size:clamp(13px,1.04vw,17px); letter-spacing:.5px;
+    padding:7px 18px; box-shadow:inset 0 0 0 2px #fff5d380,0 3px 8px #16163455;
+  }
+  body:is(.sparring,.duelling) #toast {
+    top:auto; bottom:calc(var(--bottom) + var(--dock) + 22px);
+    max-width:42vw;
+  }
+
+  /* Practice and encounter modes. Hold the centre clear for tells. */
+  .sparring #hud #top ~ aside {
+    display:flex; height:auto; width:auto; align-items:center; gap:10px;
+  }
+  .sparring #hud #top #hero {pointer-events:none}
+  .sparring #hud #top #leave {
+    position:absolute; margin:0; right:calc(var(--right) + 95px);
+    top:var(--top); padding:5px 14px; min-height:35px; font-size:14px;
+    background:var(--deck); border:1px solid var(--brass); box-shadow:var(--etch);
+  }
+  .sparring #hud #top #blade {
+    position:absolute; margin:0; left:var(--left); top:calc(var(--top) + 76px);
+    padding:6px 13px; font-size:clamp(13px,1vw,16px);
+    background:var(--deck); border:1px solid currentColor; border-radius:4px 13px;
+  }
+  .sparring #hud #top #dps-hud {
+    position:absolute; left:var(--left); top:calc(var(--top) + 120px);
+    max-width:min(385px,34vw); gap:5px;
+    font-size:clamp(11px,.88vw,14px); border-radius:6px;
+  }
+  .sparring #hud #top #task {bottom:var(--bottom); max-width:min(39vw,394px)}
+  .sparring #hud #fps-badge {top:calc(var(--top) + 46px); left:auto; right:var(--right)}
+  .sparring #hud #perf-panel {top:calc(var(--top) + 189px)}
+  #hud #king {
+    top:var(--top); left:50%; width:clamp(360px,37vw,710px);
+    margin:0; padding:3px 20px 8px;
+    font:700 clamp(14px,1.2vw,21px)/1.5 var(--title); color:#fff2ca;
+    letter-spacing:1px; text-shadow:0 1px 3px #0f102a;
+    background:linear-gradient(90deg,transparent,#161831cd 13% 87%,transparent);
+  }
+  #hud #king .bar {margin:5px auto 0; height:11px; box-shadow:0 0 0 1px #ffd891b9,0 2px 5px #2b153e}
+  #hud #king #boss {background:linear-gradient(#ffbf97,#ff6874 34%,#af315d)}
+  #hud #king .bar.resolve-bar {height:5px}
+  #hud #king::before, #hud #king::after {
+    content:""; position:absolute; width:9px; height:9px; bottom:18px;
+    background:linear-gradient(110deg,#ffe1c2,#ee5a7e 50%,#931c50 55%);
+    rotate:45deg; border:1px solid #ffe0a0; box-shadow:0 0 0 2px #201630;
+  }
+  #hud #king::before {left:5px}
+  #hud #king::after {right:5px}
+  #hud #hint-banner {top:calc(var(--top) + 83px); max-width:min(440px,42vw)}
+  .sparring:not(.duelling) #hud #hint-banner {top:var(--top)}
+  #hud #chain {top:max(31%,calc(var(--top) + 112px))}
+  .reduced #hud #menu i, .reduced #hud #top ~ #pad button.action {transition:none}
+  .reduced #hud #top ~ #pad button.action:not(:disabled):hover {translate:none}
+
+  @media (min-width:2120px), (min-width:1880px) and (min-height:1110px) {
+    #hud #top.town {--dock-y:var(--top)}
+  }
+  @media (max-width:1250px) {
+    /* The garden is only a few steps west of the map on smaller displays. */
+    #hud {--festival-top:calc(var(--top) + 135px)}
+    #hud #top.town ~ aside {
+      width:86px; height:126px; grid-template-columns:35px 35px;
+      grid-template-rows:82px 35px; gap:9px 10px; justify-content:center;
+    }
+    #hud #top.town ~ aside #map {
+      width:82px; height:82px; grid-area:1/1/2/3; justify-self:center;
+    }
+    #hud #festival-open {
+      width:98px; height:34px; padding:0 5px 0 25px;
+      font-size:13px; letter-spacing:1px;
+    }
+    #hud #festival-open img {width:36px;height:36px}
+    #hud #festival-open kbd {position:absolute; right:1px; left:auto; bottom:-11px}
+  }
+  @media (max-width:1080px) {
+    #hud #menu, #hud #top ~ #pad {gap:5px; padding-inline:8px}
+    #hud #king {letter-spacing:0; width:37vw; padding-inline:17px}
+    #hud #top #task {padding:7px 10px; gap:7px; max-width:31vw}
+    #hud #top #task i {font-size:28px}
+    #hud #top #task strong {display:none}
+  }
+}

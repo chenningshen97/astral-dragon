@@ -17,6 +17,7 @@ function shadow(c,x,y,w) {
 function interior(c,s,t,lite,actor,sky) {
   const a=s.cottage;
   cottageBackdrop(c,sky,t,lite);
+  actor?.fx?.ground(c,actor);
   drawProp(c,"closet",226,239,90);
   drawProp(c,"tank",528,239,99);
   drawProp(c,"kitchen",815,245,118);
@@ -58,15 +59,38 @@ function interior(c,s,t,lite,actor,sky) {
   }
 }
 
+// The four gold clasps sit on the wooden posts, not over the crops.
+function border(c,o,t,hover) {
+  const x=o.x,y=o.y-37;
+  c.save();
+  if(!hover) {
+    c.lineWidth=2;
+    c.strokeStyle="#ffed99";
+    c.beginPath();c.roundRect(x-83,y-37,166,75,10);c.stroke();
+  }
+  c.lineWidth=hover?1.8:2.6;
+  c.lineCap="round";
+  c.strokeStyle=hover?"#fff":"#fff9d9";
+  c.beginPath();
+  for(let i=0;i<4;i++) {
+    const u=i%2?1:-1,v=i>1?1:-1;
+    c.moveTo(x+u*67,y+v*37);
+    c.quadraticCurveTo(x+u*83,y+v*37,x+u*83,y+v*22);
+  }
+  c.stroke();
+  glint(c,x+76,y-34,6+Math.sin(t*4)*2,t*.7,hover?.23:.49);
+  glint(c,x-76,y+34,6+Math.cos(t*4)*2,t*.7,.19);
+  c.restore();
+}
+
 export function paintFarm(c,s,t,lite,now,actor=null) {
   const bg=prepareLife("farm");
   if(bg?.naturalWidth) c.drawImage(bg,0,0,900,600);
+  actor?.fx?.ground(c,actor);
   let drawn=false;
   const focus=actor?.target||actor?.near;
-  if(focus?.solid===1) {
-    c.strokeStyle="#fff2a4";c.lineWidth=2;
-    c.beginPath();c.roundRect(focus.x-83,focus.y-74,166,75,10);c.stroke();
-  }
+  if(focus?.solid===1) border(c,focus,t,false);
+  if(actor?.hover && actor.hover!==focus) border(c,actor.hover,t,true);
   const plots=s.cottage.plots;
   for(let i=0;i<9;i++) {
     const row=Math.floor(i/3),y=row===0?202:row===1?306:416;
@@ -75,17 +99,29 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
     if(!plot) continue;
     const x=(i%3===0?251:i%3===1?450:651)-(i>=3?3:0);
     const stage=cropStage(plot,now);
-    if(plot.watered){
-      c.fillStyle="#2620435b";c.beginPath();c.roundRect(x-79,y-31,159,63,11);c.fill();
+    const wet=plot.watered ? actor?.fx?.wetness(i,actor.t)??1 : 0;
+    if(wet>0) {
+      // A brief spreading stain follows the falling water. Fully saturated
+      // soil uses just one fill, including photos and reduced-motion mode.
+      c.fillStyle="#2620435b";
+      c.beginPath();c.roundRect(x-79,y-31,159,63,11);
+      if(wet===1) c.fill();
+      else {
+        c.save();c.clip();
+        c.beginPath();c.ellipse(x,y,109*wet,52*wet,0,0,tau);c.fill();
+        c.strokeStyle="#dffaff64";c.lineWidth=1.5;c.stroke();
+        c.restore();
+      }
     }
     for(let j=0;j<6;j++) {
       const u=x+(j%3-1)*50+(j<3?-5:5),v=y+(j<3?-7:23);
-      shadow(c,u,v-1,10+stage*2.8);
-      drawCrop(c,plot.crop,stage,u,v,48+(j%2)*4,t+j*1.4+i*.62,lite);
+      const k=!stage && actor?.fx ? actor.fx.sprout(i,j,actor.t) : 1;
+      shadow(c,u,v-1,(10+stage*2.8)*k);
+      drawCrop(c,plot.crop,stage,u,v,(48+(j%2)*4)*k,t+j*1.4+i*.62,lite);
     }
     if(stage===3) {
       glint(c,x+54,y-45,9+Math.sin(t*3+i)*3,t*.14,.85);
-    } else if(plot.watered) {
+    } else if(wet>.6) {
       c.fillStyle="#8ad9ff";
       c.beginPath();c.moveTo(x+68,y-26);c.bezierCurveTo(x+53,y-6,x+83,y-6,x+68,y-26);c.fill();
       c.fillStyle="white";c.fillRect(x+66,y-19,2,3);
@@ -127,23 +163,4 @@ export function landscape(c,area,s,t,lite,now,sky,actor=null) {
       c.beginPath();c.arc(x,y,1.5+Math.sin(j*37+t*2),0,tau);c.fill();
     }
   }
-}
-
-export function feedback(c,f,t) {
-  if(!f || t>=f.end) return;
-  const u=1-(f.end-t)/.82;
-  c.save();
-  c.globalAlpha=Math.min(1,(1-u)*3);
-  if(f.kind==="water") {
-    drawProp(c,"can",f.x+32,f.y-34-12*Math.sin(u*Math.PI),64);
-    c.fillStyle="#a8e9ff";
-    for(let j=0;j<9;j++){
-      c.beginPath();c.ellipse(f.x+8-j*3,f.y-40+((j*.376+u*2)%1)*48,1.5,3,.26,0,tau);c.fill();
-    }
-  } else if(f.kind==="harvest") drawProp(c,"basket",f.x,f.y-64*u,58);
-  for(let j=0;j<8;j++){
-    const a=j*.7854+t*.2;
-    glint(c,f.x+Math.cos(a)*58*u,f.y+Math.sin(a)*29*u-18-22*u,6*(1-u)+2,a);
-  }
-  c.restore();
 }

@@ -1,10 +1,24 @@
-# 铃谷纪行 · 失声的星钟｜1.7.5 星海日常
+# 铃谷纪行 · 失声的星钟｜1.8.0 星灯夜航
 
-[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
+[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
 一款单人手绘风 2D 动作 RPG。扮演龙娘露弥，和小满、青羽找回四境的声音。可以沿主线走向两个结局，也可以在海湾钓鱼，去农场照看庄稼，或在晴朗的夜晚去南广场许愿。
 
 **推荐在电脑上用键盘和鼠标游玩。** 链接打开 GitHub Pages 当前部署的版本。首次进入需要联网，离线游玩需等浏览器完成资源缓存。存档保存在当前设备和浏览器中。
+
+## 星灯夜航
+
+小满捡到一盏落水的纸狐狸灯。它想听一声钟响。带它飞过灯河和长峡，你会在钟楼发现一串小小的爪印。
+
+在铃兰小镇按 **F2**，或去花园走近狐灯按 **E**。左右键选航线，数字键 1、2、3 分别选择轻装、绯星莓和月薄荷。回车启程，倒数结束才会消耗一份补给。绯星莓多给一颗灯心，月薄荷能吸到更远的星。两种作物都可以自己种，轻装也能全程通关。
+
+| 航线 | 时间 | 通关星数 | 首次抵达 |
+| --- | --- | --- | --- |
+| 灯河初渡 | 42 秒 | 36 | 随行狐灯，可以在航线图开关 |
+| 风铃长峡 | 50 秒 | 55 | 小镇夜晚升起灯海，暴风雨或减弱特效时隐藏 |
+| 月上钟塔 | 58 秒 | 80 | 为狐灯许愿，随时在花瓣与星光之间切换 |
+
+用 **WASD / 方向键** 调整高度和前后位置，按 **空格** 冲破红荆棘，**Esc** 暂停。分岔口上路有双星，下路有能补灯心的青灯。收够星星后还要带着至少一颗灯心抵达终点。冲 S 级时，尽量连收 24 颗星以上，同时多走上路、冲破荆棘。每章通关都会解锁一幅画，进入画卷可左右翻页、下载原图。
 
 ## 第一次回家
 
@@ -20,6 +34,7 @@
 | 移动和跑步 | WASD 或方向键行走，按住 Shift 跑步。单击地面自动移动，手动移动会取消寻路。 |
 | 使用设施或穿过路牌 | 靠近后按 E，也可用 F、空格或回车。点击设施、路牌或地块会自动走近并互动。 |
 | 挑种子 | 在农场或花园按 Q 打开种子袋，滚轮切换。也可直接按数字键，农场用 1–9，花园用 1–3。 |
+| 连续农活 | 在农场按住 Shift 逐块左击。露弥会按顺序走到田边，再播种、浇水或收获。排队时切换种子只影响后续点击。按 Esc 或手动移动可取消剩余农活。 |
 | 照顾作物 | 看地块旁的提示按 E。空地播种，生长时浇水，成熟后采收或制作花签。 |
 | 摆放家具 | 在屋内点右上角「布置」，选家具再点金色摆放点，可以交换位置或收回仓库。 |
 | 留影 | 按 Z 打开相机，鼠标拖动取景，滚轮缩放，H 切换净屏，空格拍摄。预览满意后选「保存 PNG」。 |

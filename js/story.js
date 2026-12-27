@@ -1,3 +1,4 @@
+import { festivalState } from "./festival.js";
 import { normalizeOutfit } from "./wardrobe.js";
 import { createTerrace, sanitizeTerrace } from "./terrace.js";
 import { createWild, sanitizeWild } from "./wild.js";
@@ -230,6 +231,7 @@ export function fresh() {
     hints: createHintState(),
     cottage: createCottage(),
     echoes: createEchoes(),
+    festival: festivalState(),
     life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
   };
 }
@@ -353,6 +355,7 @@ export function preserveOriginal(storage, slot, raw) {
   let suffix;
   if (!old.cottage || !old.echoes) suffix = ".pre170";
   else if (needsLifeUpgrade(old)) suffix = ".pre175";
+  else if (!old.festival) suffix = ".pre180";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -387,7 +390,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x))
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival)
     );
   } catch {
     return false;
@@ -481,6 +484,7 @@ export function parseSave(raw) {
   x.hints = sanitizeHintState(x.hints);
   x.cottage = sanitizeCottage(x.cottage, x);
   x.echoes = sanitizeEchoes(x.echoes);
+  x.festival=festivalState(x.festival);
   const life=x.life;
   x.life={
     outfit:normalizeOutfit(life?.outfit),

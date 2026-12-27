@@ -1,6 +1,7 @@
 import { prepareOutfit } from "./wardrobe.js";
 import { hasShower, wildPanel } from "./wild.js";
 
+import { FestivalView, festivalHtml } from "./festivalView.js";
 import { PhotoStudio, photoHtml } from "./photo.js";
 import { Estate, estateHtml } from "./estate.js";
 import { weatherAt } from "./weather.js";
@@ -273,6 +274,7 @@ const HERO_CELL = 128;
 let reel = null;
 let reelFromHero = false;
 let hearth = null;
+let festival = null, festivalReturn = null;
 let studio = null;
 let returnTab = "";
 const homeLinks = new Map(["home","farm","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
@@ -761,6 +763,7 @@ function events(event, ...args) {
 }
 
 function resetInput() {
+  festival?.blur();
   hearth?.stop();
   if (game) {
     game.buf = 0;
@@ -775,6 +778,7 @@ function show(page, html) {
   if (page !== "moonrise") reel = null;
   if (page !== "photo" && studio) { studio.dispose(); studio=null; }
   if (page !== "cottage") hearth = null;
+  if (page !== "festival") festival=festivalReturn=null;
   hideGearTip();
   resetInput();
   const prevDlg = popup.querySelector(".dialog");
@@ -796,6 +800,13 @@ function show(page, html) {
 }
 
 function close() {
+  if (active === "festival") {
+    const tab=festivalReturn;
+    festival=festivalReturn=null;
+    if (location.hash==="#festival") history.replaceState(history.state,"",location.pathname+location.search);
+    if (tab) return panel("cottage",tab);
+    hud(true);
+  }
   if (active === "photo") {
     studio?.dispose();
     studio=null;
@@ -1243,7 +1254,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.7.5 · 星海日常",
+      "失声的星钟　1.8.0 · 星灯夜航",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("photo", "拍照") + btn("help", "操作"),
     ) +
@@ -1389,6 +1400,7 @@ function panel(id, key) {
           if (game.leaveHome(hearth.area)) view.reset();
           close();
         });
+      hearth.festival=()=>act("festival");
       return;
     case "wild":
       title="星野来客";
@@ -1608,6 +1620,9 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
+        "【1.8.0 星灯夜航】",
+        "镇上按 F2 或走到花园里的狐灯旁，任选已开放的航线。WASD 或方向键掌舵，空格冲刺破棘。收集足够的星星并活着抵达终点。Esc 暂停，切出窗口也会暂停。",
+        "农场按住 Shift 再依次点击田地，可以让露弥连续劳作。带一颗绯星莓可增加一格灯心，月薄荷能扩大吸星范围。也可以不带补给。",
         "【1.7.5 星海日常】",
         "从铃兰小镇西北进小屋，东北进花园，东南进农场。P 自动寻路回家，靠近入口按 E。用 WASD 移动、Shift 跑步，点击设施也能走过去。Esc 退出特写或离开家园。",
         "农场有九块田。按 Q 打开种子袋，用 1 到 9 或滚轮换种。靠近后按 E 播种、浇水、采收。庄稼离线也会长大。收成可以拿到摊位卖，或在厨房做料理、喂给雾铃。",
@@ -1825,6 +1840,18 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id==="festival") {
+    if(!ready || inChallenge() || game.p.attack || (active && active!=="cottage"))
+      return note("战斗结束后再放飞星灯吧");
+    game.stop();
+    festivalReturn=hearth?.ticket() || null;
+    clearModalNote();
+    show("festival",festivalHtml);
+    festival=new FestivalView(popup,s,assets,view.preset.id==="low",settings.reducedFx,
+      ()=>{game.refresh();save();},close);
+    return;
+  }
+  if (id.startsWith("festival:")) return festival?.act(id.slice(9));
   if (id === "photo") {
     if (!ready || inChallenge() ||
         (active && active!=="cottage" && active!=="settings")) return note("战斗结束后再拍照吧");
@@ -2635,6 +2662,12 @@ inputCtrl.bind();
 window.onkeydown = (e) => {
   if (!ready) return;
   const k = e.code;
+  if (active==="festival" && festival) {
+    if (k==="Tab" || (k==="Enter" && e.target.matches?.("#popup :is(button,a):focus-visible"))) return;
+    if (k==="Space" || k.startsWith("Arrow") || k==="Enter" || k==="Escape") e.preventDefault();
+    if (!e.repeat) { awaken(); festival.key(k); }
+    return;
+  }
   if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
   if (e.repeat) return;
   awaken();
@@ -2655,6 +2688,7 @@ window.onkeydown = (e) => {
     } else if (k === "Escape" && active !== "ko" && active !== "talk") close();
     return;
   }
+  if(k==="F2" && !scene.running && s.zone===0) return act("festival");
   if(k==="KeyP" && !scene.running) {
     if(!game.seekHome()) note("战斗结束后再回小屋吧");
     return;
@@ -2680,6 +2714,7 @@ window.onkeydown = (e) => {
     );
 };
 window.onkeyup = (e) => {
+  festival?.release(e.code);
   if(hearth) delete hearth.keys[e.code];
   keys[e.code] = false;
   if (e.code === "KeyL" && !active && ready && !scene.running) {
@@ -3292,6 +3327,10 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if (active === "festival" && festival) {
+    if (!document.hidden) festival.tick(dt);
+    return;
+  }
   if (active === "photo" && studio) {
     if (!document.hidden) studio.tick(dt);
     return;
@@ -3363,7 +3402,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));
