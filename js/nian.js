@@ -1,3 +1,4 @@
+import {careState,care,readyMeal} from "./cubCare.js";
 // Persistent New Year state. Actor / encounter and training clocks stay out of saves.
 export const CUB_NAMES=["团岁","小焰","糖球","如意","灯芯","阿福"];
 export const CUB_STAGES=["初遇","知心","守岁灵兽"];
@@ -9,7 +10,7 @@ export function nianState(raw){
   const a=raw||{},wins=count(a.wins), hardWins=count(a.hardWins,wins);
   const parades=count(a.parades);
   return {
-    parades,best:parades?count(a.best,10):0,
+    ...careState(a),parades,best:parades?count(a.best,10):0,
     wins,hardWins,record:wins>hardWins?count(a.record):0,hardRecord:hardWins?count(a.hardRecord):0,
     bond:wins?count(a.bond,MAX_BOND):0, name:count(a.name,CUB_NAMES.length-1),
     fed:wins?count(a.fed):0, games:wins?count(a.games):0,
@@ -49,11 +50,12 @@ export function petCub(a){
 }
 export function feedCub(s,id){
   const a=s.nian,p=s.cottage.pantry;
-  if(!a.wins||a.bond>=MAX_BOND||!Number.isInteger(id)||!FOOD[id])return 0;
+  if(!a.wins||!readyMeal(a)||!Number.isInteger(id)||!FOOD[id])return 0;
   const key=FOOD[id][0];
   if(!count(p[key],1e14))return 0;
   const favorite=a.fed%FOOD.length;
   p[key]--;
+  care(a,id===favorite?"treat":"meal");
   a.fed++;
   return bond(a,id===favorite?12:7);
 }
@@ -92,6 +94,7 @@ export class BellLesson{
     if(++this.pos<this.pattern.length)return "hit";
     this.done=true;
     a.games++;
+    care(a,"play");
     this.xp=bond(a,10+2*(this.pattern.length-3));
     return "win";
   }

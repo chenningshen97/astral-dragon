@@ -1,3 +1,4 @@
+import {drawDuet,drawRide,paintPair} from "./bondArt.js";
 import { paintNian, paintCub } from "./nianArt.js";
 import { stageOf } from "./nian.js";
 import { drawNianBattle } from "./nianBattleArt.js";
@@ -5,6 +6,7 @@ import { bakeSpring, drawFair, springTown } from "./springTown.js";
 import { costumeSheet } from "./wardrobe.js";
 import { prepareLife } from "./lifeArt.js";
 import { drawShower, drawWild } from "./wildArt.js";
+import { bakeSeasons, paintSeasons, residentLantern } from "./seasons.js";
 import { bakeWeather, weatherAt, paintWeather, weatherReaction } from "./weather.js";
 import { bakeGarden, garden, windPetal, drawLandmark, SHIP_LIFT } from "./garden.js";
 import { prepareActors, drawBoss, drawFriend } from "./actors.js";
@@ -59,7 +61,7 @@ export async function preload() {
   await Promise.all(
     [
       ...maps,
-      "nianCourt","nianLord","nianCub","nianGuard","paradeHead",
+      "saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
       "lumi",
@@ -105,6 +107,7 @@ export async function preload() {
   prepareActors(assets);
   bakeGarden();
   bakeWeather();
+  bakeSeasons(assets, maps);
 }
 
 const tau = Math.PI * 2;
@@ -167,6 +170,7 @@ export class View {
   }
 
   reset() {
+    this.friendZoom=0;
     this.center = null;
     this.vfx.reset();
     this.rig?.reset();
@@ -223,7 +227,7 @@ export class View {
     c.rotate(angle);
     c.scale(flip, scaleY);
     if (img === "folk" && id >= 0 && id <= 2 && !this.vfx.lite && this.preset.id !== "low"
-      && drawFriend(c, id, size, this.t)) {
+      && drawFriend(c, id, size, this.t, style)) {
       c.restore();
       return;
     }
@@ -600,7 +604,9 @@ export class View {
       ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
     // Include the charge lane, its two end points and the floor markers.
     const framing = game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
-    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055));
+    const closeUp=p.buddy?.pose==="hug"?.37:p.buddy?.pose==="cover"?.17:0;
+    this.friendZoom=fx.lite?0:(this.friendZoom||0)+(closeUp-(this.friendZoom||0))*(1-Math.exp(-6*dt));
+    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055 + this.friendZoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = pursueTarget(game);
@@ -662,7 +668,10 @@ export class View {
     }
 
     const climate = game.arena || game.nian ? null : weatherAt(s);
-    if (climate) paintWeather(this, s, t);
+    if (climate) {
+      paintWeather(this, s, t);
+      paintSeasons(this, game, t, climate, assets);
+    }
     if (!game.nian) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
     if (climate) drawShower(this,t,game);
@@ -856,6 +865,14 @@ export class View {
       }
       if (o === p) {
         game.parade?.paint(this,assets);
+        if(p.mounted){
+          drawRide(c,assets,p,t,fx.lite||lowQuality);
+          continue;
+        }
+        if(p.buddy?.pose){
+          drawDuet(c,assets,p.buddy.pose,p.buddy.age,x,y,156,p.buddy.face,fx.lite||lowQuality);
+          continue;
+        }
         const appearance = s.dragon?.appearance || 1;
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
         this.rig.hasFollowAtlas=!!assets.follow;
@@ -1538,12 +1555,14 @@ export class View {
               "folk",
               o.sprite,
               x,
-              y - g.bob - (o.id === "blue" ? 12 + bob : 0),
+              y - g.bob - (o.id === "blue" ? (12 + bob) * (1 - g.settle) : 0),
               o.size,
-              g.face,
+              o.sprite === 0 ? g.face : -g.face,
               g.lean + g.turn * 0.04 + g.rebound * g.face * 0.1 + bob * 0.004,
-              g.stretch + bob * 0.005,
+              (g.stretch + bob * 0.005) * (1 - (o.sprite === 0 ? .016 : .096) * g.settle),
+              g,
             );
+            residentLantern(this,o,t);
           } else
             this.sprite(
               "folk",
@@ -1606,6 +1625,7 @@ export class View {
       this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
 
+    if(p.buddy?.burst)paintPair(this,assets,game,fx.lite||lowQuality);
     fx.paint(this, assets, bladeDt, game, false, dt);
     game.parade?.overlay(this);
 

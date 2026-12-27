@@ -1,3 +1,5 @@
+import {prepareBond} from "./bondArt.js";
+import {fitActor} from "./atelier.js";
 // A costume is independent of equipped gear, weapon effects and evolution.
 // Indices are stable save IDs. Index zero always refers to the authored look.
 export const SUITS = ["初见","花朝","潮汐","锦鲤迎春","青瓷映雪"];
@@ -50,6 +52,7 @@ const signature = o => o ? o.hair + (o.dress + o.wings * SUITS.length) * SUITS.l
 export function prepareOutfit(assets, raw) {
   if (!assets || typeof document === "undefined") return;
   const outfit = normalizeOutfit(raw), id = signature(outfit);
+  prepareBond(assets,outfit);
   if (!id) return;
   for (const sheet of sheets) {
     const src = assets[sheet];
@@ -62,6 +65,7 @@ export function prepareOutfit(assets, raw) {
       costumes.set(sheet, entry);
     }
     decorate(entry, sheet, src, outfit);
+    if(sheet==="lumi")fitActor(entry.cv,outfit.hair);
     entry.src = src;
     entry.id = id;
   }
@@ -79,7 +83,15 @@ export function costumeSheet(sheet, original, outfit) {
 // no eye anchor. The dragon's arms frequently cross the fabric mid-strike.
 const sideSkirt = "M154 163L184 154L213 169L231 177L231 202L208 210Q229 223 214 247L189 270L145 255L93 244L118 232L104 207L140 194Z";
 const frontSkirt = "M131 147L188 146Q187 156 205 158L211 193L201 201L231 218L238 250L169 269L105 260L82 236L87 210L124 194L103 187L111 160Z";
-const backSkirt = "M76 221L90 207L121 192L158 195L177 185L207 195L221 180L237 187L224 200L243 219L242 251L201 257L111 248L143 212L117 197L100 213L82 229Z";
+const backSkirt = "M67 220L83 207L118 192L156 195L177 185L207 195L221 180L237 187L224 200L243 219L242 251L201 257L109 253L75 240Z";
+// The fur covers a different part of the fabric at each stride. Trace it
+// individually so turning away never dyes a triangular patch of the tail.
+const tailFur = [
+  "M139 195C100 191 99 249 137 246Q153 243 150 231Q136 237 136 222Q137 211 148 213Q155 215 156 204Q149 196 139 195Z",
+  "M143 196C106 193 90 244 126 250Q145 254 146 236Q137 241 133 228C130 209 158 224 164 211Q166 207 166 199Q154 198 143 196Z",
+  "M142 194C96 190 97 249 137 241Q149 237 146 227Q140 233 134 224C130 207 154 218 162 212Q167 207 166 198Q156 198 142 194Z",
+  "M129 193C89 192 88 245 126 241Q135 238 136 228Q122 231 124 221C126 207 153 236 165 217L167 203Q151 207 129 193Z"
+];
 const sideWing = "M23 86L115 87L149 134L114 142L57 134Z";
 const frontWing = "M24 80H92L118 125L92 138L32 132ZM217 122L243 76H300L274 140L233 138Z";
 const backWing = "M25 90L95 90L123 144L90 148L24 150ZM196 139L235 96H274V136L222 155Z";
@@ -245,6 +257,10 @@ function traceRegions(m,w,h,frames,rgba) {
     m.fillStyle="#220000";
     m.fillRect(0,259,314,55);
     m.fill(new Path2D(a[5]));
+    if(frames===marks.lumi && i>=8 && i<12){
+      m.fillStyle="#110000";
+      m.fill(new Path2D(tailFur[i-8]));
+    }
     m.fillStyle="#330000";
     m.fill(new Path2D(a[6]));
     if (a[3]) {

@@ -103,6 +103,7 @@ export class SpringView{
         scale:this.s.dragon.appearance>=4?2:2.16,face:1,drawShadow:true,appearance:this.s.dragon.appearance};
       this.turn=0;
       this.rig.update(this.p,FIXED_DT,this.opts.appearance);
+      if(message&&message.includes("换"))this.rig.dressReveal?.();
     }
   }
   face(){

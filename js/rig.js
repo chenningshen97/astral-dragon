@@ -1,3 +1,4 @@
+import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
 import { costumeSheet, prepareDrops, drawDrops } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
@@ -9,6 +10,7 @@ import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // (five-hit combo, guard, dodge, charge, cast, aerial and victory poses), both 4×4
 // transparent sprite sheets. Outer wings articulate around the shoulder roots.
 export function prepareLumi(assets) {
+  fitActor(assets.lumi);
   bakeWings(assets);
   bakeHeldBlades();
   prepareSilhouettes();
@@ -87,7 +89,7 @@ function prepareSilhouettes() {
 
 // Keep the grip and blade in the same coordinate space for the player and echoes.
 // Restore the atlas clip before the extended point leaves its original cell.
-export function drawLumiCell(c, image, sheet, index, echo = false, style, player, lite = false, weapon = 0) {
+export function drawLumiCell(c, image, sheet, index, echo = false, style, player, lite = false, weapon = 0, drawn = player?.drawn) {
   if (!image) return;
   const sw = image.width / SHEET_CELLS;
   const sh = image.height / SHEET_CELLS;
@@ -96,7 +98,7 @@ export function drawLumiCell(c, image, sheet, index, echo = false, style, player
   let clip = !echo && sheet === "lumi" && silhouettes[index];
   if (sheet === "combat" && index === 3) clip = trimLeft;
   if (sheet === "lumi" && index === 15) clip = trimFlight;
-  const reveal = clip && sheet === "lumi" && index < 12 && player?.drawn < 1 && bare[index];
+  const reveal = clip && sheet === "lumi" && index < 12 && drawn < 1 && bare[index];
   const front = reveal && index >= 4 && index < 8;
   if (clip) {
     c.save();
@@ -112,7 +114,7 @@ export function drawLumiCell(c, image, sheet, index, echo = false, style, player
   }
   if (clip) c.restore();
   if (reveal) {
-    const f = player.drawn;
+    const f = drawn;
     if (f <= 0) return;
     // Draw the original gem and enhanced blade through one moving edge.
     // The current path survives restore(), so the reveal stays in hand space
@@ -143,6 +145,7 @@ export function drawLumiCell(c, image, sheet, index, echo = false, style, player
     drawHeldBlade(c, sheet, index, style, player, lite, weapon);
     c.restore();
     bladeGlint(c, b, reach, f, lite);
+    if (!lite && !echo && player?.peace >= 3) returnLight(c,b,reach,f);
   } else drawHeldBlade(c, sheet, index, style, player, lite, weapon);
 }
 
@@ -235,6 +238,7 @@ export const IDLE_INTERACTIONS = Object.freeze([
   "lookAround",
 ]);
 
+const FEATURED_GESTURES = ["fixHair","stretch","touchHorn"];
 const SOLO_GESTURES = IDLE_INTERACTIONS.filter(name => name !== "lookPet");
 
 // Five-stage appearance looks. These only affect presentation (palette/effects/
@@ -502,10 +506,10 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
       fx = "yawn";
       return true;
     }
-    if (name === "fixHair") {
+    if (name === "fixHair" || name === "stretch" || name === "touchHorn") {
       pickFrame(o, "lumi", opts.planted ? 7 : ap < 0.5 ? 5 : 6);
       tilt = 0.055 * env;
-      fx = "hair";
+      fx = name==="fixHair"?"hair":name;
       return true;
     }
     if (name === "lookPet") {
@@ -1198,6 +1202,7 @@ export class LumiRig {
     this.manualGestureTimer = 0;
     this.dead = false;
     this.appearance = 1;
+    this.acting = new Acting();
     this.wings = new WingRig();
     this.silkLeft = new Streamer(-1);
     this.silkRight = new Streamer(1);
@@ -1273,16 +1278,19 @@ export class LumiRig {
     this.manualGesture = null;
     this.manualGestureTimer = 0;
     this.dead = false;
+    this.acting.reset();
     this.wings.reset();
     this.silkLeft.reset();
     this.silkRight.reset();
     for (const sp of Object.values(this.springs)) sp.reset();
   }
 
+  dressReveal() { this.acting.reveal=1.46; }
+
   triggerGesture(name = null) {
     const pool = ["fixHair", "flapWings", "playStarlight", "lookPet", "yawn", "lookAround"];
     const pick =
-      name && IDLE_INTERACTIONS.includes(name)
+      name && (IDLE_INTERACTIONS.includes(name) || name==="stretch" || name==="touchHorn")
         ? name
         : pool[Math.floor(Math.random() * pool.length)];
     this.idleActionTimer = 0;
@@ -1363,7 +1371,8 @@ export class LumiRig {
     // The engine's idleSec is cumulative. Keep our own clock between
     // gestures so a blink doesn't reset the wait and a long rest doesn't
     // queue a gesture every frame. This also works in the wardrobe.
-    this.stillTime = isQuietIdle && !this.manualGestureTimer && !this.idleActionTimer
+    this.stillTime = isQuietIdle && !this.manualGestureTimer && !this.idleActionTimer &&
+      !this.acting.wind && !this.acting.reveal
       ? this.stillTime + h : 0;
     if (!isQuietIdle) {
       this.idleAction = null;
@@ -1388,10 +1397,13 @@ export class LumiRig {
       const pool = hasPet ? IDLE_INTERACTIONS : SOLO_GESTURES;
       const index = Math.floor(Math.abs(Math.sin(this.time * 31.3)) * pool.length) % pool.length;
       const pick = pool[index] !== this.lastIdleAction ? pool[index] : pool[(index+1)%pool.length];
-      this.idleAction = pick;
-      this.lastIdleAction = pick;
-      this.idleActionTimer = pick === "blink" ? 0.35 : 1.7;
-      if (pick === "blink") {
+      // Alternate the featured unarmed gestures with the classic set.
+      const beat=this.acting.variant++;
+      this.idleAction = p.drawn===0 && beat%2===0
+        ? FEATURED_GESTURES[beat/2%3] : pick;
+      this.lastIdleAction = this.idleAction;
+      this.idleActionTimer = this.idleAction === "blink" ? 0.35 : 1.7;
+      if (this.idleAction === "blink") {
         this.blinkProgress = 0.22;
         this.blinkDuration = 0.22;
       }
@@ -1435,6 +1447,7 @@ export class LumiRig {
       sp.blink = false;
       sp.tilt += sp.face * .025 * Math.sin(Math.min(1,this.headingTime/.2)*Math.PI);
     } else this.headingTime = 0;
+    this.acting.update(p,sp,h,this.time,this.state,isQuietIdle && sp.motion<0,gesture,actionProgress);
     const stepShadow = travel ? clamp(p.gait?.shadow ?? 1,.79,1.07) : 1;
     this.contact += (stepShadow-this.contact) * (1-Math.exp(-h*46));
     const relaxed = quiet || (isQuietIdle && (gesture === "blink" || gesture === "lookAround" || gesture === "fixHair"));
@@ -1675,6 +1688,9 @@ export class LumiRig {
     this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze, h);
     this.springs.tail.step(P.tailWag - vxNorm * 0.25, h);
     this.springs.wing.step(P.wingFlap - speedNorm * 0.14, h);
+    this.wings.shelter = this.shelter;
+    this.wings.gesture = this.acting.kind;
+    this.wings.effort = this.acting.effort;
     this.wings.update(p, this.sprite, this.state, h, this.springs.wing.value, this.appearance);
     this.silkLeft.update(p, this.sprite, t, h);
     this.silkRight.update(p, this.sprite, t, h);
@@ -1683,7 +1699,7 @@ export class LumiRig {
     // sword transform or timing. Carry inertia across a braking step.
     const slash = sp.motion >= 0 ? Math.sin(sp.frame*.55)*.42 : 0;
     const step = Math.sin((g.phase || 0)*Math.PI)*speedNorm;
-    const pinFlick = gesture === "fixHair" ? .28*Math.sin(actionProgress*Math.PI*4)*Math.sin(actionProgress*Math.PI) : 0;
+    const pinFlick = gesture === "fixHair" || gesture === "touchHorn" ? .28*Math.sin(actionProgress*Math.PI*4)*Math.sin(actionProgress*Math.PI) : 0;
     const wind = vxNorm*.5 + slash - sp.tilt*face*.76 + pinFlick;
     this.springs.ribbon.step(wind + Math.sin(t*3.8)*.15 + step*.14, h);
     this.springs.charm.step(wind*.81 + Math.sin(t*4.5)*.20 - step*.11, h);
@@ -1774,6 +1790,8 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
+    if (preview && !lite) this.acting.setOutfit(opts.outfit);
+    this.acting.wind = !!(lowHp && !preview && !lite);
     const extended = usesWingRig(sp.sheet, sp.index);
     if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, opts.outfit?.wings);
     if (!lite && !this.dead && wingsReady(stg)) {
@@ -1788,34 +1806,46 @@ export class LumiRig {
     if (flash > 0.04) c.globalAlpha *= 0.72;
     if (sp.alpha < 1) c.globalAlpha *= sp.alpha;
     const lock = sp.sheet === "lumi" ? sp.index - 4 : -1;
-    const curl = !lite && wisps[lock];
-    if (curl) { c.save(); c.clip(curl, "evenodd"); }
-    const planted = standingMask && lock === 3 &&
-      (this.state === "Idle" || this.state === "Blink" || this.state === "Stop" || this.state === "Interact");
-    if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
-    drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon);
-    if (planted) {
-      c.restore(); c.save(); c.clip(foot);
-      c.translate(310,0); c.scale(-1,1);
-      const w = image.width / 4, h = image.height / 4;
-      c.drawImage(image, (3+154/314)*w, (1+215/314)*h, 35*w/314, 75*h/314, 154,215,35,75);
-      c.restore();
+    // Unfurl the costume with free hands, then return the blade in the
+    // same travelling highlight used for real draws. Never edit player.
+    const showing = preview && !lite && lock === 3 && sp.blink && this.acting.reveal > 0;
+    const drawn = showing ? (opts.player?.drawn || 0) * clamp(1-this.acting.reveal/.23,0,1) : opts.player?.drawn;
+    const living = !lite && lock === 3 && sp.blink && drawn === 0 &&
+      drawAtelier(c,image,this,sp,drawDrops,opts.outfit?.hair,t);
+    if (!living) {
+      const curl = !lite && wisps[lock];
+      if (curl) { c.save(); c.clip(curl, "evenodd"); }
+      const planted = standingMask && lock === 3 &&
+        (this.state === "Idle" || this.state === "Blink" || this.state === "Stop" || this.state === "Interact");
+      if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
+      const loose = !lite && drawLooseEnds(c,image,this,sp,silhouettes[sp.index]);
+      drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon, drawn);
+      if (loose) c.restore();
+      if (planted) {
+        c.restore(); c.save(); c.clip(foot);
+        c.translate(310,0); c.scale(-1,1);
+        const w = image.width / 4, h = image.height / 4;
+        c.drawImage(image, (3+154/314)*w, (1+215/314)*h, 35*w/314, 75*h/314, 154,215,35,75);
+        c.restore();
+      }
+      if (curl) {
+        c.restore();
+        const y0 = roots[lock];
+        c.save();
+        c.translate(151, y0 + 1);
+        c.rotate(.052 * Math.sin(t * 3.6) + this.springs.hair.value*.38);
+        const w = image.width / 4, h = image.height / 4;
+        c.drawImage(image, (lock+138/314)*w, h, 46*w/314, y0*h/314, -13, -y0, 46, y0);
+        c.restore();
+      }
+      drawDrops(c,sp,opts.outfit?.hair,this.springs.charm.value,this.springs.ribbon.value,lite);
+      if (sp.blink && lock >= 0 && lock <= 3) {
+        const shut = sp.fx === "yawn" ? Math.sin(this._sampleOpts.actionProgress * Math.PI) : 0;
+        const tired = this.acting.fatigue * (.65+.33*this.acting.chest);
+        drawExpression(c, sp.index, Math.max(this.blinkAmount, shut), t, this.smile, Math.max(shut,tired), this.pose.lookX);
+      }
     }
-    if (curl) {
-      c.restore();
-      const y0 = roots[lock];
-      c.save();
-      c.translate(151, y0 + 1);
-      c.rotate(.052 * Math.sin(t * 3.6) + this.springs.hair.value*.38);
-      const w = image.width / 4, h = image.height / 4;
-      c.drawImage(image, (lock+138/314)*w, h, 46*w/314, y0*h/314, -13, -y0, 46, y0);
-      c.restore();
-    }
-    drawDrops(c,sp,opts.outfit?.hair,this.springs.charm.value,this.springs.ribbon.value,lite);
-    if (sp.blink && lock >= 0 && lock <= 3) {
-      const shut = sp.fx === "yawn" ? Math.sin(this._sampleOpts.actionProgress * Math.PI) : 0;
-      drawExpression(c, sp.index, Math.max(this.blinkAmount, shut), t, this.smile, shut, this.pose.lookX);
-    }
+    if (!lite && lowHp && sp.blink) breath(c,this.acting,t);
     c.restore();
 
     c.save();
@@ -1825,6 +1855,8 @@ export class LumiRig {
     if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, opts.outfit?.wings);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, flip);
+    if (!lite && preview && this.acting.reveal > 0)
+      dressFlourish(c,this.acting,s,opts.outfit?.dress);
 
     if (buff) {
       c.save();
@@ -1834,15 +1866,6 @@ export class LumiRig {
       c.beginPath();
       c.ellipse(0, -58 * s, 38 * s, 50 * s, 0, 0, Math.PI * 2);
       c.stroke();
-      c.restore();
-    }
-    if (lowHp && !preview && Math.sin(t * 5) > 0.3) {
-      c.save();
-      c.globalAlpha *= 0.55;
-      c.fillStyle = "rgba(255, 110, 140, 0.26)";
-      c.beginPath();
-      c.arc(0, -58 * s, 44 * s, 0, Math.PI * 2);
-      c.fill();
       c.restore();
     }
     // Keep the equipped weapon mote on the projected point of the longer blade.

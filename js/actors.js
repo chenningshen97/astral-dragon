@@ -221,30 +221,32 @@ function hinge(c, part, x, y, angle, stretch = 1) {
   c.drawImage(part, 0, 0);
   c.restore();
 }
-export function drawFriend(c, id, size, t) {
+export function drawFriend(c, id, size, t, gait) {
   if (!townsfolk || !townsfolk[id]) return false;
   const set = townsfolk[id];
+  const rest = gait?.settle || 0;
+  const swing = gait?.speed ? gait.speed * Math.sin(gait.phase * Math.PI - .65) : 0;
   c.save();
   c.translate(-size / 2, -size);
   c.scale(size / 418, size / 418);
   if (id === 0) {
-    hinge(c, set[2], 118, 264, 0.062 * Math.sin(t * 2.6 - 0.9));
+    hinge(c, set[2], 118, 264, 0.062 * Math.sin(t * 2.6 - 0.9) - swing * .12);
     c.drawImage(set[0], 0, 0);
     c.save();
-    at(c, 69, 89, 0.19 * Math.sin(t * 3.7) + 0.05 * Math.sin(t * 6), 1);
+    at(c, 69, 89, 0.19 * Math.sin(t * 3.7) + 0.05 * Math.sin(t * 6) + swing * .16, 1);
     c.drawImage(set[1], 0, 0);
     glint(c, 70, 134, 13 * Math.max(0, Math.sin(t * 2.6)) ** 5, 0.35);
     c.restore();
     glint(c, 256, 222, 4 + 4 * Math.cos(t * 3), 0.43);
   } else if (id === 1) {
-    const twitch = Math.sin(t * 3.4);
+    const twitch = (1 - rest * .83) * Math.sin(t * 3.4) + swing * .85;
     hinge(c, set[1], 257, 304, -0.05 + 0.091 * twitch);
-    hinge(c, set[2], 259, 344, 0.013 + 0.118 * Math.sin(t * 3.4 - 0.94));
+    hinge(c, set[2], 259, 344, 0.013 + 0.118 * Math.sin(t * 3.4 - 0.94) * (1 - rest * .78) + swing * .052);
     c.drawImage(set[0], 0, 0);
     glint(c, 190, 282, 5 + Math.pow(Math.max(0, twitch), 6) * 21, 0.15);
   } else {
-    const flap = Math.sin(t * 9.2) + 0.19 * Math.sin(t * 18.4 - 0.55);
-    const spread = 0.955 + 0.059 * Math.cos(t * 9.2);
+    const flap = (Math.sin(t * 9.2) + 0.19 * Math.sin(t * 18.4 - 0.55)) * (1 - rest * .94) - rest * .67;
+    const spread = 0.955 + 0.059 * Math.cos(t * 9.2) * (1 - rest) - rest * .15;
     hinge(c, set[1], 117, 239, flap * 0.245, spread);
     hinge(c, set[2], 237, 249, -flap * 0.218, spread);
     c.drawImage(set[0], 0, 0);

@@ -371,6 +371,8 @@ export class WingRig {
   }
   reset() {
     this.costume = 0;
+    this.calm = this.cruise = this.glide = this.shelter = this.effort = 0;
+    this.gesture = "";
     this.yaw = this.back = this.fold = this.bank = this.phase = this.speed = 0;
     this.shoulder = this.wrist = this.tip = this.air = 0;
     this.left.swing = this.right.swing = 0;
@@ -403,6 +405,19 @@ export class WingRig {
       state === "Death" ||
       state === "Aerial" ||
       state === "Rest";
+    // Fold toward the shoulders after a calm pause, unfurl before striking,
+    // and alternate a short powered stroke with a quiet glide in level flight.
+    const calm = !p.drawn && !this.gesture && !moving &&
+      (state === "Idle" || state === "Blink") && sp.fx !== "wings";
+    this.calm += ((calm ? 1 : 0) - this.calm) * (1-Math.exp(-dt*(calm ? 1.4 : 9)));
+    const level = !!p.flying && this.speed > .46 && Math.abs(this.bank) < .21;
+    this.cruise = level ? this.cruise + dt : 0;
+    const beatTime = this.cruise % 3.4;
+    const coast = level && beatTime > 1.82 && beatTime < 3.06;
+    this.glide += ((coast ? 1 : 0) - this.glide) * (1-Math.exp(-dt*(coast ? 5.2 : 8)));
+    const stretch = this.gesture === "stretch" ? this.effort * 2 : 0;
+    const battle = p.drawn && p.peace < 2.7 && !p.flying ? -.11 : 0;
+    const posture = this.calm*.24 - this.glide*.17 - this.shelter*.27 - stretch*.21 + battle;
     const fold = spread ? -.38 : sp.motion===2 || sp.motion===6 ? .84 :
       sp.motion===3 ? (sp.frame < 4 || (sp.frame >= 6 && sp.frame <= 8) ? .76 : .08) :
       sp.motion===4 ? (sp.frame < 3 ? .78 : sp.frame < 8 ? -.08 : .18) :
@@ -412,16 +427,17 @@ export class WingRig {
         ? 0.58
         : state === "Land"
           ? 0.38
-          : 0;
+          : posture;
     this.fold += (fold - this.fold) * turn;
     this.phase +=
       dt *
-      (2.6 + this.speed * 2.3 + this.air * 6.3 + (sp.fx === "wings" ? 9 : 0));
+      (2.6 + this.speed * 2.3 + this.air * 6.3 + (sp.fx === "wings" ? 9 : 0)) * (1-.65*this.glide);
     const amplitude = 0.095 + 0.32 * this.air + (sp.fx === "wings" ? 0.32 : 0);
     const strike = spread ? -.23 : sp.motion===4 ? (sp.frame < 3 ? -.18 : sp.frame < 8 ? .46 : -.48*Math.max(0,1-(sp.frame-8)/6))
       : sp.motion===8 ? -.38*Math.cos(sp.frame*1.68)
       : sp.motion===3 ? (sp.frame < 4 ? -.22 : sp.frame < 9 ? .38 : .32*Math.sin(sp.frame*.8)) : 0;
-    const beat = Math.sin(this.phase) * amplitude + spring * 0.48 + strike;
+    const beat = (Math.sin(this.phase) * amplitude + spring * 0.48) *
+      (1-.85*this.glide) + .095*this.glide + stretch*.18 + strike;
     // Distal joints lag the power stroke, then extend on the recovery stroke.
     this.shoulder += (beat - this.shoulder) * turn;
     this.wrist += (this.shoulder - this.wrist) * (1 - Math.exp(-dt * 17));

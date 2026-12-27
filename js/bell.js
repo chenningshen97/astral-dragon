@@ -871,7 +871,7 @@ function close() {
   if(active==="spring"){
     spring?.destroy();
     spring=null;
-    if(location.hash==="#spring"||location.hash==="#nian") history.replaceState(history.state,"",location.pathname+location.search);
+    if(location.hash==="#spring"||location.hash==="#nian"||location.hash==="#bond") history.replaceState(history.state,"",location.pathname+location.search);
     hud(true);
   }
   if (active === "festival") {
@@ -1328,7 +1328,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.9.5 · 春雷惊岁",
+      "失声的星钟　1.9.6 · 万物有灵",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("photo", "拍照") + btn("help", "操作"),
     ) +
@@ -1695,6 +1695,9 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
+        "【1.9.6 万物有灵】",
+        "按 F4 看望小年兽。守岁首胜后可以喂食、听铃、改变性格。跟随时按 1 贴贴，雨天站一会儿，它会躲进翅膀下。亲密 30 解锁 3 铃火同心，攻击附近目标两次，冷却 18 秒，高兴、吃饱都有加成。满 90 按 2 骑乘，攻击或闪避自动下骑。离线不扣饱腹。",
+        "小屋里可以坐下喝茶、烤火、卧床休息。去花园或农场找蝴蝶，采收时小年兽偶尔会捡回落果。留意黄昏点灯、雨后倒影和雪地脚印。",
         "【1.9.5 春雷惊岁】",
         "新春年集 → 新章。引年兽撞响爆竹，按空格横闪，破势后贴近按 Y。首胜收养小年兽，带它出游、喂食或跟它玩听铃游戏。舞龙巡游按回车追灯，集齐五盏后回到星钟广场。",
         "【1.9.0 花灯映岁】",
@@ -1923,11 +1926,18 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
-  if(id==="nian" || id==="spring") {
+  if(id==="cuddle"||id==="ride"||id==="pair"){
+    if(ready&&!active&&!scene.running&&!festivalGame){
+      game.command(id,direction());hud(true);
+    }
+    return;
+  }
+  if(id==="nian" || id==="spring" || id==="bond") {
     if(!ready || inChallenge() || game.p.attack || active ||
       (game.mobs.length && (game.p.streak||game.p.chain)))return note("战斗结束后再逛年集吧");
     game.stop();
     clearModalNote();
+    if(id==="bond")return nianPage("den");
     if(id==="nian")return nianPage();
     show("spring",'<section id="lunar" role="dialog" aria-label="新春年集"></section>');
     spring=new SpringView(el("lunar"),s,assets,view.preset.id==="low",settings.reducedFx,
@@ -2759,6 +2769,7 @@ window.onkeydown = (e) => {
   if (!ready) return;
   const k = e.code;
   if (active==="spring" && spring) {
+    if(k==="F4" && !e.altKey && spring.page==="den"){e.preventDefault();if(!e.repeat)close();return;}
     if(e.target.id==="sp-by"){
       if(!e.isComposing && (k==="Escape" || k==="Enter")){
         e.preventDefault();
@@ -2800,6 +2811,10 @@ window.onkeydown = (e) => {
   if(game.parade?.key(k)){e.preventDefault();return;}
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
+  if(!scene.running && (k==="F4"||k==="Digit1"||k==="Digit2"||k==="Digit3")){
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    e.preventDefault();return act(k==="F4"?"bond":k==="Digit1"?"cuddle":k==="Digit2"?"ride":"pair");
+  }
   if(k==="F3" && !scene.running && s.zone===0){e.preventDefault();return act("spring");}
   if(k==="F2" && !scene.running && s.zone===0) return act("festival");
   if(k==="KeyP" && !scene.running) {
@@ -3102,6 +3117,25 @@ function hud(force = false) {
     }
   }
 
+  const friend=el("kin"),pet=sCur.nian;
+  friend.hidden=!!(a1||game.nian||game.parade||game.trial||game.evoTrial||game.ko||(!pet.wins&&sCur.zone!==0));
+  if(!friend.hidden){
+    const remain=Math.ceil(pet.pairCd);
+    const sig=pet.bond+":"+pet.follow+":"+!!player.mounted+":"+remain+":"+!!inCombat;
+    if(friend.dataset.sig!==sig){
+      friend.dataset.sig=sig;
+      const ready=!!(pet.wins&&pet.follow);
+      el("kin-main").title=pet.wins?"看望小年兽 · F4":"万物有灵 · 认识小年兽 · F4";
+      text("kin-title",!pet.wins?"万物有灵":ready?"小年兽":"回窝看它");
+      el("kin-main").hidden=inCombat;
+      el("kin-hug").hidden=!ready||inCombat;
+      el("kin-ride").hidden=!ready||inCombat||pet.bond<90;
+      text("kin-travel",player.mounted?"下骑":"骑乘");
+      el("kin-pair").hidden=!ready||pet.bond<30;
+      text("kin-cd",remain?remain+" 秒":"合击");
+      el("kin-pair").classList.toggle("ready",!remain);
+    }
+  }
   const dpsBox = el("dps-hud");
   if (dpsBox) {
     dpsBox.hidden = !a1 || !!a1.lesson;
@@ -3551,7 +3585,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));

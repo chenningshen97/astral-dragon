@@ -1,4 +1,6 @@
 import { locations, makeSites, walkable, proximity, nearby, atPoint, route } from "./estateMap.js";
+import { Fireside, EstateCub } from "./estateLife.js";
+import { bakeHearth, paintRest, paintFriend, fitRestLook } from "./estateLifeArt.js";
 import { landscape } from "./estateArt.js";
 import { Fieldwork, drawOrders } from "./fieldwork.js";
 import { propIcon } from "./estateAtlas.js";
@@ -17,8 +19,6 @@ import { drawFestivalLamp } from "./lantern.js";
 const movements=new Set(["KeyA","KeyD","KeyW","KeyS","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","ShiftLeft","ShiftRight"]);
 const stages=["幼苗","生长","花果","成熟"];
 const texts={
-  "use:chair":"云朵椅轻轻一晃，露弥打了个哈欠。",
-  "use:bed":"床头压着一片晒暖的花瓣。",
   "use:harp":"琴弦在风里轻轻颤了一下。",
   "use:pond":"水面映出了两个月亮。",
   "use:shelf":"上次读到……小星龙第一次飞过山顶。",
@@ -74,13 +74,16 @@ export class Estate {
     this.seed=entry?.seed??0;
     this.dim=entry?.dim??false;
     this.fx=new Fieldwork(low,reduced);
+    this.lounge=new Fireside();
+    this.careRewards={};
+    bakeHearth();
     this.orders=[];
     this.workHint=this.find(".field-hint");
     this.keys={};
     this.path=[];
     this.canvas.onclick=e=>this.pick(e);
     this.canvas.onpointermove=e=>{
-      if(this.sheet || this.area==="room" || !this.picker.hidden) return;
+      if(this.sheet || !this.picker.hidden) return;
       const o=atPoint(this.list,e.offsetX/this.scale+this.camX,e.offsetY/this.scale+this.camY);
       this.hover=o?.solid===1?o:null;
       this.canvas.style.cursor=o?"pointer":"";
@@ -122,6 +125,8 @@ export class Estate {
   }
   enter(area,from) {
     this.stop();
+    this.stand();
+    this.lounge.retreat=0;
     this.area=area;
     this.el.dataset.area=area;
     this.picker.hidden=true;
@@ -151,6 +156,7 @@ export class Estate {
     this.seedInfo.hidden=area==="room";
     this.elapsed=1;
     this.refresh();
+    this.cub=this.s.nian?.wins&&(area==="room"||this.s.nian.follow)?new EstateCub(this):null;
     this.resize(true);
     this.updateInfo();
     if(!this.reduced) this.canvas.animate([{opacity:.28},{opacity:1}],{duration:300,easing:"ease-out"});
@@ -161,6 +167,8 @@ export class Estate {
     this.find(".estate-gold b").textContent=this.s.coins;
     this.find(".estate-caption small").textContent=this.sky.phaseName+"　·　"+this.sky.weatherName;
     this.list=makeSites(this.area,this.s);
+    this.futon=this.list.find(o=>o.id==="rest:mat");
+    if(this.area==="room")this.poseArt=fitRestLook(this.assets?.hearthPose,this.s.life.outfit);
     this.signs.innerHTML="";
     this.labels=[];
     for(const o of this.list) if(o.tag) {
@@ -178,6 +186,7 @@ export class Estate {
     this.positionSigns();
   }
   open(tab) {
+    this.stand();
     this.stop();
     this.tip.hidden=this.picker.hidden=true;
     this.host.hidden=false;
@@ -192,6 +201,7 @@ export class Estate {
       return this.say("已取消剩余农活");
     }
     if (!this.picker.hidden) return this.toggleSeeds();
+    if(this.lounge.prop) return this.stand();
     if(!this.sheet) return this.leave();
     this.dim=this.sheet.room.dim;
     this.sheet=null;
@@ -227,16 +237,34 @@ export class Estate {
     this.hover=null;
     if(k==="Escape") return this.back();
     if(this.sheet) return;
+    if(k==="KeyT" && this.lounge.prop) return this.lounge.drink();
     if(k==="KeyQ" && this.area!=="room") return this.toggleSeeds();
     if(/^Digit[1-9]$/.test(k)) return this.choose(Number(k.at(-1))-1);
     if(!this.picker.hidden) {this.toggleSeeds();if(!movements.has(k))return;}
     if(movements.has(k)) {
+      if(!k.startsWith("Shift"))this.stand();
       this.keys[k]=true;
       if(!k.startsWith("Shift")) {this.clearOrders();this.target=null;this.path.length=0;}
     }
     if(["KeyE","KeyF","Space","Enter"].includes(k)) this.interact();
   }
+  stand() {
+    if(!this.lounge.prop)return;
+    this.lounge.leave();
+    this.el.dataset.posture="";
+    this.signs.hidden=false;
+    this.tip.hidden=true;
+    this.until=0;
+    this.pan(true);
+    this.updateInfo();
+  }
   interact() {
+    if(this.lounge.prop){
+      if(this.lounge.pose==="sleep"||this.lounge.tea)return this.stand();
+      this.lounge.drink();
+      this.updateInfo();
+      return;
+    }
     if(this.orders.length) this.stop();
     this.use(nearby(this.list,this.p,this.near));
   }
@@ -283,6 +311,7 @@ export class Estate {
     if(!this.picker.hidden) return this.toggleSeeds();
     const x=e.offsetX/this.scale+this.camX,y=e.offsetY/this.scale+this.camY;
     const o=atPoint(this.list,x,y);
+    if(this.lounge.prop&&this.lounge.prop===o)return this.interact();
     if(e.shiftKey && this.area==="farm") {
       // A double-click is one order. Missing a narrow plot while extending
       // a route must not discard the rest of the queue or walk out of town.
@@ -326,6 +355,7 @@ export class Estate {
   }
   go(o,x,y) {
     if(this.sheet) return;
+    this.stand();
     this.stop();
     if(!this.picker.hidden) this.toggleSeeds();
     if(this.area==="farm" && o?.solid===1) this.intent=this.plan(o);
@@ -359,6 +389,10 @@ export class Estate {
   task(o,now,choice=this.choice) {
     const [type,key]=o.id.split(":");
     if(type==="to") return ["前往"+o.name];
+    if(o.id==="rest:nest") return ["摸摸"+this.cub.name];
+    if(o.id==="use:chair") return ["坐上云朵椅",null,"坐下后可以喝茶"];
+    if(o.id==="rest:fire") return ["围炉烤火",null,"坐下后可以喝茶"];
+    if(o.id==="use:bed"||o.id==="rest:mat")return ["躺下休息",null,"不改变天色"];
     if(type==="festival") return [o.name,null,"放飞星灯，沿途收集星光"];
     if(type!=="plot" && type!=="bed") return [o.name];
     const farm=type==="plot";
@@ -383,6 +417,14 @@ export class Estate {
     this.near=o;
     const [type,key]=o.id.split(":");
     if(o.solid!==1) sound(642,.11,.016,1.25);
+    if(o.id==="rest:nest")return this.cub?.rouse(this);
+    if(type==="rest" || o.id==="use:chair" || o.id==="use:bed"){
+      this.lounge.start(this,o);
+      this.signs.hidden=true;
+      this.el.dataset.posture=this.lounge.pose;
+      this.updateInfo();
+      return;
+    }
     if(type==="festival") return this.festival?.();
     if(type==="to") {
       if(key==="town") return this.leave();
@@ -403,6 +445,7 @@ export class Estate {
       this.room.rig.triggerGesture(kind==="water"?"playStarlight":"lookPet");
       this.p.face=this.room.opts.face=o.x<this.p.x?-1:1;
       this.fx.work(this,o,kind,Number(key),plot?.crop);
+      if(kind==="harvest")this.cub?.forage(this,o);
       this.commit();
       if(!farm || kind==="harvest") this.seedBar();
       this.find(".estate-gold b").textContent=this.s.coins;
@@ -411,7 +454,7 @@ export class Estate {
     }
     if(type==="use" || type==="pet" || type==="visit") {
       if(key==="lamp") this.dim=!this.dim;
-      this.room.rig.triggerGesture(key==="bed"||key==="chair"?"yawn":"lookPet");
+      this.room.rig.triggerGesture("lookPet");
       this.say(texts[o.id] || (key==="lamp"?(this.dim?"调暗了月盏灯":"灯光亮起来了"):"好好照料过的"+o.name+"，还带着阳光的味道。"));
       return;
     }
@@ -444,6 +487,8 @@ export class Estate {
       this.room.rig.manualGestureTimer=0;
     }
     this.lampOffset+=((p.face*52+p.vx*.033)-this.lampOffset)*.065;
+    this.lounge.tick(this,h);
+    this.cub?.tick(this,h);
     if(advanceGait(p.gait,dx,dy,h,228,24)) this.fx.foot(this);
     this.room.rig.update(p,h,this.room.opts.appearance);
     if(dest && (d<=pace*h+.01 || norm<.001)) {
@@ -454,6 +499,10 @@ export class Estate {
   }
   drawLumi(c) {
     const p=this.p;
+    if(this.lounge.prop)return;
+    const cub=this.cub;
+    const behind=cub&&(cub.y<=p.y+1||Math.abs(cub.x-p.x)<41&&cub.y<p.y+43);
+    if(behind)paintFriend(c,this,this.low||this.reduced);
     if(this.s.festival?.equipped) {
       drawFestivalLamp(c,p.x-this.lampOffset,p.y-36,this.reduced?0:this.t,36,this.s.festival.wish);
     }
@@ -468,6 +517,12 @@ export class Estate {
     }
     this.room.rig.draw(c,p.x,p.y,this.room.opts);
     if(lean) c.restore();
+    if(cub&&!behind)paintFriend(c,this,this.low||this.reduced);
+  }
+  drawRest(c){
+    if(!this.lounge.prop)return;
+    paintRest(c,this,this.low||this.reduced);
+    if(this.cub)paintFriend(c,this,this.low||this.reduced);
   }
   resize(force=false) {
     const cv=this.canvas, w=cv.clientWidth, h=cv.clientHeight;
@@ -476,23 +531,34 @@ export class Estate {
     this.width=w;this.height=h;
     cv.width=Math.round(w*ratio);
     cv.height=Math.round(h*ratio);
-    this.scale=Math.max(w/900,h/600);
+    this.scale=this.baseScale=Math.max(w/900,h/600);
+    this.ratio=ratio;
     this.k=this.scale*ratio;
     this.pan(true);
   }
   pan(force=false) {
+    const q=this.lounge;
+    const u=this.reduced||!q?0:Math.min(1,(q.prop?q.age:q.retreat)/.65);
+    const focus=u*u*(3-2*u);
+    const targetScale=(this.baseScale??this.scale)*(1+.48*focus);
+    const scaleChanged=this.scale!==targetScale;
+    this.scale=targetScale;
+    this.k=this.scale*(this.ratio??1);
     const w=this.width/this.scale,h=this.height/this.scale;
     // Keep the player's feet on screen even on an ultrawide monitor.
-    const x=Math.max(0,Math.min(900-w,this.p.x-w/2));
+    const fx=u?this.p.x+(q.x-this.p.x)*focus:this.p.x;
+    const x=Math.max(0,Math.min(900-w,fx-w/2));
     // At a desk aspect ratio, the normal southern bias cropped the verses
     // and most of the fireworks. Follow the player south when they approach
     // the exits, but show the full spring window from the middle of the room.
     const base=this.area==="farm" ? (600-h)*.31 :
       this.s.spring?.decor!==false ? Math.min(18,(600-h)*.77) : (600-h)*.77;
-    const y=Math.max(0,Math.min(600-h,Math.max(this.p.y-h+50,Math.min(base,this.p.y-128))));
-    if(force || this.camX!==x || this.camY!==y) {
+    const ordinary=Math.max(this.p.y-h+50,Math.min(base,this.p.y-128));
+    const fy=u?ordinary+(q.y-46-h/2-ordinary)*focus:ordinary;
+    const y=Math.max(0,Math.min(600-h,fy));
+    if(force || scaleChanged || this.camX!==x || this.camY!==y) {
       this.camX=x;this.camY=y;
-      this.positionSigns();
+      if(!q?.prop)this.positionSigns();
     }
   }
   positionSigns() {
@@ -510,13 +576,14 @@ export class Estate {
     }
   }
   updateInfo() {
-    const o=nearby(this.list,this.p,this.near);
+    const active=this.lounge.prop;
+    const o=active||nearby(this.list,this.p,this.near);
     this.near=o;
     this.prompt.hidden=!o;
     const south=(this.p.y-this.camY)*this.scale>this.height-88;
     this.prompt.classList.toggle("beside",south && Math.abs(this.p.x-450)<102);
     if(o) {
-      const [action,cmd,detail]=this.task(o,Date.now());
+      const [action,cmd,detail]=active?[this.lounge.label,null,"移动或按 Esc 起身"]:this.task(o,Date.now());
       const str=`<kbd>E</kbd><span>${action}${detail?"<small>"+detail+"</small>":""}</span>`;
       if(this.last!==str) {
         this.last=str;this.prompt.innerHTML=str;
@@ -540,6 +607,7 @@ export class Estate {
         prepareLife("estate")?.naturalWidth&&prepareLife("farm")?.naturalWidth&&prepareHarvest()?.naturalWidth);
     }
     landscape(c,this.area,this.s,t,this.reduced||this.low,Date.now(),this.sky,this);
+    this.drawRest(c);
     if(this.path.length) {
       const pt=this.path[0];
       c.fillStyle="#fff4b77a";c.strokeStyle="#ffefa6";c.lineWidth=2;

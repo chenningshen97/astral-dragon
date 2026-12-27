@@ -142,7 +142,7 @@ export class CubTrail{
   }
 }
 export function followCub(g,dt){
-  if(g.arena||g.nian||!g.s.nian?.follow||!g.s.nian.wins){
+  if(g.arena||g.nian||g.p.mounted||g.p.buddy?.pose||g.p.buddy?.burst||!g.s.nian?.follow||!g.s.nian.wins){
     g.cub=null;
     return;
   }

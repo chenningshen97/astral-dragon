@@ -31,12 +31,14 @@ for(let i=0;i<3;i++) {
   const x=204+i*246,y=i===1?460:440;
   flowers.push(site("bed:"+i,"花圃 "+(i+1),x,y+41,195,95,x,y+61,false,1));
 }
+export const spotsAtNest=site("rest:nest","年兽小窝",508,345,83,65,508,386,true);
 const indoor=[
   site("to:town","铃兰小镇",450,588,126,36,450,553,true),
   site("to:flowers","花园",844,515,99,125,799,535,true),
   site("to:farm","农场",53,518,103,124,91,533,true),
   site("closet","衣橱",226,239,80,112,226,271,true),
   site("tank","鱼缸",528,239,98,86,532,269,true),
+  site("rest:fire","烤火",750,291,74,40,739,311,true),
   site("kitchen","厨房",815,245,113,117,797,271,true),
   site("echoes","四境奇遇",314,242,65,62,314,265,true),
   site("dragon","雾铃",609,435,106,117,609,462,true,.62),
@@ -46,11 +48,21 @@ export function makeSites(area,s) {
   if (area==="farm") return farm;
   if (area==="flowers") return flowers;
   const list=indoor.slice();
+  // A guest futon fills one empty space until the owner puts up a canopy
+  // bed. No free purchases, no mutations to the player's chosen layout.
+  if(!s.cottage.layout.includes("bed")){
+    const i=[8,5,4,6,7,3,0,2,1].find(i=>!s.cottage.layout[i]);
+    if(i!==undefined){
+      const [x,y]=spots[i];
+      list.push(site("rest:mat","春眠软榻",x,y,116,66,x,y>500?y-45:y+36,true,.79));
+    }
+  }
+  if(s.nian?.wins)list.push(spotsAtNest);
   for(let i=0;i<spots.length;i++) {
     const id=s.cottage.layout[i];
     if(!id) continue;
     const [x,y]=spots[i];
-    list.push(site("use:"+id,FURNITURE.find(f=>f.id===id).name,x,y,88,101,x,y>500?y-45:y+36,false,.74));
+    list.push(site("use:"+id,FURNITURE.find(f=>f.id===id).name,x,y,88,101,x,y>500?y-45:y+36,id==="chair"||id==="bed",.74));
   }
   if(s.cottage.guest!==-1) list.push(site("visit",s.cottage.guest?"青羽":"小满",285,408,70,85,342,411));
   if(s.life.wild.cat.adopted) list.push(site("pet:cat","泡芙",369,553,64,62,379,501));

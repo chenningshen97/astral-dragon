@@ -26,8 +26,8 @@ export function skyTime(s) {
   return Math.max(0, clock + offset) + 1e-7;
 }
 
-export function weatherAt(s) {
-  return (forecasts[s.zone] || forecasts[0])[Math.floor(skyTime(s) / 60) % 20];
+export function weatherAt(s, ahead = 0) {
+  return (forecasts[s.zone] || forecasts[0])[(Math.floor(skyTime(s) / 60) + ahead) % 20];
 }
 
 export function timeSkip(s, phase, weather = null) {

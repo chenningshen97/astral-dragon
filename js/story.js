@@ -362,6 +362,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if (!old.festival) suffix = ".pre180";
   else if (!old.spring) suffix = ".pre190";
   else if (!old.nian) suffix = ".pre195";
+  else if (!Number.isFinite(old.nian.fullness)) suffix = ".pre196";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -396,7 +397,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !x.nian)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness))
     );
   } catch {
     return false;

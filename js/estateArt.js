@@ -1,3 +1,4 @@
+import { paintFloor } from "./estateLifeArt.js";
 import { springEstate } from "./springTown.js";
 import { drawProp } from "./estateAtlas.js";
 import { cropStage } from "./cottage.js";
@@ -23,6 +24,7 @@ function interior(c,s,t,lite,actor,sky) {
   drawProp(c,"closet",226,239,90);
   drawProp(c,"tank",528,239,99);
   drawProp(c,"kitchen",815,245,118);
+  if(actor)paintFloor(c,actor,t,lite);
   drawProp(c,"book",314,242,60);
   drawProp(c,"rest",450,586,82);
   drawProp(c,"arch",844,515,108);

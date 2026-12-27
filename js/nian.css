@@ -80,3 +80,32 @@ body.vs-nian #hud #nian-cue{display:flex;position:absolute;top:calc(var(--top) +
 body.vs-nian #hud #nian-exit{display:block;position:absolute;top:var(--top);right:var(--right);font-size:15px;
   background:#251225bf;padding:.52em 1.15em;border:1px solid #ffcc818a;border-radius:1.7em;pointer-events:auto;color:#ffdfa7}
 body.vs-nian:is(.cutin,.modal) #hud :is(#nian-cue,#nian-exit){display:none}
+
+/* 万物有灵 · keep the new actions on the left hand side of the desktop HUD. */
+#hud #top #kin{position:absolute;left:var(--left);top:calc(var(--dock-y,var(--top)) + 117px);
+  display:flex;gap:5px;align-items:center;pointer-events:none}
+#hud #kin button{display:flex;align-items:center;justify-content:center;gap:4px;height:30px;padding:1px 7px;
+  background:linear-gradient(#32314be8,#18172fed);border:1px solid #f6cb9185;border-radius:14px 5px;
+  font:600 clamp(12px,.95vw,14px) system-ui;color:#fff3ce;box-shadow:0 2px 4px #1a0d243d;pointer-events:auto}
+#hud #kin kbd,.ny-keys kbd{position:static;font:600 .86em system-ui;transform:none;min-width:0;padding:0 .22em;border:1px solid #ffda9066;background:none;color:#ffe3a5;opacity:.95}
+#hud #kin #kin-main{border-radius:23px 9px 16px 21px;padding-left:0;background:linear-gradient(130deg,#941e26,#461a34);border-color:#ffce89ad}
+#hud #kin #kin-main i{display:block;margin-left:-2px;width:36px;height:36px;filter:drop-shadow(0 2px 3px #260c33cc);background:url(../art/nianCub.webp) no-repeat 0 0/300% 200%}
+#hud #kin #kin-pair.ready{background:linear-gradient(125deg,#772439,#b74025);color:#ffeda6;border-color:#ffdb8e}
+#hud #kin button[hidden],#hud #top #kin[hidden]{display:none}
+#lunar .ny-pet h1{font-size:3.55em}
+.ny-pet .ny-meter{margin:.6em 0}
+.ny-care{margin-top:.84em;display:flex;justify-content:space-between;align-items:center;gap:.8em}
+.ny-care div{flex:auto}
+.ny-care small{font-size:.85em}
+.ny-care i{margin-top:.43em;display:block;background:#130f21c2;height:.35em;border-radius:1em}
+.ny-care i:before{content:"";display:block;height:100%;width:var(--amount);border-radius:inherit;background:linear-gradient(90deg,#ff923e,#ffe596)}
+.ny-care>div+div i:before{background:linear-gradient(90deg,#ba4c80,#ffb3ad)}
+#lunar .ny-temper{font-size:.86em;padding:.48em .85em;color:#ffeab8}
+#lunar .ny-pet .ny-msg{font-size:1em;margin:.82em 0 1em}
+#lunar .ny-pet .ny-food{margin:.5em 0 1.26em}
+#lunar .ny-cub span{bottom:-13%}
+.ny-visit,.ny-keys{display:flex;position:absolute;left:68%;transform:translateX(-50%);width:max-content;align-items:center;justify-content:center;gap:.68em;top:80.8%}
+.ny-keys{top:89%;letter-spacing:.035em;font-size:.88em;color:#ffebc2;border-radius:1em;padding:.26em 1.4em;background:linear-gradient(90deg,transparent,#280c19ae 12% 90%,transparent)}
+#lunar .ny-visit .sp-glass{color:#ffdf9b;font-weight:bold;background:linear-gradient(180deg,#7d2b24ee,#300e1bee)}
+@media(max-height:660px){#hud #top #kin{top:calc(var(--dock-y,var(--top)) + 107px)}}
+@media(max-aspect-ratio:4/3){.ny-keys,.ny-visit{left:71%}}

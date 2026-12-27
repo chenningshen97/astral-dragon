@@ -1,10 +1,28 @@
-# 铃谷纪行 · 失声的星钟｜1.9.5 春雷惊岁
+# 铃谷纪行 · 失声的星钟｜1.9.6 万物有灵
 
-[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [春雷惊岁](https://chenningshen97.github.io/astral-dragon/play.html#nian) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
+[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [小年兽的窝](https://chenningshen97.github.io/astral-dragon/play.html#bond) · [春雷惊岁](https://chenningshen97.github.io/astral-dragon/play.html#nian) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
 一款单人手绘风 2D 动作 RPG。扮演龙娘露弥，和小满、青羽找回四境的声音。可以沿主线走向两个结局，也可以在海湾钓鱼，去农场照看庄稼，或在晴朗的夜晚去南广场许愿。
 
 **推荐在电脑上用键盘和鼠标游玩。** 链接打开 GitHub Pages 当前部署的版本。首次进入需要联网，离线游玩需等浏览器完成资源缓存。存档保存在当前设备和浏览器中。
+
+## [万物有灵 · 小年兽的窝](https://chenningshen97.github.io/astral-dragon/play.html#bond)
+
+[![露弥在月窗前抱起团岁。画面来自满亲密度测试存档](docs/bond196.jpg)](https://chenningshen97.github.io/astral-dragon/play.html#bond)
+
+下雨时，带着小年兽在小镇广场停一会儿。等它钻到露弥身边，看她把翅膀轻轻拢过来。
+
+按 **F4** 就能见到它。初见可以先试试抱抱。打赢「守岁之战」后，它就能住下，跟着你去冒险。已经结缘的旧存档可以直接继续养。
+
+| 在旅途中 | 什么时候用 | 会发生什么 |
+| --- | --- | --- |
+| **1** 拥抱 | 带它出门，在安全处停稳 | 露弥俯身摸摸它，再把它抱到怀里。按方向键就能继续走。 |
+| **2** 骑乘 | 亲密达到 90 | 骑上守岁灵兽赶路。再按一次下骑，攻击或闪避也能直接接招。 |
+| **3** 铃火同心 | 亲密达到 30，靠近敌人 | 小年兽扑向目标，落爪后再炸开一圈铃火。冷却 18 秒，吃饱和好心情都能增加伤害。 |
+
+- 在窝里试试「举高高」和「翼下听雨」。点性格可以切换亲昵、贪玩和馋嘴。离线期间不会变饿，满亲密度也可以在饿了时继续喂食。
+- 回小屋靠近椅子或壁炉按 **E** 坐下，按 **T** 喝茶。睡觉时小年兽会靠过来一起打盹。带它去花园扑蝶或追雪，农场收获后等它叼着绯星莓跑回来。
+- 留意露弥闲下来时理头发、伸懒腰、摸龙角的小动作。黄昏跟米菈一起提灯散步，雨后看灯影，落雪时在小镇走一圈找找脚印。
 
 ## [春雷惊岁 · 新春番外](https://chenningshen97.github.io/astral-dragon/play.html#nian)
 

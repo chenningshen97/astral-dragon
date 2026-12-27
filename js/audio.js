@@ -708,6 +708,21 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
 
+  if(type==="bellCall"||type==="bellPet"){
+    if(canPlay(type,.36,2)){
+      const f=type==="bellPet"?830:670;
+      sound(f,.34,.039,1.008);sound(f*2.07,.16,.012,.99);
+      if(type==="bellCall")sweep(420,2100,.22,.11,.03,.8);
+    }
+    return;
+  }
+  if(type==="bellStep"||type==="bellBloom"){
+    const strong=type==="bellBloom";
+    sweep(strong?3200:750,110,strong?.29:.16,.38,0,.78);
+    sound(strong?203:328,.22,.067,.26,0,"triangle");
+    if(strong)sound(980,.53,.024,1.01,.035);
+    return;
+  }
   if(type==="nianFuse" && canPlay(type,.18,2)){
     sweep(650,4500,.56,.16,0,1.3);
     sweep(270,76,.45,.44,.08,.48);

@@ -1,7 +1,9 @@
+import {buddyState,commandCub,tickBuddy,cancelPose} from "./bond.js";
 import { prepareNian, beginNian, finishNian, checkNian, tickNian, nianDamage } from "./nianBattle.js";
 import { WILD_SITES, showerWait, visitWild, wildVisible, wildTarget } from "./wild.js";
 import { ECHOES, echoVisible, advanceEcho, echoWait } from "./encounters.js";
-import { weatherAt } from "./weather.js";
+import { skyTime, weatherAt } from "./weather.js";
+import { settleResident, tickResidents, snowTrail, stepInSnow } from "./residents.js";
 import { lessons, setupLesson, tickLesson, recordLessonHit, tutorTurn } from "./trials.js";
 import { makeFormation, updateFormation } from "./starBlades.js";
 import { newRating, rate, tickRating, interruptRating, rewardStyle, tickWeapon } from "./resonance.js";
@@ -143,10 +145,6 @@ import {
   explorationDefs,
   skySecretDefs,
   grassPatches,
-  miraPatrol,
-  birdPatrol,
-  miraEvening,
-  birdEvening,
   exitToward,
 } from "./world.js";
 
@@ -228,6 +226,8 @@ const mobSprites = [3, 4, 5, 6, 4, 5, 3, -1, 5, 5];
 const mobXp = [18, 24, 36, 130, 32, 42, 38, 0, 220, 0];
 const mobCoins = [14, 20, 26, 180, 24, 32, 28, 0, 280, 0];
 
+const RESIDENT_KEYS = ["mira", "fox", "bird"];
+
 export class Game {
   constructor(s, emit = () => {}, opts = null) {
     this.s = s;
@@ -236,8 +236,6 @@ export class Game {
       ? opts.difficulty
       : DEFAULT_DIFFICULTY;
     this.time = 0;
-    this.miraIdx = 0;
-    this.miraWait = 2.0;
     this.rustleCool = 0;
     this.load(s.zone);
   }
@@ -269,6 +267,10 @@ export class Game {
   }
 
   load(zone, from, lunar=false) {
+    this.mira = this.fox = this.bird = null;
+    this.miraIdx = 0;
+    this.miraWait = 2;
+    this.snowTrail = snowTrail();
     this.nian=null;
     this.wildScene = null;
     const s = this.s;
@@ -301,6 +303,7 @@ export class Game {
       counterTarget: null,
     };
     initFighter(this.p);
+    this.p.buddy=buddyState();this.p.mounted=false;this.cub=null;
     cancelFollow(this.p);
     const dAb = dragonAbilities(s);
     this.p.dashCharges = dAb.maxDashCharges;
@@ -1574,26 +1577,17 @@ export class Game {
       this.scan = 0;
       return;
     }
-    const prevMira = this.mira,
-      prevBird = this.bird;
     this.objects = places(this.s).filter(
       (o) => (!this.trial || o.id !== "dragon") && (!(this.trial || this.evoTrial) || o.sprite > -8),
     );
-    this.mira = this.objects.find((o) => o.id === "mira");
-    if (this.mira) {
-      // Keep identity so a route follows her through the periodic pickup refresh.
-      if (prevMira) {
-        this.objects[this.objects.indexOf(this.mira)] = prevMira;
-        this.mira = prevMira;
-      } else this.mira.gait = newGait();
-    }
-    this.bird = this.objects.find((o) => o.id === "blue");
-    if (this.bird) {
-      if (prevBird) {
-        this.objects[this.objects.indexOf(this.bird)] = prevBird;
-        this.bird = prevBird;
-      } else
-        Object.assign(this.bird, { gait: newGait(), waypoint: 1, wait: 0 });
+    // Preserve the exact actors used by active quest routes and interactions.
+    const sky = weatherAt(this.s);
+    for (const key of RESIDENT_KEYS) {
+      const id = key === "bird" ? "blue" : key;
+      const i = this.objects.findIndex(o => o.id === id);
+      if (i < 0) this[key] = null;
+      else if (this[key]) this.objects[i] = this[key];
+      else this[key] = settleResident(this.objects[i], sky);
     }
     this.scan = 0;
   }
@@ -2185,6 +2179,10 @@ export class Game {
           ["m", "米菈指了指镇西。她画了一座旧灯塔，旁边是三朵浪花。"],
         ]);
       }
+      if (n >= 3 && watch.night && this.mira?.resting)
+        return talk([["m", "店里最后一炉面包刚出炉。灯给你留着，等你从西边的灯塔回来。"]]);
+      if (n >= 3 && watch.phase === "dusk")
+        return talk([["m", "我去点亮花田那条路的灯。你要去镇西的灯塔？那就一起走一段吧。"]]);
       if (n >= 3)
         return talk([
           ["m", "米菈指了指镇西。她画了一座旧灯塔，旁边是三朵浪花。"],
@@ -2607,6 +2605,8 @@ export class Game {
   command(name, dir) {
     const p = this.p;
     if (this.ko || this.arena?.finished || this.nian?.finished) return;
+    if(name==="ride"||name==="pair"||name==="cuddle")return commandCub(this,name,stats(this.s));
+    if((p.mounted||p.buddy?.pose)&&name!=="chargeCancel"&&name!=="chargeRelease")cancelPose(p);
     if (this.arena?.lesson && name === "heal") return false;
     if (name === "ultimate") {
       if (p.energy < 100) return this.note("断夜需要 100 龙息");
@@ -3821,6 +3821,7 @@ export class Game {
     p.streak = 0;
     const prevPlayerHp = s.hp;
     s.hp = Math.max(0, s.hp - d);
+    if(d>0)cancelPose(p);
     if (s.hp < prevPlayerHp && this.bossReport && !this.bossReport.finalized) {
       this.bossReport.hitsTaken++;
       this.bossReport.noHit = false;
@@ -4863,6 +4864,7 @@ export class Game {
       this.nian.impact.age += dt;
     } else s.clock += dt;
     const sky = weatherAt(s);
+    tickBuddy(this,dt,input,sky);
     if (s.zone === 3 && !sky.night && !this.arena) {
       for (const o of this.mobs) if (o.nightEcho && o.hp > 0) {
         o.hp = 0;
@@ -5016,7 +5018,7 @@ export class Game {
         } else this.interact(o);
         return;
       }
-      if (dist(p, a) <= Math.max(3, dt * 355)) {
+      if (dist(p, a) <= Math.max(3, dt * (p.mounted ? 565 : 355))) {
         // Follow checked waypoints exactly. Coasting can cut across the pier inlet.
         if (walk(s.zone, a.x, a.y)) {
           p.x = a.x;
@@ -5063,7 +5065,7 @@ export class Game {
           ? 96
           : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) *
             st.speedMult *
-            (p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
+            (p.mounted ? (this.path.length?1.32:1.54) : p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
       (p.slow > 0 ? 0.72 : 1);
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
@@ -5348,8 +5350,11 @@ export class Game {
     } else {
       p.idleSec = (p.idleSec || 0) + dt;
     }
-    if (foot && !p.flying && !p.attack && !p.art && !p.dash && !p.cast)
-      this.emit("fx", "step", p, s.zone, getSurfaceType(s.zone, p.x, p.y));
+    if (foot && !p.flying && !p.attack && !p.art && !p.dash && !p.cast) {
+      const snowy = !this.arena && !this.nian && sky.weather === "snow";
+      if (snowy && !p.mounted) stepInSnow(this.snowTrail, p, skyTime(s));
+      this.emit("fx", "step", p, s.zone, snowy ? "snow" : getSurfaceType(s.zone, p.x, p.y));
+    }
     if (p.run) {
       p.travel += Math.hypot(p.x - ox, p.y - oy);
       this.rustleCool = Math.max(0, this.rustleCool - dt);
@@ -5365,48 +5370,7 @@ export class Game {
       }
     }
 
-    // Interruptible Mira patrol in Bellvale Town (pauses immediately when Lumi approaches).
-    if (s.zone === 0 && !this.arena) {
-      const mira = this.mira,
-        mx = mira.x,
-        my = mira.y;
-      if (mira && dist(mira, p) > 135) {
-        if (this.miraWait > 0) {
-          this.miraWait -= dt;
-        } else {
-          const route = sky.night || sky.phase === "dusk" ? miraEvening : miraPatrol;
-          const wp = route[this.miraIdx % route.length];
-          if (dist(mira, wp) < 8) {
-            this.miraIdx = (this.miraIdx + 1) % route.length;
-            this.miraWait = 2.6;
-          } else {
-            const u = toward(mira, wp);
-            move(0, mira, u.x * 36 * dt, u.y * 36 * dt);
-          }
-        }
-      }
-      if (advanceGait(mira.gait, mira.x - mx, mira.y - my, dt, 88, 23))
-        this.emit("fx", "step", mira, 0);
-    }
-
-    const bird = this.bird;
-    if (bird) {
-      const x = bird.x,
-        y = bird.y;
-      if (dist(p, bird) > 128) {
-        const route = sky.night || sky.phase === "dusk" ? birdEvening : birdPatrol;
-        const target = route[bird.waypoint];
-        if (bird.wait > 0) bird.wait -= dt;
-        else if (dist(bird, target) < 6) {
-          bird.wait = 1.8;
-          bird.waypoint = (bird.waypoint + 1) % route.length;
-        } else {
-          const u = toward(bird, target);
-          move(s.zone, bird, u.x * 60 * dt, u.y * 60 * dt);
-        }
-      }
-      advanceGait(bird.gait, bird.x - x, bird.y - y, dt, 84, 26);
-    }
+    tickResidents(this, sky, dt);
 
     const pet = this.pet;
     if (pet.shieldCool > 0) pet.shieldCool = Math.max(0, pet.shieldCool - dt);

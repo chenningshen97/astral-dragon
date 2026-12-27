@@ -421,3 +421,125 @@ test("Festival is reached by walking to its lantern. Entering the garden drops t
   e.key("KeyE");
   assert.equal(seen,2);
 });
+
+function withNian(follow=true) {
+  const s=fresh();
+  Object.assign(s.nian,{wins:1,mood:10,follow});
+  return s;
+}
+function spend(e,seconds) {
+  for(let i=0;i<Math.round(seconds/FIXED_DT);i++)e.step();
+  e.updateInfo();
+}
+
+test("The returning cub paths to its own cushion. Nest pats and naps reward once per visit",t=>{
+  const {s,e}=setup(t,"room",withNian());
+  assert.equal(e.cub.state,"arrive");
+  spend(e,2.9);
+  assert.equal(e.cub.state,"nap");
+  assert.equal(s.nian.mood,10);
+  spend(e,6);
+  const nest=site(e,"rest:nest");
+  assert.ok(Math.abs(e.cub.x-nest.x)<1 && Math.abs(e.cub.y-nest.y+22)<1);
+  assert.equal(e.cub.pose,2);
+  assert.equal(s.nian.mood,15);
+  clickSite(e,"rest:nest");
+  assert.equal(e.cub.state,"wake");
+  assert.equal(s.nian.mood,25);
+  e.key("KeyE");
+  assert.equal(s.nian.mood,25);
+  clickSite(e,"to:farm");
+  clickSite(e,"to:room");
+  spend(e,9);
+  assert.equal(s.nian.mood,25);
+});
+test("A chair and hearth offer shared tea, a mat and canopy bed let Lumi sleep. Escape and movement stand up",t=>{
+  const {e,s,events}=setup(t,"room",withNian());
+  clickSite(e,"use:chair");
+  assert.equal(e.lounge.pose,"sit");
+  assert.ok(e.signs.hidden);
+  spend(e,3.1);
+  assert.equal(e.cub.state,"cuddle");
+  assert.ok(Math.abs(e.cub.x-e.lounge.x)>58);
+  const previous=s.nian.mood;
+  e.key("KeyE");
+  spend(e,1);
+  assert.equal(s.nian.mood,previous);
+  spend(e,1);
+  assert.equal(s.nian.mood,previous+6);
+  e.key("Escape");
+  assert.equal(e.signs.hidden,false);
+  clickSite(e,"rest:fire");
+  assert.equal(e.lounge.pose,"warm");
+  spend(e,4.5);
+  e.key("KeyT");
+  assert.ok(e.lounge.tea>0);
+  spend(e,4);
+  assert.equal(s.nian.mood,previous+6);
+  e.key("KeyD");
+  assert.equal(e.lounge.prop,null);
+  e.stop();
+  clickSite(e,"rest:mat");
+  assert.equal(e.lounge.pose,"sleep");
+  e.key("KeyT");
+  assert.equal(e.lounge.tea,0);
+  spend(e,4.5);
+  assert.equal(e.cub.pose,2);
+  e.key("KeyE");
+  assert.equal(e.lounge.prop,null);
+  s.cottage.owned.push("bed");
+  s.cottage.layout[8]="bed";
+  e.refresh();
+  assert.ok(!e.list.some(o=>o.id==="rest:mat"));
+  clickSite(e,"use:bed");
+  assert.equal(e.lounge.pose,"sleep");
+  e.key("Escape");
+  assert.equal(events.leaves,0);
+});
+test("Companions play with butterflies on dry days and stay close in a downpour. A resting cub stays indoors",t=>{
+  const {s,e}=setup(t,"farm",withNian(false));
+  assert.equal(e.cub,null);
+  clickSite(e,"to:room");
+  assert.equal(e.cub.state,"nap");
+  s.nian.follow=true;
+  clickSite(e,"to:flowers");
+  e.sky={weather:"storm"};
+  spend(e,6);
+  assert.equal(e.cub.state,"follow");
+  assert.ok(Math.abs(e.cub.x-e.p.x)<49);
+  assert.equal(s.nian.mood,10);
+  e.sky={weather:"clear"};
+  spend(e,1.45);
+  assert.equal(e.cub.state,"chase");
+  assert.ok(e.cub.hop>0);
+  spend(e,1.5);
+  assert.equal(s.nian.mood,20);
+  e.key("KeyD");
+  spend(e,.18);
+  assert.equal(e.cub.state,"follow");
+});
+test("Only a real harvest starts a berry fetch. Delivery grants one extra berry, every three harvests, subject to the pantry limit",t=>{
+  const advance=clock(t);
+  const {s,e}=setup(t,"farm",withNian());
+  const initial=s.cottage.pantry.berry;
+  e.sky={weather:"rain"};
+  spend(e,.2);
+  for(const plot of [7,0,1,8,3,6,5]){
+    e.key("Digit2");
+    clickSite(e,"plot:"+plot);
+    e.key("KeyE");
+    assert.equal(e.cub.state,"follow");
+    advance(200_000);
+    if(plot===5)s.cottage.pantry.berry=999;
+    clickSite(e,"plot:"+plot);
+    if(plot===7||plot===8){
+      assert.equal(e.cub.state,"forage");
+      assert.equal(s.cottage.pantry.berry,initial+Number(plot===8));
+    }
+    spend(e,6);
+    assert.ok(!s.cottage.plots[plot]);
+    assert.equal(e.cub.state,"follow");
+    assert.equal(s.cottage.pantry.berry,plot===5?999:initial+([7,0,1].includes(plot)?1:2));
+  }
+  assert.equal(s.nian.mood,24);
+});

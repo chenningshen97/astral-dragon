@@ -151,7 +151,7 @@ export const birdPatrol = [
 ];
 
 // After sunset, Mira tends the garden lane and Blue keeps watch on the bank.
-export const miraEvening = [pos(556, 437), pos(585, 508), pos(649, 569), pos(681, 478)];
+export const miraEvening = [pos(529, 463), pos(483, 545), pos(457, 482), pos(579, 365)];
 export const birdEvening = [pos(337, 451), pos(394, 505), pos(464, 493), pos(420, 431)];
 
 export const explorationDefs = {
