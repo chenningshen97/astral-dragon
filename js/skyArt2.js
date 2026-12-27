@@ -1,3 +1,4 @@
+// Atelier 2.1
 import {drawProp} from "./estateAtlas.js";
 
 import {tones,laneAt,crossings,stage2,worldEvent} from "./sky2.js";
@@ -115,6 +116,38 @@ export function paintRoom2(v,g,t,a){
   sprite(c,a.items,4,4,counterItems[r][j],x,y,44);
  }
 }
+// Local ground detail, drawn behind actors. The tide and blades follow the
+// player's actual velocity instead of the keyboard, including auto-walk.
+function paintGround(c,p,z,t){
+ const speed=min(1,Math.hypot(p.moveX||0,p.moveY||0)/175);
+ if(z===2){
+  c.save();c.translate(p.x,p.y-1);c.lineWidth=1.2;
+  for(let j=0;j<3;j++){
+   const f=(t*.93+j/3)%1;
+   c.globalAlpha=(1-f)*(.18+.5*speed);
+   c.strokeStyle=j===0?"#fffedb":"#9ce7ff";
+   c.beginPath();c.ellipse(-f*speed*p.face*13,6*f,16+f*37,4+f*14,0,.07+f,PI*1.82+f);c.stroke();
+  }
+  c.restore();
+ }else if(z===4||z===1){
+  c.save();c.lineCap="round";c.lineWidth=2;
+  for(let j=0;j<32;j++){
+   const x=269+(j*297%972),y=337+(j*389%512),dx=x-p.x,dy=y-p.y;
+   const kick=max(0,1-Math.hypot(dx,dy)/99);
+   const sway=3*sin(x*.01+t*1.82)+kick*Math.sign(dx)*12;
+   if(z===1){
+    c.fillStyle=j%2?"#fff5dacc":"#ffa2c7ca";
+    c.beginPath();c.ellipse(x+sway,y-kick*11,4,1.7,t*.24+j+sway*.21,0,TAU);c.fill();
+   }else{
+    c.strokeStyle=j%2?"#57ab7ba6":"#a0df7ca6";c.beginPath();
+    for(let k=-1;k<=1;k++){
+     c.moveTo(x+k*2,y);c.quadraticCurveTo(x+k*3,y-7,x+k*7+sway,y-14+3*abs(k)+kick*6);
+    }c.stroke();
+   }
+  }
+  c.restore();
+ }
+}
 export function paintSky(v,g,t,a){
  const c=v.c,z=g.s.zone-7,r=g.traverse2;
  if(r)return;
@@ -134,6 +167,7 @@ export function paintSky(v,g,t,a){
   c.restore();
  }
  if(g.duel)return;
+ if(!v.vfx.lite)paintGround(c,g.p,z,t);
  v._allies=a.allies2;
  if(a.vistas2){
   sprite(c,a.vistas2,3,2,z,z===0?138:425,z===0?476:301,z===0?262:240);
@@ -200,14 +234,14 @@ export function paintFinery(v,g,t,front){
  if(front){
   if(!p.attack&&u.quiet>1){
    const w=weatherAt(s).weather;
-   if(!g.room2&&(w==="rain"||w==="storm"))umbrella(c,x+dir*20,y-55,t,dir);
+   // Lumi carries her own articulated parasol on the wrist.
    if(!g.room2&&w==="snow"){
     const f=(t/2)%1;c.save();c.globalAlpha=.45*sin(f*PI);v.circle(x+dir*(16+f*16),y-58-f*15,3+f*8,"#fffaff");c.restore();
    }
    const title=title2(s);
    if(title)v.text(title,x,y-142,14,"#fff3b5");
   }
-  if(b.suit>=0&&!v.vfx.lite){
+  if(b.suit>=0&&b.suit<12&&!v.vfx.lite){
    const k=p.cast||p.attack||p.art?11:4;
    for(let j=0;j<k;j++){
     const f=(j*.31+t*(k===4?.45:1.8))%1;
@@ -216,7 +250,7 @@ export function paintFinery(v,g,t,front){
   }
   return;
  }
- if(b.cape){
+ if(b.cape&&b.cape<=5){
   const run=p.run||p.dash||p.flying;
   c.save();c.translate(x-dir*12,y-46);c.scale(-dir,1);
   for(let j=0;j<2;j++){

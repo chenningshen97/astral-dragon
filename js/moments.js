@@ -146,14 +146,14 @@ export class CubPlay {
     // or cut across a lake to reach the other shore.
     let best=256,where=null;
     for(const o of g.objects){
-      const prize=o.sprite===7;
+      const prize=o.sprite===7||o.sky==="chest";
       if(prize?this.treasureCd>0:this.visitCd>0||!(o.id==="fox"||o.id==="blue"||o.wild?.startsWith("cat")||o.wild?.startsWith("fox")))continue;
       const d=hypot(o.x-g.p.x,o.y-g.p.y);
       if(d>best||d<72||!clearWay(g.s.zone,c.x,c.y,o.x,o.y))continue;
       best=d;where=o;
     }
     if(where){
-      this.begin(where.sprite===7?"treasure":"visit");
+      this.begin(where.sprite===7||where.sky==="chest"?"treasure":"visit");
       this.target=where;
       if(this.mode==="visit")this.visitCd=26;
       else this.treasureCd=42;

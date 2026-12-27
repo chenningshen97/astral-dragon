@@ -1,3 +1,4 @@
+import { herdDraw } from "./homeRanch21.js";
 import { defaults, vista, resident, attractions } from "./homeArt2.js";
 import { lodgings } from "./estateMap.js";
 import { drawLife } from "./lifeArt.js";
@@ -180,6 +181,8 @@ export function stageProps(s,area){
   if(area==="room"){
     for(let i=0;i<spots.length;i++)if(s.cottage.layout[i])rows.push({fixed:i,y:spots[i][1]});
     rows.push({fixed:9,y:408},{fixed:10,y:435},{fixed:11,y:515});
+    if(s.life?.wild?.cat?.adopted)rows.push({fixed:12,y:553});
+    if(s.life?.wild?.fox?.adopted)rows.push({fixed:13,y:544});
   }
   const guest=lodgings.indexOf(area);
   if(guest>=0&&s.sky?.saga?.house?.[guest])rows.push({guest,y:442});
@@ -215,6 +218,10 @@ export function paintChamber(c,s,area,t,lite,actor,sky,now){
     drawProp(c,"bush",88,271,90);
   }else attractions(c,area,actor,lite?1:t,s,now);
   actor?.fx?.ground(c,actor);
+  if(area==="pasture"){
+    drawProp(c,"arch",71,482,90);drawProp(c,"book",649,495,82);
+    herdDraw(c,actor,t,now,false);
+  }
   let drawn=false;
   for(const p of actor?.props||stageProps(s,area)){
     if(actor&&!drawn&&actor.p.y<p.y){actor.drawLumi(c);drawn=true;}
@@ -222,5 +229,6 @@ export function paintChamber(c,s,area,t,lite,actor,sky,now){
     else drawFurniture(c,p,t,lite,actor?.dim);
   }
   if(actor&&!drawn)actor.drawLumi(c);
-  fillLight(c,s,area,actor?.dim&&actor.props?.some(p=>p.id==="lamp"));
+  if(area==="pasture")herdDraw(c,actor,t,now,true);
+  fillLight(c,s,area,actor?.dim??s.cottage.acre.lightsOff);
 }

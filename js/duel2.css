@@ -74,3 +74,30 @@
 .d2-row b{color:var(--gold)}
 .d2-hall .d2-hint{font-size:13px;color:#cdd9f9;line-height:1.6;margin:10px 0}
 @media(max-width:920px){.d2-bosses,.d2-branches,.d2-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.d2-lord.d2-world {
+  padding:12px 15px;
+  background:radial-gradient(ellipse 86% 51% at 50% 20%,color-mix(in srgb,var(--d2) 18%,transparent),transparent),linear-gradient(#15162ad4,#201933);
+  border-color:color-mix(in srgb,var(--d2) 39%,transparent);
+}
+.d2-world .d2-world-pic {
+  background:url(../art/war21.webp) no-repeat;
+  background-size:200% 222.3%;
+  width:min(100%,24vh,200px);
+  aspect-ratio:1;
+  align-self:center;
+  margin-bottom:4px;
+  filter:drop-shadow(0 6px 9px #11112caa);
+  transition:transform .32s;
+}
+.d2-world:nth-child(n+3) .d2-world-pic{background-size:200% 182%}
+.d2-world:focus-within .d2-world-pic,.d2-world:hover .d2-world-pic{transform:translateY(-4px) scale(1.045)}
+.d2-world .d2-button {margin:9px 0;border-color:color-mix(in srgb,var(--d2) 40%,transparent)}
+.d2-world span {margin-top:5px}
+body.reduced .d2-world .d2-world-pic{transition:none;transform:none}
+@media(max-width:1350px){
+  #hud #armed button{font-size:12px;padding:0 5px;gap:2px}
+}
+@media(max-width:1210px) and (min-width:961px){
+  #hud #armed{bottom:calc(var(--bottom) + 56px)}
+}

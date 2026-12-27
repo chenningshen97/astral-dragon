@@ -435,7 +435,7 @@ function sweep(from, to, len, gain, delay = 0, width = 0.78, isMusic = false) {
 }
 
 // Pure deterministic multi-layer combat audio planner (shared by runtime & unit tests).
-const strikeTones = ["fx_air","fx_air","fx_ice","fx_slam","fx_parry","fx_flame","fx_void","fx_bell"];
+const strikeTones = ["fx_air","fx_air","fx_ice","fx_slam","fx_parry","fx_flame","fx_void","fx_bell","fx_ice","fx_bell","fx_void","fx_parry"];
 const COMBO_PITCH = [0.96, 1, 1.04, 1.08, 0.91];
 
 export function planCombatAudio(type, o, d, crit, originX = listenerX) {
@@ -457,7 +457,7 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     const id = o?.duel?.id || 0, impact = type === "lordStrike";
     layers.push({cat:strikeTones[id], gain:impact ? .58 : .24, delay:0,
       pitchScale:impact ? .88 + id*.025 : 1.19, priority:impact ? 2 : 1});
-    if (impact) layers.push({cat:id===4 || id===5 ? "slash_mid" : "fx_rupture",
+    if (impact) layers.push({cat:id===4 || id===5 || id===11 ? "slash_mid" : "fx_rupture",
       gain:.37, delay:.024, pitchScale:id===3 ? .76 : 1, priority:2});
     return { layers, duck, pan, tag:type, minGap:.16 };
   }
@@ -476,6 +476,12 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     } else if (w === 2) {
       layers.push({cat:"thrust",gain,delay:0,pitchScale:.89,priority:2});
       layers.push({cat:"whoosh_heavy",gain:.25,delay:.024,pitchScale:.92,priority:1});
+    } else if (w === 4) {
+      layers.push({cat:"thrust",gain,delay:0,pitchScale:1.17,priority:2});
+      layers.push({cat:"fx_sheathe",gain:.25,delay:.039,pitchScale:1.28,priority:1});
+    } else if (w === 5) {
+      layers.push({cat:"whoosh_heavy",gain,delay:0,pitchScale:.77,priority:2});
+      layers.push({cat:type==="formBeat"?"fx_slam":"slash_mid",gain:.33,delay:.043,pitchScale:.81,priority:1});
     } else {
       layers.push({cat:"fx_void",gain,delay:0,pitchScale:1.18,priority:2});
       layers.push({cat:"fx_bell",gain:.19,delay:.03,pitchScale:1.11,priority:1});
@@ -605,8 +611,12 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     else if (o?.type === 3 || o?.type === 8) matCat = "hit_scale";
     else if (o?.type === 7) matCat = "fx_ice";
     // Keep a distinct transient for each material while preserving blocked hits.
-    const matter = meta.blocked ? null : o?.matter2;
+    const matter = o?.coreShield ? "ward" : meta.blocked ? null : o?.matter2;
     let tone = 1;
+    if (matter === "ward") {
+      matCat = "fx_void"; tone = .93;
+      layers.push({cat:"fx_bell",gain:.22,delay:.044,pitchScale:1.18,priority:1});
+    }
     if (matter === "iron") { matCat = "hit_armor"; tone = .92; }
     if (matter === "ice") { matCat = "fx_ice"; tone = 1.06; }
     if (matter === "scale") { matCat = "hit_scale"; tone = .9; }

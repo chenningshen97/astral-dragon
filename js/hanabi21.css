@@ -1,0 +1,69 @@
+#popup.opening2,#load,.start2{background-image:url(../art/summer21.webp);background-color:#110f27;background-position:64% center}
+.start2 h2,#cloudTitle em{letter-spacing:.16em;color:#ffe2be}
+.start2 p{margin:3.4vh 0 2.8vh}
+.start2 button.btn{margin:10px 0}
+.start2 footer .btn{margin-right:18px}
+.start2 .btn.primary{background:linear-gradient(118deg,#fff2cd,#ffc891 72%,#ff9c83);box-shadow:0 0 26px #ff7c794d;color:#411630}
+@media(max-height:640px){.start2 h1{font-size:60px}.start2 p{font-size:14px;margin:8px 0}.start2 button.btn{min-height:37px;margin:7px 6px 7px 0}}
+#popup.river21{position:fixed;inset:0;isolation:isolate;display:block;background:#18172b;padding:0;overflow:hidden;backdrop-filter:none;color:#fff1da;--paper:#fce7bc;--light:#ffdb96;--outline:#e8b6797d;font:16px/1.65 "Noto Sans CJK SC","Microsoft Yahei",sans-serif;--title:"STKaiti","KaiTi","Noto Serif CJK SC",serif}
+#popup.river21 [hidden]{display:none!important}
+#strand21,#sheet21,#street21{position:absolute;inset:0;width:100%;height:100%;display:block}
+#strand21{cursor:crosshair}
+#street21{pointer-events:none;background:linear-gradient(#130d3066,transparent 18%,transparent 86%,#0c082a96)}
+#street21 header{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 2vw;gap:14px}
+#street21 header .bar21,.row21{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#street21 header .bar21{justify-content:flex-end}
+#popup.river21 button,#hour21,#tip21,.playhead21,.playfoot21{border:1px solid var(--outline);background:linear-gradient(135deg,#231938f7,#212042f2);padding:9px 16px;border-radius:14px 5px;color:var(--paper);cursor:pointer;font-weight:500;letter-spacing:.03em;box-shadow:0 5px 15px #160b2e42;font-size:15px;pointer-events:auto;transition:filter .18s,transform .18s}
+#popup.river21 button:hover,#popup.river21 button:focus-visible{filter:brightness(1.25);border-color:#fff3c8;transform:translateY(-2px)}
+#popup.river21 button:active{transform:scale(.97)}
+#popup.river21 button.warm{background:linear-gradient(110deg,#fff0be,#f5b27e);color:#452037;font-weight:bold;border-color:#fff5d6}
+#popup #hour21{cursor:default;white-space:nowrap;font-size:14px}
+#popup #goal21{position:absolute;top:79px;left:2vw;text-align:left;display:grid;padding:12px 18px;gap:4px;min-width:206px;font-family:var(--title);font-size:18px;line-height:1.5;border-left:3px solid #e89c65;background:linear-gradient(107deg,#191431f5,#2b234ac7);color:#fff}
+#goal21 span,#goal21 small,.box21 small{color:#ffca89;font:13px/1.5 sans-serif;letter-spacing:.12em}
+#prompt21,#tip21,.playhead21,.playfoot21{position:absolute;left:50%;translate:-50% 0;bottom:4%;text-align:center;white-space:nowrap}
+#tip21{bottom:16%;z-index:8;pointer-events:none}
+#sheet21{display:grid;place-items:center;background:#100c26a6;backdrop-filter:blur(3px)}
+#sheet21 .box21{position:relative;box-sizing:border-box;background:radial-gradient(ellipse at top right,#653c639c,transparent 69%),linear-gradient(140deg,#232349fa,#181931);border:1px solid #f9c789bf;outline:1px solid #ffcb812f;outline-offset:-7px;border-radius:30px 8px;padding:26px 32px;width:min(740px,91vw);max-height:88vh;overflow:auto;box-shadow:0 22px 58px #0b071bba;animation:open21 .2s ease-out}
+@keyframes open21{from{opacity:0;translate:0 12px}}
+.head21{display:flex;align-items:start;justify-content:space-between;gap:1em;border-bottom:1px solid #dfba823b;margin-bottom:17px;padding-bottom:14px}
+.head21 h2,.box21 h3,.paper21 h2{font:700 29px/1.4 var(--title);letter-spacing:.08em;margin:4px 0;color:#ffe6ae}
+.box21 h3{font-size:19px}
+.box21 p{font-size:17px;line-height:1.9;margin:10px 0 16px}
+#sheet21 .box21 button{margin:4px 7px 6px 0;min-height:39px}
+#sheet21 .head21 button{font-size:23px;line-height:1;padding:6px 14px}
+.figure21{display:block;background-size:300% 300%;background-repeat:no-repeat;width:min(150px,19vh);aspect-ratio:1}
+.faces21{background-image:url(../art/friends21.webp)}
+.bond21{background-image:url(../art/love21.webp)}
+.box21>.figure21{float:left;margin:0 30px 2px 0}
+#sheet21.story21{align-items:end;padding-bottom:7vh;box-sizing:border-box;background:linear-gradient(transparent 32%,#160c2fa6 94%);backdrop-filter:none}
+#sheet21.story21 .box21{width:min(930px,90vw);min-height:262px;overflow:visible;padding:24px 36px}
+.story21 .box21>.figure21{width:min(250px,25vw);margin:-96px 27px -8px -30px;filter:drop-shadow(0 12px 12px #130d29aa)}
+.story21 .box21:has(.figure21) .head21{padding-left:min(247px,25vw)}
+.story21 .box21 p{font:18px/1.9 var(--title);min-height:70px}
+.list21,.tricks21,.suits21{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;clear:both}
+.list21 article{background:#11142994;border:1px solid #ffd8ab26;border-radius:16px 5px;padding:16px}
+.list21 article p{font-size:14px;min-height:53px;color:#eadfdb}
+.tricks21{grid-template-columns:repeat(3,1fr);gap:1px}
+.tricks21 .figure21{width:min(100%,13vh);margin:auto}
+.suits21{grid-template-columns:repeat(4,1fr);gap:3px}
+.suits21 span{display:block;width:100%;aspect-ratio:1;background-image:url(../art/couture21.webp);background-size:400% 200%}
+#sheet21.play21{display:block;background:none;backdrop-filter:none}
+.playhead21{top:10%;bottom:auto}
+.playhead21 b,.playhead21 button,.playfoot21 button{margin-left:17px}
+.letterbox{height:100%;background:linear-gradient(#080715 6%,transparent 6.1%,transparent 74%,#0e0a25 94%,#080715 94.1%)}
+.letterbox button{position:absolute;top:10%;right:4%}
+.letterbox p{position:absolute;bottom:9%;width:100%;text-align:center;font:26px var(--title);text-shadow:0 2px 6px #100720}
+.pair21{position:absolute;inset:0;background:radial-gradient(#fde0ad6b,#14122b9e 58%,#0f1029cb);display:grid;place-items:center}
+.pair21 span{width:min(64vh,56vw);filter:drop-shadow(0 0 35px #ffd99187);animation:hug21 2.8s ease-out both}
+@keyframes hug21{0%{opacity:0;transform:translateY(30px) scale(.91)}18%{opacity:1;transform:translateY(0) scale(1.02)}38%{transform:scale(1)}100%{transform:scale(1.045)}}
+.paper21{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:22px;background:#fff0d8;color:#583646;padding:23px;border-radius:2px 18px;box-shadow:inset 0 0 60px #ebb16866;margin-bottom:15px}
+.paper21 small,.paper21 h2{color:#934835}
+.paper21 em{display:block;text-align:right;font-family:var(--title)}
+.snap21{background-repeat:no-repeat;rotate:-2deg;outline:6px solid #fff9ed;box-shadow:0 8px 18px #67231d4d}
+.sunrise21{height:30vh;background:url(../art/ending21.webp) right bottom/200% 200%;border-radius:14px}
+.tank21{position:relative;overflow:hidden;height:39vh;background:url(../art/halls21.webp) right bottom/200% 200%;border-radius:14px}
+.tank21 i{position:absolute;width:60px;height:60px;background:url(../art/stalls21.webp) 0 100%/400% 300%;animation:swim21 8s linear infinite}
+.tank21 i:nth-child(3n){background-position:33.333% 100%;width:46px;height:46px}
+@keyframes swim21{from{left:-9%;transform:translateY(-12px) rotate(-6deg)}50%{transform:translateY(9px) rotate(5deg)}to{left:105%;transform:translateY(-12px) rotate(-6deg)}}
+@media(max-width:1130px),(max-height:705px){#street21 header{padding:9px 1vw}#popup.river21 #street21 button,#popup #hour21{font-size:13px;padding:7px 10px}#popup #goal21{top:60px;left:1vw;min-width:0}.tricks21 .figure21{width:11vh}.story21 .box21 p{font-size:16px}.box21 .head21{padding-bottom:6px;margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){.tank21 i,.pair21 span,#sheet21 .box21{animation:none}}

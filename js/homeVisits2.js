@@ -1,4 +1,4 @@
-import {PRODUCTS,cottageAction,jobStatus} from "./cottage.js";
+import {MARKET_GOODS as PRODUCTS,cottageAction,jobStatus} from "./cottage.js";
 import {fish,catchFish,motion} from "./fishing.js";
 import {Onsen} from "./onsen.js";
 import {ECHOES,trophyIcon} from "./encounters.js";
@@ -116,7 +116,7 @@ export class Archive {
     const card=(icon,name,hint,dim)=>`<article class="${dim?"empty":""}">${icon}<b>${name}</b><small>${hint}</small></article>`;
     if(key==="stock"){
       const stock=s.cottage.pantry;
-      details="当前食材篮 · 种子可在农场按 Q 选择，鸡蛋和蜂蜜产自宠物乐园";
+      details="当前食材篮 · 种子可在农场按 Q 选择，畜产品与蜂蜜产自绒草牧场";
       rows=PRODUCTS.map(a=>card(cropIcon(a.id),a.name,(stock[a.id]||0)+" 份 · "+a.price+" 金 / 份",!stock[a.id])).join("");
     }else if(key==="fish"){
       details="在小屋的湖边钓台共钓到 "+s.cottage.ranch.catches+" 尾 · 可在起居室鱼缸放养";

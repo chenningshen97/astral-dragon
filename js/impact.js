@@ -81,6 +81,9 @@ export function clearBreak(m) {
   }
 }
 export function breakForce(src, meta) {
+  if(meta?.form===5&&src==="spell")return 33;
+  if(meta?.form===5&&src==="sword")return meta.finisher?43:25;
+  if(meta?.form===5&&src==="charge")return 31+16*(meta.chargeTier||0);
   switch (src) {
     case "duet":
       return meta?.beat===2 ? 35 : 8;
@@ -89,14 +92,14 @@ export function breakForce(src, meta) {
     case "execute":
       return 0;
     case "charge":
-      return 20 + 12 * meta.chargeTier;
+      return 20 + 12 * (meta?.chargeTier||0);
     case "airRaid":
       return 33;
     case "pierce":
       return 24;
     case "sword":
-      return (meta.counter ? 42 : meta.finisher ? 30 : 7 + 3 * meta.weight) *
-        (meta.precise ? 1.25 : 1);
+      return (meta?.counter ? 42 : meta?.finisher ? 30 : 7 + 3 * (meta?.weight||1)) *
+        (meta?.precise ? 1.25 : 1);
     case "plunge":
       return 26;
     default:

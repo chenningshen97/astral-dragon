@@ -183,5 +183,5 @@ export function journeyHud(g,combat){
   const sig=w+":"+isRide+":"+evolved+":"+!!g.arena?.lesson+":"+Math.ceil(s.moments.warmth);
   if(armed.dataset.state===sig)return;
   armed.dataset.state=sig;
-  armed.innerHTML=`<span>${evolved?"焰冠　":""}${isRide?"V 腾空　K 踏焰":"K　"+WEAPONS[w].skill}${timed(s)}</span>`+WEAPONS.map((a,i)=>`<button data-action="weapon199:${i}" style="--hue:${a.color}" title="${a.desc}" aria-pressed="${i===w}"><kbd>${i+4}</kbd>${a.name}</button>`).join("");
+  armed.innerHTML=`<span>${evolved?"焰冠　":""}${isRide?"V 腾空　K 踏焰":"K　"+WEAPONS[w].skill}${timed(s)}</span>`+WEAPONS.map((a,i)=>`<button data-action="weapon199:${i}" style="--hue:${a.color}" title="${a.desc}" aria-pressed="${i===w}"><kbd>${i<4?i+4:i===4?"[":"]"}</kbd>${a.name}</button>`).join("");
 }

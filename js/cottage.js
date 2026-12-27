@@ -1,3 +1,4 @@
+import {acreState,newSeeds,stock21,noteHarvest,yield21} from "./homestead21.js";
 import { nursery, farmProducts, specialties, ranchState, jobs, newPieces } from "./homeCatalog2.js";
 // The cottage belongs to a story slot. Only the weather uses offset (seconds).
 // Crops and the egg use real deadlines (milliseconds) so they grow offline.
@@ -30,8 +31,11 @@ export const RECIPES = [
 ];
 export const ALL_CROPS = CROPS.concat(nursery);
 export const PRODUCTS = ALL_CROPS.concat(farmProducts);
+// Keep the 2.0 catalogue stable for the original museum awards and seed hotkeys.
+export const FIELD_CROPS = ALL_CROPS.concat(newSeeds);
+export const MARKET_GOODS = PRODUCTS.concat(newSeeds,stock21);
 export const ALL_RECIPES = RECIPES.concat(specialties);
-const goods = new Map(PRODUCTS.map(v=>[v.id,v]));
+const goods = new Map(MARKET_GOODS.map(v=>[v.id,v]));
 export const FURNITURE = [
   { id: "lamp", name: "月盏灯", price: 0 },
   { id: "shelf", name: "旧时书架", price: 0 },
@@ -55,7 +59,7 @@ const FEEDS = [0, 3, 5, 0];
 const INVENTORY_CAP = 999;
 const MAX_TIME = 1e14;
 const MAX_COINS = 1e14; // Upper bound accepted by story.parseSave.
-const cropById = (id) => ALL_CROPS.find((crop) => crop.id === id);
+const cropById = (id) => FIELD_CROPS.find((crop) => crop.id === id);
 const furnitureById = (id) => FURNITURE.find((item) => item.id === id);
 const record = (value) => value != null && typeof value === "object" && !Array.isArray(value);
 const int = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
@@ -70,6 +74,7 @@ export function createCottage() {
   return {
     offset: 0,
     ranch: ranchState(),
+    acre: acreState(),
     plots: Array(PLOT_COUNT).fill(null),
     pantry: { berry: 2, wheat: 1, mint: 1, carrot: 0, pumpkin: 0, tomato: 0, corn: 0, eggplant: 0, melon: 0 },
     dragon: egg(),
@@ -93,7 +98,9 @@ function cleanPlot(plot) {
   // Rebuild the deadline from known crop rules; malformed deadlines cannot
   // lock a bed forever or turn an unplanted bed into a ripe crop.
   const readyAt = plot.plantedAt + crop.seconds * 1000 * (watered ? 2 / 3 : 1);
-  return { crop: crop.id, plantedAt: plot.plantedAt, watered, readyAt };
+  const clean={ crop: crop.id, plantedAt: plot.plantedAt, watered, readyAt };
+  if(watered&&(plot.grade===1||plot.grade===2))clean.grade=plot.grade;
+  return clean;
 }
 export function sanitizeCottage(raw, saveContext = null) {
   const c = createCottage();
@@ -103,8 +110,9 @@ export function sanitizeCottage(raw, saveContext = null) {
   if (Array.isArray(raw.plots))
     c.plots = c.plots.map((_, i) => cleanPlot(raw.plots[i]));
   c.ranch=ranchState(raw.ranch);
+  c.acre=acreState(raw.acre);
   if (record(raw.pantry)) {
-    for (const { id } of PRODUCTS) {
+    for (const { id } of MARKET_GOODS) {
       if(!Object.hasOwn(raw.pantry,id)&&!Object.hasOwn(c.pantry,id))continue;
       const n = raw.pantry[id];
       c.pantry[id] = int(n, Number.MAX_SAFE_INTEGER) ? Math.min(n, INVENTORY_CAP) : 0;
@@ -202,12 +210,14 @@ function tend(s, action, bed, seed, now) {
     return win(plot.readyAt <= now ? crop.name + "成熟了" : "已浇水 · 生长缩短 " + crop.seconds / 3 + " 秒");
   }
   if (now < plot.readyAt) return fail("再等 " + secondsLeft(plot.readyAt, now) + " 秒就能采收");
-  if ((c.pantry[crop.id]??0) + 2 > INVENTORY_CAP) return fail("食材罐满了，先卖些作物或做份料理吧");
+  const amount=yield21(plot);
+  if ((c.pantry[crop.id]??0) + amount > INVENTORY_CAP) return fail("食材罐满了，先卖些作物或做份料理吧");
   if (s.coins + 3 > MAX_COINS) return fail("金币已满，先腾出空间再采收吧");
   c.plots[bed] = null;
-  c.pantry[crop.id] = (c.pantry[crop.id]??0)+2;
+  c.pantry[crop.id] = (c.pantry[crop.id]??0)+amount;
+  noteHarvest(s,bed,plot);
   s.coins += 3;
-  return win(crop.name + " ×2 · 金币 +3" + warmBy(c, now, 5));
+  return win(crop.name + " ×"+amount+" · 金币 +3" + warmBy(c, now, 5));
 }
 
 function sell(s, id, all) {

@@ -26,7 +26,7 @@ const labels = {
   filter:["原色","暖阳","海盐","绯樱","银幕"],
   format:["横幅","竖照","方形"]
 };
-const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard","vault","springhouse","pasture","glass","pier","gallery"];
+const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard","vault","springhouse","pasture","glass","pier","gallery","yard"];
 function row(key,title) {
   return `<div class="cam-row"><b>${title}</b><div>${labels[key].map((name,i)=>
     `<button data-option="${key}" data-value="${i}" data-action="photo:${key}:${i}">${name}</button>`).join("")}</div></div>`;

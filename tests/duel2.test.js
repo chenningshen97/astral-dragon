@@ -35,9 +35,9 @@ test("1.9 存档迁移与战斗档位边界，战场与录像不写入存档",()
   const b=battleState({floor:101,rank:-2,marks:[1,2,17],patterns:[2,-1],ranks:[3,4],path:[0,1,4]});
   assert.equal(b.floor,0);
   assert.equal(b.rank,0);
-  assert.deepEqual(b.ranks,[3,0,0,0,0,0,0,0]);
-  assert.deepEqual(b.patterns,[2,0,0,0]);
-  assert.deepEqual(b.path,[0,1,0,0]);
+  assert.deepEqual(b.ranks,[3,0,0,0,0,0,0,0,0,0,0,0]);
+  assert.deepEqual(b.patterns,[2,0,0,0,0,0]);
+  assert.deepEqual(b.path,[0,1,0,0,0,0]);
   assert.deepEqual(b.marks,[1,2,0,0,0,0,0,0]);
   const g=city();
   startDuel(g,"boss",3);
@@ -184,16 +184,16 @@ test("四秒回响只复制空间中的命中，重播不递归，场景切换�
 });
 
 
-test("武殿五页、技能树价格与战斗效果，切换分支不重扣",()=>{
+test("武殿六页、技能树价格与战斗效果，切换分支不重扣",()=>{
   const g=city(),b=g.s.sky.battle,p=g.p;
-  for(let i=0;i<5;i++){
+  for(let i=0;i<6;i++){
     handleDuel(g,"duel2:tab:"+i);
     assert.match(duelPanel(g),/星钟武殿/);
     assert.doesNotMatch(duelPanel(g),/undefined|NaN/);
   }
   assert.ok(!handleDuel(g,"duel2:boss:0"));
-  b.ink=48;
-  for(let i=0;i<8;i++)for(let j=0;j<4;j++)handleDuel(g,"duel2:learn:"+i);
+  b.ink=72;
+  for(let i=0;i<12;i++)for(let j=0;j<4;j++)handleDuel(g,"duel2:learn:"+i);
   assert.equal(b.ink,0);assert.ok(b.ranks.every(n=>n===3));
   const m=g.spawn(0,p.x+180,p.y);
   m.face=-1;

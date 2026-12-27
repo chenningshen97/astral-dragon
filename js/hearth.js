@@ -3,9 +3,9 @@ import { trySuit, wearing } from "./spring.js";
 import { renderWild } from "./wild.js";
 import { terracePage, terraceAction, tickTerrace, terraceDeadline } from "./terrace.js";
 import { Room, itemIcon, spots, eggStages } from "./room.js";
-import { CROPS, PRODUCTS, ALL_RECIPES, FURNITURE, ANCHORS, canInvite, hasTrophy, cottageAction,
+import { CROPS, MARKET_GOODS as PRODUCTS, ALL_RECIPES, FURNITURE, ANCHORS, canInvite, hasTrophy, cottageAction,
   dragonStatus } from "./cottage.js";
-import { prepareHarvest, cropIcon } from "./harvest.js";
+import { prepareHarvest, prepareVariants, cropIcon } from "./harvest.js";
 import { paintFarm } from "./estateArt.js";
 import { prepareLife } from "./lifeArt.js";
 import { renderEchoes, ECHOES, trophyIcon } from "./encounters.js";
@@ -130,7 +130,7 @@ function market(c) {
 }
 
 // Render the actual fields on the left while trading. One redraw per
-// second is enough for the four growth stages when the preview is still.
+// second is enough for the six growth stages when the preview is still.
 function marketCover(room) {
   const im=prepareLife("farm"), cv=room.canvas;
   if (!im?.naturalWidth || !prepareHarvest()?.naturalWidth || !cv.clientWidth) return;
@@ -290,7 +290,7 @@ export class Hearth {
     this.tab=Object.hasOwn(titles,tab)?tab:"room";
     root.querySelector(".hearth").dataset.facility=this.tab;
     root.querySelector("#home-title").textContent=titles[this.tab];
-    if (this.tab==="market") {prepareLife("farm");prepareHarvest();}
+    if (this.tab==="market") {prepareLife("farm");prepareHarvest();prepareVariants(this.s.cottage.plots);}
     this.selected="";
     this.poke=0;
     this.refresh();
@@ -377,7 +377,7 @@ export class Hearth {
     if (verb==="rest" && phases.some(a=>a[0]===key)) {
       const dt=timeSkip(this.s,key);
       if (!Number.isFinite(dt) || !dt) return;
-      c.offset=(c.offset+dt)%1200;
+      c.offset+=dt;
       this.room.animate("sleep",2.6);
       const sky=weatherAt(this.s);
       this.say("推开窗，已是"+sky.phaseName+" · "+sky.weatherName);

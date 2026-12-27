@@ -21,11 +21,15 @@ export const TREES=[
  ["破甲贯穿","风","枪尖额外增伤 20%","枪尖削弱护甲 4 秒","贯穿后追加风刺"],
  ["雷霆枪阵","雷","刺击附加雷印","终段落下惊雷","雷光连锁近敌"],
  ["元素爆发","冰","法术施加冰印","元素反应额外增伤","触发反应时回能"],
- ["召唤控制","暗","召出夜星跟随攻击","星击延缓目标","强化夜星连击"]
+ ["召唤控制","暗","召出夜星跟随攻击","星击延缓目标","强化夜星连击"],
+ ["水月一闪","冰","精准蓄力追加冰痕","拔刀施加冻结减速","居合反击重置闪避"],
+ ["雷切","雷","冲锋武技落雷","反击回复 9 龙息","雷光斩击邻敌"],
+ ["裂地","火","重击追加地火","命中时削甲","蓄力二段额外爆裂"],
+ ["不动","风","重击后获得护盾","巨剑命中回复生命","迎击时治疗翻倍"]
 ];
 export const ELEMENTS=["冰","火","雷","风","暗"];
 export const HUES=["#99edff","#ff9164","#d6a6ff","#79ffcc","#b3a0ff"];
-const ELEMENT_OF=[3,0,4,1,3,2,0,4];
+const ELEMENT_OF=[3,0,4,1,3,2,0,4,0,2,1,3];
 const casts = new Set(["sword","charge","pierce","spell","frost","parry","execute","plunge","aircut","airRaid","breath","swordwave","nova","foxCombo","duet"]);
 
 function frame(g,r){
@@ -173,11 +177,34 @@ export function duelHit(g,m,d,source,meta){
           if(rank===3)queue(g,m,stats(g.s).atk,4,.56);
         }
         break;
+      case 8:
+        if(source==="charge"&&p.exactCharge)queue(g,m,d*.38,0);
+        if(rank>=2&&source==="charge")m.slow=max(m.slow||0,2);
+        if(rank>=3&&counter){p.cool=0;p.dashCharges=max(1,p.dashCharges||0);}
+        break;
+      case 9:
+        if(source==="pierce"){
+          queue(g,m,d*.24,2,.12);
+          if(rank>=3)for(const o of g.mobs)if(o!==m&&o.hp>0&&dist(o,m)<226)queue(g,o,d*.33,2);
+        }
+        if(counter&&rank>=2&&!r.sigil){p.energy=min(100,p.energy+9);r.sigil=.67;}
+        break;
+      case 10:
+        if(strong){
+          queue(g,m,d*.16,1,.25);
+          if(rank>=2){m.sunder=4;m.sunderAmp=.26;}
+          if(rank>=3&&meta?.chargeTier>=2)queue(g,m,d*.29,1,.44);
+        }
+        break;
+      case 11:
+        if(strong&&!r.sigil){p.absorbShield=max(p.absorbShield||0,round(stats(g.s).max*.09));r.sigil=2.5;}
+        if(rank>=2&&!r.blood){heal(g,counter&&rank>=3?.064:.032);r.blood=.94;}
+        break;
     }
     let element=ELEMENT_OF[tree];
     if(source==="frost")element=0;
     if(source==="breath")element=1;
-    if(source==="pierce"&&tree!==5)element=3;
+    if(source==="pierce"&&tree!==5&&w!==4)element=3;
     d*=absorb(g,m,element,tree,rank);
   }
   // One forged heirloom may resonate at a time, and only while wielding its form.
@@ -191,6 +218,8 @@ export function duelHit(g,m,d,source,meta){
       p.energy=min(100,p.energy+6);r.sigil=.4;
       flare(g,m,"龙吟",2,45);
     }
+    if(w===4&&source==="charge")queue(g,m,d*.39,0,.30);
+    if(w===5&&m.broken)d*=1.6;
     if(w===3&&source==="spell"&&!r.sigil){
       r.sigil=.34;
       for(const o of g.mobs){

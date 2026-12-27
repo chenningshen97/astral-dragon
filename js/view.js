@@ -65,7 +65,7 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps, "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2",
+      ...maps, "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
@@ -1487,7 +1487,7 @@ export class View {
           // The HUD carries the phase during the dive. Leave the blade silhouette clear.
         } else if (o.type === 8) {
           this.text(
-            o.duel ? (o.broken?"破韧 · Y":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
+            o.duel ? (o.broken?"破韧 · Y":o.duel.world?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
             x,
             y - o.size - 12,
             18,

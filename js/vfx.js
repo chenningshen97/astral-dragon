@@ -607,7 +607,7 @@ export class StageFX {
     const e = this.free.pop() || this.items.shift();
     e.kind = kind;
     e.chargeTier = 0;
-    e.reverse = e.heal = e.dot = false;
+    e.reverse = e.heal = e.dot = e.closeHit = false;
     e.x = x;
     e.y = y;
     e.life = e.left = life;
@@ -639,6 +639,7 @@ export class StageFX {
   }
 
   addNumber(x, y, d, opts = {}) {
+    if (this.showHits===false && !opts.hurt && !opts.heal) return;
     // Cap simultaneous floating numbers to keep characters readable.
     const MAX_NUMBERS = 14;
     let count = 0;
@@ -764,6 +765,13 @@ export class StageFX {
             this.parryY = y;
           }
           this.add("cross", x, y, 0.22, { a: 0, size: 115 });
+          if(!this.lite){
+            const direction=Math.atan2(o.aim?.y||0,o.aim?.x??o.face??1);
+            this.kickDir.x=Math.cos(direction);
+            this.kickDir.y=Math.sin(direction);
+            this.zoom=Math.max(this.zoom,.022);
+            this.scatter(x,y,7,"#b8fff2",direction,485,"shard");
+          }
           this.kick = Math.max(this.kick, 4 * this.shakeScale);
           this.add("sigil", x, o.y, 0.35, { r: 160, hue: "#83ffea" });
         }
@@ -919,7 +927,7 @@ export class StageFX {
                     ? 7.2
                     : meta.finisher || isPlunge
                       ? 5.8
-                      : crit || meta.counter
+                      : meta.weight===4 ? 3.4 : crit || meta.counter
                         ? 2.6
                         : 0;
             if (kickAmt > 0) this.kick = Math.max(this.kick, kickAmt * this.shakeScale);
@@ -937,7 +945,7 @@ export class StageFX {
                     ? 0.058
                     : meta.finisher || isPlunge
                       ? 0.044
-                      : crit || meta.counter
+                      : meta.weight===4 ? .018 : crit || meta.counter
                         ? 0.016
                         : 0;
             if (zoomAmt > 0) this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt);
@@ -977,6 +985,31 @@ export class StageFX {
         // Piercing hits borrow only the elemental artwork, never melee procs or sounds.
         const wave = !hurt && o.source === "swordwave" && meta.waveStyle;
         const impactAngle = wave ? meta.waveAngle : o.angle;
+        // The accent follows the strike rather than the camera or sprite flip.
+        if (!hurt && !isExec && !meta.blocked && !dot && !pet && !this.lite &&
+            (o.source==="sword"||o.source==="charge"||o.source==="pierce"||o.source==="spell")) {
+          const a=impactAngle||0;
+          switch(meta.form){
+            case 1:
+              this.scatter(x,y,4,"#aefdf0",a-.64,320,"bell");
+              this.scatter(x,y,4,"#edd6ff",a+.64,310,"shard");
+              break;
+            case 2:
+              this.scatter(x,y,7,"#ffe5b0",a,570,"armor");
+              break;
+            case 3:
+              this.add("sigil",x,y,.32,{r:39,hue:"#b8ccff"});
+              break;
+            case 4:
+              this.add("precision",x,y,.155).a=a-.13;
+              this.scatter(x,y,5,"#a6fff7",a,490,"shard");
+              break;
+            case 5:
+              this.scatter(x,o.y,10,"#f6bc77",-1.57,345,"stone");
+              if(!meta.finisher) this.add("crack",x,o.y,.32,{a,hue:"#ffa762",vertical:true});
+              break;
+          }
+        }
         // Armor / frontal block sparks (metallic orange-white shower)
         if (meta.blocked && !hurt) {
           this.scatter(x, y, 16, "#fff0b2", (o.angle || 0) + Math.PI, 440, "armor");
@@ -986,6 +1019,11 @@ export class StageFX {
           const line = this.add("iaido", x, y, 0.22);
           line.a = Math.cos(o.angle || 0) < 0 ? 0.43 : -0.43;
           line.d = d;
+          if (!this.lite && o.duel?.boss) {
+            this.add("ring",x,o.y,.43,{r:172,hue:o.duel.hue});
+            this.scatter(x,y,17,o.duel.hue,line.a,530,"shard",.12);
+            this.scatter(x,y,11,"#fff2bd",Math.PI+line.a,420,"bell",.08);
+          }
           this.triggerDragonSweep(x, y, o.angle || 0);
         } else if (meta.counter) {
           this.add("cross", x, y, 0.26, { a: (o.angle || 0) - 0.42, size: 228 });
@@ -1034,6 +1072,7 @@ export class StageFX {
         }
         if (!dot && !isExec) {
           this.add("impact", x, y, 0.16, {
+            closeHit: !!meta.form && !hurt && !pet && !meta.blocked,
             crit,
             pet,
             blocked: !!meta.blocked,
@@ -1160,7 +1199,7 @@ export class StageFX {
           this.add("refractWave", x, y, 0.34, { r: 138 });
         }
         // 2-3 directional luminous filaments aligned along dodge vector
-        const dodgeAng = Math.atan2(o.leap?.y || 0, o.leap?.x || o.face || 1);
+        const dodgeAng = Math.atan2(o.leap?.y || 0, o.leap?.x ?? o.face ?? 1);
         const filCount = this.lite ? 2 : 3;
         for (let i = 0; i < filCount; i++) {
           const offset = (i - (filCount - 1) * 0.5) * 18;
@@ -1856,8 +1895,8 @@ export class StageFX {
         }
       } else if (e.kind === "impact") {
         const r = (e.pet ? 38 : e.blocked ? 56 : e.crit ? 96 : 62) * (0.42 + 0.62 * q);
-        c.globalAlpha *= 1 - t * 0.52;
-        const size = r * Math.min(1, 0.42 + this.detail * 0.58);
+        c.globalAlpha *= (1 - t * 0.52) * (e.closeHit ? .7 : 1);
+        const size = r * Math.min(1, 0.42 + this.detail * 0.58) * (e.closeHit ? .78 : 1);
         if (e.blocked) {
           beam(c, 0, 0, size * 1.1, 3.6 * (1 - t), e.angle + 0.5, "#fff4be");
           beam(c, 0, 0, size * 0.9, 2.8 * (1 - t), e.angle - 0.5, "#ffaa44");
@@ -2253,7 +2292,7 @@ export class StageFX {
 
     // Damage popups
     for (const e of this.items) {
-      if (covered || e.kind !== "number" || e.left <= 0 || !v.inView(e.x, e.y, 120)) continue;
+      if (covered || e.kind !== "number" || e.left <= 0 || (this.showHits===false && !e.hurt && !e.heal) || !v.inView(e.x, e.y, 120)) continue;
       const t = 1 - e.left / e.life;
       c.save();
       c.translate(e.x, e.y - 54 * Math.sqrt(t));

@@ -6,11 +6,11 @@ import {initArms} from "./forms.js";
 import {cancelFollow} from "./impact.js";
 import {cancelPose} from "./bond.js";
 import {makeRecording,flare,tickRecording} from "./duel2Echo.js";
-import {spawnKin,spawnLord,cancelCasts,tickCasts,LORDS,ENEMIES} from "./duel2Lords.js";
+import {spawnKin,spawnLord,WORLD21,cancelCasts,tickCasts,LORDS,ENEMIES} from "./duel2Lords.js";
 export {castEcho,duelBlocked,duelHit,partyCombo,TREES} from "./duel2Echo.js";
 export {drawDuel,drawLord} from "./duel2Art.js";
 export {duelPanel,handleDuel} from "./duel2Panel.js";
-export {duelAI,LORDS,MODES,ENEMIES} from "./duel2Lords.js";
+export {duelAI,LORDS,MODES,ENEMIES,WORLD21} from "./duel2Lords.js";
 
 const {min,max,round,floor}=Math;
 const nat=(v,limit=99999999,fallback=0)=>Number.isSafeInteger(v)&&v>=0&&v<=limit?v:fallback;
@@ -21,8 +21,9 @@ export function battleState(raw={}){
   return {bosses:nat(a.bosses,255),wins,best:values(a.best,8,1e9),marks:values(a.marks,8,15),
     rank:nat(a.rank,3),kills:nat(a.kills),bestiary:values(a.bestiary,40,9999999),
     floor:nat(a.floor,100),vault:nat(a.vault),ink:nat(a.ink,9999999,5),
-    path:values(a.path,4,1),ranks:values(a.ranks,8,3),patterns:values(a.patterns,4,999),
-    relic:nat(a.relic,4),forge:nat(a.forge,15)};
+    path:values(a.path,6,1),ranks:values(a.ranks,12,3),patterns:values(a.patterns,6,999),
+    worldWins:values(a.worldWins,4,9999999),worldBest:values(a.worldBest,4,1e9),worldMarks:values(a.worldMarks,4,15),
+    relic:nat(a.relic,6),forge:nat(a.forge,63)};
 }
 function tape(){
   const r=makeRecording();
@@ -76,7 +77,7 @@ export function drawVault(rng=Math.random){
 function openRoom(g){
   clearField(g);
   const r=g.duel,p=g.p,s=g.s;
-  const slot=r.rooms[r.stage],boss=r.kind==="boss"||r.kind==="tower"&&r.depth%10===0||r.kind==="vault"&&r.stage===3;
+  const slot=r.rooms[r.stage],boss=r.kind==="world"||r.kind==="boss"||r.kind==="tower"&&r.depth%10===0||r.kind==="vault"&&r.stage===3;
   p.x=764;p.y=703;p.inv=1.35;
   if(!walk(s.zone,p.x,p.y)){p.x=768;p.y=530;}
   g.pet.x=p.x-46;g.pet.y=p.y+8;
@@ -87,9 +88,9 @@ function openRoom(g){
   const label=r.kind==="tower"?"星塔 "+r.depth+" 层 · ":r.kind==="vault"?"秘境 "+(r.stage+1)+"/4 · ":"";
   r.lord=null;
   if(boss){
-    const m=spawnLord(g,slot.kin);
+    const m=spawnLord(g,r.kind==="world"?8+slot.kin:slot.kin);
     r.name=label+m.displayName;
-    g.note(r.name+"　·　"+LORDS[slot.kin][2]);
+    g.note(r.name+"　·　"+(r.kind==="world"?WORLD21:LORDS)[slot.kin][2]);
   }else{
     r.name=label+trails[slot.board]+" · "+ENEMIES[slot.kin*5].name;
     for(let j=0;j<slot.count;j++){
@@ -104,14 +105,14 @@ function openRoom(g){
 export function startDuel(g,kind,index=0,rng=Math.random){
   const b=g.s.sky?.battle,z=g.s.zone;
   if(!b||g.duel||g.crossing||g.run199||g.trial||g.evoTrial||g.arena||g.nian||g.parade||g.ko||g.s.hp<=0)return false;
-  if(!["boss","vault","hunt","tower"].includes(kind)||!Number.isInteger(index)||index<0||index>7)return false;
+  if(!["boss","vault","hunt","tower","world"].includes(kind)||!Number.isInteger(index)||index<0||index>(kind==="world"?3:7)||g.room2||g.traverse2)return false;
   if(kind==="tower"&&b.floor===100){g.note("百层星塔已登顶");return false;}
   if(z<7||z>12){g.note("请从云上铃都或新大陆进入挑战");return false;}
   const depth=kind==="tower"?b.floor+1:kind==="vault"?min(b.vault*3,64):0;
   const kin=kind==="tower"?(depth===100?7:depth%10===0?(depth/10-1)%8:depth%8):index;
   const rooms=kind==="vault"?drawVault(rng):[{board:depth%4,kin,count:kind==="hunt"?5:min(5,2+floor(depth/25))}];
   const p=g.p;
-  g.duel={kind,index:kind==="boss"?index:-1,depth,diff:b.rank,rooms,stage:0,age:0,elapsed:0,
+  g.duel={kind,index:kind==="boss"||kind==="world"?index:-1,depth,diff:b.rank,rooms,stage:0,age:0,elapsed:0,
     x:p.x,y:p.y,zone:z,boon:kind==="vault"?roll(rng,BOONS.length):-1,
     kills:0,slain:new Uint16Array(40)};
   openRoom(g);
@@ -135,7 +136,12 @@ function fightScore(g,r){
   for(let i=0;i<40;i++)b.bestiary[i]=min(9999999,b.bestiary[i]+r.slain[i]);
   const seconds=round(r.elapsed*100)/100;
   const kind=r.kind,j=r.index;
-  const first=kind==="boss"&&!(b.bosses&(1<<j));
+  const first=kind==="world"?!b.worldWins[j]:kind==="boss"&&!(b.bosses&(1<<j));
+  if(kind==="world"){
+    b.worldWins[j]=min(9999999,b.worldWins[j]+1);
+    b.worldMarks[j]|=1<<r.diff;
+    b.worldBest[j]=min(b.worldBest[j]||1e9,round(seconds*100));
+  }
   if(kind==="boss"){
     b.bosses|=1<<j;b.wins[j]=min(9999999,b.wins[j]+1);
     b.marks[j]|=1<<r.diff;
@@ -143,12 +149,13 @@ function fightScore(g,r){
   }
   if(kind==="vault")b.vault++;
   if(kind==="tower")b.floor=r.depth;
-  const value=(kind==="hunt"?.55:kind==="tower"&&r.depth%10!==0?1:kind==="vault"?4:2)*(1+r.diff*.32)*(first?1.5:1);
+  const value=(kind==="world"?3:kind==="hunt"?.55:kind==="tower"&&r.depth%10!==0?1:kind==="vault"?4:2)*(1+r.diff*.32)*(first?1.5:1);
   const xp=round(95*value),gold=round(143*value),ink=max(1,round(value));
   b.ink=min(9999999,b.ink+ink);
   g.s.ore+=round(5*value);
   if(kind!=="hunt"&&(r.lord||r.depth%5===0)){
-    b.patterns[r.rooms[r.stage].kin%4]=min(999,b.patterns[r.rooms[r.stage].kin%4]+1);
+    const pat=kind==="world"?4+j%2:r.rooms[r.stage].kin%4;
+    b.patterns[pat]=min(999,b.patterns[pat]+1);
   }
   return {kind,index:j,name:r.name,xp,gold,ink,first,seconds,depth:r.depth,difficulty:r.diff,kills:r.kills};
 }
@@ -195,12 +202,13 @@ export function duelHurt(g,m,source){
     return;
   }
   if(!d.boss)return;
-  if(m.broken||source==="parry"){
+  if(m.broken||source==="parry"||d.world&&m.stun>0){
     cancelCasts(g,m);
     d.timer=1.32;
   }
   if(m.phase<3&&m.hp<=m.max*(m.phase===1?.65:.3)){
     cancelCasts(g,m);m.phase++;d.step=0;
+    if(d.world){d.armour=m.phase===3?1:2;d.last=null;d.repeat=0;}
     m.phaseInv=.63;
     m.finalPhase=m.phase===3;
     flare(g,m,m.phase===2?"第二幕":"终幕",4,205);

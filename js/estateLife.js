@@ -26,11 +26,11 @@ export class Fireside {
     this.leave();
     this.retreat=0;
     this.prop=o;
-    this.pose=o.id==="rest:fire"?"warm":o.id==="use:chair"?"sit":"sleep";
+    this.pose=o.id==="rest:tub"?"tub":o.id==="rest:fire"?"warm":(o.id==="use:chair"||o.id.startsWith("use:suite15_"))?"sit":"sleep";
     this.x=o.x;
     this.y=o.y;
     this.flip=this.pose==="warm"||this.x<332;
-    this.text=this.pose==="sleep"?"枕着风铃声，睡一小会儿。":
+    this.text=this.pose==="tub"?"热气氤氲，花瓣打着旋儿落进水中。":this.pose==="sleep"?"枕着风铃声，睡一小会儿。":
       this.pose==="sit"?"云朵椅轻轻摇起来了。":
       e.sky.weather==="snow"?"雪落在窗棂上，柴火噼啪作响。":"暖暖手，也把尾巴烘一烘。";
     e.say(this.text);
@@ -72,6 +72,9 @@ export class EstateCub {
     this.name=CUB_NAMES[a.name];
     this.x=e.p.x;this.y=e.p.y;
     this.state="arrive";
+    this.perch=0;
+    this.seatX=this.seatY=0;
+    this.curl=false;this.landing=0;
     this.time=this.stride=this.hop=this.cool=this.pose=this.cheer=0;
     this.rest=this.rethink=0;
     this.turn=e.p.x<450?1:-1;
@@ -205,6 +208,15 @@ export class EstateCub {
     this.time+=h;
     this.rethink-=h;this.cool-=h;
     this.cheer=max(0,this.cheer-h);
+    this.landing=max(0,this.landing-h);
+    const bed=lounge?.pose==="sleep",chair=lounge?.pose==="sit";
+    const rest=bed||chair;
+    // Keep the ground anchor walkable when the cub hops onto the seat.
+    // If Lumi stands early it can reverse the arc without snapping to a tile.
+    if(this.perch>0&&(!rest||lounge.tea)){
+      this.perch=max(0,this.perch-h/.39);
+      this.landing=0;
+    }
     const idle=abs(p.vx)+abs(p.vy)<.01;
     this.rest=idle?this.rest+h:0;
     if(inside){
@@ -217,6 +229,17 @@ export class EstateCub {
         if(nextTo(this,this.gx,this.gy)<10){
           this.settled+=h;
           this.face=this.x<lounge.x?1:-1;
+          if(rest&&!lounge.tea&&this.settled>.34){
+            const side=this.x<lounge.x?-1:1;
+            this.seatX=lounge.x+side*(bed?30:14);
+            const canopy=lounge.prop.id==="rest:canopy";
+            this.seatY=lounge.y-(bed?(canopy?48:lounge.prop.id==="rest:mat"?6:25):23);
+            this.curl=bed;
+            if(this.perch<1){
+              this.perch=min(1,this.perch+h/.47);
+              if(this.perch===1)this.landing=.86;
+            }
+          }
           if(lounge.pose==="sleep"&&this.settled>.65){
             this.pose=2;
             if(this.settled>2.4)this.enjoy(e,"sleep");

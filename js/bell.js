@@ -1,3 +1,6 @@
+import {River21} from "./hanabi21.js";
+import {chronicle} from "./album21.js";
+let river=null;
 import {cloudEvent,cloudAction,cloudKey,storyHUD,reflectKeys,label as keyLabel} from "./cloud2.js";
 
 import { prepareOutfit } from "./wardrobe.js";
@@ -340,7 +343,7 @@ let festival = null, festivalReturn = null;
 let bath = null;
 let studio = null;
 let returnTab = "";
-const homeLinks = new Map(["home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
+const homeLinks = new Map(["yard","pasture","home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
 const previewPose = {
   drawn: 0,
   vx: 0,
@@ -472,6 +475,7 @@ installLongPressGuard(document);
 function applySettingsToRuntime(persist = true) {
   if (persist) settings = saveSettings(settings);
   pacer.configure(settings.fpsMode, settings.quality);
+  view.vfx.showHits=settings.showHits;
   view.applyQuality(settings.quality, settings.reducedFx, settings.shake);
   setMasterVolume(settings.masterVolume);
   setMusicVolume(settings.musicVolume);
@@ -579,6 +583,7 @@ function save() {
       return;
     }
     remember(s);
+    chronicle(s);
     const val = JSON.stringify(s);
     localStorage.setItem(key(slot), val);
     snapshot = val;
@@ -843,6 +848,7 @@ function events(event, ...args) {
 }
 
 function resetInput() {
+  if(river)river.keys={};
   spring?.blur();
   festival?.blur();
   hearth?.stop();
@@ -883,6 +889,11 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="river21"){
+    river=null;
+    if(location.hash==="#hanabi"||location.hash==="#diary")history.replaceState(history.state,"",location.pathname+location.search);
+    hud(true);
+  }
   if(active==="journey"&&game?.run199?.choices)return;
   if(active==="onsen"){bath?.destroy();bath=null;}
   if(["memories","atlas","onsen"].includes(active)&&["#onsen","#atlas","#memories"].includes(location.hash))
@@ -1348,7 +1359,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "云上铃都　2.0.0",
+      "月下花火　2.1.0",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1371,6 +1382,9 @@ function renderSettingsPanel() {
       "镜头与特效",
       "精简模式关闭震屏、推镜与大招特写，保留伤害时点",
       btn("motion", settings.reducedFx ? "精简" : "完整"),
+    ) +
+    row(9,"伤害数字","隐藏敌人头顶的数字，仍保留自身受伤和恢复提示。",
+      btn("toggleHits",settings.showHits?"显示":"隐藏"),
     ) +
     `<div class="section-h">摇杆与操作手感（独立保存）</div>` +
     row(
@@ -1950,6 +1964,15 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(ready&&river&&id.startsWith("river:"))return river.click(id.slice(6));
+  if(ready&&(id==="hanabi"||id==="diary")){
+    if(river||game.journeyBlocked()||game.nian||game.parade||scene.running||game.inCombat()||game.p.flying||game.p.mounted){
+      note("请先落地、下骑并结束当前战斗或挑战");return;
+    }
+    game.stop();
+    river=new River21({...cloudEnv(),sound:fxAudio,lite:settings.reducedFx||view.vfx.lite},id==="diary"?"book":"walk");
+    return;
+  }
   if(ready&&id==="saveNow2"){save();if(!outdated&&!unavailable&&snapshot===JSON.stringify(s))note("存档已写入此浏览器");return;}
   if(ready&&game.traverse2&&id!=="audio"){if(id==="guide"||id==="use")game.traverse2=null;return;}
   if(ready&&s.zone>=7&&id==="log")id="sky:saga";
@@ -2065,6 +2088,12 @@ function act(id) {
     settings.reducedFx = !settings.reducedFx;
     applySettingsToRuntime(true);
     panel(active);
+    return;
+  }
+  if (id === "toggleHits") {
+    settings.showHits=!settings.showHits;
+    applySettingsToRuntime(true);
+    if(active)panel(active);
     return;
   }
   if (id === "toggleFps") {
@@ -2785,6 +2814,11 @@ function pick(e) {
       q.y >= o.y - o.size - 26 &&
       q.y <= o.y + 13,
   );
+  if (!o && e.pointerType === "mouse" && Math.hypot(q.x-game.p.x,q.y-game.p.y+69)<29 &&
+      !game.inCombat() && !game.p.drawn && !game.p.flying && !game.p.mounted && !game.p.run) {
+    view.rig.triggerGesture("touchHorn");
+    return;
+  }
   game.go(o || q, !!o);
 }
 
@@ -2815,7 +2849,14 @@ window.onkeydown = (e) => {
   if (!ready) return;
   const mod=e.ctrlKey||e.altKey||e.metaKey;
   const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
+  if(!mod&&active==="river21"&&river){
+    e.preventDefault();
+    river.key(k,e.repeat);return;
+  }
   if(!mod&&!festivalGame&&!scene.running&&!game.ko){
+    if((!active||active==="opening2")&&(k==="F6"||k==="F7"||(active==="opening2"&&(k==="Enter"||k==="Space")))){
+      e.preventDefault();if(!e.repeat)act(k==="F7"?"diary":"hanabi");return;
+    }
     if(e.repeat&&(k==="Tab"||active==="scene2")){e.preventDefault();return;}
     if(!e.repeat&&cloudKey(cloudEnv(),k,e)){e.preventDefault();awaken();return;}
   }
@@ -2869,6 +2910,7 @@ window.onkeydown = (e) => {
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
   if(!scene.running&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    if(k==="BracketLeft"||k==="BracketRight")return act("weapon199:"+(k==="BracketLeft"?4:5));
     if(/^Digit[4-7]$/.test(k))return act("weapon199:"+(+k.at(-1)-4));
     if(k==="Digit8"||k==="Digit9")return act("play199:"+k.at(-1));
     if(k==="Escape"&&(game.crossing||game.run199))return act("route199");
@@ -2908,6 +2950,7 @@ window.onkeydown = (e) => {
     );
 };
 window.onkeyup = (e) => {
+  if(river)delete river.keys[e.code];
   spring?.release(e.code);
   festival?.release(e.code);
   if(hearth) delete hearth.keys[e.code];
@@ -3581,6 +3624,7 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if(active==="river21"&&river){if(!document.hidden)river.tick(dt);return;}
   if (active==="onsen" && bath) {
     if(!document.hidden)bath.tick(dt);
     return;
@@ -3647,7 +3691,8 @@ function frame(now) {
   }
   if (active.startsWith("fish"))
     el("float").style.left = motion(spot, (now - startTime) / 1000) + "%";
-  if (active === "hero" && uiState.heroTab === "overview") {
+  // Atelier 2.1 shares the live rig and the original animation clock.
+  if ((active === "hero" && uiState.heroTab === "overview") || active==="sky") {
     drawHeroStage(dt);
   }
   if (bossRollState) updateBossRoll(now);
@@ -3676,6 +3721,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
+  if (ready&&!active&&(link==="#hanabi"||link==="#diary"))return act(link.slice(1));
   if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));

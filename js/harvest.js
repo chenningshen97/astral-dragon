@@ -1,3 +1,6 @@
+import {prepareLife} from "./lifeArt.js";
+import {tile21,harvestIcon} from "./homeAtlas21.js";
+import {calendarSeeds,newSeeds} from "./homestead21.js";
 import { botanicalIcon,botanicalImage } from "./homeBotany2.js";
 import { nursery } from "./homeCatalog2.js";
 import { glint } from "./actors.js";
@@ -28,6 +31,7 @@ for (const {id,kind} of nursery) {
   const blossom=kind==="grain"?12:kind==="sun"||kind==="rose"?13:kind==="berry"||kind==="bunch"?15:14;
   crops[id]={frames:[9,kind==="grain"?11:10,blossom,-1],shine:[.68,.36]};
 }
+for(const {id} of newSeeds)crops[id]={frames:[9,10,13,2],shine:[.64,.35]};
 const fruitBox=[0,0,192,192];
 const scale = [.4,.61,.82,1];
 const bend = [.069,.053,.039,.023];
@@ -42,6 +46,9 @@ export function prepareHarvest() {
 }
 
 export function cropIcon(id) {
+  if(!(crops[id]?.frames[3]>=0)||newSeeds.some(a=>a.id===id)){
+    const portrait=harvestIcon(id);if(portrait)return portrait;
+  }
   const box = boxes[crops[id]?.frames?.[3]];
   if (!box) return botanicalIcon(id);
   return `<svg class="crop-icon" aria-hidden="true" viewBox="${box.join(" ")}"><image width="1254" height="1254" href="${src}"/></svg>`;
@@ -49,7 +56,17 @@ export function cropIcon(id) {
 
 // Draw at a stationary root in scene units. Wind travels across the rows,
 // with less movement for heavy fruit and more for young shoots and grain.
-export function drawCrop(c,id,stage,x,footY,size,t=0,lite=false) {
+export function drawCrop(c,id,stage,x,footY,size,t=0,lite=false,field=false) {
+  if(stage===3&&(field||newSeeds.some(a=>a.id===id))){
+    const index=calendarSeeds.indexOf(id);
+    if(index!==-1){
+      c.save();c.translate(x,footY);
+      if(!lite)c.rotate(Math.sin(t*1.82-x*.01)*.027);
+      const okay=tile21(c,"crops21",index,0,3,size*1.16);
+      c.restore();
+      if(okay)return;
+    }
+  }
   const crop = crops[id];
   const slot=crop?.frames?.[stage],im=slot===-1?botanicalImage(id):atlas;
   const box = slot===-1?fruitBox:boxes[slot];
@@ -72,4 +89,53 @@ export function drawCrop(c,id,stage,x,footY,size,t=0,lite=false) {
     if (gleam > 0) glint(c,(crop.shine[0]-.5)*w,(crop.shine[1]-1)*h,size*.093*gleam,t*.64,.32);
   }
   c.restore();
+}
+
+// One baked moon-colour variant per cultivated species, at most 39 small
+// textures. Avoid per-stem filters while rendering 54 full-grown plants.
+const paleArt=new Map();
+function preparePale(id){
+  if(paleArt.has(id)||typeof document==="undefined")return;
+  const base=calendarSeeds.includes(id)?prepareLife("crops21"):botanicalImage(id)||prepareHarvest();
+  if(!base)return;
+  const bake=()=>{
+    if(!base.naturalWidth)return;
+    const cv=document.createElement("canvas");
+    cv.width=cv.height=156;
+    const c=cv.getContext("2d");
+    c.filter="hue-rotate(150deg) saturate(.78) brightness(1.21)";
+    drawCrop(c,id,3,78,147,126,0,true,true);
+    paleArt.set(id,cv);
+  };
+  if(base.naturalWidth)bake();
+  else if(base.addEventListener){
+    paleArt.set(id,null);
+    base.addEventListener("load",bake,{once:true});
+  }
+}
+export function prepareVariants(plots){
+  for(const p of plots)if(p?.grade===1)preparePale(p.crop);
+}
+// The original four-stage drawCrop API remains available to the inventory,
+// harvest basket and older clients. In-field growth uses six visible stages.
+export function drawPlant(c,p,phase,x,y,size,t,lite){
+  if(phase===0){
+    c.save();c.translate(x,y);
+    c.fillStyle="#74412d";c.beginPath();c.ellipse(0,-2,10,4,0,0,Math.PI*2);c.fill();
+    c.fillStyle="#f8dd94";c.beginPath();c.ellipse(0,-4,4,2,-.38,0,Math.PI*2);c.fill();
+    c.restore();
+    return;
+  }
+  if(phase<4)return drawCrop(c,p.crop,phase-1,x,y,size,t,lite);
+  if(phase===4)drawCrop(c,p.crop,1,x,y,size*1.25,t,lite);
+  const k=phase===4?.56:1;
+  const art=p.grade===1&&paleArt.get(p.crop);
+  if(art){
+    const scale=size*k/126;
+    c.save();c.translate(x,y);
+    if(!lite)c.rotate(Math.sin(t*1.82-x*.01)*.027);
+    c.drawImage(art,-78*scale,-147*scale,156*scale,156*scale);
+    c.restore();
+  }else drawCrop(c,p.crop,3,x,y,size*k,t,lite,true);
+  if(p.grade===1)glint(c,x-8,y-24,lite?4:5+2*Math.sin(t*3),t,.75);
 }

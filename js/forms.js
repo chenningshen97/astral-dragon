@@ -3,13 +3,14 @@
 import { WEAPONS, arsenalState } from "./arsenal.js";
 import { dist, move, walk, toward } from "./world.js";
 import { giant, visible, cancelFollow } from "./impact.js";
-import { clearDodge } from "./combat.js";
+import { clearDodge,chargeTierFor,CHARGE_MULT } from "./combat.js";
 
 const {min,max,abs,hypot,round,atan2}=Math;
-const speed=[1,1.39,.94,.95];
-const reach=[0,129,263,424];
+const speed=[1,1.39,.94,.95,1.12,.70];
+const reach=[0,129,263,424,185,192];
 const power=[
-  null, [.54,.64,.71,.79,1.24], [1.18,1.25,1.55,1.53,2.35], [1,1.17,1.3,1.46,2.02]
+  null, [.54,.64,.71,.79,1.24], [1.18,1.25,1.55,1.53,2.35], [1,1.17,1.3,1.46,2.02],
+  [.87,.98,1.19,1.29,2.16], [1.61,1.93,2.07,2.28,3.34]
 ];
 const ready=m=>m.hp>0&&!(m.phaseInv>0||m.spawnInv>0);
 export function initArms(s){
@@ -21,7 +22,9 @@ export function initArms(s){
     blooms:Array.from({length:16},()=>({life:0})),idx:0,
     skill:{life:0},nextPet:0,drift:0};
 }
-function bloom(p,kind,x,y,span,angle=0,size=1,weapon=p.ars.weapon){
+// Technique and paint ID 4 belongs to the mount. Keep saved form IDs contiguous.
+const paintId=w=>w>=4?w+1:w;
+function bloom(p,kind,x,y,span,angle=0,size=1,weapon=paintId(p.ars.weapon)){
   const a=p.ars,v=a.blooms[a.idx++&15];
   v.life=v.span=span;v.kind=kind;v.x=x;v.y=y;v.angle=angle;v.size=size;v.weapon=weapon;
 }
@@ -46,7 +49,7 @@ export function equipForm(g,w){
     g.s.arsenal=arsenalState(a);
     g.save();
   }
-  bloom(p,0,p.x,p.y,.36,0,a.link?1.15:.8,w);
+  bloom(p,0,p.x,p.y,.36,0,a.link?1.15:.8,paintId(w));
   g.emit("fx","unsheathe",p);
   g.note((a.link?"连携 · ":"")+WEAPONS[w].name+"　K · "+WEAPONS[w].skill);
   return true;
@@ -63,12 +66,12 @@ export function disciplineHit(g,m,source,d,meta){
     a.buffSerial=serial;
     a.mult=1+(a.link>0?.32:0)+(a.guard>0?.38:0);
     if(a.mult>1){
-      bloom(p,6,m.x,m.y-.3*m.size,.34,atan2(m.y-p.y,m.x-p.x),a.mult*.8,meta?.form??a.weapon);
+      bloom(p,6,m.x,m.y-.3*m.size,.34,atan2(m.y-p.y,m.x-p.x),a.mult*.8,paintId(meta?.form??a.weapon));
       a.link=a.guard=0;
     }
     if(sky&&a.weapon){
       a.air=.25;
-      bloom(p,a.weapon,m.x,m.y-(p.airLift||0),.25,atan2(m.y-p.y,m.x-p.x),.86);
+      bloom(p,paintId(a.weapon),m.x,m.y-(p.airLift||0),.25,atan2(m.y-p.y,m.x-p.x),.86);
     }
   }
   a.linkWindow=.8;
@@ -114,6 +117,8 @@ export function adaptSwing(g){
       if(m){p.focus=m;p.aim=toward(p,m);}
     }
   } else if(w===2)p.step*=.5;
+  else if(w===4)p.step*=1.25;
+  else if(w===5)p.step*=.68;
   else p.step*=1.07;
 }
 function bolt(g,tar,w,power,origin,serial,critical,dir,beat,offset=0){
@@ -163,7 +168,7 @@ export function formStrike(g,st){
   const ang=atan2(p.aim.y,p.aim.x),serial=g.swingSerial;
   p.hit=false;
   g.emit("fx","formCut",p);
-  bloom(p,w,p.x,p.y,w===2?.27:.23,ang,k===4?1.22:1,w);
+  bloom(p,w===5?12:paintId(w),p.x,p.y,w===2?.27:w===5?.39:.23,ang,k===4?1.22:1);
   if(w===3){
     const aim=readyTarget(g,p.focus)?p.focus:target(g,p.aim,reach[3]);
     bolt(g,aim,w,max(1,round(value)),p,serial,crit,p.aim,k);
@@ -187,12 +192,14 @@ export function formStrike(g,st){
     if(r>radius+.24*m.size)continue;
     if(w===1){
       if(k!==3&&k!==4&&parallel<-.46*r)continue;
+    }else if(w===4||w===5){
+      if(parallel<r*(w===4?-.08:k===4?-.86:-.36))continue;
     }else if(parallel< -12||abs(dx*p.aim.y-dy*p.aim.x)>32+.22*m.size+(k===4?22:0))continue;
     if(!visible(g.s.zone,p,m))continue;
     const tip=w===2&&r>162;
     g.damage(m,max(1,round(value*(tip?1.4:1))),crit,"sword",k===1?19:0,
-      {form:w,beat:k,swingSerial:serial,weight:w===2?3:1,counter:!!p.buff,precise:p.precise,
-        knockMult:w===1?.28:1,hitStun:w===1?.105:.19,finisher:k===4});
+      {form:w,beat:k,swingSerial:serial,weight:w===5?4:w===2?3:w===4?2:1,counter:!!p.buff,precise:p.precise,
+        knockMult:w===1?.28:w===5?1.48:1,hitStun:w===1?.105:w===5?.31:.19,finisher:k===4});
     if(st.talents?.sunderBonus&&m.hp>0){m.sunder=4.5;m.sunderAmp=st.talents.sunderBonus;}
     if(tip)bloom(p,6,m.x,m.y,.28,ang,.92);
     connected=true;
@@ -207,6 +214,8 @@ export function formStrike(g,st){
 export function beginTechnique(g,w,st,dir){
   const p=g.p,a=p.ars,b=a.skill;
   if(p.skill>0||b.life>0||p.cast||p.dash||p.follow||p.charging||p.art||p.dragonForm||p.flying)return false;
+  if(w===4&&!p.mounted)w=5;
+  else if(w===5)w=6;
   if(w===4)p.buddy.air=0;
   const m=target(g,dir&&hypot(dir.x,dir.y)>.15?dir:p.dir,w===3?433:352);
   const aim=m&&dist(m,p)>0?toward(p,m):p.dir;
@@ -215,23 +224,26 @@ export function beginTechnique(g,w,st,dir){
   p.hit=p.timed=p.enhanced=false;p.queuedArt=null;
   p.aim=aim;
   if(abs(aim.x)>.1)p.face=Math.sign(aim.x);
-  p.cast=w===4?0:w===1?.5:.39;
+  p.cast=w===4?0:w===1?.5:w===5?.53:w===6?.66:.39;
   if(w!==4){
     if(st.talents?.reflowEnergy>0)p.energy=min(100,p.energy+st.talents.reflowEnergy);
     if(st.talents?.enchantMult>0)p.enchantTimer=6;
   }
-  p.inv=max(p.inv,w===3?.18:.32);
+  if(w===5){
+    p.counterAnim=0;
+    b.counter=0;
+  }else if(w!==6)p.inv=max(p.inv,w===3?.18:.32);
   p.skill=a.skillCd=w===4?4:st.cool;
-  b.weapon=w;b.age=0;b.index=0;b.span=b.life=w===3?1.86:w===2?.48:.59;
+  b.weapon=w;b.age=0;b.index=0;b.span=b.life=w===3?1.86:w===2?.48:w===6?.86:.59;
   b.x=w===3&&m?m.x:p.x;b.y=w===3&&m?m.y:p.y;
   b.dx=aim.x;b.dy=aim.y;
   b.dmg=st.atk*st.power*(w===4&&a.evolve>0?1.38:1);
   g.swingSerial++;
-  g.note(w===4?"踏焰冲击":WEAPONS[w].skill);
+  g.note(w===4?"踏焰冲击":WEAPONS[p.ars.weapon].skill);
   g.emit("fx",w===4?"bellCall":"formCut",p);
   return true;
 }
-const windows=[null,[.073,.198,.343],[.188],[.16,.59,1.02,1.45],[.27]];
+const windows=[null,[.073,.198,.343],[.188],[.16,.59,1.02,1.45],[.27],[.205,.341],[.419,.602]];
 function technique(g,b,dt){
   const p=g.p,w=b.weapon;
   const next=windows[w][b.index];
@@ -242,9 +254,27 @@ function technique(g,b,dt){
     b.x=p.x;b.y=p.y;
   }
   if(w===1){b.x=p.x;b.y=p.y;}
+  if(w>=5){
+    if(p.dash&&!b.index){b.life=p.cast=0;return;}
+    if(w===5&&b.age>.175&&b.age<=.296){
+      move(g.s.zone,p,b.dx*dt*1170,b.dy*dt*1170);
+      p.inv=max(p.inv,.10);
+    }
+    if(w===6&&!b.index){
+      if(b.age>=.23)move(g.s.zone,p,b.dx*dt*320,b.dy*dt*320);
+      b.x=p.x;b.y=p.y;
+    }
+  }
   if(next===undefined||b.age<next)return;
   b.index++;
   const close=b.index===windows[w].length;
+  if(w>=5){
+    const riposte=w===5&&b.counter;
+    const factor=w===5?(close?1.25:3.5)*(riposte?1.7:1):close?2.18:4.17;
+    crescent(g,w,b,max(1,round(b.dmg*factor)),w===5?317:close?252:164,
+      close,w===5?0:2,riposte,false);
+    return;
+  }
   const r=w===1?179:w===2?356:w===3?135:163;
   const value=w===1?(close?2.15:1.45):w===2?5.5:w===3?1.25:3.8;
   bloom(p,w,b.x,b.y,.32,atan2(b.dy,b.dx)+ (w===1?(b.index-2)*1.15:0),r/(w===2?263:w===1?129:124),w);
@@ -257,7 +287,7 @@ function technique(g,b,dt){
       if(dx*b.dx+dy*b.dy< -18||abs(dx*b.dy-dy*b.dx)>63+m.size*.22)continue;
     }
     g.damage(m,max(1,round(b.dmg*value)),close,w===4?"pet":w===2?"pierce":"spell",0,
-      {weight:close?3:1,finisher:close,knockMult:w===2?.94:.14});
+      {form:w,weight:close?3:1,finisher:close,knockMult:w===2?.94:.14});
     if(m.hp<=0)continue;
     if(w===3)m.slow=max(m.slow||0,1.28);
     if((w===3||w===1&&close)&&!giant(m)&&m.type!==7){
@@ -329,5 +359,62 @@ export function crownHit(g,m,d,source,meta){
 }
 export function finale(p){
   const a=p.ars;
-  bloom(p,9,p.x,p.y,.88,atan2(p.dir.y,p.dir.x),1,a.weapon);
+  bloom(p,9,p.x,p.y,.88,atan2(p.dir.y,p.dir.x),1,paintId(a.weapon));
+}
+
+// The strike snapshots a direction. Later cuts keep the same origin even
+// when the leading foot has moved to the far side of the target.
+function crescent(g,w,b,value,r,follow,tier,counter,charged){
+  const p=g.p,katana=w===5,crit=follow||counter||tier>=2;
+  const angle=atan2(b.dy,b.dx);
+  bloom(p,katana?10:11,b.x,b.y,katana?.33:.53,angle,r/(katana?320:220),w);
+  g.emit("fx","formBeat",p,w-1);
+  for(let i=g.mobs.length-1;i>=0;i--){
+    const m=g.mobs[i];
+    if(!m||!ready(m)||dist(m,b)>r+.22*m.size||!visible(g.s.zone,b,m))continue;
+    const x=m.x-b.x,y=m.y-b.y;
+    if(katana){
+      if(x*b.dx+y*b.dy< -20||abs(x*b.dy-y*b.dx)>(counter?94:53)+m.size*.22)continue;
+    }else if(!charged&&follow&&dist(m,b)<86)continue;
+    else if(charged&&x*b.dx+y*b.dy<-.24*dist(m,b))continue;
+    const src=charged?"charge":katana?"pierce":"spell";
+    g.damage(m,value,crit,src,katana?0:14,{form:w-1,finisher:follow||tier===3,
+      weight:katana?3:4,chargeTier:tier,counter:!!counter,knockMult:katana?.31:1.32,
+      swingSerial:g.swingSerial,hitStun:katana?.15:.35});
+    if(!katana&&m.hp>0&&m.hitMeta?.swingSerial===g.swingSerial){
+      m.sunder=4;m.sunderAmp=max(m.sunderAmp||0,.22);
+    }
+  }
+}
+export function release21(g,dir,st){
+  const p=g.p,tier=chargeTierFor(p.charge);
+  p.charging=false;p.charge=p.chargeTier=0;
+  if(!tier){g.buf=.205;return false;}
+  const w=paintId(p.ars.weapon),katana=w===5;
+  const norm=dir?hypot(dir.x,dir.y):0;
+  const m=norm>.2?null:target(g,p.dir,340);
+  const aim=norm>.2?{x:dir.x/norm,y:dir.y/norm}:m&&dist(m,p)>.1?toward(p,m):p.dir;
+  p.aim=aim;
+  if(abs(aim.x)>.1)p.face=Math.sign(aim.x);
+  p.combo=4;p.atkSpeed=1;p.attack=p.total=katana?.26:.39;
+  p.hit=false;p.timed=false;g.buf=0;p.chargeRelease=p.attack+.02;
+  p.chain=.6;g.swingSerial++;
+  const radius=katana?208+tier*47:137+tier*35;
+  const value=round(CHARGE_MULT[tier]*st.atk*st.power*(katana?1.07:1.38)*(p.buff?1.5:1));
+  const b={x:p.x,y:p.y,dx:aim.x,dy:aim.y};
+  crescent(g,w,b,value,radius,false,tier,p.buff>0,true);
+  if(katana){
+    const distStep=(34+tier*35)/24;
+    for(let j=0;j<24;j++)move(g.s.zone,p,b.dx*distStep,b.dy*distStep);
+    p.inv=max(p.inv,.18);
+    if(p.exactCharge){
+      for(const m of g.mobs){
+        if(m.hp<=0||m.hitMeta?.swingSerial!==g.swingSerial||m.hitMeta.source!=="charge")continue;
+        const q=g.echo2.delayed[g.echo2.dx++%g.echo2.delayed.length];
+        q.x=m.x;q.y=m.y;q.m=m;q.power=max(1,round(value*.49));q.element=0;q.life=q.span=.32;
+      }
+    }
+  }
+  p.buff=0;
+  return true;
 }

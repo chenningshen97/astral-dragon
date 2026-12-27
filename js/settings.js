@@ -84,6 +84,7 @@ export function defaultSettings() {
     btnSize: 1.0,
     shake: 1.0,
     haptics: true,
+    showHits: true,
     attackBufferMs: 130,
     masterVolume: 0.85,
     musicVolume: 0.8,
@@ -131,6 +132,7 @@ export function sanitizeSettings(raw) {
     difficulty: DIFFICULTY_IDS.includes(String(raw.difficulty))
       ? String(raw.difficulty)
       : base.difficulty,
+    showHits: raw.showHits !== false,
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : base.haptics,
     reducedFx:
       typeof raw.reducedFx === "boolean" ? raw.reducedFx : base.reducedFx,

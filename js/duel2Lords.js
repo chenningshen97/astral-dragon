@@ -2,6 +2,7 @@
 // world space and lock at the start of a warning, including delayed strikes.
 import {walk,move,dist} from "./world.js";
 import {noviceScale} from "./difficulty.js";
+import {stats} from "./story.js";
 import {flare} from "./duel2Echo.js";
 const {hypot,cos,sin,PI,min,max,abs,round}=Math;
 export const LORDS=[
@@ -14,6 +15,12 @@ export const LORDS=[
  ["无声帝王","禁声敕令","脱离暗环，技能被封时仍能普攻与格挡。"],
  ["星钟之神","逆转刻度","记住四秒前的位置，时间倒流后迅速离开。"]
 ];
+export const WORLD21=[
+ ["苍穹应龙","云霆绝岭","追逐低飞龙影，重击破鳞。离开雷圈，等它落地。"],
+ ["九尾月狐","三日月","脚边有月牙的才是真身。攻击它能解除幻影。"],
+ ["梦境蝶后","蝶梦回廊","蝶影展开会减速，穿过蓝色梦眼即醒。"],
+ ["无名剑圣","无相返刃","连续三次相同招式会被反制。绕背、换武或格挡。"]
+];
 export const MODES=["普通","困难","噩梦","神话"];
 export const WEAVES=[
  ["樱露团子","引魂蝶","花影狼","镜面卫士","绯狐祭司"],
@@ -25,13 +32,14 @@ export const WEAVES=[
  ["墨滴","夜行鬼","影獒","静默卫","夺声使"],
  ["空时胶质","残刻游魂","裂隙猎手","断钟傀儡","倒悬星官"]
 ];
-export const COLORS=["#ff9abb","#59ecff","#accfff","#6df3b1","#ffde71","#ff8e62","#c2a6ff","#ffe4a5"];
+export const COLORS=["#ff9abb","#59ecff","#accfff","#6df3b1","#ffde71","#ff8e62","#c2a6ff","#ffe4a5","#86edff","#ffa0d9","#b7bcff","#ffcf8b"];
 export const REMEDY=["脱离花阵","穿过间隙","离开冰面","挣脱藤根","横闪或格挡","侧闪避锋","离开暗域","记住原位"];
 const families=[0,1,4,5,6];
 export const ENEMIES=WEAVES.flatMap((row,affinity)=>row.map((name,j)=>({
   name,affinity,type:families[j],elite:j>=3
 })));
 const masks=["frostbite","ironclad","frenzy"];
+const direct21=new Set(["sword","spell","charge","pierce","aircut","plunge","airRaid","breath","nova"]);
 function checkSpot(g,x,y){
   const zone=g.s.zone;
   for(let i=0;i<12;i++){
@@ -59,7 +67,7 @@ export function spawnLord(g,id){
   const m=g.spawn(8,spot.x,spot.y,{noMutate:true,mode:"awakeningBoss"});
   m.isAwakeningBoss=false;
   m.size=id===2?231:id===7?220:196;
-  m.displayName=LORDS[id][0];m.matter2=["silk","ice","ice","wood","iron","iron","iron","scale"][id];
+  m.displayName=(id>=8?WORLD21[id-8]:LORDS[id])[0];m.matter2=["silk","ice","ice","wood","iron","iron","iron","scale","scale","silk","ward","iron"][id];
   const t=r.diff;m.cool=1.15;m.cadence=1-t*.07;
   // The legacy arena drops novice protection at level 5. Stretch this to
   // level 9 for the story path without weakening nightmare or mythic runs.
@@ -67,11 +75,18 @@ export function spawnLord(g,id){
   const ease=min(1,(.36+(g.s.level-1)*.09)/ramp);
   const scale=t===0?ease:t===1?(ease+1)/2:1;
   m.dmg=round(m.dmg*(.86+t*.125)*(t===0&&g.s.level<8?.91:1));
-  m.max=m.hp=round(m.max*scale*(.49+id*.042+t*.16+r.depth*.004));
+  m.max=m.hp=round(m.max*scale*((id>=8?.95+(id-8)*.04:.49+id*.042)+t*.16+r.depth*.004));
   m.poiseMax=m.poise=round(m.poiseMax*(.84+t*.1));
   m.duel={boss:true,id,fx:0,fy:1,timer:.55,step:0,cast:0,count:0,hue:COLORS[id],
     strike:0,clones:[],markX:g.p.x,markY:g.p.y,teleport:0,echo:0,
     clap:0,clock:0,heal:0,root:0,shift:0,phaseShift:0,seal:0};
+  if(id>=8){
+    // These guardians use their own postures instead of the mirror dragon's horn/mail.
+    m.parts=null;
+    m.size=[231,196,186,178][id-8];
+    Object.assign(m.duel,{world:true,armour:3,charm:0,dream:0,eyeX:0,eyeY:0,
+      high:0,glide:0,expose:0,repeat:0,last:null,read:0,foresight:0,counter:0});
+  }
   r.lord=m;
   return m;
 }
@@ -118,7 +133,8 @@ function launch(g,m){
   const horns=m.parts?.horn===0;
   const blade=(angle,delay=0,half=51,mode=0)=>line(g,m,p.x,p.y,angle,390,half,wind,delay,mode);
   const pulse=(size=178,delay=0,inner=0,mode=0)=>ring(g,m,p.x,p.y,size,wind,delay,inner,mode);
-  if(i===0){
+  if(d.world)skyTrial(g,m,dir,pattern,wind,tier,blade,pulse);
+  else if(i===0){
     if(pattern===0){
       d.clones.length=0;
       const original=(d.step+m.phase)%3;
@@ -182,7 +198,7 @@ function launch(g,m){
   }
   if(r.diff===3&&pattern===2)ring(g,m,m.x,m.y,342,wind*step,.25,214);
   g.emit("fx","lordGather",m);
-  if(d.step===1)g.note(LORDS[i][1]+" · "+LORDS[i][2]);
+  if(d.step===1){const art=d.world?WORLD21[i-8]:LORDS[i];g.note(art[1]+" · "+art[2]);}
 }
 export function duelAI(g,m,dt){
   const d=m.duel,p=g.p;
@@ -198,6 +214,7 @@ export function duelAI(g,m,dt){
     return false;
   }
   if(!g.duel||g.ko)return true;
+  if(d.world)advance21(g,m,dt);
   if(d.strike>0)d.strike-=dt;
   if(d.echo>0)d.echo-=dt;
   if(d.clap>0)d.clap-=dt;
@@ -216,11 +233,11 @@ export function duelAI(g,m,dt){
   if(m.stun||m.broken||m.phaseInv>0)return true;
   if(d.cast>0){d.cast=max(0,d.cast-dt);return true;}
   d.timer-=dt;
-  if(d.timer<=0){launch(g,m);return true;}
+  if(d.timer<=0&&(!d.world||d.read<=0)){launch(g,m);return true;}
   const dx=p.x-m.x,dy=p.y-m.y,n=hypot(dx,dy)||1;
   d.fx=dx/n;d.fy=dy/n;m.face=dx<0?1:-1;
   const step=m.speed*dt*(m.slow>0?.62:1);
-  const ranged=d.id===0||d.id===1||d.id===3||d.id===6;
+  const ranged=d.id===9||d.id===10||d.id===0||d.id===1||d.id===3||d.id===6;
   const desire=ranged?225:98;
   const a=n>desire+14?1:n<desire-24?-.5:0;
   const side=ranged?.41*(d.step%2?1:-1):0;
@@ -231,6 +248,9 @@ export function cancelCasts(g,m){
   for(const q of g.echo2.casts)if(q.owner===m){q.life=0;q.owner=null;}
   if(m.duel.boss){
     m.duel.cast=m.duel.echo=m.duel.clock=m.duel.root=0;
+    if(m.duel.world){
+      const a=m.duel;a.charm=a.dream=a.read=a.high=a.glide=a.foresight=0;a.expose=1.25;
+    }
     m.duel.timer=1.06;
   }
 }
@@ -264,6 +284,174 @@ export function tickCasts(g,dt){
     if(q.fx===3){
       m.hp=min(m.max,m.hp+round(m.max*.024));flare(g,m,"汲取",3);
     }
+    if(q.fx===9&&m.duel.echo>0){m.duel.charm=1.3;flare(g,p,"惑心",4);}
     if(q.fx===6){g.echo2.seal=3.4;flare(g,p,"封术",4);}
   }
+}
+
+// Firework festival world encounters. Casts are issued against locked points,
+// then played by the shared fixed-step clock and telegraph pool above.
+function skyTrial(g,m,dir,pattern,wind,tier,blade,pulse){
+  const d=m.duel,p=g.p;
+  if(d.id===8){
+    if(pattern===0){
+      const target=checkSpot(g,p.x+cos(dir)*132,p.y+sin(dir)*132);
+      d.fromX=m.x;d.fromY=m.y;d.toX=target.x;d.toY=target.y;
+      d.glide=d.trip=wind+.38;
+      d.cast=d.span=d.trip;
+      blade(dir,0,d.armour>0?65:39);
+      ring(g,m,target.x,target.y,167,d.trip,0,0,8);
+      if(tier)blade(dir+PI/2,.66,45);
+    }else if(pattern===1){
+      for(let j=0;j<3+tier;j++){
+        const a=dir+j*TAU/(3+tier);
+        ring(g,m,p.x+cos(a)*155,p.y+sin(a)*155,112,wind,j*.112,0,8);
+      }
+      if(d.armour>0)pulse(85,.95,0,8);
+    }else{
+      pulse(300,0,134,8);
+      if(d.armour>0)pulse(126,.69,0,8);
+      if(tier===2)blade(dir+.9,.83,41);
+    }
+  }else if(d.id===9){
+    if(pattern!==1){
+      d.clones.length=0;
+      const count=3+tier,who=(m.phase*2+d.step)%count;
+      for(let j=0;j<count;j++){
+        const a=j*TAU/count+dir;
+        const o=checkSpot(g,p.x+cos(a)*211,p.y+sin(a)*195);
+        if(j===who){m.x=o.x;m.y=o.y;continue;}
+        d.clones.push(o);
+        ring(g,m,o.x,o.y,116,wind+.29,.08*j,0,9);
+      }
+      d.echo=wind+1.75;
+      pulse(124,.33,0,9);
+    }else {
+      for(let j=-1;j<=1;j++){
+        const a=dir+j*.7;
+        line(g,m,p.x-sin(a)*j*90,p.y+cos(a)*j*90,a,269,39,wind,(j+1)*.4);
+      }
+    }
+  }else if(d.id===10){
+    const spot=checkSpot(g,p.x+150*cos(dir+.7),p.y+150*sin(dir+.7));
+    d.eyeX=spot.x;d.eyeY=spot.y;d.dream=wind+1.63;
+    if(pattern===1){
+      ring(g,m,spot.x,spot.y,346,wind+.47,0,61,10);
+    }else{
+      pulse(102,.12,0,10);
+      for(let j=0;j<6+tier;j++){
+        const a=dir-.46+TAU*j/(6+tier);
+        const dx=200*cos(a),dy=200*sin(a);
+        if(hypot(p.x+dx-spot.x,p.y+dy-spot.y)<128)continue;
+        ring(g,m,p.x+dx,p.y+dy,91,wind,.18*j,0,10);
+      }
+    }
+    d.timer+=.42;
+  }else{
+    d.foresight=wind*.62;
+    if(pattern===0){
+      blade(dir,0,43,4);
+      if(tier)blade(dir+.5,.52,39,4);
+      if(tier===2)blade(dir-.6,.88,39,4);
+    }else if(pattern===1){
+      ring(g,m,m.x,m.y,231,wind,0,0,11);
+      if(tier)blade(dir+PI/2,.74,46,4);
+    }else {
+      const n=2+tier;
+      for(let j=0;j<n;j++)blade(dir+j*PI/n,j*.33,36,4);
+      d.timer+=.71;
+    }
+  }
+}
+const TAU=PI*2;
+function advance21(g,m,dt){
+  const d=m.duel,p=g.p;
+  d.charm=max(0,d.charm-dt);
+  d.expose=max(0,d.expose-dt);
+  d.foresight=max(0,d.foresight-dt);
+  d.read=max(0,d.read-dt);
+  d.counter=max(0,d.counter-dt);
+  if(d.dream>0){
+    if(hypot(p.x-d.eyeX,p.y-d.eyeY)<=52){
+      cancelCasts(g,m);d.timer=1.9;d.expose=1.9;
+      flare(g,p,"破梦",3,90);
+    }else d.dream=max(0,d.dream-dt);
+  }
+  if(d.glide>0){
+    d.glide=max(0,d.glide-dt);
+    const t=1-d.glide/d.trip,k=t*t*(3-2*t);
+    const x=d.fromX+(d.toX-d.fromX)*k,y=d.fromY+(d.toY-d.fromY)*k;
+    if(walk(g.s.zone,x,y)){m.x=x;m.y=y;}
+    d.high=sin(PI*t);
+    if(!d.glide)d.expose=.82;
+  }
+}
+// Limit defensive effects to direct hits, so dots and minions cannot
+// accidentally trigger a counter in place of a deliberate player choice.
+export function encounterHit21(g,m,power,source,meta){
+  const d=m.duel;
+  if(!d?.world||power<=0)return power;
+  if(d.expose>0||m.broken)return round(power*1.3);
+  if(source==="parry"||source==="execute")return power;
+  if(!direct21.has(source))return power;
+  const w=meta?.form??g.p.ars.weapon;
+  const heavy=!!meta?.finisher||!!meta?.counter||source==="charge"||source==="plunge"||source==="nova"||source==="pierce"||w===5;
+  if(d.id===8){
+    if(d.high>.35&&w!==3&&source==="sword"&&!g.p.flying)return round(power*.31);
+    if(d.armour>0){
+      if(heavy&&d.last!==g.swingSerial){
+        d.last=g.swingSerial;
+        if(--d.armour===0){
+          cancelCasts(g,m);d.expose=2.2;d.timer=2.2;
+          flare(g,m,"破鳞",1);g.emit("fx","shieldBreak",m);
+          return power;
+        }
+      }
+      return max(1,round(power*.7));
+    }
+  }
+  if(d.id===9&&d.echo>0){
+    cancelCasts(g,m);d.timer=1.72;
+    flare(g,m,"碎镜",0);return round(power*1.3);
+  }
+  if(d.id===11){
+    if((g.p.x-m.x)*d.fx+(g.p.y-m.y)*d.fy< -18||meta?.counter){
+      d.repeat=0;d.foresight=0;
+      return power;
+    }
+    if(d.serial===g.swingSerial)return d.counter>0?round(power*.4):power;
+    d.serial=g.swingSerial;
+    const key=w*2+(source==="sword"?0:1);
+    d.repeat=d.last===key?d.repeat+1:1;d.last=key;
+    if(!d.read&&(d.repeat>=3||d.foresight>0&&!heavy)){
+      const p=g.p,dir=Math.atan2(p.y-m.y,p.x-m.x);
+      // A fully telegraphed punish, never an invisible return hit.
+      d.repeat=0;d.counter=.37;d.foresight=0;d.read=1.55;
+      d.timer=max(d.timer,1.92);
+      line(g,m,p.x,p.y,dir,268,42,.69-.04*g.duel.diff,.13,4);
+      flare(g,m,"看破",1,80);g.emit("fx","block",m);
+      return max(1,round(power*.23));
+    }
+  }
+  return power;
+}
+export function reflect21(g,attacker,range){
+  // Melee parry is handled by the normal guard cone. Extend the riposte
+  // only if a remote caster/shot actually struck while the guard was gold.
+  if(!attacker||!(g.mobs.length>0))return;
+  let m=attacker;
+  if(!m.duel?.boss){
+    if(!Number.isFinite(attacker.vx)||!Number.isFinite(attacker.vy))return;
+    let score=0;
+    m=null;
+    for(const o of g.mobs){
+      if(o.hp<=0||o.phaseInv>0||o.type===7)continue;
+      const n=dist(o,g.p)||1;
+      const facing=(attacker.vx*(g.p.x-o.x)+attacker.vy*(g.p.y-o.y))/n;
+      if(facing>score){score=facing;m=o;}
+    }
+  }
+  if(!m||m.hp<=0||dist(m,g.p)<=range)return;
+  g.damage(m,round(stats(g.s).atk*1.65),true,"parry");
+  if(g.echo2)flare(g,m,"折返",0,106);
 }

@@ -1,3 +1,4 @@
+import {temperament} from "./tides21.js";
 import {CubPlay, travelWarmth} from "./moments.js";
 import {walk} from "./world.js";
 import {stageOf,stroll} from "./nian.js";
@@ -114,10 +115,12 @@ export class CubTrail{
     // present it already follows just behind the hero, so leave it a lane.
     if(partner)this.side=p.face<0?-1:1;
     else if(abs(dx)>.4*d)this.side=dx>0?-1:1;
-    let tx=p.x+this.side*79,ty=p.y+16;
+    const mood=g?.s?.summer?.traits?temperament(g.s.summer):-1;
+    const gap=mood===0?66:mood===2?90:79;
+    let tx=p.x+this.side*gap,ty=p.y+16;
     if(!walk(this.zone,tx,ty)){
       if(walk(this.zone,tx,p.y-18))ty=p.y-18;
-      else tx=p.x-this.side*79;
+      else tx=p.x-this.side*gap;
     }
     // Trace a shallow arc on a reversal rather than crossing Lumi's torso.
     if((this.x-p.x)*(tx-p.x)<0 || abs(this.x-p.x)<44){
@@ -128,7 +131,7 @@ export class CubTrail{
     const diffX=tx-this.x,diffY=ty-this.y;
     const len=Math.hypot(diffX,diffY);
     if(len>1.6){
-      const step=min(len,dt*min(510,38+len*6.8));
+      const step=min(len,dt*min(510,38+len*(mood===3?8.6:mood===4?5.3:6.8)));
       const nx=this.x+step*diffX/len,ny=this.y+step*diffY/len;
       if(!guided||walk(this.zone,nx,ny)){this.x=nx;this.y=ny;}
       if(abs(diffX)>4)this.face=diffX>0?1:-1;
@@ -141,7 +144,7 @@ export class CubTrail{
     if(this.idle>.07){
       this.hop=0;
       if(this.idle>.3)this.face=p.x>this.x?1:-1;
-      this.pose=this.idle>10?2:this.idle>2&&this.idle<3.45?1:0;
+      this.pose=this.idle>(mood===4?5:10)?2:this.idle>2&&this.idle<3.45?1:0;
     }
     this.play?.animate(this,p,guided);
     return stroll(a,d);

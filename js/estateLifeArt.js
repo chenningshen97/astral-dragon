@@ -1,3 +1,4 @@
+import {tub} from "./homeBath21.js";
 import { drawNest } from "./decorArt.js";
 import { paintCub } from "./nianArt.js";
 import { stageOf } from "./nian.js";
@@ -69,11 +70,11 @@ export function paintFloor(c,e,t,lite){
 
 export function paintRest(c,e,lite){
   const q=e.lounge,sheet=e.poseArt||e.assets?.hearthPose,t=lite?0:e.t;
-  const bed=q.pose==="sleep",chair=q.pose==="sit",tea=q.tea>0;
+  const soak=q.pose==="tub",bed=q.pose==="sleep",chair=soak||q.pose==="sit",tea=q.tea>0;
   const idx=tea?2:bed?1:chair?0:3;
   const canopy=q.prop.id==="rest:canopy";
-  const placed=q.prop.id==="use:bed"||canopy;
-  const x=q.x+(placed?-3:0),y=q.y-(chair?11:canopy?57:placed?31:6);
+  const placed=q.prop.id==="use:bed"||q.prop.id.startsWith("use:suite5_")||canopy;
+  const x=q.x+(placed?-3:0),y=q.y-(soak?24:chair?11:canopy?57:placed?31:6);
   const size=canopy?125:placed?101:bed?110:chair?91:94;
   const breath=sin(t*(bed?2.2:3.2))*(lite?0:.012);
   const sip=tea&&!lite?sin(PI*q.tea/3.65)**4:0;
@@ -92,6 +93,7 @@ export function paintRest(c,e,lite){
   } else stamp(c,[16,18,20,17][idx],0,0,size*.85);
   if(tea&&!lite)steam(c,-3,-51,t,.72);
   c.restore();
+  if(soak&&approach<.31)tub(c,q.x,q.y,t,true);
   if(q.pose==="warm")shine(c,x+22,y-16,74,63,.22+(lite?0:.04*sin(t*7)));
   if(bed&&!lite&&q.age>.65)dream(c,x+(q.flip?-45:45),y-41,t);
 }
@@ -112,7 +114,14 @@ function dream(c,x,y,t){
 
 export function paintFriend(c,e,lite){
   const a=e.cub,t=lite?0:e.t;
-  const k=stageOf(e.s.nian),x=a.x,y=a.y,size=58+4*k;
+  const k=stageOf(e.s.nian);
+  const u=lite?Number(a.perch===1):a.perch||0;
+  const settle=u*u*(3-2*u),air=4*u*(1-u);
+  const x=a.x+(a.seatX-a.x)*settle;
+  const y=a.y+(a.seatY-a.y)*settle;
+  const pulse=lite?0:Math.sin(a.landing*19)*a.landing**4;
+  const size=(58+4*k)*(1-(a.curl?.23:.34)*settle+.052*pulse);
+  const pose=air>0?5:u&&a.curl?2:u&&a.landing>.34?1:a.pose;
   if(a.state==="forage"){
     stamp(c,9,a.fx,a.fy,20);
     glint(c,a.fx+9,a.fy-12,7+sin(t*4)*2,0);
@@ -139,11 +148,20 @@ export function paintFriend(c,e,lite){
     }
     c.restore();
   }
-  if(e.assets)paintCub(c,e.assets,k,a.pose,x,y,size,a.face,t,lite,lite?0:a.hop);
-  if(a.pose===2&&!lite)dream(c,x+22,y-29,t*.8);
+  if(e.assets)paintCub(c,e.assets,k,pose,x,y,size,a.face,t,lite,lite?0:air?air*4:a.hop);
+  if(pose===2&&!lite)dream(c,x-a.face*22,y-29,t*.8);
+  if(a.landing>0&&!lite){
+    const heart=1-a.landing/.86;
+    c.save();c.globalAlpha=Math.sin(heart*PI);
+    c.translate(x-a.face*18,y-31-18*heart);
+    const r=.7+.4*Math.sin(heart*PI);
+    c.scale(r,r);c.fillStyle="#f15f78";c.strokeStyle="#fff4d7";c.lineWidth=1.6;
+    c.beginPath();c.moveTo(0,5);c.bezierCurveTo(-12,-3,-4,-9,0,-4);
+    c.bezierCurveTo(4,-9,12,-3,0,5);c.fill();c.stroke();c.restore();
+  }
   if(a.state==="watering"&&a.settled>=0)drawProp(c,"can",x+a.face*19,y-7-7*a.hop,29);
   if(a.state==="bring")stamp(c,9,x+a.face*19,y-18-7*a.hop,16);
-  if(e.lounge.tea&&a.state==="cuddle"&&a.settled>.1&&!a.path.length){
+  if(!u&&e.lounge.tea&&a.state==="cuddle"&&a.settled>.1&&!a.path.length){
     stamp(c,24,x+a.face*19,y+2,19);
     if(!lite)steam(c,x+a.face*19,y-10,t,.42);
   }

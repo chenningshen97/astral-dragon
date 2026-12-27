@@ -2,15 +2,17 @@
 // approach point. Keyboard movement and click paths share the same collision map.
 import { FURNITURE } from "./cottage.js";
 import { byPiece, chamber, furnishedRoom, putAway } from "./decor.js";
+import {gardenTools,cellX,cellY} from "./homestead21.js";
 import { spots } from "./room.js";
 
 export const residents=["璃音","洛笙","霜翎","阿绒"];
 export const lodgings=["study","orchard","bedroom","pantry"];
 const wing=title=>({title,bounds:[48,239,852,563],spawn:[458,465]});
 export const locations = {
+  yard:{title:"星照庭院",bounds:[48,194,852,566],spawn:[450,466]},
   vault:wing("地下收藏室"),
   springhouse:wing("露天温泉"),
-  pasture:wing("宠物乐园"),
+  pasture:wing("绒草牧场"),
   glass:wing("玻璃花房"),
   pier:wing("湖边钓台"),
   gallery:wing("武器陈列室"),
@@ -24,6 +26,7 @@ export const locations = {
 };
 const site=(id,name,x,y,w,h,ax,ay,tag=false,solid=0)=>({id,name,x,y,w,h,ax,ay,tag,solid});
 const farm=[
+  site("fair","丰收节",84,487,91,88,126,480,true),
   site("gate:glass","玻璃花房",817,243,87,88,775,249,true),
   site("wheel","灌溉水车",826,136,86,88,775,144,true),
   site("helper","小年兽帮手",823,401,84,81,775,397,true),
@@ -37,6 +40,7 @@ for (let i=0;i<9;i++) {
   farm.push(site("plot:"+i,"田地 "+(i+1),x,y+37,165,75,x,y+39,false,1));
 }
 const flowers=[
+  site("gate:yard","星照庭院",825,541,85,80,829,545,true),
   site("to:room","小屋",53,312,95,148,75,329,true),
   site("to:town","铃兰小镇",522,289,155,76,522,313,true),
   site("to:farm","农场",840,355,112,127,814,372,true),
@@ -69,10 +73,13 @@ const suite={
     site("ledger:fish","水族图鉴",728,313,130,112,728,345,true,.68)
   ],
   springhouse:[
+    site("rest:tub","花瓣汤浴",653,373,145,101,653,409,true),
     site("bath","临水沐足",425,283,200,55,425,318,true,.7),
     site("rest:fire","围炉煮茶",177,373,88,45,177,400,true)
   ],
   pasture:[
+    site("gate:yard","庭院",71,481,88,91,92,500,true),
+    site("barn","牧场手帐",649,494,76,80,647,515,true),
     site("ranch:coop","养鸡",164,301,121,103,164,329,true,.7),
     site("buddy","陪它玩",452,340,100,102,452,370,true),
     site("ranch:hive","养蜂",733,294,104,109,733,324,true,.68)
@@ -123,6 +130,21 @@ function placedSites(list,area,s){
   return list;
 }
 export function makeSites(area,s) {
+  if(area==="yard"){
+    const list=[
+      site("to:room","小屋",450,184,174,149,450,214,true),
+      site("to:flowers","花园",449,586,112,54,450,554,true),
+      site("gate:pasture","牧场",835,307,64,93,809,322,true),
+      site("to:farm","农场",66,306,75,98,75,321,true)
+    ];
+    for(const tile of s.cottage.acre.tiles){
+      if(!tile.type)continue;
+      const x=cellX(tile.index),y=cellY(tile.index);
+      const w=[0,105,105,110,86,67,65][tile.type],pass=tile.type===2;
+      list.push(site("yard:"+tile.index,gardenTools[tile.type],x,y,w,w*.8,x,y+32,false,pass?0:.75));
+    }
+    return list;
+  }
   if (area==="farm") return farm;
   if (area==="flowers") return flowers;
   if(chamber(area)){

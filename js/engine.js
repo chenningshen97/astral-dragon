@@ -1,7 +1,8 @@
 import {resetDuel,tickDuel,duelHit,duelHurt,duelAI,partyCombo,duelBlocked} from "./duel2.js";
 import {skyGoal, tickSky} from "./sky2.js";
+import {encounterHit21,reflect21} from "./duel2Lords.js";
 import { ringGapHalf } from "./arsenal.js";
-import {initArms,equipForm,adaptSwing,formStrike,tickForms,disciplineHit,crownHit,rewardGuard,beginTechnique,evolveCub,finale} from "./forms.js";
+import {initArms,equipForm,adaptSwing,formStrike,tickForms,disciplineHit,crownHit,rewardGuard,beginTechnique,evolveCub,finale,release21} from "./forms.js";
 import {tickRun,tickCross,visitRoad,expeditionHit,trailSite,lordCast} from "./expedition.js";
 import {remember,bitFor} from "./travel.js";
 import {buddyState,commandCub,tickBuddy,cancelPose} from "./bond.js";
@@ -1830,7 +1831,7 @@ export class Game {
     if (site.wild === "star") {
       const wait = showerWait(s);
       if (wait) {
-        s.cottage.offset = (s.cottage.offset + wait) % 1200;
+        s.cottage.offset += wait;
         this.save();
       }
       this.note("流星雨 · 前往南广场许愿");
@@ -1889,7 +1890,7 @@ export class Game {
     if (!s.echoes.step[zone]) {
       const wait = echoWait(s);
       if (wait) {
-        s.cottage.offset = (s.cottage.offset + wait) % 1200;
+        s.cottage.offset += wait;
         this.note(d.forecast + " · " + d.anchor + "出现了");
         this.save();
       }
@@ -1916,7 +1917,7 @@ export class Game {
     const result = advanceEcho(s, action);
     if (result === "fight") {
       if (this.p.flying) this.command("fly");
-      s.cottage.offset = (s.cottage.offset + echoWait(s, 45)) % 1200;
+      s.cottage.offset += echoWait(s, 45);
       const foe = this.spawn(1, this.p.x < d.x ? 1125 : 938, this.p.x < d.x ? 422 : 451, { noMutate: true });
       foe.nightEcho = true;
       foe.isElite = true;
@@ -2809,7 +2810,7 @@ export class Game {
     }
     if (name === "chargeStart") {
       if (
-        p.ars.weapon!==0 || this.activeWeaponStyle().id !== "flame" ||
+        (p.ars.weapon<4 && (p.ars.weapon!==0 || this.activeWeaponStyle().id !== "flame")) ||
         p.follow ||
         p.dash ||
         p.cast ||
@@ -2834,7 +2835,7 @@ export class Game {
     }
     if (name === "chargeRelease") {
       if (!p.charging) return false;
-      return this.releaseCharge(dir);
+      return p.ars.weapon>=4 ? release21(this,dir,stats(this.s)) : this.releaseCharge(dir);
     }
     if (name === "chargeCancel") {
       if (!p.charging) return false;
@@ -3236,6 +3237,10 @@ export class Game {
     if (o.type === 3 && o.phaseInv > 0) return;
     if (o.type === 8 && o.phaseInv > 0) return;
     if(this.run199)d=expeditionHit(this,o,d);
+    if(o.duel?.world){
+      d=encounterHit21(this,o,d,source,hitMeta);
+      if(d<=0)return;
+    }
     d=disciplineHit(this,o,source,d,hitMeta);
     d=duelHit(this,o,d,source,hitMeta);
     if(d>0)d=crownHit(this,o,d,source,hitMeta);
@@ -3377,13 +3382,14 @@ export class Game {
         ? this.p.style
         : null;
     o.tier = this.p.tier;
-    const heavyBlade = this.p.style?.id === "flame";
+    const heavyBlade = this.p.style?.id === "flame" || hitMeta?.form===5;
     o.hitMeta = {
       swingSerial: hitMeta?.swingSerial ?? this.swingSerial,
       weight: hitMeta?.weight ?? (crit ? 3 : 1),
       finisher: !!hitMeta?.finisher,
       chargeTier: hitMeta?.chargeTier || 0,
       heavyBlade,
+      form: hitMeta?.form ?? this.p.ars.weapon,
       blocked: blockedFront || !!o.coreShield,
       beat: hitMeta?.beat ?? -1,
       counter: !!hitMeta?.counter,
@@ -3753,6 +3759,12 @@ export class Game {
       }
       return;
     }
+    const draw=p.ars.skill;
+    if(draw.weapon===5&&draw.life>0&&draw.age<=.175&&!draw.counter&&!p.dash){
+      draw.counter=1;
+      p.shield=arts.guard.duration+(stats(s).talents?.shieldDurBonus||0);
+      p.shieldStart=p.shield;
+    }
     if (p.shield > 0) {
       const a = arts.guard;
       const stG = stats(s);
@@ -3787,6 +3799,7 @@ export class Game {
         this.checkRatingHints();
         p.starGuard = .42;
         rewardGuard(p);
+        reflect21(this,attacker,a.range + (st.dragon?.dragonCounter ? 70 : 0) + (st.talents?.parryRangeBonus || 0));
         this.emit("fx", "parry", p);
         const parryRange =
           a.range +
@@ -3820,6 +3833,10 @@ export class Game {
       }
       d = Math.max(1, Math.round(d * 0.25));
       this.emit("fx", "block", p);
+    }
+    if(p.ars.weapon===5 && (p.charging || p.ars.skill.life>0 && p.ars.skill.weapon===6 && p.cast)){
+      d=Math.max(1,Math.round(d*.58));
+      this.emit("fx","block",p);
     }
     const stHurt = stats(s);
     const tbHurt = stHurt.talents || {};
@@ -5141,7 +5158,12 @@ export class Game {
             (s.moments?.warmth>0&&!this.arena&&!this.nian&&!this.trial&&!this.evoTrial&&!this.run199?1.12:1) *
             (this.run199?.powers&16?1.22:1) *
             (p.mounted ? (this.path.length?1.32:p.buddy.air>0?1.9:1.54) : p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
-      (p.slow > 0 ? 0.72 : 1);
+      (p.slow > 0 ? 0.72 : 1) * (this.duel?.lord?.duel?.dream > 0 ? .76 : 1);
+    const enchant=this.duel?.lord?.duel;
+    if(enchant?.charm>0&&!p.dash){
+      const pull=toward(p,this.duel.lord);
+      x=x*.68+pull.x*.32;y=y*.68+pull.y*.32;
+    }
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
       const u = unit(x, y);
@@ -5647,7 +5669,7 @@ export class Game {
         b.y += b.vy * dt;
         if (dist(b, p) < 32) {
           b.life = 0;
-          this.hurt(b.d);
+          this.hurt(b.d,b);
         }
       }
     }

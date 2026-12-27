@@ -47,7 +47,9 @@ export function normalizeOutfit(raw) {
 const sheets = ["lumi", "combat", "follow"];
 const costumes = new Map();
 const worn=new WeakMap();
-const signature = o => o ? ((worn.get(o)?.suit??-1)+1)*200+(worn.get(o)?.ornament||0)*3000+o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
+export const coutureFit = o => worn.get(o);
+export const sockets = sp => marks[sp.sheet]?.[sp.index];
+const signature = o => o ? ((worn.get(o)?.suit??-1)+1)*200+(worn.get(o)?.ornament||0)*5000+o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
 
 // Keep only one tinted copy of each sheet. Prepare on slot change / fitting,
 // never from update() or draw(). Original files and atlas references stay intact.
@@ -191,7 +193,10 @@ const hairRamp = [
 // Dye the original moving dress masks without tinting the skin, wings or blade.
 const cloudSilk=[
  [197,190,238],[227,66,99],[60,27,116],[12,166,190],[226,125,186],[80,147,219],
- [21,137,87],[201,45,26],[53,64,127],[154,103,193],[207,108,40],[126,52,182]
+ [21,137,87],[201,45,26],[53,64,127],[154,103,193],[207,108,40],[126,52,182],
+ // Festival silks. The palette also tints the running and battle cels.
+ [242,119,143],[165,154,228],[31,159,198],[209,149,73],
+ [115,49,123],[182,162,231],[92,166,232],[106,22,55]
 ].map(([r,g,b])=>ramp([[0,16,10,29],[88,r*.32,g*.31,b*.41],[188,r*.83,g*.78,b*.84],
  [218,r,g,b],[241,112+r*.55,121+g*.52,134+b*.48],[255,255,247,238]]));
 let scratch;
@@ -235,7 +240,7 @@ function decorate(entry, sheet, img, o) {
     c.save();
     c.scale(w/1256,h/1256);
     c.translate((i%4)*314,(i>>2)*314);
-    if (o.hair||cut?.ornament) {
+    if ((o.hair||cut?.ornament)&&!(cut?.ornament>=5)) {
       c.save();
       c.translate(Math.abs(a[0]),a[1]);
       c.rotate(a[2]);
@@ -255,6 +260,7 @@ function decorate(entry, sheet, img, o) {
       else hairpin(c,o.hair===4);
       c.restore();
     }
+    if(cut?.suit>=12) { c.restore();continue; }
     if (o.dress>=3) {
       if (sheet==="lumi" && i<12) hanfu(c,i,o.dress===4);
       else if(a[7]) {

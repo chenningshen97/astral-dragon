@@ -1,7 +1,11 @@
 // Estate extensions. Distinct backdrops are composited from the game's painted
 // vistas. Foliage, wings, flecks of light, ripples and steam use the home clock.
+import {tile21,seasonWash} from "./homeAtlas21.js";
+import {season21} from "./calendar21.js";
 import {prepareLife,drawLife} from "./lifeArt.js";
 import {drawProp} from "./estateAtlas.js";
+import {tub} from "./homeBath21.js";
+import {pastime} from "./homeGuests21.js";
 import {stamp} from "./room.js";
 import {glint} from "./actors.js";
 import {RARITIES,weaponStyle} from "./gear.js";
@@ -21,6 +25,9 @@ export const defaults={glass:4,pier:1,pasture:4,gallery:3,springhouse:4,vault:3}
 // Photo studio and workshop paint on demand. Tell them when the images for
 // the selected room (including optional residents) are fully decoded.
 export function backdropReady(area,s){
+  if(area==="yard")return !!(prepareLife("lawn21")?.naturalWidth&&prepareLife("yard21")?.naturalWidth);
+  if(area==="farm"&&!prepareLife("crops21")?.naturalWidth)return false;
+  if(area==="pasture"&&!prepareLife("ranch21")?.naturalWidth)return false;
   const guest=lodgings.indexOf(area);
   if(guest>=0&&s?.sky?.saga?.house?.[guest]&&!prepareLife("allies2")?.naturalWidth)return false;
   if(area==="pasture"&&s?.sky?.pet>=0&&!prepareLife("pets2")?.naturalWidth)return false;
@@ -147,8 +154,10 @@ function sprite(c,art,cols,rows,index,x,y,h,flip=false){
   c.restore();
 }
 export function resident(c,e,guest,t){
-  oval(c,299,439,33,9,"#321b4f5b");
-  sprite(c,e?.assets?.allies2||prepareLife("allies2"),4,1,guest,299+sin(t)*1.1,444,129+1.3*sin(t*2),e?.p.x<280);
+  const o=e?.guests?.[0],x=o?.x??299,y=o?.y??442;
+  oval(c,x,y-3,33,9,"#321b4f5b");
+  sprite(c,e?.assets?.allies2||prepareLife("allies2"),4,1,guest,x+sin(t)*1.1,y+2-(o?.bounce||0),129+1.3*sin(t*2),o?.path.length?o.left:e?.p.x<x-19);
+  pastime(c,o,t);
 }
 
 function orchard(c,index,t,s,now){
@@ -209,12 +218,14 @@ function hen(c,x,y,t,k){
   c.restore();
 }
 function pasture(c,actor,t,s,now){
+  seasonWash(c,season21(s),t,!!actor?.low||!!actor?.reduced);
   drawProp(c,"nest",164,301,123);stamp(c,10,114,299,56);
   const times=s.cottage.ranch?.schedule;
   if(times?.coop<=now)for(let i=0;i<3;i++)oval(c,141+i*20,281-i%2*7,9,13,"#fff2bf","#975533",.21,1.5);
   hen(c,189+sin(t*.66)*18,311+cos(t*.7)*6,t,1.17);
   hen(c,127+sin(t*.73)*20,329+cos(t)*3,t+1,.76);
   drawProp(c,"bush",733,295,144);
+  if(!tile21(c,"ranch21",5,733,300,119)){
   for(let i=0;i<5;i++){
     const r=41-i*4;
     oval(c,731,275-i*13,r,13,"#fda928","#9a4b28",0,2);
@@ -222,6 +233,7 @@ function pasture(c,actor,t,s,now){
     oval(c,701+i*3,269-i*13,5,3,"#fff2b0");
   }
   oval(c,730,264,10,11,"#4c2224","#fcbb3c",0,3);
+  }
   drawLife(c,"flower2",779,305,58);
   if(times?.hive<=now)glint(c,748,222,13+sin(t*2)*3,.09);
   for(let j=0;j<6;j++){
@@ -324,6 +336,8 @@ export function attractions(c,area,e,t,s,now){
   }else if(area==="gallery"){
     for(let i=0;i<3;i++)display(c,s,i,t);
   }else if(area==="springhouse"){
+    tub(c,653,373,t,false);
+    tub(c,653,373,t,true);
     for(let j=0;j<4;j++)drawProp(c,"rest",315+j*71,284,79);
     drawProp(c,"rest",177,374,103);
     stamp(c,24,191,336,52);stamp(c,0,90,370,89);

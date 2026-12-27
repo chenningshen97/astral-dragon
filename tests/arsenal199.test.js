@@ -43,10 +43,10 @@ test("旧档回填星剑，换武选择进入存档而试剑、技能和飞弹�
   assert.equal(restored.p.ars.weapon,3);
   assert.ok(restored.p.ars.bolts.every(b=>b.life===0));
   assert.equal(restored.p.ars.evolve,0);
-  for(const weapon of [null,-1,1.2,"2",4,Infinity]){
+  for(const weapon of [null,-1,1.2,"2",6,Infinity]){
     assert.deepEqual(arsenalState({weapon}),{weapon:0});
   }
-  assert.equal(WEAPONS.length,4);
+  assert.equal(WEAPONS.length,6);
 });
 
 test("绯蝶双刀两次命中只蓄一次龙息，短刃不命中远方木桩",()=>{

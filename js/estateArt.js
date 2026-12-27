@@ -1,11 +1,15 @@
 import { farmFixtures } from "./homeArt2.js";
 import { chamber } from "./decor.js";
+import {pastime} from "./homeGuests21.js";
 import { roomFinish, fillLight, drawFurniture, stageProps, paintChamber, drawNest } from "./decorArt.js";
 import { paintFloor } from "./estateLifeArt.js";
 import { springEstate } from "./springTown.js";
 import { drawProp } from "./estateAtlas.js";
-import { cropStage } from "./cottage.js";
-import { drawCrop } from "./harvest.js";
+import { growth } from "./homestead21.js";
+import { season21 } from "./calendar21.js";
+import { drawPlant } from "./harvest.js";
+import { seasonWash } from "./homeAtlas21.js";
+import { yard } from "./homeYard21.js";
 import { drawFriend, glint } from "./actors.js";
 import { stamp, prop, cottageBackdrop } from "./room.js";
 import { pet, drawMeadow } from "./daylight.js";
@@ -48,9 +52,11 @@ function interior(c,s,t,lite,actor,sky) {
     if(idx===undefined)drawFurniture(c,piece,t,lite,actor?.dim);
     else if(idx===9) {
       if(a.guest!==-1) {
-        shadow(c,285,408,26);
-        c.save();c.translate(285,408-(a.guest?8+5*Math.sin(t*4):0));
-        drawFriend(c,a.guest+1,86,t);c.restore();
+        const o=actor?.company?.visit,x=o?.x??285,y=o?.y??408;
+        shadow(c,x,y,26);
+        c.save();c.translate(x,y-(o?.bounce||0)-(a.guest?8+5*Math.sin(t*4):0));
+        if(o?.left)c.scale(-1,1);
+        drawFriend(c,a.guest+1,86,t);c.restore();pastime(c,o,t);
       }
     } else if(idx===10) {
       const level=a.dragon.level;
@@ -59,12 +65,16 @@ function interior(c,s,t,lite,actor,sky) {
       stamp(c,12+level,609,level?435-Math.abs(Math.sin(t*1.83))*6:416,level?89+level*9:75);
       if(!lite && a.dragon.startedAt!==null) glint(c,618,377,8+Math.sin(t*3)*5,t*.15);
     } else if(idx===11) drawProp(c,"desk",299,515,94);
-    else if(a.layout[idx]) prop(c,idx,a.layout[idx],t,lite,actor?.dim,.68);
+    else if(idx===12||idx===13){
+      const fox=idx===13;
+      const animal=actor?.company?.[fox?"pet:fox":"pet:cat"];
+      pet(c,fox?"fox":"cat",animal?.x??(fox?561:369),piece.y-(animal?.bounce||0),
+        fox?73:66,t+(fox?2:1),animal?.left??fox);
+      pastime(c,animal,t);
+    }else if(a.layout[idx]) prop(c,idx,a.layout[idx],t,lite,actor?.dim,.68);
   }
-  if(s.life.wild.cat.adopted) pet(c,"cat",369,553,66,t+1);
-  if(s.life.wild.fox.adopted) pet(c,"fox",561,544,73,t+2,true);
   if(actor&&!drawn) actor.drawLumi(c);
-  fillLight(c,s,"room",actor?.dim && (a.layout.includes("lamp")||actor.props?.some(p=>p.id==="lamp")));
+  fillLight(c,s,"room",actor?.dim??s.cottage.acre.lightsOff);
 }
 
 // The four gold clasps sit on the wooden posts, not over the crops.
@@ -107,7 +117,7 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
     const plot=plots[i];
     if(!plot) continue;
     const x=(i%3===0?251:i%3===1?450:651)-(i>=3?3:0);
-    const stage=cropStage(plot,now);
+    const stage=growth(plot,now);
     const wet=plot.watered ? actor?.fx?.wetness(i,actor.t)??1 : 0;
     if(wet>0) {
       // A brief spreading stain follows the falling water. Fully saturated
@@ -123,12 +133,14 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
       }
     }
     for(let j=0;j<6;j++) {
-      const u=x+(j%3-1)*50+(j<3?-5:5),v=y+(j<3?-7:23);
-      const k=!stage && actor?.fx ? actor.fx.sprout(i,j,actor.t) : 1;
-      shadow(c,u,v-1,(10+stage*2.8)*k);
-      drawCrop(c,plot.crop,stage,u,v,(48+(j%2)*4)*k,t+j*1.4+i*.62,lite);
+      const large=plot.grade===2&&stage>=4;
+      if(large&&j>2)break;
+      const u=x+(j%3-1)*(large?55:50)+(large?0:j<3?-5:5),v=y+(large?j===1?33:20:j<3?-7:23);
+      const k=stage<2&&actor?.fx ? actor.fx.sprout(i,j,actor.t) : 1;
+      shadow(c,u,v-1,(8+stage*1.9)*k*(large?1.6:1));
+      drawPlant(c,plot,stage,u,v,(large?j===1?81:62:48+(j%2)*4)*k,t+j*1.4+i*.62,lite);
     }
-    if(stage===3) {
+    if(stage===5) {
       glint(c,x+54,y-45,9+Math.sin(t*3+i)*3,t*.14,.85);
     } else if(wet>.6) {
       c.fillStyle="#8ad9ff";
@@ -145,13 +157,19 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
 }
 
 export function landscape(c,area,s,t,lite,now,sky,actor=null) {
+  if(area==="yard")return yard(c,s,t,lite,actor,sky);
   if(chamber(area))return paintChamber(c,s,area,t,lite,actor,sky,now);
   if(area==="room") return interior(c,s,t,lite,actor,sky);
-  if(area==="farm") paintFarm(c,s,t,lite,now,actor);
+  if(area==="farm"){
+    paintFarm(c,s,t,lite,now,actor);
+    drawProp(c,"scarecrow",77,489,86);
+  }
   else {
     drawMeadow(c,s,t,lite,now,actor);
+    drawProp(c,"arch",825,544,93);
     if(actor?.letter ?? terraceMailReady(s)) glint(c,233,253,9+Math.sin(t*4)*4,t*.36);
   }
+  seasonWash(c,season21(s),t,lite);
   if(sky.night || sky.phase==="dusk" || sky.weather==="storm") {
     c.fillStyle=sky.night?"#100e608c":sky.phase==="dusk"?"#ff743747":"#3f428157";
     c.fillRect(0,0,900,600);

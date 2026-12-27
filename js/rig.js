@@ -1,5 +1,6 @@
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
-import { costumeSheet, prepareDrops, drawDrops } from "./wardrobe.js";
+import {fitBrocade,trainLayer,dressLayer,hatLayer,embroidery,hasWingTrain} from "./brocade21.js";
+import { costumeSheet, prepareDrops, drawDrops,coutureFit,sockets } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
 import { Streamer, drawExpression } from "./silk.js";
@@ -11,6 +12,7 @@ import { WingRig, wingsReady, bakeWings } from "./wings.js";
 // transparent sprite sheets. Outer wings articulate around the shoulder roots.
 export function prepareLumi(assets) {
   fitActor(assets.lumi);
+  fitBrocade(assets.couture21);
   bakeWings(assets);
   bakeHeldBlades();
   prepareSilhouettes();
@@ -452,6 +454,7 @@ export function resolveMoveDirection(p = {}, out = {}) {
     face = dx < -0.34 ? -1 : 1;
   }
   out.row = row; out.face = face; out.dx = dx; out.dy = dy;
+  out.bearing = (Math.round(Math.atan2(dy, dx) * 4 / Math.PI) + 8) % 8;
   return out;
 }
 
@@ -1204,6 +1207,7 @@ export class LumiRig {
     this.manualGestureTimer = 0;
     this.dead = false;
     this.appearance = 1;
+    this.turnBank=0;
     this.acting = new Acting();
     this.wings = new WingRig();
     this.silkLeft = new Streamer(-1);
@@ -1280,6 +1284,7 @@ export class LumiRig {
     this.manualGesture = null;
     this.manualGestureTimer = 0;
     this.dead = false;
+    this.turnBank=0;
     this.acting.reset();
     this.wings.reset();
     this.silkLeft.reset();
@@ -1460,6 +1465,7 @@ export class LumiRig {
       sp.tilt += sp.face * .025 * Math.sin(Math.min(1,this.headingTime/.2)*Math.PI);
     } else this.headingTime = 0;
     this.acting.weather=climate?.weather||"clear";
+    this.acting.sun=climate?.phase==="day"&&this.acting.weather==="clear";
     this.acting.update(p,sp,h,this.time,this.state,isQuietIdle && sp.motion<0,gesture,actionProgress);
     const stepShadow = travel ? clamp(p.gait?.shadow ?? 1,.79,1.07) : 1;
     this.contact += (stepShadow-this.contact) * (1-Math.exp(-h*46));
@@ -1672,12 +1678,16 @@ export class LumiRig {
       wingFlap += shiver*.06;
     }
     // Carry the stride into each diagonal, keeping both feet on the pivot.
-    const signedX=p.dir?.x||0,signedY=p.dir?.y||0;
-    const bank=(st==="Walk"||st==="Start"||st==="Run")?signedX*signedY*2:0;
-    this.turnBank=lerp(this.turnBank||0,bank,1-Math.exp(-h*16));
+    const moving=st==="Walk"||st==="Start"||st==="Run"||st==="Fly";
+    const signedX=moving?this._sampleOpts.direction.dx:0,signedY=moving?this._sampleOpts.direction.dy:0;
+    this.sprite.bearing=moving?this._sampleOpts.direction.bearing:null;
+    const bank=signedX*signedY*2;
+    this.turnBank=lerp(this.turnBank,bank,1-Math.exp(-h*16));
     this.sprite.tilt+=this.turnBank*.049;
     this.sprite.squashY*=1-Math.abs(this.turnBank)*.024;
     this.sprite.shift=(this.sprite.shift||0)+this.turnBank*1.8;
+    // Foreshorten the receding shoulder when traversing a diagonal.
+    if(moving)this.sprite.tilt+=signedX*Math.abs(signedY)*.035;
     // Fast snap for combat states, smooth blend for locomotion/idle.
     const snap = st.startsWith("Attack") || st === "ChargeAttack" || st === "Dash" || st === "Guard" || st === "Hit" || st === "Knockback" || st === "Aerial";
     const alpha = snap ? 1 - Math.exp(-h * 38) : 1 - Math.exp(-h * 18);
@@ -1825,11 +1835,15 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    if (preview && !lite) this.acting.setOutfit(opts.outfit);
+    const fit=coutureFit(opts.outfit),socket=sockets(sp);
+    if (preview && !lite) this.acting.setOutfit(opts.outfit,fit);
     this.acting.wind = !!(lowHp && !preview && !lite);
-    const extended = usesWingRig(sp.sheet, sp.index);
+    const pendant=fit?.ornament>=5?0:opts.outfit?.hair;
+    // Decorated wing mantles replace the articulated wing pair, never stack.
+    const extended=usesWingRig(sp.sheet,sp.index)&&!hasWingTrain(fit);
+    if(fit?.cape>=6 && (fit.cape===6||!hasWingTrain(fit)||usesWingRig(sp.sheet,sp.index)))trainLayer(c,this,fit,lite);
     if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, opts.outfit?.wings);
-    if (!lite && !this.dead && wingsReady(stg)) {
+    if (!lite && !this.dead && wingsReady(stg) && !(fit?.cape>=6)) {
       this.silkLeft.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
       this.silkRight.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
     }
@@ -1846,7 +1860,7 @@ export class LumiRig {
     const showing = preview && !lite && lock === 3 && sp.blink && this.acting.reveal > 0;
     const drawn = showing ? (opts.player?.drawn || 0) * clamp(1-this.acting.reveal/.23,0,1) : opts.player?.drawn;
     const living = !lite && lock === 3 && sp.blink && drawn === 0 &&
-      drawAtelier(c,image,this,sp,drawDrops,opts.outfit?.hair,t);
+      drawAtelier(c,image,this,sp,drawDrops,pendant,t,fit,socket);
     if (!living) {
       const curl = !lite && wisps[lock];
       if (curl) { c.save(); c.clip(curl, "evenodd"); }
@@ -1873,13 +1887,15 @@ export class LumiRig {
         c.drawImage(image, (lock+138/314)*w, h, 46*w/314, y0*h/314, -13, -y0, 46, y0);
         c.restore();
       }
-      drawDrops(c,sp,opts.outfit?.hair,this.springs.charm.value,this.springs.ribbon.value,lite);
+      dressLayer(c,sp,fit,socket,lite?0:this.springs.skirt.value,lite?0:this.springs.tail.value);
+      drawDrops(c,sp,pendant,this.springs.charm.value,this.springs.ribbon.value,lite);
       if (sp.blink && lock >= 0 && lock <= 3) {
         const shut = sp.fx === "yawn" ? Math.sin(this._sampleOpts.actionProgress * Math.PI) : 0;
         const tired = this.acting.fatigue * (.65+.33*this.acting.chest);
         drawExpression(c, sp.index, Math.max(this.blinkAmount, shut), t, this.smile, Math.max(shut,tired), this.pose.lookX);
       }
     }
+    hatLayer(c,sp,fit,socket,this,living,lite);
     if (!lite && lowHp && sp.blink) breath(c,this.acting,t);
     c.restore();
 
@@ -1888,6 +1904,7 @@ export class LumiRig {
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
     if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, opts.outfit?.wings);
+    if(!lite && !this.dead)embroidery(c,sp,fit,t);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, flip);
     if (!lite && preview && this.acting.reveal > 0)

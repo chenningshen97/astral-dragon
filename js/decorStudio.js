@@ -22,7 +22,8 @@ function catalogIcon(o){
   const b=typeof o.accent==="number"?itemIcon("planter"):lifeIcon(o.accent);
   return `<span class="dc-motif">${a}${b}</span>`;
 }
-const course=["一层起居室","烹饪 · 卖菜 · 烤火","睡眠 · 更衣","风物志 · 邀约","远眺 · 收信 · 去花园","标本 · 珍藏 · 图鉴","掬星 · 沐足 · 煮茶","养蜂 · 喂鸡 · 玩耍","栽果树 · 摘鲜果","浅滩 · 长堤 · 深湾","挑选藏品 · 布展"];
+const attic=ROOMS.concat("yard");
+const course=["一层起居室","烹饪 · 卖菜 · 烤火","睡眠 · 更衣","风物志 · 邀约","远眺 · 收信 · 去花园","标本 · 珍藏 · 图鉴","沐足 · 泡澡 · 煮茶","养蜂 · 动物 · 散步","栽果树 · 摘鲜果","浅滩 · 长堤 · 深湾","挑选藏品 · 布展","铺路 · 造景 · 改建"];
 const category=["家具","软装","小窝","相框"];
 const move={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]};
 
@@ -37,12 +38,12 @@ export class Loft {
     this.e.host.innerHTML=`<section class="lf-board">
       <header class="dc-head"><span>${propIcon("closet")} 风铃阁楼</span><small>沿着木梯，听见每间屋子的声音。</small>
       ${button("back","返回")}</header>
-      <div class="lf-map">${ROOMS.map(card).join("")}</div>
+      <div class="lf-map">${attic.map(card).join("")}</div>
     </section>`;
   }
   act(id){
     const [cmd,a]=id.split(":");
-    if(cmd!=="door"||!ROOMS.includes(a)||a===this.e.area)return;
+    if(cmd!=="door"||!attic.includes(a)||a===this.e.area)return;
     const from=this.e.area;
     this.e.back();
     this.e.enter(a,from);

@@ -8,6 +8,8 @@ const palette=[
   ["#0a3154","#087d89","#4be2d9","#e8fff5","#e8cf82"],
   ["#2f1661","#6837db","#bf8aff","#fff3fd","#6deeff"],
   ["#631032","#dc401f","#ffb341","#fffdc9","#ffe065"],
+  ["#16264b","#255db3","#76e7ff","#fffffd","#efaaff"],
+  ["#38175a","#8c2f72","#ff9f50","#fffacf","#f0cf74"],
 ];
 const cache=[];
 function plate(w,h,x=0,y=0,scale=2){
@@ -47,7 +49,40 @@ function model(i){
     enamel(c,path,f,ink,2.8);
   };
   const paint=(path,f=shine)=>enamel(c,path,f);
-  if(i===1){
+  if(i===5){
+    // A pale blue hamon follows the single bevel of the moon saber.
+    mount("M-41 -7L3 -8L4 7L-43 6L-48 2Z",ink);
+    for(let x=-38;x<0;x+=9)paint("M"+x+" -6l5 6l-5 5l-4 -5Z",gold);
+    mount("M-2 -7Q119 -6 207 -40Q186 -7 4 9Z");
+    paint("M6 4Q148 -4 207 -40Q166 -4 7 10Z",shine);
+    paint("M7 -6Q116 -4 201 -36Q148 -13 14 0Z",ink);
+    paint("M16 2Q31 -4 42 0Q53 -6 68 -2Q82 -10 99 -7Q124 -18 132 -14Q146 -21 157 -20Q113 -4 16 2Z",shine);
+    mount("M-5 -5Q-16 -10 -9 -26Q11 -25 12 -3L19 0L11 6Q11 20 3 24L-9 12Z",gold);
+    paint("M-7 -18Q7 -14 7 -3L-1 0Z",deep);
+    paint("M-4 4Q5 3 6 15L0 14Z",hue);
+    enamel(c,"M7 -6L33 -3L14 5L5 4Z",gold,ink);
+    paint("M-39 6Q-45 28 -14 37Q-45 39 -44 5Z",silk);
+    paint("M-43 4Q-39 25 -26 19Q-43 21 -46 10Z",hue);
+  }else if(i===6){
+    // Layered obsidian plates, glowing cleft, brass mounts and a split point.
+    mount("M-43 -8H5V7H-43L-51 0Z",edge);
+    for(let x=-38;x<0;x+=12)paint("M"+x+" -8h5l7 15h-5Z",gold);
+    mount("M0 -19L27 -27L52 -23L61 -30L126 -26L148 -32L168 -23L212 0L168 23L148 32L126 26L61 30L52 23L27 27L0 19Z",edge);
+    mount("M9 0L32 -13L130 -18L144 -24L194 0L144 24L130 18L32 13Z",ink);
+    for(let i=0;i<2;i++){
+      c.save();if(i)c.scale(1,-1);
+      paint("M47 23L58 13L134 17L141 25L153 14L207 0L150 29L130 22L64 27Z",blade);
+      paint("M33 19L52 4L132 5L158 3L134 9L141 15L62 8Z",gold);
+      paint("M78 26L129 22L146 28L209 0L151 32L126 26Z");
+      mount("M-5 -1L5 31L34 48L22 28L63 42L50 20L81 14L43 9L18 16Z",gold);
+      paint("M7 9L18 22L46 12L24 25L29 36L13 27Z",deep);
+      c.restore();
+    }
+    mount("M-5 0L20 -16L48 0L20 16Z",blade);
+    paint("M14 1L23 -12L27 0L21 10Z",shine);
+    paint("M39 0L111 -4L129 -1L143 -5L193 0L112 3Z",hue);
+    paint("M58 0L105 -2L124 2Z",shine);
+  }else if(i===1){
     // Twin swallow knives. The second foil has its own pivot and crosses
     // under the main edge on the return cut.
     mount("M-5 -8L22 -13L52 -14Q98 -14 134 -39Q126 -15 98 -1L107 -1Q86 15 55 13L60 18Q21 19 -5 8Z");
@@ -98,7 +133,20 @@ function plume(i){
   const body=ramp(c,2,-115,168,85,[deep+"00",deep+"5c",hue+"dd",shine,hue+"aa",silk+"1c"]);
   const light=ramp(c,-58,0,250,0,[deep+"00",hue+"80",shine,hue+"bb",silk+"10"]);
   c.shadowBlur=12;c.shadowColor=hue;
-  if(i===2){
+  if(i===5){
+    enamel(c,"M-68 -14Q105 9 281 -25Q184 -4 84 2Q112 6 149 8Q22 6 -68 -14Z",light);
+    enamel(c,"M-60 -9Q59 5 277 -20Q124 8 -60 -9Z",shine);
+    enamel(c,"M-11 -30Q47 12 153 20Q60 21 -11 -30Z M-43 18Q88 12 206 -43Q109 12 -43 18Z",silk);
+    enamel(c,"M39 16Q113 -3 198 -49Q162 -20 123 -8L153 -13Z",hue);
+    c.fillStyle=shine;highlight(c,213,-14,18);highlight(c,81,7,9);
+  }else if(i===6){
+    enamel(c,"M-71 -118C215 -157 254 77 1 123C148 91 174 58 146 -6C149 33 137 47 123 59C152 -81 11 -112 -71 -118Z",body);
+    enamel(c,"M-47 -122C213 -111 203 62 85 98C209 51 200 -106 -47 -122Z",shine);
+    enamel(c,"M34 -95C252 -64 171 97 40 121C277 71 171 -84 34 -95Z",hue);
+    enamel(c,"M-64 94Q113 116 123 20Q123 65 74 81L96 66Q69 90 -64 94 M97 -67L123 -19L106 -33L140 21L136 -14Z",silk);
+    c.fillStyle=shine;
+    for(let j=0;j<8;j++)highlight(c,145+32*cos(j*3.14/8),-89+j*23,6+j*.31);
+  }else if(i===2){
     enamel(c,"M-53 0Q69 -28 144 -12L116 -29L270 0L121 28L152 12Q51 24 -53 0Z",light);
     c.shadowBlur=5;
     enamel(c,"M-40 -38Q53 40 158 16Q119 49 10 7Q72 37 83 22Q26 17 -40 -38Z",shine);
@@ -168,10 +216,58 @@ function sunCrest(){
   c.fillStyle="#fffacd";highlight(c,0,-4,10);
   return c.canvas;
 }
+// A single lacquered case and a single fracture stamp. Point sparks and
+// airborne stone facets use the lifetime of their pooled bloom as a clock.
+function scabbard(){
+  const c=plate(276,130,54,65,2);
+  enamel(c,"M6 -10Q135 -7 206 -42L213 -35Q157 3 6 11Z",
+    ramp(c,0,-8,0,11,["#212053","#5c71ba","#231a4a","#442f64"]),"#111537");
+  enamel(c,"M12 -1Q143 -5 202 -36Q146 -5 12 2Z","#c1c6ff");
+  enamel(c,"M6 -10L14 -10L14 10L6 11Z M26 -9L31 -9L31 9L26 9Z M190 -35L208 -45L215 -36L195 -23Z","#ffd381");
+  enamel(c,"M65 -4L75 -1L65 4L56 -1Z","#9ffaff","#e7bc68");
+  return c.canvas;
+}
+function shatter(){
+  const c=plate(480,480,240,240,1.25);
+  for(let j=0;j<9;j++){
+    c.save();
+    c.rotate(turn*j/9+.14*sin(7.3*j));
+    c.scale(.76+.21*sin(8.8*j),j%2?-1:1);
+    enamel(c,"M-8 0L59 -17L104 -11L173 -24L159 -16L218 -26L153 -11L119 -3L158 15L128 8L152 39L108 3L42 18Z","#3e1946be");
+    c.shadowBlur=8;c.shadowColor="#ff7934";
+    enamel(c,"M-7 0L69 -11L104 -6L178 -23L144 -12L183 -16L111 -2L142 23L110 3L66 9Z",
+        ramp(c,0,0,176,0,["#fffdb1","#ffc247","#ff612b","#c74357"]));
+    enamel(c,"M0 0L74 -5L91 -2L141 -11L93 1L53 7L67 2Z","#fffede");
+    c.restore();
+  }
+  return c.canvas;
+}
+function rupture(c,v,f,u,lite){
+  const size=v.size*(68+162*f);
+  c.save();c.scale(1,.62);
+  c.drawImage(cache[6].crack,-size,-size,size*2,size*2);
+  c.restore();
+  ring(c,6,0,0,size,u,.63);
+  if(lite)return;
+  const hump=4*u*(1-u);
+  for(let j=0;j<13;j++){
+    const a=j*2.4,r=f*v.size*(106+104*cos(14*j)*cos(14*j));
+    const scale=(.43+.39*sin(7.1*j))*sin(PI*u);
+    c.save();
+    c.translate(cos(a)*r,sin(a)*r*.6-hump*(55+87*sin(j*4)**2));
+    c.rotate(a+u*2.1);c.scale(scale,scale);
+    c.fillStyle="#56275d";c.strokeStyle="#ffd590";c.lineWidth=2;
+    c.beginPath();c.moveTo(-14,-8);c.lineTo(17,-2);c.lineTo(9,9);c.lineTo(-7,5);c.closePath();c.fill();c.stroke();
+    c.fillStyle="#ff9842";c.beginPath();c.moveTo(-12,-7);c.lineTo(16,-2);c.lineTo(-4,0);c.fill();
+    c.restore();
+  }
+}
 export function bakeArsenal(){
   if(cache.length||typeof Path2D==="undefined")return;
-  for(let w=0;w<5;w++)cache.push({blade:w&&w!==4?model(w):null,plume:plume(w),seal:seal(w),bolt:missile(w)});
+  for(let w=0;w<7;w++)cache.push({blade:w&&w!==4?model(w):null,plume:plume(w),seal:seal(w),bolt:missile(w)});
   cache[4].crest=sunCrest();
+  cache[5].case=scabbard();
+  cache[6].crack=shatter();
 }
 // Second hilt, measured independently from the dominant grip in each
 // 314px source cell. Back-facing and two-handed poses hide the far knife.
@@ -186,7 +282,8 @@ const offGrips = {
     [155,221,2.62],[164,249,2.68],null,[144,175,.49],null,[93,201,2.5]]
 };
 export function drawForm(c,pose,p,lite,sheet,index){
-  const w=p?.ars?.weapon;
+  const indexOfForm=p?.ars?.weapon;
+  const w=indexOfForm>=4?indexOfForm+1:indexOfForm;
   if(!w||!cache[w]?.blade||pose.curved)return false;
   const model=cache[w].blade;
   const pulse=lite?0:sin(p.starAngle||0);
@@ -201,10 +298,41 @@ export function drawForm(c,pose,p,lite,sheet,index){
     }
   }
   c.save();c.translate(pose.x,pose.y);c.rotate(pose.angle);
-  const k=pose.short?.87:1;
+  const k=(pose.short?.87:1)*(w===5?1.08:w===6?1.05:1);
   c.scale(k,k);
   c.drawImage(model,-54,-65,276,130);
+  if(w===5&&(p.charging||p.ars.skill.weapon===5&&p.ars.skill.life>0&&!p.ars.skill.index)){
+    c.drawImage(cache[w].case,-54,-65,276,130);
+    c.fillStyle="#fff9d2";
+    highlight(c,11,0,lite?9:12+5*pulse);
+  }else if(!lite&&w===5){
+    const cut=76+96*(pulse*.5+.5);
+    c.fillStyle="#f7edff";highlight(c,cut,-.00098*cut*cut+5,7+4*sin(8*progress));
+  }
+  if(!lite&&w===6){
+    c.fillStyle="#fffaca";highlight(c,22,0,9+2*pulse);
+    highlight(c,141+23*pulse,0,6);
+  }
+  if(!lite&&w===1){
+    const tip=75+33*pulse;
+    c.fillStyle="#fff8ce";highlight(c,tip,-2-Math.pow(tip/26,2),7+pulse*3);
+  }
+  if(!lite&&w===2){
+    // A separate silk point follows the shaft, trailing late on thrusts.
+    const wave=14*sin((p.starAngle||0)*2+progress*4);
+    c.beginPath();c.moveTo(96,-6);
+    c.bezierCurveTo(63,-33+wave,34,-11-wave,12,-27+wave);
+    c.bezierCurveTo(28,-14-wave,54,-23+wave,96,-2);
+    c.fillStyle="#54f4e1";c.fill();
+    c.strokeStyle="#143b59";c.lineWidth=1.2;c.stroke();
+    c.fillStyle="#fff4c3";highlight(c,139+pulse*22,1,9);
+  }
   if(!lite&&w===3){
+    const a=(p.starAngle||0)*1.6;
+    c.save();c.translate(150,0);c.rotate(.28);
+    c.lineWidth=1.6;c.strokeStyle="#affeff";c.beginPath();c.ellipse(0,0,42,13,0,0,turn);c.stroke();
+    c.fillStyle="#ffffe5";highlight(c,42*cos(a),13*sin(a),7.5);highlight(c,-42*cos(a),-13*sin(a),6);
+    c.restore();
     c.fillStyle="#fffcef";highlight(c,150,0,11+4*pulse);
     c.fillStyle="#71f2ff";highlight(c,150+24*pulse,13*cos(p.starAngle||0),3);
   }
@@ -223,7 +351,7 @@ export function drawResonance(c,p,t,cub,lite){
   if(a.guard>0||a.link>0){
     c.save();
     c.globalAlpha=min(1,max(a.guard,a.link)*4)*(lite?.45:.76);
-    ring(c,a.weapon,p.x,p.y,55,lite?0:-t*2,.42);
+    ring(c,a.weapon>=4?a.weapon+1:a.weapon,p.x,p.y,55,lite?0:-t*2,.42);
     c.restore();
   }
   if(a.evolve>0&&(cub||p.mounted)){
@@ -243,6 +371,12 @@ export function drawResonance(c,p,t,cub,lite){
     }
     c.restore();
   }
+  if(p.charging&&a.weapon>=4){
+    c.save();
+    c.globalAlpha=lite?.37:.7;
+    ring(c,a.weapon+1,p.x,p.y,36+31*min(1.2,p.charge),lite?0:t*2.3,.43);
+    c.restore();
+  }
   const s=a.skill;
   if(s.life<=0)return;
   c.save();
@@ -257,6 +391,11 @@ export function drawResonance(c,p,t,cub,lite){
     }
   } else if(s.weapon===1||s.weapon===4){
     ring(c,s.weapon,s.x,s.y,lerp(72,180,min(1,s.age*3)),lite?0:s.age*4.3);
+  }else if(s.weapon===5&&s.index===0){
+    ring(c,5,s.x,s.y-49,54,1.12+s.age*4,.72);
+    c.fillStyle="#ccf9ff";highlight(c,s.x+29*p.face,s.y-37,22-58*s.age);
+  }else if(s.weapon===6){
+    ring(c,6,s.x,s.y,121+min(1,s.age*2.35)*91,s.age,.61);
   }else if(s.index===0){
     ring(c,2,s.x+80*s.dx,s.y-32+80*s.dy,58,s.age*4);
   }
@@ -301,10 +440,11 @@ export function drawArms(c,p,lite,back=false){
   }
   for(const v of a.blooms){
     if(v.life<=0)continue;
-    const floor=v.kind===0||v.kind===3||v.kind===4||v.kind===9;
-    if(floor?!back:back&&v.kind!==1&&v.kind!==2)continue;
+    const floor=v.kind===0||v.kind===3||v.kind===4||v.kind===9||v.kind===11;
+    const hand=v.kind===1||v.kind===2||v.kind===5||v.kind===10||v.kind===12;
+    if(floor?!back:back&&!hand)continue;
     const u=1-v.life/v.span,f=1-(1-u)**2,w=v.weapon;
-    c.save();c.translate(v.x,v.y-(v.kind===1||v.kind===2 ? 53 : 39));
+    c.save();c.translate(v.x,v.y-(v.kind===1||v.kind===2||w>=5 ? 53 : 39));
     c.globalAlpha=(1-u*u)*(lite?.5:.83);
     if(v.kind===9){c.globalAlpha*=.72;finisher(c,w,u,lite);}
     else if(v.kind===0||v.kind===3||v.kind===4){
@@ -317,6 +457,33 @@ export function drawArms(c,p,lite,back=false){
       else{
         c.globalAlpha*=.72;
         c.drawImage(cache[2].plume,224,135,220,80,97,-32,176,64);
+      }
+    }else if(v.kind===11){
+      // Undo the hand height before rotating to keep the epicentre grounded.
+      c.translate(0,53);
+      rupture(c,v,f,u,lite);
+    }else if(w>=5&&(v.kind===5||v.kind===12||v.kind===10)){
+      c.rotate(v.angle);
+      if(w===5){
+        const length=v.kind===10?1.19:.79;
+        c.rotate((back?.21:-.18)*(1-f));c.scale(v.size*length,back?1.02:.76);
+        if(back)c.scale(1,-1);
+        if(!back)c.globalAlpha*=.67;
+        if(!lite&&back&&v.kind===10){
+          c.fillStyle="#e7ffff";c.strokeStyle="#c8eeff";c.lineWidth=1.4;
+          c.beginPath();c.moveTo(-55,15);c.quadraticCurveTo(75,-67,254,-9);c.stroke();
+          c.beginPath();c.moveTo(0,-28);c.quadraticCurveTo(79,61,261,1);c.stroke();
+          for(let j=0;j<10;j++){
+            const x=7+24*j,y=(.55+u)*(35*sin(j*4.1)-18);
+            highlight(c,x,y,(6+5*cos(j*9))*sin(PI*u));
+          }
+        }
+        c.drawImage(cache[w].plume,-82,-140,370,280);
+      }else{
+        c.globalAlpha*=back?.81:.51;
+        c.scale(v.size*(back?1.22:.91),(p.combo%2?-1:1)*v.size);
+        if(!back)c.rotate(.24);
+        sweep(c,cache[w].plume,f,1);
       }
     }else if(v.kind===1){
       c.rotate(v.angle);

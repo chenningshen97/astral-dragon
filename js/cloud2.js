@@ -1,10 +1,12 @@
+// Atelier 2.1
+import {fittingPanel,fit21,silkImage} from "./couture21.js";
 import {sagaPanel,sagaAct,sagaGoal,sagaWin} from "./saga2.js";
 import {ALLIES} from "./saga2Friends.js";
 import {SKY_NAMES,controls,displayKey,swapKeys,suits,tones,shops,stage2,phases,traits,explored,events,worldEvent,startCross,PETS} from "./sky2.js";
 import {actions,errands,jobHint,finishJob,contract,collect,buy,patrons,prices,gifts,inside,outside,companionPose,unlocked} from "./cloudPlay2.js";
 import {startDuel,abandonDuel,handleDuel,duelPanel,castEcho} from "./duel2.js";
 import {museumPanel,museumAction,title2} from "./museum2.js";
-import {prepareOutfit,OUTFITS} from "./wardrobe.js";
+import {prepareOutfit} from "./wardrobe.js";
 import {weatherAt} from "./weather.js";
 
 const nav={book:"启程",saga:"故事与旅伴",dest:"云舟",duels:"武殿",silk:"衣橱",pack:"灵宠",guild:"公会",museum:"博物馆",keys:"按键"};
@@ -43,7 +45,8 @@ function journal(s,key,btn,waiting){
  if(key==="saga")return '<section class="story2">'+sagaPanel(s,btn)+'</section>';
  if(key==="museum")return museumPanel(s,btn);
  if(key==="book")return intro("第二卷　　 /　　 第十三声钟响",t.title,SKY_NAMES[t.zone-7]+"　·　"+t.label,aim+cmd("saga","翻阅手记"))+
- grid(card("武殿 · 星塔 "+b.floor+" 层","四类兵器，八条流派，八位守关人。记录最近四秒的动作，按 "+label(s,"Digit0")+" 唤回旧影。",cmd("duels","启封武殿"))+
+ grid(card("月下花火　·　F6","万灯河畔，八重花火。读一封十年后寄来的信。",btn("hanabi","漫步长街")+btn("diary","旅行日记　F7"))+
+ card("武殿 · 星塔 "+b.floor+" 层","六类兵器，十二条流派，八位守关人和四位世界首领。记录最近四秒的动作，按 "+label(s,"Digit0")+" 唤回旧影。",cmd("duels","启封武殿"))+
  card("旅伴 · "+c.side.filter(v=>v===3).length+" / 36","从云海到永冬，旅途中结识的朋友会写信，也能一起回家。",cmd("saga","拜访旅伴"))+
  card("公会 · "+a.jobs.reduce((x,y)=>x+y,0)+" 份委托",jobHint(s),cmd("guild","前往公会")))+
  '<div class="options">'+cmd("dest","云舟航线")+btn("atlas","世界地图")+cmd("travel:0","回到铃谷")+btn("settings","设置与存档")+'</div>';
@@ -51,11 +54,7 @@ function journal(s,key,btn,waiting){
   const w=weatherAt({...s,zone:7+j});
   return '<button class="island2" data-action="sky:travel:'+(j+7)+'" style="background-image:linear-gradient(0deg,#110e29e8,transparent 80%),url(./art/realm'+j+'.webp)"><small>'+w.phaseName+" · "+w.weatherName+'</small><strong>'+name+(j===i?"　◆":"")+'</strong><span>探索 '+explored(s,j+7)*20+'%　·　'+(j===t.zone-7?"当前目标":PETS[j]+"出没")+'</span></button>';
  }).join(""))+cmd("travel:0","返回铃谷");
- if(key==="silk")return '<p>新章节解锁华服。四名旅伴好感达到 80 可提前获赠对应服装。服饰只改变外观。</p><div class="out2">'+
- Object.keys(OUTFITS).map(k=>cmd("piece:"+k,OUTFITS[k][s.life.outfit[k]].name+"　↻")).join("")+
- cmd("piece:ornament",["无头饰","星簪","双铃","梅花钿","月冠"][a.ornament]||"宝冠")+
- cmd("piece:cape",["无背饰","流苏","云绫","星纱","火羽","霜绮"][a.cape])+cmd("suit:-1","恢复原装")+'</div>'+
- '<div class="silk2">'+suits.map((name,j)=>'<button class="silkCard '+(a.suit===j?"wearing":"")+'" style="--hue:'+tones[j]+'" data-action="sky:suit:'+j+'" '+(unlocked(s,j)?"":"disabled")+'>'+tile("fashion",4,3,j,144)+'<strong>'+name+'</strong><small>'+(a.suit===j?"◆ 穿戴中":unlocked(s,j)?"换上整套":"完成第 "+j+" 章")+'</small></button>').join("")+'</div>';
+ if(key==="silk")return fittingPanel(s,suits,tones,unlocked,tile);
  if(key==="pack")return '<div class="chum2">'+tile("duets",3,3,2,165)+'<div><h2>小年兽　·　'+(s.nian.wins?phases[stage2(s)]:"尚未相遇")+'</h2><p>'+(s.nian.wins?"亲密 "+s.nian.bond+" / 90　·　相伴 "+a.care+" 次　·　每 15 秒亲密成长一次。满亲密再相伴 6 / 18 次可觉醒圣兽 / 神兽守护。":"击败铃谷年集的岁焰年兽后，在这里和它一起玩耍。")+'</p>'+
  (s.nian.wins?actions.concat("堆雪人").map((n,j)=>cmd("pose:"+j,n,false,j===9&&weatherAt(s).weather!=="snow")).join(""):"")+'</div></div><p>每一座岛都住着一只灵宠。每分钟投喂一次，三次后可以邀请它同行。</p>'+
  grid(PETS.map((p,j)=>card(p+"　"+a.tame[j]+" / 3",traits[j],a.tame[j]>=3?cmd("pet:"+j,j===a.pet?"休息":"同行",j===a.pet):cmd("travel:"+(j+7),SKY_NAMES[j]),tile("pets",3,2,j,94))).join(""));
@@ -66,8 +65,8 @@ function journal(s,key,btn,waiting){
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>第二卷　 ✦　 云上铃都　　 2.0.0</small><h1>铃谷纪行</h1><h2>第 十 三 声 钟 响</h2><p>当最后一枚风铃飞往天际，<br>要不要和我一起，去看看云上的家？</p>'+
- cmd("track","前往云上铃都　 ›",true)+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
+ return '<div class="start2"><div><small>花火特别篇　　 ✦　　 2.1.0</small><h1>铃谷纪行</h1><h2>月 下 花 火　·　万 家 灯 明</h2><p>「花火升空的那一刻，<br>无论发生什么，都不要松开它的手。」</p>'+
+ '<button data-action="hanabi" class="btn primary">前往花火长街　 ›</button>'+cmd("track","前往云上铃都")+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){
  return '<section class="dialog cloud2" role="dialog"><header><h2>云上铃都</h2><small>'+ (title2(s)||"第十三声钟响") +'　 /　 '+s.coins+' 星币</small><button data-action="close" aria-label="关闭">×</button></header><nav>'+
@@ -77,7 +76,7 @@ function stage(g,v){
  const d=v.result,n=v.n,end=n===d.lines.length-1;
  const [name,line]=d.lines[n],idx=ALLIES.findIndex(a=>a.name===name),s=g.s;
  const alt=name==="剪票人"||name==="迟迟"?5:name==="旧日回声"?-1:name==="手记"?-1:name.includes("帝")?11:name.includes("将军")?10:-1;
- const art=alt>=0?tile("folk",4,3,alt,232):name==="露弥"?tile("fashion",4,3,Math.max(0,s.sky.suit),260):idx>=0?tile("allies",4,1,idx,270):d.boss!=null?tile("lords",4,2,d.boss,258):"";
+ const art=alt>=0?tile("folk",4,3,alt,232):name==="露弥"?(s.sky.suit>=12?silkImage(s.sky.suit-12,260):tile("fashion",4,3,Math.max(0,s.sky.suit),260)):idx>=0?tile("allies",4,1,idx,270):d.boss!=null?tile("lords",4,2,d.boss,258):"";
  const choices=end&&d.choices?.length?d.choices.map((c,j)=>cmd("pick:"+j,c,j===0)).join(""):end&&d.boss!=null?cmd("begin","迎战",true)+cmd("resume","稍后再战"):cmd("next",end?"收起　◆":"继续　▸",true);
  return '<div class="speak2" style="--ground:url(./art/realm'+Math.max(0,s.zone-7)+'.webp)">'+art+'<section class="dialog" role="dialog"><small>'+d.title+'　　 '+(n+1)+' / '+d.lines.length+'</small><h2>'+name+'</h2><p>'+line+'</p><div class="options">'+choices+'</div></section></div>';
 }
@@ -196,17 +195,16 @@ export function cloudAction(env,id){
   if(o)g.go(o);else note("下一分钟这里会有新的发现");
   return;
  }
- if(k==="suit"||k==="piece"){
-  const outfit=s.life.outfit;
-  if(k==="suit"&&j>=-1&&j<12&&unlocked(s,j)){
-   a.suit=j;a.ornament=j<0?0:j%4+1;a.cape=j<0?0:j%5+1;
-   const base=j<0?0:[0,1,2,2,1,4,4,3,2,0,3,1][j];
-   Object.assign(outfit,{hair:j<0?0:[0,1,0,2,3,4,4,3,0,0,3,0][j],dress:base,wings:base,weapon:base});
-  }else if(k==="piece"){
-   if(OUTFITS[value]){outfit[value]=(outfit[value]+1)%OUTFITS[value].length;if(value==="dress")a.suit=-1;}
-   else if(value==="cape"||value==="ornament")a[value]=(a[value]+1)%(value==="cape"?6:5);
-  }
-  prepareOutfit(assets,outfit,a);save();render("silk");return;
+ if(k==="suit"||k==="piece"||k==="prev"||k==="remember"||k==="recall"){
+  const result=fit21(s,k,value,unlocked);
+  if(!result)return;
+  const offset=globalThis.document?.querySelector?.(".catalog21")?.scrollTop||0;
+  if(k!=="remember")prepareOutfit(assets,s.life.outfit,a);
+  save();render("silk");
+  const rack=globalThis.document?.querySelector?.(".catalog21");
+  if(rack)rack.scrollTop=offset;
+  if(result!=="changed")note(result);
+  return;
  }
  if(k==="pose"){if(companionPose(g,j))close();else note("请站稳、落地后再试");return;}
  if(k==="pet"&&a.tame[j]>=3){a.pet=a.pet===j?-1:j;g.refresh();save();return render("pack");}

@@ -1,0 +1,84 @@
+/* The dressing mirror stays in sight while the collection scrolls. */
+.mirror21 {
+  display:grid;grid-template-columns:minmax(288px,34fr) minmax(0,66fr);
+  gap:20px; height:clamp(446px,calc(91dvh - 175px),674px);
+}
+.mirror21 button {position:relative;color:inherit;line-height:1.45;padding:0;background:none;border:0;cursor:pointer;box-shadow:none}
+.mirror21 button:focus-visible {outline:2px solid #ffe2a8;outline-offset:-2px}
+.mirror21 button:disabled {opacity:.53;cursor:default}
+.mirror21 small {font-size:12px;color:#edcf9f;letter-spacing:.09em;font-weight:400}
+.dais21 {position:relative; isolation:isolate;border:1px solid #f9db9938;border-radius:16px;
+  background:radial-gradient(ellipse at 50% 34%,#72589066,transparent 62%),linear-gradient(#171c378f,#382b4985);
+  display:flex;flex-direction:column;text-align:center;overflow:hidden;padding:14px 12px 9px}
+.dais21:before {content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 38%,var(--glint),transparent 65%);opacity:.26}
+.dais21 h3 {margin:.3em 0 0;font-size:clamp(19px,2.1vw,26px);text-shadow:0 2px 6px #111438}
+.dais21>small {color:var(--glint);letter-spacing:.27em}
+.mirror21 .act21 {display:block;flex:1;min-height:100px}
+.mirror21 .act21:before,.mirror21 .act21:after {
+  content:"";position:absolute;left:10%;right:10%;top:80%;height:17%;z-index:-1;
+  border:1px solid var(--glint);border-radius:50%;opacity:.48
+}
+.mirror21 .act21:after {inset:82% 16% 5%;opacity:.26;background:radial-gradient(ellipse,#17163666,var(--glint))}
+.dais21 #hero-stage {position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+.cloud2 .dais21 p {font-size:12px;margin:5px 0 12px;line-height:1.5;color:#f9e9db}
+.cuts21 {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cuts21>div,.sets21>div {display:flex;border:1px solid #fbdfb527;border-radius:8px;background:#17172860;overflow:hidden}
+.cuts21 button:first-child {font-size:21px;line-height:1;color:#ebc593;min-width:20%;border-right:1px solid #f5db9640;border-radius:0}
+.cuts21 button:last-child {padding:4px 3px;flex:1;font-size:13px}
+.cuts21 button:last-child:after {content:" ›";color:#efc491;float:right;margin-right:3px}
+.cuts21 button small,.sets21 button small {display:block;font-size:11px;letter-spacing:.15em}
+.hem21 {display:flex;justify-content:space-between;align-items:center;margin-top:9px;font-size:12px;color:#d7c5e4}
+.hem21 button {color:#ffdf9d}
+.catalog21 {overflow:auto;padding-right:10px;scrollbar-width:thin;scrollbar-color:#be99cd33 transparent;overscroll-behavior:contain}
+.catalog21>h3 {font-size:18px;margin:15px 0 12px;padding-left:12px;border-left:3px solid #ddb175}
+.sets21 {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.sets21>div {background:#35345385}
+.sets21 button {font-size:13px;flex:1;padding:6px 2px}
+.sets21 button+button {flex:0 0 36%;color:#ffe3a8;background:#f7d8a012;font-weight:500}
+.rail21 {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rail21 button {overflow:hidden;border-radius:12px;border:1px solid #f4d6b138;background:#f7eeff06;
+  display:flex;flex-direction:column;align-items:center;padding:6px 0 9px}
+.rail21 button:before {content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,var(--ink),transparent 78%);opacity:.17}
+.rail21 button[aria-pressed=true] {border-color:var(--ink);box-shadow:inset 0 -4px 18px #d98d7430}
+.rail21 button[aria-pressed=true] small {color:var(--ink)}
+.rail21 .vignette2,.rail21 .swatch21 {display:block;width:96%;height:auto;max-width:172px;aspect-ratio:1}
+.rail21 span,.rail21 small {position:relative}
+.rail21 span {font-size:15px;letter-spacing:.09em;padding-bottom:2px}
+.swatch21 {display:block;width:var(--silk-size);height:var(--silk-size);background:url(../art/couture21.webp) no-repeat;background-size:400% 200%}
+@media (max-width:940px) {
+  .mirror21{gap:12px}.rail21{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:730px) {
+  .mirror21{display:block;height:auto}.dais21{height:468px;margin-bottom:13px}.catalog21{overflow:visible;padding:0}
+}
+
+/* Reserve the full preview column. Saving a slot should leave the
+   next control under the mouse, including on short laptop displays. */
+#popup.sky .dialog.cloud2:has(.mirror21){
+  height:min(880px,92dvh);position:relative;display:flex;flex-direction:column;
+}
+.cloud2:has(.mirror21)>:is(header,nav){flex:none}
+.cloud2:has(.mirror21)>.dialog-note {
+  position:absolute;top:18px;right:9%;max-width:44%;width:auto;pointer-events:none;
+}
+.dialog .mirror21{flex:1 1 auto;height:auto;min-height:380px}
+.circlet21{position:absolute;top:48%;left:50%;height:94%;max-width:95%;transform:translate(-50%,-50%);z-index:-1;opacity:.5;color:var(--glint);mask-image:linear-gradient(black,#0007 58%,transparent 94%)}
+.dais21 #hero-stage {width:124%;height:106%;left:-12%;top:-6%}
+.mirror21 .act21{overflow:visible}
+.cuts21 button:hover,.sets21 button:not(:disabled):hover{background-color:#fbe3df11}
+@media (max-height:710px) and (min-width:731px){
+  #popup.sky .dialog.cloud2:has(.mirror21){padding:16px 24px}
+  .cloud2:has(.mirror21)>nav{margin-bottom:11px}
+  .cloud2:has(.mirror21)>nav button{padding-block:7px}
+  .cloud2:has(.mirror21)>.dialog-note{top:7px}
+  .dais21{padding-block:7px}
+  .dais21 h3{margin-top:1px}
+  .dais21>small{font-size:10px}
+  .dais21 .cuts21 button{padding-block:2px}
+  .cloud2 .dais21 p{margin:1px 0 7px}
+  .hem21{margin-top:5px}
+}
+@media (max-width:730px){
+  .dialog .mirror21{flex:none}
+  .cloud2:has(.mirror21)>.dialog-note{position:relative;max-width:none;inset:auto}
+}

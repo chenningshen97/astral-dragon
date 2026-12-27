@@ -96,3 +96,63 @@
 .ha-grid .empty{opacity:.62;filter:saturate(.3)}
 .ha-grid b{font-size:15px;overflow-wrap:anywhere}
 .ha-grid small{font-size:12px;color:#e4c6ba}
+
+/* Landscape workshop and the farmer's notebook share the room's scale. */
+#estate .lf-map .lf-room{grid-row:span 1}
+#estate .lf-map .lf-yard:before{
+  background-image:url("../art/yard21.webp"),url("../art/lawn21.webp");
+  background-size:166% 290%,cover;background-position:left top,center
+}
+#estate[data-area=farm] .seed-picker .in-season{background:#fff0b8;color:#913e37;border-color:#dfa957}
+#estate[data-area=farm] .seed-picker .in-season[aria-pressed=true]{background:#eaddff;border-color:#ad6eab}
+#estate .ha-fields {
+  height:min(740px,100%);width:min(1080px,100%);grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-columns:1.45fr minmax(320px,1fr);gap:14px;
+  background:radial-gradient(85% 100% at 0 0,#1e625eaa,transparent),linear-gradient(160deg,#1e4149,#251e39);
+}
+#estate .ha-fields h3{font:700 clamp(19px,1.6vw,25px)/1.45 "Songti SC","STSong",serif;color:#ffe6a5;letter-spacing:.09em;margin:0}
+#estate .ha-fields h4{font-size:1.07em;color:#b1f8d3;margin:2px 0}
+#estate .ha-fields p{margin:0;color:#faedd9;font-size:.94em;line-height:1.7}
+#estate :is(.ha-roll,.ha-details){
+  display:flex;flex-direction:column;gap:14px;overflow:auto;padding:14px 16px;border:1px solid #ffe9aa24;
+  border-radius:15px;background:#10242f66;scrollbar-color:#406660 transparent;scrollbar-width:thin
+}
+#estate .ha-roll{background:#ffffff06}
+#estate .ha-pens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:auto}
+#estate .ha-pens button{
+  display:grid;grid-template-rows:minmax(45px,1fr) auto auto;justify-items:center;gap:4px;
+  border-radius:13px;padding:9px 4px;font-weight:600;font-size:1.04em;
+  background:radial-gradient(100% 110% at 50% 95%,#77574c6e,transparent),#ffffff07
+}
+#estate .ha-pens button[aria-pressed=true]{background-color:#efbb6138;border-color:#fff4ab}
+#estate .ha-pens button.ha-match{background-color:#89ffc222;box-shadow:inset 0 0 12px #8df89252;border-color:#adfcb4}
+#estate .ha-pens svg{height:min(19vh,143px);width:min(19vh,143px);max-width:100%;max-height:100%;aspect-ratio:1;filter:drop-shadow(0 5px 5px #19091651)}
+#estate .ha-pens small{font-size:.84em;font-weight:500;color:#e5d9ca}
+#estate .ha-rows svg{height:min(11vh,85px);width:min(11vh,85px)}
+#estate .ha-rows button{font-size:.95em}
+#estate .ha-prize{display:flex;align-items:center;background:#7977a125;border-radius:7px;gap:9px;padding:0 15px}
+#estate .ha-prize strong{margin-left:auto;color:#ffda87}
+#estate .ha-prize svg{width:42px;height:42px}
+#estate .ha-details small{font-size:.98em;color:#b8dfda}
+#estate .ha-medals,.ha-name{display:flex;gap:8px;align-items:center}
+#estate .ha-medals span{display:grid;place-items:center;height:36px;width:36px;line-height:1;border-radius:50%;border:2px solid #ead5a62b;color:#d6ccc19a}
+#estate .ha-medals .earned{background:linear-gradient(150deg,#fff8b2,#f6c86f);color:#602e33;border-color:#ffdb97}
+#estate .ha-name input{
+  background:#130b2538;border:1px solid #efd89961;border-radius:9px;
+  font-size:1.05em;color:#fff5d6;flex:1;min-width:0;padding:9px 13px;
+  user-select:text;-webkit-user-select:text;-webkit-touch-callout:default
+}
+#estate .ha-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#estate .ha-details button{font-size:.99em;background:#b4e7da12}
+#estate .ha-details>button{background:linear-gradient(135deg,#fff3b8,#f0bb7f);color:#402236;font-weight:700}
+#estate .ha-note{grid-column:1/-1;text-align:center;min-height:1.65em;color:#ffde9b}
+#estate .ha-note:empty{display:none}
+#estate .ha-fields:has(.ha-note:empty){row-gap:8px}
+#estate [data-action="home:dawn"]{color:#fee29d}
+#estate .estate-utils [hidden]{display:none}
+@media (max-height:750px) {
+  #estate .ha-fields{gap:6px;padding:10px}
+  #estate :is(.ha-roll,.ha-details){padding:9px;gap:8px}
+  #estate .ha-pens button{padding:5px 2px}
+  #estate .ha-rows svg{width:60px;height:60px}
+}

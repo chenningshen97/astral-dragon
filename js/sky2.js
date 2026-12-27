@@ -1,3 +1,5 @@
+// Atelier 2.1
+import {fittingSlots} from "./couture21.js";
 import {stats} from "./story.js";
 
 // Saveable data for the Cloud Isles. Paths, interiors and replay tapes are transient.
@@ -28,7 +30,7 @@ export function skyState(raw){
  });
  return {saga:sagaState(a.saga),battle:battleState(a.battle),visited:count(a.visited,63),pins,
   find:array(a.find,6,31),goods:array(a.goods,6),harvest:array(a.harvest,6),tame,pet:pet>=0&&tame[pet]>=3?pet:-1,
-  suit:count(a.suit,11,-1),ornament:count(a.ornament,12),cape:count(a.cape,5),
+  suit:count(a.suit,19,-1),ornament:count(a.ornament,12),cape:count(a.cape,13),fittings:fittingSlots(a.fittings),
   care:count(a.care),cared:count(a.cared),met:array(a.met,6),ev:array(a.ev,3),eventAt:array(a.eventAt,6),
   jobs:array(a.jobs,3),contract:count(a.contract,2,-1),destination:count(a.destination,5),kills:count(a.kills),
   awards:array(a.awards,150,1),title:count(a.title,149,-1),visits:array(a.visits,4),catch:count(a.catch),hud:count(a.hud,2),keymap:cleanMap(a.keymap),

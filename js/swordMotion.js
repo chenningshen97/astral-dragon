@@ -321,7 +321,7 @@ function cursor(p, k, u) {
   return 9 * u;
 }
 
-// The same painted wrist sockets support three additional disciplines.
+// The same painted wrist sockets support five additional disciplines.
 // Contact is cell 3 in every track, locked to the physical hit window.
 // Twin blades alternate high/low arcs, the lance travels from the back
 // shoulder to full extension, and the staff rises before the spell releases.
@@ -334,9 +334,18 @@ const lance    = [[13,-5,0,-7,94],[12,-9,1,-10],[0,-6,2,-4],[2,17,6,6],[2,13,5,8
 const cast     = [[5,-1,0,-3],[6,-2,4,-6],[5,-3,7,-5],[1,3,7,4],[1,5,6,3],[3,2,2,1],[4,0,0,0,98]];
 const weave    = [[4,-1,0,2,99],[3,-3,3,1],[1,-2,6,-1],[5,2,9,-3],[6,1,7,-4],[5,0,3,-2],[1,0,0,0]];
 const comet    = [[6,-2,3,-3],[7,-4,6,-6],[8,-5,9,-7],[5,2,13,1],[2,7,9,6],[1,4,4,4],[3,1,0,0,96]];
+// The hand starts low at the scabbard, then sweeps across the shoulder.
+// Greatsword anticipates by compressing the legs and leads with the hips.
+const drawLow = [[18,-5,0,6,94],[18,-6,0,4,92],[16,-1,1,-4,97],[2,14,4,6],[1,11,5,5],[5,3,2,-3],[4,0,0,-1]];
+const drawReturn = [[6,1,3,-2],[5,-3,6,-4],[1,-1,6,-1],[3,10,3,7],[18,8,0,5,92],[4,3,0,3,96],[4,0,0,-1]];
+const drawMoon = [[12,-5,2,-6],[13,-8,3,-5],[17,0,6,-1],[9,17,6,5],[10,12,3,7],[11,5,0,4,94],[4,1,0,2,98]];
+const hammer = [[6,-4,2,-6],[7,-9,6,-10],[8,-6,10,-7],[10,14,3,9,97],[11,10,0,8,89],[11,7,0,6,92],[4,2,0,2,97],[4,0,0,0]];
+const lever = [[18,-6,0,6,91],[4,-7,0,4,94],[3,-4,2,2],[5,10,7,-5],[6,8,10,-9],[7,1,6,-7],[6,-1,1,-2],[5,0,0,0]];
+const cleave = [[12,-3,0,-4,96],[13,-7,4,-9],[0,-6,5,-5],[9,12,4,6],[10,9,3,9],[11,4,0,6,94],[11,2,0,3,96],[4,0,0,0]];
 const formTracks = [
   null, [twinHigh,twinLow,twinHigh,twinSpin,twinLow],
-  [jab,skyJab,jab,skyJab,lance], [cast,weave,cast,weave,comet]
+  [jab,skyJab,jab,skyJab,lance], [cast,weave,cast,weave,comet],
+  [drawLow,drawReturn,drawLow,drawReturn,drawMoon], [hammer,lever,cleave,lever,hammer]
 ];
 // Skills have their own poses and contact timing, separate from J.
 // In particular the second, fifth and eighth frames of the spin meet
@@ -348,7 +357,18 @@ const choreography = [
   [[13,-4,1,-5],[12,-6,2,-8],[0,-8,3,-7],[16,-10,4,-7,93],[17,0,1,-4],
    [2,18,7,7],[2,17,6,8],[2,13,5,7],[1,8,3,5],[3,3,1,2],[4,0,0,0,98]],
   [[4,-2,1,-1],[5,-2,3,-2],[6,0,7,-3],[7,-2,13,-5],[6,1,19,-6],[5,4,19,-3],
-   [5,4,16,-1],[1,5,9,2],[1,2,4,0],[3,1,1,2],[4,0,0,0,98]]
+   [5,4,16,-1],[1,5,9,2],[1,2,4,0],[3,1,1,2],[4,0,0,0,98]],
+  [[18,-3,0,3,96],[18,-6,0,5,93],[18,-7,0,6,91],[16,-3,1,1,95],[2,15,4,5],
+   [2,13,5,6],[1,7,6,4],[5,3,9,-5],[6,1,7,-4],[5,0,3,-2],[4,0,0,0]],
+  [[4,-1,0,3,94],[5,-3,1,-3],[6,-6,4,-7],[7,-9,8,-9],[7,-9,13,-9],[24,-6,20,-8],
+   [24,-3,24,-9],[8,4,17,1],[10,16,1,10,91],[11,9,0,8,88],[11,7,0,7,91],
+   [11,5,0,6,94],[4,2,1,2,97],[4,0,0,0]]
+];
+const moonCharge = [
+  [20,0,0,0],[4,-1,0,1],[18,-2,0,2,97],[18,-3,0,3,96],
+  [18,-4,0,4,95],[18,-5,0,4,94],[18,-6,0,5,93],[18,-7,0,5,92],
+  [2,13,3,6],[2,10,4,5],[1,8,4,4],[5,6,5,0],
+  [6,5,5,-3],[5,3,2,-2],[1,2,1,-1],[4,0,0,0]
 ];
 const nightDescent = [
   [14,0,3,0],[14,0,5,0],[6,-1,10,-3],[7,-3,21,-5],[24,-4,31,-7],
@@ -393,10 +413,10 @@ export function sampleSword(sp, p, state) {
   }
   const diving = id === 7 && p.bossDive;
   const variant = id<5 && formTracks[p.ars?.weapon]?.[id];
-  const t = ultimate ? nightDescent : form || variant || (diving ? dive : finishing ? salute : tracks[id]);
+  const t = ultimate ? nightDescent : id===5&&p.ars?.weapon===4 ? moonCharge : form || variant || (diving ? dive : finishing ? salute : tracks[id]);
   const age = p.followAge;
   const f = ultimate ? segment(.84-p.cast,0,.84,0,t.length-1)
-    : form ? segment(p.ars.skill.age,0,p.ars.weapon===1?.5:.39,0,t.length-1)
+    : form ? segment(p.ars.skill.age,0,p.ars.weapon===1?.5:p.ars.weapon===4?.53:p.ars.weapon===5?.66:.39,0,t.length-1)
     : variant ? p.hit
     ? segment(u,0,strikes[id].hit/strikes[id].span,0,2.999)
     : segment(u,strikes[id].hit/strikes[id].span,1,3,t.length-1)
@@ -435,9 +455,10 @@ export function sampleSword(sp, p, state) {
   const x = (blade.x - sp.ax) * face,
     y = (blade.y - sp.ay) * sp.squashY;
   const w=p.ars?.weapon;
-  const tip = w===1 ? 134 : w===2 ? 204 : w===3 ? 200 : 0;
-  const tx = ((tip ? blade.x+tip*Math.cos(blade.angle) : blade.tx) - sp.ax) * face,
-    ty = ((tip ? blade.y+tip*Math.sin(blade.angle) : blade.ty) - sp.ay) * sp.squashY;
+  const tip = w===1 ? 134 : w===2 ? 204 : w===3 ? 200 : w===4 ? 224 : w===5 ? 221 : 0;
+  const offset = w===4 ? -43 : w===1 ? -39 : 0;
+  const tx = ((tip ? blade.x+tip*Math.cos(blade.angle)-offset*Math.sin(blade.angle) : blade.tx) - sp.ax) * face,
+    ty = ((tip ? blade.y+tip*Math.sin(blade.angle)+offset*Math.cos(blade.angle) : blade.ty) - sp.ay) * sp.squashY;
   sp.hx = x * co - y * si;
   sp.hy = x * si + y * co;
   sp.tx = tx * co - ty * si;

@@ -1,3 +1,4 @@
+import {dressLayer,weatherProp} from "./brocade21.js";
 // Atelier · sockets in the painted 314px front cel. The chest, shoulders,
 // flared sleeves, fringe and temple jewellery have separate pivots. No second
 // pair of arms is drawn over a resting sprite. The exposed bits of the lining
@@ -15,7 +16,45 @@ function envelope(t,start,rise,fall,end){
   return ramp(t,start,rise)*(1-ramp(t,fall,end));
 }
 
-const plates=new WeakMap();
+const plates=new WeakMap(), ankles=new WeakMap();
+// Front cels have overlapping shoes. Move the pair from the same pivot
+// there, and only the near boot in profile. The knee is above the mask.
+const heelAt=[
+ [185,246,201,247], [157,259,176,259], [103,247,144,248], [157,261,189,262],
+ [124,257,157,256], [124,258,161,257], [124,258,158,258], [124,258,160,257],
+ [124,258,157,258], [124,258,155,258], [124,258,157,258], [124,258,156,258]
+];
+const ankleMasks=[];
+function fitBoots(src){
+  let soles=ankles.get(src);
+  if(!soles){
+    soles=document.createElement("canvas");
+    soles.width=4*80;soles.height=3*72;ankles.set(src,soles);
+  }
+  const c=soles.getContext("2d"),w=src.width/4,h=src.height/4;
+  c.clearRect(0,0,soles.width,soles.height);
+  for(let i=0;i<12;i++){
+    const [x,y]=heelAt[i],col=i%4,row=i>>2;
+    if(!ankleMasks[i]){
+      const p=new Path2D("M-160 -160H474V474H-160Z M"+x+" "+y+"h80V314h-80Z");
+      ankleMasks[i]=p;
+    }
+    c.drawImage(src,(col+x/314)*w,(row+(y-3)/314)*h,80*w/314,(317-y)*h/314,col*80,row*72,80,317-y);
+  }
+}
+function heel(c,src,rig,i){
+  const sheet=ankles.get(src);
+  if(!sheet||i>=12)return;
+  const a=heelAt[i];
+  // Toe roll is synchronized to distance, including during a slow turn.
+  const angle=rig.acting.ankle*(i<4?1:.43)+.054*rig.turnBank;
+  if(Math.abs(angle)<.003)return;
+  c.save();
+  hinge(c,a[2],a[3],angle);
+  c.drawImage(sheet,(i%4)*80,(i>>2)*72,80,317-a[1],a[0],a[1]-3,80,317-a[1]);
+  c.restore();c.clip(ankleMasks[i],"evenodd");
+}
+
 const front=314;
 // Each plate is a crop, not a full copy of the atlas. Pivots are identical
 // across the undecorated and fitted versions.
@@ -26,10 +65,12 @@ const boxes=[
   [173,141,31,36],  // shoulder
   [26,196,83,53],   // tail
   [178,160,49,42],  // cuff and hand
+  [139,59,48,57],   // fringe between the brows
 ];
 export function fitActor(src,hair=0){
   if(!src?.width || typeof document==="undefined" || typeof Path2D==="undefined")return;
   prepareLooseEnds();
+  fitBoots(src);
   eyeMasks();
   let platesForSheet=plates.get(src);
   if(!platesForSheet){
@@ -88,6 +129,9 @@ export function fitActor(src,hair=0){
   stamp("M130 198L184 199L180 220Q164 232 151 225Q140 224 130 222Z");
   part(1);
   stamp("M75 43L139 6V36L174 37L185 6H240L241 99L229 110L224 115L218 123L205 133L191 140Q161 151 139 140L119 134L101 127L92 109L83 86Z");
+  const fringe="M154 61Q138 86 155 102L160 105L160 101Q166 105 170 104Q166 100 168 92L178 94Q165 90 162 66Z";
+  stroke(fringe,pale);
+  part(6);stamp(fringe);
   part(2);
   stamp("M137 0H191V39H137Z");
   part(3);
@@ -131,6 +175,11 @@ export class Acting {
     this.bendL=this.bendR=this.effort=this.chest=this.brake=this.pivot=this.fatigue=0;
     this.reveal=this.turn=this.previousSpeed=this.previousX=0;
     this.swordPhase=this.recoil=0;
+    this.shade=this.warm=this.chill=this.wave=this.restTime=this.notice=this.curious=0;
+    this.sun=false;
+    this.bangs=this.bangsRate=this.hairWind=this.hairRate=0;
+    this.ankle=0;
+    this.focus=false;
     this.appearance=-1;
     this.variant=0;this.wind=false;
     this.kindTimer=0;this.lookTime=this.aimX=this.aimY=this.eyeX=this.eyeY=0;
@@ -142,6 +191,8 @@ export class Acting {
     if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
     const dist=Math.hypot(dx,dy);
     const range=1-ramp(dist,130,290);
+    if(dist<=78&&!this.focus&&this.notice<=0)this.notice=3.8;
+    this.focus=dist<=78;
     this.lookTime=range>0?2.5:0;
     this.aimX=range*max(-1,min(1,dx/81));
     this.aimY=range*max(-1,min(1,dy/80));
@@ -150,7 +201,9 @@ export class Acting {
   emotions(p,h,quiet,t,sp){
     const sign=p.face<0?-1:1;
     this.lookTime=max(0,this.lookTime-h);
+    this.notice=max(0,this.notice-h);
     const watching=quiet&&this.lookTime>0&&this.kind!=="rubEyes";
+    this.curious=watching&&this.focus?envelope(3.8-this.notice,.1,.37,1.02,1.48):0;
     this.eyeX+=((watching?this.aimX*sign:0)-this.eyeX)*(1-exp(-h*23));
     this.eyeY+=((watching?this.aimY:0)-this.eyeY)*(1-exp(-h*23));
     this.trackX+=(this.eyeX-this.trackX)*(1-exp(-h*7));
@@ -158,11 +211,12 @@ export class Acting {
     if(p.hitTimer>0||p.knockbackTimer>0)this.recover=2.35;
     else this.recover=max(0,this.recover-h);
     const emotion=this.fatigue>.5?"sad":this.recover>0?"angry":this.request||
-      (this.kind==="catchDrop"?"surprise":this.kind==="dress"?"shy":this.kind==="stretch"?"happy":"");
+      (this.curious>.05?"shy":this.kind==="catchDrop"?"surprise":this.kind==="dress"?"shy":this.kind==="stretch"?"happy":"");
     if(emotion!==this.emotion&&this.feel<.03)this.emotion=emotion;
     this.feel+=((emotion&&this.emotion===emotion&&quiet?1:0)-this.feel)*(1-exp(-h*15));
     if(!quiet)return;
-    this.head+=this.trackX*.106;
+    this.head+=this.trackX*.106-.069*this.curious;
+    this.nod+=.85*sin(2*PI*this.curious);
     this.nod+=this.trackY*4.7;
     this.gaze+=this.eyeX;
     if(this.emotion==="shy"){
@@ -181,9 +235,10 @@ export class Acting {
     }
 
   }
-  setOutfit(o){
+  setOutfit(o,fit){
     if(!o)return;
-    const key=(o.dress||0)*25+(o.hair||0)*5+(o.wings||0);
+    const key=(o.dress||0)*25+(o.hair||0)*5+(o.wings||0)+
+      ((fit?.suit??-1)+1)*125+(fit?.ornament||0)*3000+(fit?.cape||0)*45000;
     if(this.appearance!==-1&&key!==this.appearance)this.reveal=1.46;
     this.appearance=key;
   }
@@ -192,6 +247,8 @@ export class Acting {
     this.fatigue+=((this.wind?1:0)-this.fatigue)*(1-exp(-dt*4));
     const speed=p.gait?.speed||0;
     const vx=p.vx||0;
+    const roll=sp.fx==="run"?sin((p.gait?.phase||0)*PI+.47)*.18*min(speed,1.1):0;
+    this.ankle+=(roll-this.ankle)*(1-exp(-dt*32));
     const directed=(p.dir?.x||0);
     const sign=abs(vx)>6?Math.sign(vx):Math.sign(directed);
     if(st==="Turn"||st==="Stop"||quiet || sp.fx==="run"){
@@ -301,7 +358,46 @@ export class Acting {
     this.recoil=sin(PI*this.swordPhase);
     sp.tilt+=this.recoil*.055*sp.face;
     sp.squashY*=1-.024*this.recoil;
+    // Props are tied to a free hand. Travel, drawing the blade and a
+    // manual gesture immediately release the hand back to the main rig.
+    const free=quiet&&sp.row==="front"&&sp.index===7&&p.drawn===0&&!gesture&&!show&&this.fatigue<.3;
+    this.restTime=free?this.restTime+dt:0;
+    const ease=free?ramp(this.restTime,.38,.85):0;
+    const now=this.restTime%6;
+    const wet=this.weather==="rain"||this.weather==="storm";
+    this.shade=wet?ease:0;
+    this.chill=this.weather==="snow"?ease*envelope(now,.1,.85,2.46,3.0):0;
+    this.warm=this.sun?ease*envelope(now,.25,1.05,3.76,4.33):0;
+    this.wave=sin(t*11)*this.warm;
+    if(this.chill){
+      const rub=sin(t*23)*this.chill;
+      this.left+=1.144*this.chill+.06*rub;
+      this.right+=1.17*this.chill-.04*rub;
+      this.effort+=1.4*this.chill;
+      this.bendL=.13*rub;this.bendR=-.12*rub;
+      this.nod+=3.4*this.chill;
+      this.head+=.02*rub;this.gaze=-.2*this.chill;
+    }
+    if(this.shade||this.warm){
+      this.right-=.36*this.shade+.47*this.warm+.14*this.wave;
+      this.bendR+=.28*this.shade-.11*this.wave;
+      this.head+=.057*this.shade-.025*this.wave;
+      this.nod-=1.26*this.shade+.86*this.wave;
+    }
     this.emotions(p,dt,quiet,t,sp);
+    // Forelock and long hair have different moments of inertia. Substeps
+    // keep both damped pivots stable after a long frame or focus change.
+    const jet=max(-1,min(1,(p.vx||0)/260));
+    const wind=.045*sin(t*2.6)+.017*cos(t*5.1)-.18*jet+.077*this.pivot;
+    const force=.012*sin(t*3.9)+.018*this.trackX-.37*this.head-.027*this.wave;
+    const count=Math.ceil(dt*120);
+    for(let n=0;n<count;n++){
+      const h=dt/count;
+      this.hairRate+=((wind-this.hairWind)*110-14*this.hairRate)*h;
+      this.hairWind+=this.hairRate*h;
+      this.bangsRate+=((force-this.bangs)*220-18*this.bangsRate)*h;
+      this.bangs=max(-.102,min(.102,this.bangs+this.bangsRate*h));
+    }
   }
 }
 
@@ -346,7 +442,7 @@ export function dressFlourish(c,a,scale,dress=0){
 
 // Only use the clean, weapon-free plate for planted gestures. Leave sword
 // timings, moving feet and every authored battle frame under the main rig.
-export function drawAtelier(c,image,rig,sp,drops,style,t){
+export function drawAtelier(c,image,rig,sp,drops,style,t,fit,socket){
   const p=plates.get(image);
   if(!p)return false;
   const a=rig.acting;
@@ -354,11 +450,13 @@ export function drawAtelier(c,image,rig,sp,drops,style,t){
   c.save();hinge(c,97,224,tail);
   part(c,p,4);c.restore();
   part(c,p,0);
+  dressLayer(c,sp,fit,socket,rig.springs.skirt.value,rig.springs.tail.value);
   const up=a.effort*6;
   c.save();
   c.translate(0,a.nod);
   hinge(c,162,138,a.head);
   part(c,p,1);
+  c.save();hinge(c,156,67,a.bangs);part(c,p,6);c.restore();
   c.save();
   hinge(c,152,37,.052*sin(t*3.6)+rig.springs.hair.value*.4);
   part(c,p,2);c.restore();
@@ -371,6 +469,7 @@ export function drawAtelier(c,image,rig,sp,drops,style,t){
   c.restore();
   sleeve(c,p,-1,a.left,a.kind==="stretch"?1+.24*a.effort:1,up,a.bendL);
   sleeve(c,p,1,a.right,1+.30*a.effort,up,a.bendR);
+  weatherProp(c,a,t);
   if(a.rise>.66){
     const u=rig._sampleOpts.actionProgress;
     c.save();c.translate(231,125-62*max(0,1-u/.59));
@@ -445,13 +544,14 @@ export function drawLooseEnds(c,image,rig,sp,silhouette){
   const wind=sin(rig.time*6.6)*.018;
   c.save();
   c.clip(silhouette,"evenodd");
-  drapePart(c,image,d.hair,i,-.17*s.hair.value+.042*drag+wind);
+  drapePart(c,image,d.hair,i,-.17*s.hair.value+.042*drag+wind-.16*a.hairWind*sp.face);
   c.restore();
   const wag=-.20*s.tail.value+.047*drag-.6*wind;
   drapePart(c,image,d.tail,i,i>=8?.56*wag:wag);
   drapePart(c,image,d.hem,i,(side?-.14:.12)*s.skirt.value+.03*drag);
   c.save();
   c.clip(d.mask,"evenodd");
+  if(sp.fx==="run")heel(c,image,rig,i);
   return true;
 }
 
