@@ -483,6 +483,7 @@ function applySettingsToRuntime(persist = true) {
   setMasterVolume(settings.masterVolume);
   setMusicVolume(settings.musicVolume);
   setSfxVolume(settings.sfxVolume);
+  el("nightfall").volume = settings.masterVolume * settings.sfxVolume;
   document.documentElement.style.setProperty(
     "--btn-scale",
     String(settings.btnSize),
@@ -1368,7 +1369,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "风起铃谷　2.1.2",
+      "风起铃谷　2.1.3",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -3653,7 +3654,11 @@ let loopRunning = false;
 let inExecution = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  scene.film.update(now, !!active || document.hidden);
+  // Follow the actual equipped form, including queued switches and arena resets.
+  const film = scene.film;
+  if (film.video && !view.vfx.lite && !film.active && film.selected !== game.p.ars.weapon)
+    film.prepare(game.p.ars.weapon);
+  film.update(now, !!active || document.hidden);
   const speed = view.vfx.timeScale;
   const stepInfo = pacer.advance(
     now,
@@ -3775,13 +3780,7 @@ window.addEventListener("hashchange", openShowcaseLink);
 async function run() {
   paintIcons();
   applySettingsToRuntime(false);
-  const movie = scene.film.preload(el("nightfall"));
   await preload();
-  // Don't block entry on network failures or a browser waiting for a tap.
-  await Promise.race([
-    movie,
-    new Promise((resolve) => setTimeout(resolve, 1500)),
-  ]);
   let i = 1;
   try {
     i = +localStorage.getItem("bellvale.current") || 1;
@@ -3799,6 +3798,8 @@ async function run() {
   else if(!active&&!location.hash&&!location.pathname.endsWith("play.html"))act("sky:titleScreen");
   else if(!active&&!location.hash&&s.trail.position)act("overland");
   else openShowcaseLink();
+  // Warm only this save's weapon. Loading a clip never blocks entering the world.
+  scene.film.preload(el("nightfall"), game.p.ars.weapon);
   music(() => s.zone, () => s.soundscape?.unlocked);
   hud(true);
   if (!loopRunning) {

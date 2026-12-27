@@ -383,3 +383,145 @@ test("Autoplay denial retries muted, stale play requests and decoder stalls cann
   assert.equal(events.filter((x) => x === "nova").length, 1);
   assert.equal(fx.timeScale, 1);
 });
+
+function filmPlayer(t, read) {
+  const requests = [];
+  const clips = new Map();
+  t.mock.method(globalThis, "fetch", (url) => {
+    const name = url.pathname.split("/").pop();
+    requests.push(name);
+    return read ? read(name) : Promise.resolve(new Response(name));
+  });
+  let serial = 0;
+  t.mock.method(URL, "createObjectURL", (blob) => {
+    const src = "blob:film-" + ++serial;
+    clips.set(src, blob);
+    return src;
+  });
+  t.mock.method(URL, "revokeObjectURL", (src) => clips.delete(src));
+  const video = fakePlayer();
+  video.canPlayType = () => "probably";
+  let src;
+  Object.defineProperty(video, "src", {
+    get() { return src; },
+    set(value) {
+      src = value;
+      video.ended = false;
+      video.error = null;
+      video.currentTime = 0;
+    },
+  });
+  return { video, requests, clips, playing: () => clips.get(video.src)?.text() };
+}
+
+test("Every equipped form plays its own clip on both charged inputs, including arena-only changes", async (t) => {
+  const files = ["duanye.mp4", "duanye-twin.mp4", "duanye-spear.mp4",
+    "duanye-staff.mp4", "duanye-moon.mp4", "duanye-heavy.mp4"];
+  const player = filmPlayer(t);
+  for (const key of ["ultimate", "skill"]) {
+    for (const [weapon, file] of files.entries()) {
+      const { game, fx, events } = spar();
+      const film = fx.nightfall.film;
+      game.command("weapon" + weapon);
+      assert.equal(game.p.ars.weapon, weapon);
+      assert.equal(game.s.arsenal.weapon, 0); // The story slot is not the actor.
+      await film.preload(player.video, weapon);
+      game.command(key);
+      assert.ok(film.active);
+      assert.equal(await player.playing(), file);
+      assert.equal(player.video.currentTime, 0);
+      assert.equal(game.p.energy, 0);
+      for (let j = 0; j < 85; j++) game.tick(FIXED_DT);
+      assert.equal(events.filter(e => e === "nova").length, 1);
+      fx.reset();
+    }
+  }
+  assert.equal(player.video.starts, 12);
+  assert.deepEqual(player.requests, [...files, ...files]);
+});
+
+test("Cold cast joins the correct preload, ignores late switches and reuses one decoder on replay", async (t) => {
+  const pending = new Map();
+  const player = filmPlayer(t, name => new Promise(resolve => pending.set(name, resolve)));
+  const { game, fx } = spar();
+  const scene = fx.nightfall, film = scene.film;
+  const first = film.preload(player.video, 1);
+  const second = film.prepare(2);
+  game.command("weapon2");
+  player.video.currentTime = 2.5;
+  player.video.ended = true;
+  game.command("ultimate");
+  film.update(performance.now(), false);
+  assert.equal(scene.budget(game.p), 0);
+  pending.get("duanye-spear.mp4")(new Response("spear"));
+  await second;
+  pending.get("duanye-twin.mp4")(new Response("twin"));
+  await first;
+  assert.equal(await player.playing(), "spear");
+  assert.equal(player.video.starts, 1);
+  assert.equal(player.video.currentTime, 0);
+  assert.ok(film.active);
+  film.stop();
+  await film.prepare(1);
+  assert.equal(await player.playing(), "twin");
+  assert.equal(player.clips.size, 1);
+  film.start(1);
+  player.video.currentTime = 1.2;
+  film.start(1);
+  assert.equal(player.video.currentTime, 0);
+  assert.equal(player.video.starts, 3);
+  assert.deepEqual(player.requests, ["duanye-twin.mp4", "duanye-spear.mp4"]);
+});
+
+test("A missing or late clip never plays an old film, strands combat or starts after fallback", async (t) => {
+  let settle;
+  const player = filmPlayer(t, name => name === "duanye.mp4"
+    ? Promise.resolve(new Response("original"))
+    : new Promise(resolve => { settle = resolve; }));
+  const { game, fx, events } = spar();
+  const film = fx.nightfall.film;
+  await film.preload(player.video);
+  game.command("weapon5");
+  const missing = film.prepare(5);
+  game.command("ultimate");
+  settle(new Response("not found", { status: 404 }));
+  await missing;
+  assert.ok(!film.active && fx.nightfall.running);
+  for (let j = 0; j < 125; j++) game.tick(FIXED_DT);
+  assert.equal(events.filter(e => e === "nova").length, 1);
+  const retry = film.prepare(5);
+  film.start(5);
+  film.update(performance.now() + 600, false);
+  assert.equal(film.active, true);
+  film.update(performance.now() + 1600, false);
+  assert.equal(film.active, false);
+  settle(new Response("heavy"));
+  await retry;
+  assert.equal(player.video.starts, 0);
+  film.start(5);
+  assert.equal(await player.playing(), "heavy");
+  assert.equal(player.video.starts, 1);
+});
+
+test("Pausing during a cold switch defers playback until resume, reset cancels it", async (t) => {
+  let settle;
+  const player = filmPlayer(t, () => new Promise(resolve => { settle = resolve; }));
+  const { fx } = spar();
+  const film = fx.nightfall.film;
+  const first = film.preload(player.video, 3);
+  film.start(3);
+  film.pause();
+  settle(new Response("staff"));
+  await first;
+  assert.equal(player.video.starts, 0);
+  film.update(performance.now(), false);
+  assert.equal(player.video.starts, 1);
+  film.stop();
+  const second = film.prepare(4);
+  film.start(4);
+  fx.reset();
+  settle(new Response("moon"));
+  await second;
+  assert.equal(player.video.starts, 1);
+  assert.ok(!film.active && player.video.paused);
+});

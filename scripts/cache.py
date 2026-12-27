@@ -30,13 +30,18 @@ const files = [
   {listing}
 ];
 
+// Install the playable game first. A missing film must not block an update.
+const movies = files.filter(path => path.endsWith('.mp4'));
+const core = files.filter(path => !path.endsWith('.mp4'));
 self.addEventListener('install', event => {{
-  event.waitUntil(
-    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, {{
-      // Revalidate a clip already downloaded by the page instead of downloading it twice.
-      cache: path.endsWith('.mp4') ? 'no-cache' : 'reload'
-    }})))).then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(name).then(async cache => {{
+    await cache.addAll(core.map(path => new Request(path, {{cache: 'reload'}})));
+    // Revalidate complete files already downloaded by the active player.
+    await Promise.allSettled(movies.map(path =>
+      cache.add(new Request(path, {{cache: 'no-cache'}}))
+    ));
+    await self.skipWaiting();
+  }}));
 }});
 
 self.addEventListener('activate', event => {{

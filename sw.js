@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':67a999b7739c43';
+const name = 'bellvale:' + self.registration.scope + ':08bc9302618425';
 const files = [
   "./battle.html",
   "./index.html",
@@ -92,6 +92,11 @@ const files = [
   "./art/couture21.webp",
   "./art/crops21.webp",
   "./art/dragon_spirit.webp",
+  "./art/duanye-heavy.mp4",
+  "./art/duanye-moon.mp4",
+  "./art/duanye-spear.mp4",
+  "./art/duanye-staff.mp4",
+  "./art/duanye-twin.mp4",
   "./art/duanye.mp4",
   "./art/duets2.webp",
   "./art/ending21.webp",
@@ -367,13 +372,18 @@ const files = [
   "./js/world.js"
 ];
 
+// Install the playable game first. A missing film must not block an update.
+const movies = files.filter(path => path.endsWith('.mp4'));
+const core = files.filter(path => !path.endsWith('.mp4'));
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(name).then(cache => cache.addAll(files.map(path => new Request(path, {
-      // Revalidate a clip already downloaded by the page instead of downloading it twice.
-      cache: path.endsWith('.mp4') ? 'no-cache' : 'reload'
-    })))).then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(name).then(async cache => {
+    await cache.addAll(core.map(path => new Request(path, {cache: 'reload'})));
+    // Revalidate complete files already downloaded by the active player.
+    await Promise.allSettled(movies.map(path =>
+      cache.add(new Request(path, {cache: 'no-cache'}))
+    ));
+    await self.skipWaiting();
+  }));
 });
 
 self.addEventListener('activate', event => {

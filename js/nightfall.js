@@ -47,7 +47,7 @@ export class Nightfall {
     this.duration = p.pulse;
     this.running = !!(p.enhanced && this.duration > 0);
     this.t = 0;
-    if (this.running) this.film.start();
+    if (this.running) this.film.start(p.ars?.weapon);
   }
   // Return the time still owed since the last fixed step, including its
   // fractional remainder. Only Game.tick can detonate or deal damage.
