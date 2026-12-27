@@ -1,6 +1,7 @@
 import { prepareOutfit } from "./wardrobe.js";
 import { hasShower, wildPanel } from "./wild.js";
 
+import { SpringView } from "./springView.js";
 import { FestivalView, festivalHtml } from "./festivalView.js";
 import { PhotoStudio, photoHtml } from "./photo.js";
 import { Estate, estateHtml } from "./estate.js";
@@ -274,6 +275,7 @@ const HERO_CELL = 128;
 let reel = null;
 let reelFromHero = false;
 let hearth = null;
+let spring=null;
 let festival = null, festivalReturn = null;
 let studio = null;
 let returnTab = "";
@@ -763,6 +765,7 @@ function events(event, ...args) {
 }
 
 function resetInput() {
+  spring?.blur();
   festival?.blur();
   hearth?.stop();
   if (game) {
@@ -775,6 +778,7 @@ function resetInput() {
 }
 
 function show(page, html) {
+  if (spring) { spring.destroy(); spring=null; }
   if (page !== "moonrise") reel = null;
   if (page !== "photo" && studio) { studio.dispose(); studio=null; }
   if (page !== "cottage") hearth = null;
@@ -800,6 +804,12 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="spring"){
+    spring?.destroy();
+    spring=null;
+    if(location.hash==="#spring") history.replaceState(history.state,"",location.pathname+location.search);
+    hud(true);
+  }
   if (active === "festival") {
     const tab=festivalReturn;
     festival=festivalReturn=null;
@@ -1254,7 +1264,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.8.0 · 星灯夜航",
+      "失声的星钟　1.9.0 · 花灯映岁",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("photo", "拍照") + btn("help", "操作"),
     ) +
@@ -1375,6 +1385,7 @@ function inChallenge() {
 }
 
 function panel(id, key) {
+  if(id==="spring")return act("spring");
   const a = stats(s),
     n = s.stage;
   const wallet = `<div class="reward">${[s.coins, s.ore, s.potions, s.flowers].map((v, i) => "<span>" + icon(i) + v + "</span>").join("")}</div>`;
@@ -1620,6 +1631,8 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
+        "【1.9.0 花灯映岁】",
+        "小镇按 F3 逛年集。换新衣、答对三道灯谜、写福字、端出三盘饺子、完成一场醒狮，就能拆压岁红包。在烟火台点击夜空，还能制作新春贺卡。年集常驻，年饰可关。",
         "【1.8.0 星灯夜航】",
         "镇上按 F2 或走到花园里的狐灯旁，任选已开放的航线。WASD 或方向键掌舵，空格冲刺破棘。收集足够的星星并活着抵达终点。Esc 暂停，切出窗口也会暂停。",
         "农场按住 Shift 再依次点击田地，可以让露弥连续劳作。带一颗绯星莓可增加一格灯心，月薄荷能扩大吸星范围。也可以不带补给。",
@@ -1840,6 +1853,16 @@ function panel(id, key) {
 function act(id) {
   awaken();
   if (!id) return;
+  if (id==="spring") {
+    if(!ready || inChallenge() || game.p.attack || active ||
+      (game.mobs.length && (game.p.streak||game.p.chain)))return note("战斗结束后再逛年集吧");
+    game.stop();
+    clearModalNote();
+    show("spring",'<section id="lunar" role="dialog" aria-label="新春年集"></section>');
+    spring=new SpringView(el("lunar"),s,assets,view.preset.id==="low",settings.reducedFx,
+      ()=>{game.refresh();save();},close);
+    return;
+  }
   if (id==="festival") {
     if(!ready || inChallenge() || game.p.attack || (active && active!=="cottage"))
       return note("战斗结束后再放飞星灯吧");
@@ -2662,6 +2685,19 @@ inputCtrl.bind();
 window.onkeydown = (e) => {
   if (!ready) return;
   const k = e.code;
+  if (active==="spring" && spring) {
+    if(e.target.id==="sp-by"){
+      if(!e.isComposing && (k==="Escape" || k==="Enter")){
+        e.preventDefault();
+        spring.act("sign");
+      }
+      return;
+    }
+    if(k==="Tab" || (k==="Enter" && !e.repeat && e.target.matches?.("#lunar button:focus-visible")))return;
+    if(k==="Space"||k==="Enter"||k==="Escape"||k==="F3"||k.startsWith("Arrow")) e.preventDefault();
+    if(!e.repeat){awaken();spring.key(k);}
+    return;
+  }
   if (active==="festival" && festival) {
     if (k==="Tab" || (k==="Enter" && e.target.matches?.("#popup :is(button,a):focus-visible"))) return;
     if (k==="Space" || k.startsWith("Arrow") || k==="Enter" || k==="Escape") e.preventDefault();
@@ -2688,12 +2724,16 @@ window.onkeydown = (e) => {
     } else if (k === "Escape" && active !== "ko" && active !== "talk") close();
     return;
   }
+  if(k==="F3" && !scene.running && s.zone===0){e.preventDefault();return act("spring");}
   if(k==="F2" && !scene.running && s.zone===0) return act("festival");
   if(k==="KeyP" && !scene.running) {
     if(!game.seekHome()) note("战斗结束后再回小屋吧");
     return;
   }
-  if(k==="KeyE" && !scene.running && game.nearby()?.home) return game.interact();
+  if(k==="KeyE" && !scene.running){
+    const o=game.nearby();
+    if(o?.home||o?.id==="spring")return game.interact(o);
+  }
   keys[k] = true;
   const action = combatKeys[k];
   if (scene.running && (action || k === "KeyT")) return;
@@ -2714,6 +2754,7 @@ window.onkeydown = (e) => {
     );
 };
 window.onkeyup = (e) => {
+  spring?.release(e.code);
   festival?.release(e.code);
   if(hearth) delete hearth.keys[e.code];
   keys[e.code] = false;
@@ -3184,6 +3225,7 @@ function hud(force = false) {
           watch: "查看灯火",
           chest: "打开宝箱",
           bed: "休息",
+          spring: "E　逛年集",
           cottage: "E　进小屋",
           blossom: "E　进花园",
           farmland: "E　进农场",
@@ -3327,6 +3369,10 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if (active === "spring" && spring) {
+    if (!document.hidden) spring.tick(dt);
+    return;
+  }
   if (active === "festival" && festival) {
     if (!document.hidden) festival.tick(dt);
     return;
@@ -3402,7 +3448,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));

@@ -1,3 +1,4 @@
+import { springEstate } from "./springTown.js";
 import { drawProp } from "./estateAtlas.js";
 import { cropStage } from "./cottage.js";
 import { drawCrop } from "./harvest.js";
@@ -17,6 +18,7 @@ function shadow(c,x,y,w) {
 function interior(c,s,t,lite,actor,sky) {
   const a=s.cottage;
   cottageBackdrop(c,sky,t,lite);
+  if(s.spring?.decor!==false) springEstate(c,"room",t,lite,sky,s.spring?.fu);
   actor?.fx?.ground(c,actor);
   drawProp(c,"closet",226,239,90);
   drawProp(c,"tank",528,239,99);
@@ -146,6 +148,7 @@ export function landscape(c,area,s,t,lite,now,sky,actor=null) {
     c.fillStyle=sky.night?"#100e608c":sky.phase==="dusk"?"#ff743747":"#3f428157";
     c.fillRect(0,0,900,600);
   }
+  if(s.spring?.decor!==false) springEstate(c,area,t,lite,sky,s.spring?.fu);
   if(lite) return;
   const rain=sky.weather==="rain"||sky.weather==="storm";
   const snow=sky.weather==="snow";

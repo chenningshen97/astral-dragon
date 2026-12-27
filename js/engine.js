@@ -136,7 +136,7 @@ import {
   move,
   spawns,
   places,
-  HOME_PORTALS,
+  HOME_PORTALS, SPRING_FAIR,
   unit,
   pos,
   explorationDefs,
@@ -1927,6 +1927,10 @@ export class Game {
       this.change(id === "back" ? 1 : 0);
       if (s.zone !== from) this.seekHome(o.homeTo);
       return;
+    }
+    if (id === "spring") {
+      if (o !== SPRING_FAIR || s.zone !== 0 || s.spring?.decor === false || this.journeyBlocked()) return;
+      return this.emit("panel","spring");
     }
     if (o.approach && o.home) {
       if (s.zone !== 0 || this.journeyBlocked() || !HOME_PORTALS.includes(o)) return;

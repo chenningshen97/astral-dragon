@@ -443,6 +443,12 @@ function threshold(id, home, label, x, y, size, px, py) {
   const approach = Object.freeze(pos(px,py));
   return Object.freeze({ id, home, label, x, y, size, sprite:-8, approach });
 }
+// The New Year booth shares pointer hit tests and walk routing with doors,
+// while remaining independent of the estate and its exit positions.
+export const SPRING_FAIR = Object.freeze({
+  id:"spring", label:"新春年集", x:914, y:486, size:133, sprite:-11,
+  approach:Object.freeze(pos(875,549)),
+});
 export const HOME_PORTALS = Object.freeze([
   threshold("cottage", "room", "龙娘的小屋", 345,319,129, 407,360),
   threshold("blossom", "flowers", "花园", 1088,366,110, 1036,412),
@@ -462,6 +468,7 @@ export function places(s, now = Date.now()) {
     add("forest", 1438, 430, "萤火月林", -1);
     add("bed", 803, 267, "旅店", -1);
     list.push(...HOME_PORTALS);
+    if (s.spring?.decor !== false) list.push(SPRING_FAIR);
     if (s.stage >= 11) add("board", 720, 420, "委托板", -4);
     add(
       "garden",

@@ -1,3 +1,4 @@
+import { bakeSpring, drawFair, springTown } from "./springTown.js";
 import { costumeSheet } from "./wardrobe.js";
 import { prepareLife } from "./lifeArt.js";
 import { drawShower, drawWild } from "./wildArt.js";
@@ -95,6 +96,7 @@ export async function preload() {
   );
   prepareLantern();
   prepareSky();
+  bakeSpring();
   prepareLumi(assets);
   prepareActors(assets);
   bakeGarden();
@@ -656,6 +658,7 @@ export class View {
     const climate = game.arena ? null : weatherAt(s);
     if (climate) paintWeather(this, s, t);
     this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
     if (climate) drawShower(this,t,game);
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
@@ -1429,7 +1432,9 @@ export class View {
           }
         }
       } else {
-        if (o.wild) {
+        if (o.id === "spring") {
+          drawFair(this, o, t, climate, p);
+        } else if (o.wild) {
           drawWild(this,o,t,game);
         } else if (o.sprite === -8 || o.sprite === -9) {
           drawLandmark(this, o, t, climate);
@@ -1530,7 +1535,7 @@ export class View {
               o.sprite === 0 ? bob * 0.007 : 0,
             );
         }
-        if (o.home)
+        if (o.home || o.id==="spring")
           this.text(o.label,x,Math.max(this.y+29,y-o.size+1),sz,"#ffe9ad");
         else if (o.label && y - o.size - labelLift - this.y > 28)
           this.text(o.label, x, y - o.size - labelLift - 7, sz);

@@ -57,7 +57,7 @@ export class Streamer {
       }
     }
   }
-  draw(c, t, stage, shine) {
+  draw(c, t, stage, shine, dress=0) {
     const edge = this.edges,
       side = this.side;
     let x = side * 6,
@@ -83,14 +83,14 @@ export class Streamer {
     }
     c.save();
     c.lineJoin = "round";
-    c.fillStyle = stage >= 4 ? "#6955a9" : "#b495ea";
+    c.fillStyle = dress===3?"#d92130":dress===4?"#11857e":stage >= 4 ? "#6955a9" : "#b495ea";
     c.beginPath();
     c.moveTo(edge[0], edge[1]);
     for (let i = 4; i < edge.length; i += 4) c.lineTo(edge[i], edge[i + 1]);
     for (let i = edge.length - 2; i > 1; i -= 4) c.lineTo(edge[i], edge[i + 1]);
     c.closePath();
     c.fill();
-    c.strokeStyle = "#654680";
+    c.strokeStyle = dress===3?"#6e1a30":dress===4?"#0b4459":"#654680";
     c.lineWidth = 1.05;
     c.stroke();
     c.beginPath();
@@ -101,7 +101,7 @@ export class Streamer {
     c.stroke();
     c.translate(x, y);
     c.rotate(-this.angle[COUNT - 1] * 0.64);
-    c.fillStyle = shine ? "#ffeebd" : "#aa75e8";
+    c.fillStyle = shine ? "#ffeebd" : dress>=3?"#4ce0ca":"#aa75e8";
     c.strokeStyle = "#fff1bb";
     c.lineWidth = 0.85;
     c.beginPath();

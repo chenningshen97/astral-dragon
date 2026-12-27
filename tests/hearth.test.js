@@ -181,3 +181,40 @@ test("The aquarium and mailbox accept their own commands only",t=>{
   assert.equal(mail.saves(),3);
   assert.equal(mail.h.tab,"mail");
 });
+
+test("新春衣橱 · 实际四面试穿、两套切换、保存旧搭配与换装印章",t=>{
+  const s=fresh(),{h,saves}=openFacility(t,s)("closet");
+  const initial={...s.life.outfit};
+  assert.match(h.page.innerHTML,/锦鲤迎春/);
+  assert.match(h.page.innerHTML,/青瓷映雪/);
+  const icons=Array.from(h.page.innerHTML.matchAll(/<linearGradient id="(look-\w+)"/g),m=>m[1]);
+  assert.equal(icons.length,20);
+  assert.equal(new Set(icons).size,20);
+  h.act("suit:3");
+  assert.deepEqual(s.life.outfit,{hair:3,dress:3,wings:3,weapon:3});
+  for (const [row,face] of [["side",1],["back",1],["side",-1],["front",1]]) {
+    h.act("turn");
+    assert.equal(h.room.rig.sprite.row,row);
+    assert.equal(h.room.opts.face,face);
+  }
+  h.act("suit:4");
+  h.act("wear:wings:3");
+  h.act("wear:weapon:5");
+  assert.equal(saves(),3);
+  assert.deepEqual(s.life.outfit,{hair:4,dress:4,wings:3,weapon:4});
+  assert.deepEqual(s.spring.prior,initial);
+  assert.equal(s.spring.dressed,true);
+  const decoded=parseSave(JSON.stringify(s));
+  assert.deepEqual(decoded.life.outfit,s.life.outfit);
+  assert.deepEqual(decoded.spring.prior,initial);
+  assert.equal(decoded.spring.dressed,true);
+});
+
+test("新春衣橱 · 分开搭齐也可获得换装印章",t=>{
+  const s=fresh(),{h}=openFacility(t,s)("closet");
+  for(const part of ["hair","dress","weapon"]) h.act("wear:"+part+":4");
+  assert.equal(s.spring.dressed,false);
+  h.act("wear:wings:4");
+  assert.equal(s.spring.dressed,true);
+  assert.deepEqual(s.spring.prior,{hair:4,dress:4,wings:0,weapon:4});
+});

@@ -59,7 +59,7 @@ test("Closet presets and per-slot choices are independent and cannot write other
   assert.ok(styleChoice(o,"suit:1"));
   assert.ok(styleChoice(o,"wear:wings:2"));
   assert.ok(styleChoice(o,"wear:hair:0"));
-  for(const cmd of ["wear:weapon:99","suit:3","wear:__proto__:1","wear:hair:1:0"]) {
+  for(const cmd of ["wear:weapon:99","suit:5","wear:__proto__:1","wear:hair:1:0"]) {
     assert.equal(styleChoice(o,cmd),false);
   }
   assert.deepEqual(o,{hair:0,dress:1,wings:2,weapon:1});

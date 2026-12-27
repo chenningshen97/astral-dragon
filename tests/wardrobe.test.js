@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { OUTFITS, normalizeOutfit, prepareOutfit, costumeSheet } from "../js/wardrobe.js";
+import { SUITS, OUTFITS, normalizeOutfit, prepareOutfit, costumeSheet } from "../js/wardrobe.js";
 import { fresh, parseSave, stats } from "../js/story.js";
 import { prepareLumi, drawLumiCell } from "../js/rig.js";
 import { WingRig } from "../js/wings.js";
@@ -11,8 +11,9 @@ test("衣橱 · 四个部位可混搭，旧档和异常值恢复原装，不改�
   assert.deepEqual(parseSave(JSON.stringify(s)).life.outfit, {hair:0,dress:0,wings:0,weapon:0});
   s.life = {outfit:{hair:2,dress:-1,wings:14,weapon:"1",atk:9999}};
   assert.deepEqual(parseSave(JSON.stringify(s)).life.outfit, {hair:2,dress:0,wings:0,weapon:0});
+  assert.deepEqual(SUITS.slice(3,5), ["锦鲤迎春","青瓷映雪"]);
   for (const options of Object.values(OUTFITS)) {
-    assert.ok(options.length >= 3);
+    assert.equal(options.length,SUITS.length);
     assert.equal(new Set(options.map(x => x.name)).size, options.length);
   }
   for (const hair of OUTFITS.hair.keys()) for (const dress of OUTFITS.dress.keys())
@@ -67,10 +68,21 @@ test("衣橱 · 预烘焙三张动作图集，剑装独立且收剑隐藏，羽�
     assert.equal(costumeSheet(sheet,img,normalizeOutfit()),img);
   }
   assert.equal(writes,3);
+  // The former base-3 signature would alias hair:3 with dress:1.
+  const dressOnly=normalizeOutfit({dress:1});
+  prepareOutfit(assets,dressOnly);
+  assert.equal(costumeSheet("lumi",assets.lumi,normalizeOutfit({hair:3})),assets.lumi);
+  for (const id of [3,4]) {
+    Object.assign(suit,{hair:id,dress:id,wings:id});
+    prepareOutfit(assets,suit);
+    for (const [sheet,img] of Object.entries(assets))
+      assert.notEqual(costumeSheet(sheet,img,suit),img);
+  }
+  assert.equal(writes,12);
   sealed = true;
   const c = context(null), rig = new WingRig(), blades = new Set(), shapes = [];
   rig.update({vx:0,vy:0}, {row:"front",squashY:1,face:1}, "Idle", 1/120, 0, 1);
-  for (const id of [0,1,2,0]) {
+  for (const id of [0,1,2,3,4,0]) {
     suit.weapon = id;
     prepareOutfit(assets,suit);
     const atlas = costumeSheet("lumi",assets.lumi,suit);
@@ -85,9 +97,11 @@ test("衣橱 · 预烘焙三张动作图集，剑装独立且收剑隐藏，羽�
     assert.ok(rig.left.joints.every(Number.isFinite));
     shapes.push([...rig.left.joints]);
   }
-  assert.equal(writes,3);
-  assert.equal(blades.size,3);
+  assert.equal(writes,12);
+  assert.equal(blades.size,5);
   assert.notDeepEqual(shapes[0],shapes[1]);
   assert.notDeepEqual(shapes[1],shapes[2]);
-  assert.deepEqual(shapes[0],shapes[3]);
+  assert.notDeepEqual(shapes[2],shapes[3]);
+  assert.notDeepEqual(shapes[3],shapes[4]);
+  assert.deepEqual(shapes[0],shapes[5]);
 });

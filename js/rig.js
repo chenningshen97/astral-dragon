@@ -1711,8 +1711,8 @@ export class LumiRig {
     const extended = usesWingRig(sp.sheet, sp.index);
     if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, opts.outfit?.wings);
     if (!lite && !this.dead && wingsReady(stg)) {
-      this.silkLeft.draw(c, t, stg, sp.motion >= 0);
-      this.silkRight.draw(c, t, stg, sp.motion >= 0);
+      this.silkLeft.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
+      this.silkRight.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
     }
     c.restore();
     c.save();

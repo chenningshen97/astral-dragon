@@ -1,4 +1,5 @@
-import { OUTFITS, prepareOutfit } from "./wardrobe.js";
+import { OUTFITS, SUITS, prepareOutfit } from "./wardrobe.js";
+import { trySuit, wearing } from "./spring.js";
 import { renderWild } from "./wild.js";
 import { terracePage, terraceAction, tickTerrace, terraceDeadline } from "./terrace.js";
 import { Room, itemIcon, spots, eggStages } from "./room.js";
@@ -189,7 +190,6 @@ const homeScenes={
 
 
 const parts={hair:"发型",dress:"裙装",wings:"羽翼",weapon:"剑装"};
-const suits=["初见","花朝","潮汐"];
 const notes={
   room:"轻触露弥、家具或伙伴，看看有什么变化。",
   decor:"每件家具都能在九个位置之间移动。",
@@ -200,27 +200,67 @@ const notes={
   tank:"轻触水面，给游过来的小鱼喂食。",
   mail:"每封信都藏着旅途中一个被记住的瞬间。",
   wild:"跟着地上的爪印，结识新朋友。",
-  closet:"点露弥切换朝向，试试不同的搭配。",
+  closet:"轻点露弥切换正面、行走与背面。",
 };
+// The same hue as the item in the preview, but each button has a readable
+// silhouette as well. Prefix paint IDs because the SVGs share a document.
+function costumeIcon(slot,i) {
+  const key="look-"+slot+i, color=OUTFITS[slot][i].color;
+  const shade=i===4?"#16516a":i===3?"#8b122a":i===2?"#22519c":i===1?"#ab2451":"#77568c";
+  const tint=i===4?"#baffa9":i===3?"#ffc25d":i===2?"#bafff3":i===1?"#ffc591":"#fff5f9";
+  const wing=i===1?"M20 16C0 -10 0 18 9 18C-2 24 11 39 20 21Z":
+    i===2?"M20 17L2 2L5 14L10 15L6 22L15 30L20 21Z":
+    i===0?"M20 18Q17 2 2 6Q8 10 4 19Q11 16 13 24L20 23Z":
+    "M20 16Q10 16 2 3Q2 12 7 16L4 15Q5 23 12 24L10 25Q18 29 20 21Z";
+  let ink;
+  if(slot==="wings") {
+    const half=`<path d="${wing}"/><path d="M19 19Q9 18 6 11M18 21L12 21" stroke="#ffe38a" fill="none"/>`;
+    ink=`${half}<g transform="translate(40) scale(-1,1)">${half}</g>
+      <path d="M20 13L25 19L20 26L15 19Z" stroke="#fff2b9"/>`;
+  } else if(slot==="dress") {
+    ink=`<path d="M16 3L20 9L24 3L29 5L37 17L31 20L26 13L25 17L34 30Q20 35 6 30L15 17L14 13L9 20L3 17L11 5Z"/>
+      <path d="M13 4L21 13M26 4L16 16M14 16H26M8 28Q20 32 32 28" fill="none" stroke="#ffe299" stroke-width="2"/>
+      <path d="M19 18L16 27M22 18L25 27" stroke="#fff" opacity=".73"/>
+      <path d="M17 16L20 13L23 16L20 19Z" fill="#fffce3" stroke="#bd7526"/>`;
+  } else if(slot==="hair") {
+    ink=`<path d="M13 14Q4 18 6 31L10 25L12 29Q11 22 16 19Q17 27 23 31L22 23L26 26L22 14Z"/>
+      <path d="M13 18L33 3L35 6L15 19Z" fill="#ffcf68" stroke="#9f6333"/>
+      <path d="M23 12Q30 14 29 23M24 11Q34 10 34 28" stroke="#be7734" fill="none"/>
+      <circle cx="29" cy="23" r="2.4"/><circle cx="34" cy="28" r="2.2"/>
+      <path d="M13 8C10 1 20 0 21 8C29 6 30 14 23 16C26 24 17 26 15 19C8 25 3 18 9 14C2 10 7 5 13 8Z"/>
+      <circle cx="16" cy="13" r="4" fill="#fff5ba" stroke="#dc9026"/>`;
+  } else {
+    ink=`<path d="M5 31L15 21L19 23L8 34Z" fill="#ffca6c"/>
+      <path d="M12 21L26 6L36 2L32 12L19 27Z"/>
+      <path d="M15 23L33 5" stroke="#fff9e0" stroke-width="1.9"/>
+      <path d="M6 14L15 19L15 16L20 22L19 24L25 31L16 29L11 21Z" stroke="#956024" fill="#ffcb62"/>
+      <path d="M10 22L15 18L20 23L15 27Z"/>`;
+  }
+  return `<svg class="look-icon" viewBox="0 0 40 36" aria-hidden="true"><defs>
+    <linearGradient id="${key}" x1="0%" y1="0%" x2="70%" y2="100%"><stop stop-color="${tint}"/>
+    <stop offset=".55" stop-color="${color}"/><stop offset="1" stop-color="${shade}"/></linearGradient></defs>
+    <g fill="url(#${key})" stroke="${shade}" stroke-linejoin="round" stroke-width="1.4">${ink}</g></svg>`;
+}
+
 function closetPage(outfit) {
-  const palette=(slot,i)=>`<i style="--swatch:${OUTFITS[slot][i].color}"></i>`;
-  const picks=suits.map((label,i)=>button("suit:"+i,label,
+  const picks=SUITS.map((label,i)=>button("suit:"+i,label,
     Object.keys(parts).every(key=>outfit[key]===i)?"current":"")).join("");
   const rows=Object.entries(parts).map(([key,label])=>`<div class="fit-row"><b>${label}</b>${
-    OUTFITS[key].map((item,i)=>button("wear:"+key+":"+i,palette(key,i)+item.name,
+    OUTFITS[key].map((item,i)=>button("wear:"+key+":"+i,costumeIcon(key,i)+item.name,
       outfit[key]===i?"current":"")).join("")}</div>`).join("");
   return `<h3>星纱衣橱<small>外观搭配 · 不影响战力</small></h3>
     <div class="suits">${picks}</div>${rows}
-    <p>点选穿戴，轻点画面转身。搭配自动保存，收剑后隐藏剑装。</p>
+    <p>点选即穿戴并保存。收剑后会隐藏剑装。</p>
     <button type="button" class="honey nest-main" data-action="photo">穿这身去拍照</button>`;
 }
 export function styleChoice(outfit,id) {
-  if (/^suit:[012]$/.test(id)) {
+  if (typeof id==="string" && /^suit:\d$/.test(id) && Number(id.at(-1))<SUITS.length) {
     for (const key of Object.keys(parts)) outfit[key]=Number(id.at(-1));
     return true;
   }
-  if (!/^wear:(hair|dress|wings|weapon):[012]$/.test(id)) return false;
+  if (typeof id!=="string" || !/^wear:(hair|dress|wings|weapon):\d$/.test(id)) return false;
   const [,key,n]=id.split(":");
+  if(!OUTFITS[key][Number(n)]) return false;
   outfit[key]=Number(n);
   return true;
 }
@@ -282,8 +322,15 @@ export class Hearth {
         this.room.turn();
         return;
       }
-      if (styleChoice(this.s.life.outfit,id)) {
+      // Fit the candidate first, so the festival can remember the previous
+      // combination even if the last missing item was picked by hand.
+      const next={...this.s.life.outfit};
+      if (styleChoice(next,id)) {
+        const suit=wearing(next);
+        if (suit && this.s.spring) trySuit(this.s,suit);
+        else Object.assign(this.s.life.outfit,next);
         prepareOutfit(this.room.opts.atlas,this.s.life.outfit);
+        this.room.dirty=true;
         this.commit();
         this.refresh();
         return;

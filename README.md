@@ -1,10 +1,28 @@
-# 铃谷纪行 · 失声的星钟｜1.8.0 星灯夜航
+# 铃谷纪行 · 失声的星钟｜1.9.0 花灯映岁
 
-[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
+[开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
 一款单人手绘风 2D 动作 RPG。扮演龙娘露弥，和小满、青羽找回四境的声音。可以沿主线走向两个结局，也可以在海湾钓鱼，去农场照看庄稼，或在晴朗的夜晚去南广场许愿。
 
 **推荐在电脑上用键盘和鼠标游玩。** 链接打开 GitHub Pages 当前部署的版本。首次进入需要联网，离线游玩需等浏览器完成资源缓存。存档保存在当前设备和浏览器中。
+
+## 花灯映岁
+
+[![新春如意，露弥与小满贺](docs/spring.png)](https://chenningshen97.github.io/astral-dragon/play.html#spring)
+
+**新春年集常驻。** 在铃兰小镇按 **F3** 或走到星钟东边的新春年集摊位按 **E**。右上角可以收起年饰，摊位也会暂时撤下。想再逛时，按 F3 仍可进入。
+
+| 福印 | 玩法 |
+| --- | --- |
+| 新衣 | 免费穿上「锦鲤迎春」或「青瓷映雪」。点击右下角的露弥转身，点「换回原装」恢复原搭配。去小屋的星纱衣橱还能分部位搭配。 |
+| 醒狮 | 选「迎春」或「登高」，按 F、J 敲鼓，完整演一场即可。首次达到 6000 分再得 3 星矿。 |
+| 灯谜 | 按 1、2、3 选答案。猜对三盏就能盖印，全部十二盏都有谜底解说。 |
+| 写福 | 跟着亮起的笔画点，或按空格落笔。写完十三笔，回家看圆窗、花园和农场上的福字。 |
+| 团圆 | 听小满、青羽和米菈说想吃什么，选馅后按空格捏花边，指针在金色区域时一次捏两褶。年集免费提供馅料，选用自家农作物会在上桌时扣一份，另得 2 星矿。 |
+
+集齐五福打开红包，领取 **188 金币、8 星矿** 和「福满天」烟花，读读伙伴写来的信。进度和领取记录按存档槽独立保存。
+
+随时可以去桥上看烟花。用 **1–4** 选样式，点夜空指定位置，空格随机燃放，**P** 定格或继续，**H** 隐藏面板。切换祝福语，点击「贺卡落款」可写下最多八个字，再保存 1600 × 900 的 PNG。落款不写入存档。上图就是用这套烟花和贺卡功能做的。
 
 ## 星灯夜航
 
@@ -63,7 +81,7 @@
 ### 日常收藏
 
 - **[观赏鱼缸](https://chenningshen97.github.io/astral-dragon/play.html#tank)**　在海湾钓到鱼后，可从图鉴挑选三种放养。收回或更换鱼儿会保留钓获记录和鲜鱼餐。投喂三次后留意信箱。
-- **[星纱衣橱](https://chenningshen97.github.io/astral-dragon/play.html#closet)**　试穿初见、花朝、潮汐三套外观，四个部位可独立混搭，共 81 种组合。点击露弥转身。发型、裙装、羽翼与剑装都不改变战力，收剑时剑装随主剑一起隐藏。
+- **[星纱衣橱](https://chenningshen97.github.io/astral-dragon/play.html#closet)**　试穿初见、花朝、潮汐、锦鲤迎春、青瓷映雪五套外观，四个部位可独立混搭，共 625 种组合。点击露弥转身。发型、裙装、羽翼与剑装都不改变战力，收剑时剑装随主剑一起隐藏。
 - **[星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo)**　可选旅途、小屋、花园、鱼缸、农场五个场景，切换动作、朝向和滤镜，也能只拍风景。提供横幅、竖照、方形三种无界面 PNG。
 - **[铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers)**　三块花圃可种绯铃兰、月光百合和金盏菊。浇水减半生长时间。花开会引来蝴蝶、白兔或小猫，三种齐放还会引来狐狸。制成花签后花仍留在原地，可换种其他品种。
 - **[伙伴来信](https://chenningshen97.github.io/astral-dragon/play.html#mail)**　在花园的信箱读米菈、小满和青羽寄来的信。钓鱼养鱼、收集花签、培养羁绊等经历会解锁来信。可以重读，每封信的礼物只领一次。

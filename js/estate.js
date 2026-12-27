@@ -484,7 +484,11 @@ export class Estate {
     const w=this.width/this.scale,h=this.height/this.scale;
     // Keep the player's feet on screen even on an ultrawide monitor.
     const x=Math.max(0,Math.min(900-w,this.p.x-w/2));
-    const base=(600-h)*(this.area==="farm"?.31:.77);
+    // At a desk aspect ratio, the normal southern bias cropped the verses
+    // and most of the fireworks. Follow the player south when they approach
+    // the exits, but show the full spring window from the middle of the room.
+    const base=this.area==="farm" ? (600-h)*.31 :
+      this.s.spring?.decor!==false ? Math.min(18,(600-h)*.77) : (600-h)*.77;
     const y=Math.max(0,Math.min(600-h,Math.max(this.p.y-h+50,Math.min(base,this.p.y-128))));
     if(force || this.camX!==x || this.camY!==y) {
       this.camX=x;this.camY=y;

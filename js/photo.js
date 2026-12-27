@@ -1,4 +1,5 @@
 import { drawFestivalLamp, prepareLantern } from "./lantern.js";
+import { drawFair, springTown } from "./springTown.js";
 import { landscape } from "./estateArt.js";
 import { prepareHarvest } from "./harvest.js";
 import { W, H, clamp } from "./world.js";
@@ -126,10 +127,12 @@ export class PhotoStudio {
     c.drawImage(this.assets[["village","grove","palace","bay"][s.zone]],0,0,W,H);
     paintWeather(v,s,v.t);
     v.drawEnvironment(s.zone,v.t,climate,s.soundscape?.unlocked);
+    if (!s.zone && s.spring?.decor !== false) springTown(v,v.t,climate);
     drawShower(v,v.t,game);
     for (const o of game.objects) {
       if (!v.inView(o.x,o.y,136)) continue;
-      if (o.wild) drawWild(v,o,v.t,game);
+      if (o.id==="spring") drawFair(v,o,v.t,climate);
+      else if (o.wild) drawWild(v,o,v.t,game);
       else if (o.sprite===-8 || o.sprite===-9) drawLandmark(v,o,v.t,climate);
     }
     if (this.pose!==5 && s.stage>=3) {

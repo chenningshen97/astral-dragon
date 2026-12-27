@@ -1,25 +1,34 @@
 // A costume is independent of equipped gear, weapon effects and evolution.
 // Indices are stable save IDs. Index zero always refers to the authored look.
+export const SUITS = ["初见","花朝","潮汐","锦鲤迎春","青瓷映雪"];
 export const OUTFITS = {
   hair: [
     { name: "铃兰长卷", color: "#e0cbf8" },
     { name: "春樱花髻", color: "#f785a3" },
     { name: "潮歌珠辫", color: "#64cdd6" },
+    { name: "红梅步摇", color: "#c91435" },
+    { name: "玉兰垂珠", color: "#278372" },
   ],
   dress: [
     { name: "月白层纱", color: "#e9ddfb" },
     { name: "花朝锦裙", color: "#ee6678" },
     { name: "深海星纱", color: "#587ad4" },
+    { name: "锦鲤霞衣", color: "#cc1724" },
+    { name: "青瓷襦裙", color: "#138984" },
   ],
   wings: [
     { name: "龙族本相", color: "#b492f2" },
     { name: "春庭蝶翅", color: "#ff9a80" },
     { name: "潮汐冰羽", color: "#6cccf9" },
+    { name: "丹凤流金", color: "#f27126" },
+    { name: "碧云鹤翎", color: "#63cdbc" },
   ],
   weapon: [
     { name: "原本剑装", color: "#dec98d" },
     { name: "绯花折枝", color: "#ec5977" },
     { name: "海月晶锋", color: "#4bd9e6" },
+    { name: "赤霄鎏金", color: "#ec4819" },
+    { name: "霜华玉剑", color: "#56dfc8" },
   ],
 };
 
@@ -34,7 +43,7 @@ export function normalizeOutfit(raw) {
 
 const sheets = ["lumi", "combat", "follow"];
 const costumes = new Map();
-const signature = o => o ? o.hair + o.dress * 3 + o.wings * 9 : 0;
+const signature = o => o ? o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
 
 // Keep only one tinted copy of each sheet. Prepare on slot change / fitting,
 // never from update() or draw(). Original files and atlas references stay intact.
@@ -151,6 +160,14 @@ const colors=[
   ramp([[0,12,7,24],[64,32,30,71],[140,48,76,128],[183,65,148,174],[220,131,215,220],[237,188,241,239],[255,246,255,251]]),
   ramp([[0,18,16,45],[64,70,24,62],[140,139,33,71],[190,211,57,90],[220,246,101,117],[239,255,156,137],[255,255,239,200]]),
   ramp([[0,8,12,36],[64,29,19,62],[140,48,39,120],[190,61,74,175],[219,65,132,218],[239,100,201,240],[255,207,248,255]]),
+  // Silk under winter sun, then the cooler shadows of glazed porcelain.
+  ramp([[0,28,9,33],[64,78,11,46],[140,134,5,40],[184,176,16,34],[216,221,27,36],[237,255,75,49],[248,255,143,71],[255,255,227,146]]),
+  ramp([[0,9,13,42],[64,16,44,57],[140,16,77,87],[184,12,112,111],[216,16,149,133],[235,95,204,174],[247,175,239,207],[255,250,255,238]]),
+];
+const hairRamp = [
+  null,colors[1],colors[2],
+  ramp([[0,25,12,33],[64,76,31,64],[140,138,84,129],[186,205,149,170],[220,246,206,208],[241,255,233,224],[255,255,252,235]]),
+  ramp([[0,14,14,43],[64,43,42,78],[140,70,97,141],[184,141,167,204],[220,204,222,248],[237,229,246,251],[255,253,254,255]]),
 ];
 let scratch;
 function decorate(entry, sheet, img, o) {
@@ -176,7 +193,7 @@ function decorate(entry, sheet, img, o) {
   if (entry.src!==img || entry.regions?.length!==w*h)
     entry.regions=traceRegions(m,w,h,frames,rgba);
   const regions=entry.regions;
-  const palette=[null,colors[o.hair],o.dress && colors[o.dress+2],o.wings && colors[o.wings+2]];
+  const palette=[null,hairRamp[o.hair],o.dress && colors[o.dress+2],o.wings && colors[o.wings+2]];
   for (let n=0;n<regions.length;n++) {
     const lut=palette[regions[n]];
     if (!lut) continue;
@@ -198,10 +215,18 @@ function decorate(entry, sheet, img, o) {
       c.rotate(a[2]);
       c.scale(a[0]<0?-1:1,1);
       if (o.hair===1) sakura(c);
-      else tide(c);
+      else if (o.hair===2) tide(c);
+      else hairpin(c,o.hair===4);
       c.restore();
     }
-    if (o.dress && a[7]) {
+    if (o.dress>=3) {
+      if (sheet==="lumi" && i<12) hanfu(c,i,o.dress===4);
+      else if(a[7]) {
+        c.translate(a[7],a[8]);
+        c.rotate(a[2]);
+        knot(c,o.dress===4,.78);
+      }
+    } else if (o.dress && a[7]) {
       c.translate(a[7],a[8]);
       c.rotate(a[2]);
       sash(c,o.dress,sheet==="lumi" && i>=4 && i<8);
@@ -235,7 +260,7 @@ function traceRegions(m,w,h,frames,rgba) {
   for (let i=0;i<rgba.length;i+=4) {
     if (rgba[i+3]<120) continue;
     const r=rgba[i], g=rgba[i+1], b=rgba[i+2];
-    if (b+3<r || g>r+4 || b<55) continue;
+    if (b+5<r || g>r+5 || b<55) continue;
     regions[i>>2]=Math.round(masks[i]/17);
   }
   return regions;
@@ -316,4 +341,139 @@ function sash(c,id,front) {
   shape(c,"M0 0L-13 -12Q-19 2 -12 8ZM0 0L13 -12Q19 2 12 8Z",edge,light);
   shape(c,id===1?"M-7 -1Q-8 -9 0 -5Q8 -9 7 -1L0 8Z":"M0 -12L8 0L0 11L-7 0Z",id===1?"#e72546":"#2dcdd5","#fff2b0",2.5);
   bead(c,-1,-2,2,"#fffed8");
+}
+
+// Embroidery is rasterized once on the original traced atlas. The ornaments
+// never float to a fixed screen location when a different pose is selected.
+const gold="#ffcf63", silk="#fff1bc";
+const cinnabar={ink:"#681534",fold:"#950822",cloth:"#e21b26",crest:"#ff6b3f",stone:"#34c5a6"};
+const porcelain={ink:"#1c3557",fold:"#08495c",cloth:"#12847e",crest:"#72ded4",stone:"#29b6ac"};
+function thread(c,d,color,width) {
+  c.lineWidth=width;
+  c.strokeStyle=color;
+  c.stroke(new Path2D(d));
+}
+function plum(c,x,y,r,jade) {
+  c.save();c.translate(x,y);c.scale(r/20,r/20);
+  const petal=c.createLinearGradient(0,0,0,-20);
+  petal.addColorStop(0,jade?"#a8dbcb":"#970027");
+  petal.addColorStop(.58,jade?"#f2fff1":"#ee1228");
+  petal.addColorStop(1,jade?"#ffffed":"#ff754c");
+  for (let i=0;i<5;i++) {
+    c.rotate(Math.PI*2/5);
+    shape(c,"M0 1C-6 -2 -14 -18 -4 -20Q0 -22 1 -19C9 -24 14 -13 0 1Z",petal,jade?"#136369":"#92152e",1.7);
+    thread(c,"M-4 -17Q-8 -14 -4 -10",silk,1.55);
+    shape(c,"M0 0L-3 -10L0 -7L3 -13Z",gold);
+    bead(c,-3,-8,1.45,silk);
+  }
+  bead(c,0,0,5.6,gold,"#933e2c");
+  bead(c,1,-1,2.8,"#fffde7");
+  c.restore();
+}
+function hairpin(c,jade) {
+  const {ink,fold,cloth,crest}=jade?porcelain:cinnabar;
+  c.lineJoin=c.lineCap="round";
+  // Two lengths of chain hang on the outside, behind the pointed ear.
+  const chains="M-2 4Q-22 4 -19 29M-10 7Q-27 9 -30 24Q-33 39 -29 46";
+  thread(c,chains,ink,3.8);
+  thread(c,chains,gold,2.3);
+  for (const [x,y] of [[-19,28],[-29,45]]) {
+    c.save();c.translate(x,y);
+    bead(c,0,0,4.5,silk,ink);
+    if(jade) {
+      shape(c,"M0 3Q-14 21 0 24Q13 21 0 3Z","#0d817f",gold,2.2);
+      shape(c,"M0 10Q-7 19 0 21L4 17Z","#71fff0");
+      bead(c,-2,15,2,"#fff");
+    } else {
+      shape(c,"M0 1C-8 7 -11 24 -3 28L-1 22L4 29Q8 11 0 1Z",cloth,ink);
+      shape(c,"M0 5Q-5 10 -4 21L-1 13L1 21Z",crest);
+      thread(c,"M-4 8L3 9",gold,3);
+    }
+    c.restore();
+  }
+  shape(c,"M-2 -1Q-42 -14 -40 -31L-30 -21L-34 -37Q-4 -31 -2 -1Z",fold,ink,2);
+  shape(c,"M-7 -9Q-29 -20 -31 -33Q-12 -29 -7 -9Z",cloth,gold,2);
+  shape(c,"M-10 -12Q-19 -24 -25 -27Q-14 -24 -10 -12Z",crest);
+  shape(c,"M4 -4C-4 -15 -8 -29 10 -39Q13 -26 7 -22L18 -28Q17 -12 4 -4Z",fold,ink,2);
+  shape(c,"M3 -15Q-3 -25 7 -35Q8 -28 3 -15ZM8 -14L14 -24Q17 -19 8 -14Z",gold);
+  const sprig="M-6 -2Q-21 -22 -17 -42M-12 -21L-6 -29M-7 -1Q-22 4 -40 -8M-28 -3L-39 4";
+  thread(c,sprig,ink,3.4);thread(c,sprig,gold,2.2);
+  for(const [x,y] of [[-17,-42],[-6,-29],[-40,-8],[-39,4]]) {
+    bead(c,x,y,4,gold,ink);
+    bead(c,x-1,y-1,2.1,silk);
+  }
+  // Gold links sweep under the horn, never across the line of sight.
+  thread(c,"M0 1Q24 -4 46 -24Q32 -2 5 9","#9d582f",1.8);
+  thread(c,"M0 1Q24 -4 46 -24Q32 -2 5 9",gold,1);
+  for (const [x,y] of [[10,7],[18,4],[26,1],[34,-6]]) {
+    bead(c,x,y,2.6,gold,"#97542d");bead(c,x-1,y-1,1.1,"white");
+  }
+  plum(c,-19,-14,11,!jade);
+  plum(c,-1,0,19,jade);
+  plum(c,-19,7,9,jade);
+}
+function knot(c,jade,scale=1) {
+  const {ink,fold,cloth,stone}=jade?porcelain:cinnabar;
+  c.save();c.scale(scale,scale);c.lineJoin="round";
+  shape(c,"M0 1Q-8 12 -17 12L-14 5L-24 5Q-14 -9 -3 0Q15 -9 20 -5L15 -1L22 4Q7 8 0 1Z",fold,gold,1.6);
+  thread(c,"M-7 0L-15 2M7 0L16 -2",cloth,3);
+  shape(c,"M-9 0L0 -10L9 0L0 11Z",ink,gold,2);
+  bead(c,0,0,5,stone,silk);
+  bead(c,-2,-2,1.9,"#fff");
+  c.restore();
+}
+function hanfu(c,i,jade) {
+  const {ink,fold,cloth,crest}=jade?porcelain:cinnabar;
+  c.lineJoin=c.lineCap="round";
+  if(i>=8) {
+    c.translate(177,[207,204,206,208][i-8]);
+    c.rotate(.12);
+    // A gold knot at the side of the ponytail, above the two hems.
+    shape(c,"M2 1Q22 9 38 0Q28 13 37 23Q16 19 2 1Z",fold,gold,2);
+    shape(c,"M0 1Q3 14 11 26L17 19L22 23Q16 7 0 1Z",cloth,gold,1.4);
+    knot(c,jade,.72);
+    return;
+  }
+  if(i<4) {
+    const a=marks.lumi[i];
+    c.translate(a[7]-3,a[8]);
+    c.rotate(-.16);
+    shape(c,"M-6 -23Q10 -13 10 -3L16 -13Q8 -25 4 -22Z",fold,gold);
+    shape(c,"M-7 2Q-22 12 -44 9Q-40 17 -31 19Q-8 16 1 7Z",cloth,gold);
+    thread(c,"M-29 13Q-13 12 -8 9",silk,1.5);
+    knot(c,jade,.72);
+    return;
+  }
+  c.translate([166,165,166,161][i-4],[181,181,179,181][i-4]);
+  c.rotate([-.035,-.015,.045,.05][i-4]);
+  const dye=c.createLinearGradient(-25,-10,24,39);
+  dye.addColorStop(0,fold);dye.addColorStop(.48,cloth);
+  dye.addColorStop(.70,crest);dye.addColorStop(1,fold);
+  // Crossed collar and gold-and-silk lapel, tailored to the front row.
+  // A soft fur cape with a central floral clasp and the small gold piping
+  // visible from both sides. Don't cover the hand at the end of each sleeve.
+  const collar="M-1 -30C-16 -46 -19 -28 -36 -23Q-40 -17 -32 -16Q-23 -12 -20 -19Q-15 -15 -8 -21L0 -25L8 -21Q15 -15 20 -19Q23 -12 32 -16Q40 -17 36 -23C19 -28 16 -46 -1 -30Z";
+  shape(c,collar,"#e5c8ce",ink,1.45);
+  shape(c,"M-33 -22Q-24 -24 -20 -31Q-14 -36 -7 -30Q-18 -30 -15 -25Q-19 -22 -22 -24Q-26 -17 -33 -22ZM33 -22Q24 -24 20 -31Q14 -36 7 -30Q18 -30 15 -25Q19 -22 22 -24Q26 -17 33 -22Z","#fff7ee");
+  shape(c,"M-16 -26L-23 -18Q-14 -9 -7 -2L10 0L22 -18L14 -28L0 -14Z",dye,ink);
+  shape(c,"M-18 -25L-14 -29L7 -11L3 -6Z",silk,ink,1.3);
+  shape(c,"M14 -29L20 -23L-5 -1L-14 -3Z",silk,ink,1.3);
+  thread(c,"M16 -25L-7 -5M-14 -25L-3 -15","#d68a36",1.4);
+  plum(c,0,-26,7.5,jade);
+  // The hand-pleated apron stays above the knees in all four steps.
+  shape(c,"M-13 0Q-20 12 -44 16Q-21 37 0 24Q22 37 42 15Q25 14 14 0Z",dye,ink,2);
+  thread(c,"M-40 17Q-17 33 0 20Q18 33 38 17",gold,2);
+  thread(c,"M-5 2Q-10 14 -22 19M4 0Q15 15 25 19",fold,2);
+  for(const d of [-1,1]) {
+    c.save();c.scale(d,1);
+    shape(c,jade?"M19 14Q21 9 25 15Q20 15 19 14M20 16Q20 22 16 18Q14 15 20 16M22 17Q28 15 29 19Q26 22 22 17":
+      "M12 9Q24 9 28 19Q18 19 12 9L6 11L10 8L8 3Z",silk);
+    bead(c,jade?21:23,16,1.2,ink);
+    c.restore();
+  }
+  shape(c,"M-19 -7Q0 -2 18 -7L19 1Q0 7 -18 2Z",fold,gold,1.8);
+  knot(c,jade,.88);
+  thread(c,"M0 8V19",gold,2);
+  shape(c,"M0 11L5 18L0 25L-5 18Z",jade?"#8ef0e0":"#fc4d37",gold,1.6);
+  bead(c,0,17,1.8,silk);
 }

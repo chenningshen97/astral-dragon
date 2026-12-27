@@ -151,13 +151,21 @@ export class Room {
     this.opts.face=this.player.face=1;
     this.opts.preview=true;
     if(fitting) {
+      this.turnIndex=0;
       this.pose=-1;
       this.player.vx=this.player.vy=this.player.gait.amplitude=this.player.gait.speed=0;
       this.rig.update(this.player,FIXED_DT,this.opts.appearance);
     }
   }
   turn() {
-    this.opts.face=this.player.face=-this.opts.face;
+    // Show both profiles and the embroidered back using the actual travel cells.
+    this.turnIndex=(this.turnIndex+1)%4;
+    const dir=this.turnIndex, p=this.player;
+    p.face=this.opts.face=dir===3?-1:1;
+    p.vx=dir===1?82:dir===3?-82:0;
+    p.vy=dir===2?-82:0;
+    p.gait.phase=dir ? .5:0;
+    p.gait.speed=p.gait.amplitude=dir ? .38:0;
     this.rig.update(this.player,FIXED_DT,this.opts.appearance);
     this.dirty=true;
   }
@@ -173,6 +181,7 @@ export class Room {
     const t=this.t+=h;
     if(this.tab==="tank" || this.tab==="flowers") return;
     if(this.tab==="closet") {
+      if (this.turnIndex) p.gait.phase+=h*3.4;
       this.rig.update(p,h,this.opts.appearance,false,-1);
       return;
     }

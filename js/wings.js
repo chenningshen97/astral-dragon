@@ -204,7 +204,63 @@ const cuts = [null, {
   fan:[[92,.71,25,1],[74,.49,35,.97],[83,.28,28,.9],[65,.04,36,.8],
     [70,-.16,25,.74],[50,-.42,26,.64],[51,-.78,20,.48],
     [65,.65,22,.52],[54,.41,30,.43],[48,.08,20,.38],[37,-.24,21,.28]],
+}, {
+  colors:["#630f38","#bb122a","#ff7033","#fff08f"],
+  fan:[[92,.73,29,1],[76,.53,37,.98],[83,.29,39,.92],[69,.03,34,.85],
+    [55,-.19,33,.72],[68,-.45,24,.62],[62,-.83,18,.52],
+    [59,.63,35,.54],[49,.39,33,.43],[47,.11,36,.35],[42,-.22,28,.29]],
+}, {
+  colors:["#0e3751","#0e8577","#87e8cc","#fff7c5"],
+  fan:[[88,.84,28,1],[86,.57,33,.98],[78,.34,35,.93],[76,.10,31,.86],
+    [61,-.15,29,.74],[56,-.43,25,.62],[43,-.76,21,.5],
+    [67,.72,29,.48],[56,.43,29,.42],[53,.15,27,.4],[39,-.24,28,.32]],
 }];
+
+// Broad, recurved phoenix plumes and narrow crane feathers. Each primary
+// carries gilt barbs; the inner coverts use a scalloped lacquer finish.
+function festivalVane(c,skin,n) {
+  const [dark,mid,light,rim]=cuts[skin].colors;
+  const crane=skin===4;
+  const outer=n>=7 ? "M0 0Q43 -20 69 -8Q85 0 99 -6Q89 7 70 9L73 6Q52 17 0 0Z":
+    crane ? "M0 0Q19 -13 54 -12L48 -8Q63 -12 76 -14L70 -11Q90 -13 100 -11C82 -8 84 6 59 10L67 4Q43 15 0 0Z":
+    n===0 ? "M0 0C26 -18 43 2 65 -6Q81 -8 86 -16L85 -11L99 -15Q81 10 48 7L53 3Q27 9 0 0Z":
+    n===6 ? "M0 0C35 -16 44 -6 69 -6Q88 -5 99 0Q87 7 77 6Q44 4 0 0Z":
+      "M0 0Q25 -15 43 -10L39 -7Q60 -11 73 -9L60 -5Q84 -6 100 -13C86 -4 78 14 46 11L55 7Q33 13 0 0Z";
+  const vane=new Path2D(outer);
+  c.lineJoin="round";
+  const silk=c.createLinearGradient(12,-12,90,5);
+  silk.addColorStop(0,dark);silk.addColorStop(.32,mid);
+  silk.addColorStop(.57,crane?"#4cbaa9":"#e52320");
+  silk.addColorStop(.74,light);
+  silk.addColorStop(1,crane?"#fffff6":"#ffc841");
+  c.fillStyle=silk;
+  c.fill(vane);
+  c.strokeStyle=dark;c.lineWidth=1.9;c.stroke(vane);
+  c.clip(vane);
+  c.strokeStyle="#ffdc75";c.lineWidth=1.7;c.stroke(vane);
+  c.fillStyle=dark+"6a";
+  c.fill(new Path2D("M0 1C39 -6 57 0 98 -8Q66 2 47 3L58 2L46 12Q16 7 0 1Z"));
+  c.fillStyle=rim;
+  c.fill(new Path2D("M2 1Q54 -2 99 -7Q64 1 37 0Q53 2 61 8Q40 0 2 1Z"));
+  c.strokeStyle=rim;c.lineWidth=.72;
+  c.stroke(new Path2D("M20 0Q32 -3 36 -10M23 0Q41 -5 44 -10M48 -2Q60 -3 68 -10M54 0Q58 4 71 6M71 -3Q79 -2 83 -5"));
+  for(let i=0;i<29;i++) {
+    c.beginPath();
+    c.arc(16+i*2.6, Math.sin(i*2+n*3)*9, i%5? .47:1,0,Math.PI*2);
+    c.fill();
+  }
+  if(n===2||n===5||n===8) {
+    c.translate(n>=7?61:68,-1);
+    c.fillStyle=dark;
+    c.fill(new Path2D("M-28 0Q-7 -9 2 -4Q7 -2 14 -5C4 11 -10 0 -28 0Z"));
+    c.fillStyle=crane?"#63fadd":"#ffd76a";
+    c.fill(new Path2D("M-16 0Q-10 -6 -1 -3Q4 -1 8 -2Q2 4 -6 1Z"));
+    c.fillStyle="white";
+    c.fill(new Path2D("M-9 0L-4 -1L-3 -5L-2 -1L4 0L-2 1L-3 5L-4 1Z"));
+  }
+  return c.canvas;
+}
+
 function costumeVane(skin, n) {
   const cv=document.createElement("canvas");
   cv.width=320;
@@ -212,6 +268,7 @@ function costumeVane(skin, n) {
   const c=cv.getContext("2d");
   c.setTransform(3,0,0,3,9,60);
   const [dark,mid,light,rim]=cuts[skin].colors;
+  if(skin>=3) return festivalVane(c,skin,n);
   const butterfly=skin===1;
   const outer=butterfly?
     n===5 ? "M-1 0 Q22 -13 66 -6 Q97 -3 100 10 Q89 17 73 7 Q30 10 -1 0Z":
@@ -369,7 +426,7 @@ export class WingRig {
     this.shoulder += (beat - this.shoulder) * turn;
     this.wrist += (this.shoulder - this.wrist) * (1 - Math.exp(-dt * 17));
     this.tip += (this.wrist - this.tip) * flex;
-    if (stage === 5) {
+    if (stage===5 || this.costume>=3) {
       this.swingDrop(this.left, dt);
       this.swingDrop(this.right, dt);
     }
@@ -631,6 +688,20 @@ function paint(c, w, set, stage, lite, t, styleRank = -1, skin) {
       c.drawImage(set[8 + j], -2, -9, 27 + j * 4, 19);
       c.restore();
     }
+  }
+  if (skin===cuts[3] || skin===cuts[4]) {
+    // A bead suspended from each lowest feather follows the existing spring.
+    c.save();
+    c.translate(q[30]+.67*(q[32]-q[30]),q[31]+.67*(q[33]-q[31]));
+    c.scale(.84,.84);
+    c.rotate(w.swing);
+    c.strokeStyle="#ffdc7d";c.lineWidth=1.15;
+    c.beginPath();c.moveTo(0,0);c.lineTo(0,14);c.stroke();
+    c.beginPath();c.arc(0,8,2,0,Math.PI*2);c.fillStyle=rim;c.fill();
+    c.beginPath();c.moveTo(0,11);c.quadraticCurveTo(-8,21,0,23);c.quadraticCurveTo(8,21,0,11);
+    c.fillStyle=skin.colors[1];c.fill();c.stroke();
+    c.beginPath();c.arc(-.6,19,1.8,0,Math.PI*2);c.fillStyle=light;c.fill();
+    c.restore();
   }
   c.translate(q[0], q[1]);
   c.rotate(Math.atan2(q[3] - q[1], q[2] - q[0]));

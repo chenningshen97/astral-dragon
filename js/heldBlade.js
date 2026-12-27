@@ -89,8 +89,10 @@ export function bladePose(sheet, index) {
 // Keep curved flight frames separate so the original painted sweep stays covered.
 const blades = new Map();
 let gold, silver;
-const sheaths = [null, "petal", "seaglass"];
+const sheaths = [null, "petal", "seaglass", "sunrise", "celadon"];
 const palettes = {
+  sunrise:["#5b1034","#af0424","#ff7739","#fff2a9"],
+  celadon:["#0a2844","#10616c","#2dd5af","#e9fffb"],
   petal: ["#420e3f", "#b8234b", "#ff9255", "#fff499"],
   seaglass: ["#160b4e", "#2c43a0", "#0edaca", "#e8fff6"],
   frost: ["#293769", "#3574cb", "#85eaff", "#f1ffff"],
@@ -137,7 +139,7 @@ function bakeEdge(id, curved, emission = false) {
   const rim = path => {
     const p = new Path2D(path);
     c.lineJoin = "round";
-    c.strokeStyle = id === "petal" ? "#fff6a8" : "#c5fff7";
+    c.strokeStyle = (id==="petal" || id==="sunrise") ? "#fff6a8" : "#c5fff7";
     c.lineWidth = 6;
     c.stroke(p);
     c.strokeStyle = c.fillStyle = line;
@@ -166,6 +168,24 @@ function bakeEdge(id, curved, emission = false) {
     paint("M9 0 Q74 28 126 3 Q81 44 9 4Z", shadow);
     paint("M10 7 Q75 53 126 3 Q78 43 10 7Z", tip);
     paint("M53 7 L56 15 L66 18 L56 19 L53 27 L51 19 L43 15 L51 15Z", "#fff");
+  } else if (id === "sunrise") {
+    rim("M3 -10L38 -13L36 -17Q91 -11 132 -5Q93 17 50 11L10 14Z");
+    paint("M7 -8L39 -10L40 -14L126 -4Q91 13 42 9L11 11Z",edge);
+    paint("M12 3Q69 5 119 -4Q61 -9 12 -5Z",shadow);
+    paint("M14 -6L100 -4L45 -1L20 2ZM11 8Q90 12 127 -4Q89 13 11 11Z",tip);
+    paint("M10 0L12 -20L20 -13L41 -19L28 -6L55 -4L26 4L39 16L18 10L14 18Z",line);
+    paint("M10 0L14 -13L18 -10L35 -16L24 -5L46 -4L22 4L32 12L16 6L14 13Z","#ffbf4c");
+    paint("M10 0L17 -7L27 -1L17 6Z",shadow);
+    paint("M14 0L17 -4L22 -1L17 4Z",tip);
+  } else if (id === "celadon") {
+    rim("M2 -12L20 -10L31 -13L100 -8L132 0L100 8L31 13L20 10L2 12Z");
+    paint("M7 -9L32 -10L98 -6L126 0L98 6L32 10L7 9Z",edge);
+    paint("M17 0L122 0L51 7Z",shadow);
+    paint("M9 0L39 -20L32 -8L59 0L32 8L39 20Z",line);
+    paint("M9 0L34 -15L26 -6L53 0L26 6L34 15Z","#ffcb59");
+    paint("M11 0L25 -6L42 0L25 6Z",shadow);
+    paint("M18 0L25 -4L32 0L25 4ZM53 0L76 -4L102 0L76 4Z",tip);
+    paint("M62 0L76 -2L90 0L76 2Z",light);
   } else if (id === "petal") {
     rim("M2 -12L37 -10L33 -18Q81 -6 132 0Q84 25 9 11L4 0Z");
     paint("M8 -9L44 -8L40 -14Q92 -5 125 1Q80 18 16 9Z",edge);
