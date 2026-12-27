@@ -1,0 +1,75 @@
+#popup.onsen {
+  background:#070d22; padding:0; backdrop-filter:none; isolation:isolate;
+}
+#popup .onsen-stage {
+  position:fixed; inset:0; display:grid; place-items:center; overflow:hidden;
+  background:#09172e url("../art/onsen.webp") center/cover no-repeat;
+  color:#fff3d9; font-size:clamp(12px,min(1.24vw,2.1vh),32px);
+  line-height:1.55; font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+}
+#popup .onsen-stage::before {
+  content:""; position:absolute; inset:0; background:#041328a6; backdrop-filter:blur(24px);
+}
+#popup .onsen-stage canvas {
+  position:relative; width:min(100vw,177.7vh); height:auto; max-width:100%;
+  cursor:pointer; box-shadow:0 0 3rem #0004;
+}
+#popup .onsen-stage button {
+  font:inherit; color:inherit; text-shadow:none; min-height:0;
+  border-radius:2em; box-shadow:inset 0 1px 5px #eedfff16,0 .23em .6em #08152840;
+  letter-spacing:.04em; border:1px solid #ffe2a85c;
+  padding:.45em 1.18em; cursor:pointer; background:#0b1b37bc;
+}
+#popup .onsen-stage button:hover {color:#ffefae; border-color:#ffecd7cf}
+#popup .onsen-stage kbd {
+  position:static; inset:auto; transform:none; display:inline-block; text-align:center;
+  font:inherit; font-size:.75em; line-height:1; margin-left:.4em; border-radius:.45em;
+  padding:.13em .48em; border:1px solid; opacity:.78; color:inherit; background:transparent;
+}
+.oyu-interface {
+  position:absolute; inset:0; pointer-events:none;
+}
+.oyu-interface::before {
+  content:""; position:absolute; inset:0;
+  mask-image:linear-gradient(to bottom,#000 70%,#0001 85%);
+  background:linear-gradient(90deg,#06112bea 0%,#0c1b36a6 22%,#0c1b3640 39%,transparent 57%);
+}
+.oyu-interface button {pointer-events:auto}
+.oyu-top {
+  display:flex; position:absolute; top:4%; left:3%; right:3%; justify-content:space-between;
+  align-items:center; font-size:.85em;
+}
+.oyu-top button span{font-size:1.6em;line-height:.7;vertical-align:baseline}
+.oyu-text {
+  display:flex; position:absolute; flex-direction:column; align-items:flex-start;
+  left:max(4.5vw,calc(50vw - 81vh)); top:47%; translate:0 -50%; text-align:left;
+  text-shadow:0 .1em .5em #060926;
+}
+.oyu-crest {font-size:.9em; letter-spacing:.35em; color:#eece91}
+.oyu-crest i {display:inline-block;vertical-align:middle;width:2.4em;height:1px;background:linear-gradient(90deg,transparent,#eece91);margin-right:.8em}
+.oyu-crest i:last-child {transform:rotate(180deg); margin:0 0 0 .44em}
+#popup .oyu-text h1 {
+  margin:.09em 0 .26em -.02em; line-height:1.32;
+  font-size:4.5em; font-weight:600; letter-spacing:.075em;
+  font-family:"Kaiti SC","STKaiti","KaiTi","Noto Serif CJK SC",serif;
+  background:linear-gradient(#fffdec 18%,#ffd6b1 72%,#edaa83);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow:none; filter:drop-shadow(0 .065em .16em #100d31);
+}
+.oyu-verse {white-space:pre-line; line-height:1.87; min-height:4.1em; max-width:21em;letter-spacing:.055em}
+.oyu-effect {margin:1.1em 0 1.75em; letter-spacing:.025em; color:#a7f5ec; font-size:.89em}
+#popup .onsen-stage button.oyu-bathe {
+  background:linear-gradient(152deg,#ffe9af 20%,#ffd3a4 64%,#efb281); color:#573137;
+  padding:.65em 2.1em; letter-spacing:.14em;
+  border:1px solid #fff4d1; font-weight:bold;
+  box-shadow:inset 0 0 0 .13em #b8756258,0 .26em .98em #3b15243b;
+}
+#popup .onsen-stage button.oyu-bathe:disabled {opacity:.91; cursor:default}
+#popup .onsen-stage button.oyu-bathe:disabled kbd {display:none}
+.oyu-hint {margin-top:1.45em; font-size:.82em; font-weight:500; letter-spacing:.115em}
+.oyu-hint b {color:#fed28e; margin-left:.65em; font-variant-numeric:tabular-nums}
+#popup .onsen-stage button[data-spring=show] {display:none; position:absolute; right:3%; top:4%;font-size:.85em}
+#popup .oyu-hidden button[data-spring=show] {display:block;opacity:0}
+#popup .oyu-hidden button[data-spring=show]:hover {opacity:1}
+.oyu-hidden .oyu-interface {display:none}
+@media(max-height:520px){.oyu-text{top:51%;font-size:.88em}}

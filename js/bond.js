@@ -8,14 +8,14 @@ function idle(p){
   return !(p.flying||p.dragonForm||p.follow||p.attack||p.dash||p.charging||p.cast||p.art||p.flash||p.bossDive||p.queuedArt||p.shield>0);
 }
 export function buddyState(){
-  return {pose:"",age:0,face:1,pace:0,quiet:0,ride:0,step:0,rain:0,
+  return {pose:"",age:0,face:1,pace:0,quiet:0,ride:0,step:0,rain:0,air:0,rest:0,alt:0,
     burst:null,prevX:0,prevY:0};
 }
 export function cancelPose(p,dismount=true){
   if(!p.buddy)return;
   p.buddy.pose="";
   p.buddy.quiet=0;
-  if(dismount)p.mounted=false;
+  if(dismount){p.mounted=false;p.buddy.alt=p.buddy.air=0;}
 }
 function targetIn(g,range,clear=false){
   let best=null,d2=range*range;
@@ -95,6 +95,9 @@ function tickStrike(g,b,dt){
 export function tickBuddy(g,dt,input,sky){
   const p=g.p,b=p.buddy,a=g.s.nian;
   if(!b)return;
+  b.rest=Math.max(0,b.rest-dt);
+  b.air=Math.max(0,b.air-dt);
+  b.alt+=((b.air>0?1:0)-b.alt)*(1-Math.exp(-10*dt));
   if(!liveCub(g)||g.parade||g.trial||g.evoTrial){
     if(b.pose||p.mounted||b.burst){cancelPose(p);b.burst=null;}
     return;

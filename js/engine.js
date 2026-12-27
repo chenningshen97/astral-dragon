@@ -1,3 +1,7 @@
+import { ringGapHalf } from "./arsenal.js";
+import {initArms,equipForm,adaptSwing,formStrike,tickForms,disciplineHit,crownHit,rewardGuard,beginTechnique,evolveCub,finale} from "./forms.js";
+import {tickRun,tickCross,visitRoad,expeditionHit,trailSite,lordCast} from "./expedition.js";
+import {remember,bitFor} from "./travel.js";
 import {buddyState,commandCub,tickBuddy,cancelPose} from "./bond.js";
 import { prepareNian, beginNian, finishNian, checkNian, tickNian, nianDamage } from "./nianBattle.js";
 import { WILD_SITES, showerWait, visitWild, wildVisible, wildTarget } from "./wild.js";
@@ -267,6 +271,7 @@ export class Game {
   }
 
   load(zone, from, lunar=false) {
+    this.run199=null; this.crossing=null;
     this.mira = this.fox = this.bird = null;
     this.miraIdx = 0;
     this.miraWait = 2;
@@ -275,6 +280,7 @@ export class Game {
     this.wildScene = null;
     const s = this.s;
     s.zone = zone;
+    if(zone>=4&&s.odyssey)s.odyssey.visited|=bitFor(zone);
     const spawn =
       from === 1 && zone === 0
         ? pos(1240, 474)
@@ -303,6 +309,7 @@ export class Game {
       counterTarget: null,
     };
     initFighter(this.p);
+    this.p.ars=initArms(s);
     this.p.buddy=buddyState();this.p.mounted=false;this.cub=null;
     cancelFollow(this.p);
     const dAb = dragonAbilities(s);
@@ -601,6 +608,7 @@ export class Game {
     }
     brace(m, snap.poiseMax);
     if ((type === 3 || type === 8) && !extra?.tutor && !extra?.nian) {
+      m.parts={horn:6,mail:9};
       this.startBossReport(m);
     }
     this.mobs.push(m);
@@ -696,7 +704,7 @@ export class Game {
       o.cool = 0.65;
       this.darkNight = true;
       this.emit("fx", "bossPhase3", o);
-      this.note("噬音星龙进入深渊狂暴 · 寻找安全区与环形缺口！");
+      this.note((this.run199?.name||"噬音星龙")+"进入深渊狂暴 · 寻找安全区与环形缺口！");
     } else if (ratio <= BOSS_PHASE2_HP && !o.phase2Done) {
       o.phase2Done = true;
       o.phase = 2;
@@ -794,7 +802,9 @@ export class Game {
   fireGappedRing(o, speed = 175, phaseShift = 0) {
     const count = o.trialTier >= 1 || getDifficultyPreset(this.difficulty).nightmareAI ? 20 : 16;
     const gapA = o.ringGapAngle || 0;
-    const gapHalf = 0.46; // generous ~52° safe gap on opposite sides
+    const shattered=o.parts?.horn===0;
+    if(shattered)speed*=.76;
+    const gapHalf=ringGapHalf(o);
     for (let j = 0; j < count; j++) {
       const ang = (j * Math.PI * 2) / count + phaseShift;
       const d1 = Math.abs(Math.atan2(Math.sin(ang - gapA), Math.cos(ang - gapA)));
@@ -888,7 +898,7 @@ export class Game {
         ? `噬音星龙 · 第 ${(this.s.trial || 0) + 1} 重`
         : this.evoTrial
           ? `觉醒试炼 · ${this.evoTrial.name}`
-          : "噬音星龙";
+          : this.run199?.name || "噬音星龙";
     this.bossReport = {
       bossType: boss.type,
       name,
@@ -980,6 +990,7 @@ export class Game {
     this.arena.preview = preview;
     this.onWeaponChange();
     setupLesson(this, def);
+    this.p.ars=initArms({});
     return true;
   }
 
@@ -1017,6 +1028,7 @@ export class Game {
 
   resetArenaPosition() {
     const p = this.p;
+    p.ars=initArms({arsenal:p.ars});
     p.finishPose = false;
     p.salute = 0;
     p.x = 760;
@@ -1573,7 +1585,7 @@ export class Game {
   }
 
   refresh() {
-    if (this.arena || this.nian) {
+    if (this.arena || this.nian || this.run199) {
       this.scan = 0;
       return;
     }
@@ -1626,7 +1638,7 @@ export class Game {
   }
 
   change(z) {
-    if(this.nian) return false;
+    if(this.nian||this.run199||this.crossing||!Number.isInteger(z)||!spawns[z]) return false;
     const s = this.s;
     if (z === 3) s.bay = true;
     if (z === 1 && s.stage < 3) return this.note("先和小满一起出发吧");
@@ -1645,7 +1657,7 @@ export class Game {
     this.save();
   }
 
-  goal() {
+  goal(main = false) {
     const s = this.s,
       n = s.stage,
       z = s.zone;
@@ -1654,6 +1666,8 @@ export class Game {
       if (m.type === 7 && m.hp > 0 && (!core || dist(m,this.p) < dist(core,this.p))) core = m;
     }
     if (core) return core;
+    if(this.run199||this.crossing)return null;
+    if(z>=4&&!main)return trailSite(this);
     if (this.trial || this.arena) return nearest(this.p, this.mobs);
     const activeBounty = s.bounties?.active;
     let where, id;
@@ -1746,7 +1760,7 @@ export class Game {
       this.s.side.track = track;
       this.save();
     }
-    const target = this.goal();
+    const target = this.goal(true);
     if (!target) return this.note("稍等一下，新的目标就会出现");
     this.go(target);
     this.guiding = true;
@@ -1789,7 +1803,7 @@ export class Game {
   }
 
   journeyBlocked() {
-    return this.ko || this.arena || this.trial || this.evoTrial ||
+    return this.ko || this.arena || this.trial || this.evoTrial || this.run199 || this.crossing ||
       this.mobs.some(m => m.hp > 0 && (m.type === 3 || m.type === 8 || m.nightEcho));
   }
 
@@ -1924,7 +1938,7 @@ export class Game {
   }
 
   interact(o = this.nearby()) {
-    if (!o || this.nian) return;
+    if (!o || this.nian || this.crossing || this.run199) return;
     const s = this.s,
       n = s.stage,
       id = o.id;
@@ -1937,6 +1951,10 @@ export class Game {
       (id !== "gate" || s.stage >= 7)
     )
       this.guiding = true;
+    if (o.road&&!o.homeTo&&!o.wildTo&&!Number.isInteger(o.echoTo)){
+      if(follow&&o.to>=0)this.guiding=true;
+      return visitRoad(this,o);
+    }
     if (o.homeTo) {
       const from = s.zone;
       if (this.journeyBlocked() || !from || id !== exitToward(from,0) ||
@@ -2605,7 +2623,22 @@ export class Game {
   command(name, dir) {
     const p = this.p;
     if (this.ko || this.arena?.finished || this.nian?.finished) return;
-    if(name==="ride"||name==="pair"||name==="cuddle")return commandCub(this,name,stats(this.s));
+    if(this.crossing)return false;
+    if(name==="ride"||name==="pair"||name==="cuddle"){
+      const accepted=commandCub(this,name,stats(this.s));
+      if(accepted&&name==="ride"&&p.mounted&&!(this.s.odyssey.memories&2)){
+        remember(this.s,2);this.save();this.note("相册 · 风经过耳边");
+      }
+      if(accepted&&name==="pair")evolveCub(this);
+      return accepted;
+    }
+    if(name?.startsWith("weapon")&&name.length===7)return equipForm(this,+name[6]);
+    if(name==="fly"&&p.mounted){
+      if(p.buddy.air>0){p.buddy.air=0;this.emit("fx","flyLand",p);return true;}
+      if(p.buddy.rest>0)return this.note("等小年兽歇 "+Math.ceil(p.buddy.rest)+" 秒");
+      p.buddy.air=7;p.buddy.rest=10;this.emit("fx","flyTakeoff",p);return true;
+    }
+    if(name==="skill"&&p.mounted)return beginTechnique(this,4,stats(this.s),dir);
     if((p.mounted||p.buddy?.pose)&&name!=="chargeCancel"&&name!=="chargeRelease")cancelPose(p);
     if (this.arena?.lesson && name === "heal") return false;
     if (name === "ultimate") {
@@ -2764,7 +2797,7 @@ export class Game {
     }
     if (name === "chargeStart") {
       if (
-        this.activeWeaponStyle().id !== "flame" ||
+        p.ars.weapon!==0 || this.activeWeaponStyle().id !== "flame" ||
         p.follow ||
         p.dash ||
         p.cast ||
@@ -2893,6 +2926,8 @@ export class Game {
       p.leap = { ...p.dir };
       this.emit("fx", "dash", p);
     }
+    if(name==="skill"&&p.ars.weapon&&p.energy<100)
+      return beginTechnique(this,p.ars.weapon,stNow,dir);
     if (name === "skill" && (p.skill <= 0 || p.energy >= 100) && !p.cast) {
       this.stop();
       clearDodge(p);
@@ -3001,6 +3036,7 @@ export class Game {
     const p = this.p,
       full = p.enhanced,
       st = stats(this.s);
+    if(full)finale(p);
     this.emit("fx", full ? "nova" : "spell", p);
     let hitAny = false;
     let firstHit = null;
@@ -3187,6 +3223,9 @@ export class Game {
     if (o.hp <= 0 || this.nian?.finished) return;
     if (o.type === 3 && o.phaseInv > 0) return;
     if (o.type === 8 && o.phaseInv > 0) return;
+    if(this.run199)d=expeditionHit(this,o,d);
+    d=disciplineHit(this,o,source,d,hitMeta);
+    if(d>0)d=crownHit(this,o,d,source,hitMeta);
     const passiveDot = source === "burn";
     const heavySource =
       source === "parry" ||
@@ -3238,7 +3277,7 @@ export class Game {
       d=nianDamage(this.nian,d,source);
       if(d<=0)return;
     } else if (o.type === 3) {
-      if (o.challenge && !o.coreShield && !o.stun && !o.finisherReady) {
+      if (o.challenge && o.parts?.mail!==0 && !o.coreShield && !o.stun && !o.finisherReady) {
         // Aim locks at telegraph start. Pass behind the telegraph, parry,
         // or perfect dodge to bypass the frontal scales.
         const flank = o.wind > 0 && o.aim &&
@@ -3459,7 +3498,7 @@ export class Game {
         boss.rush = 0;
         boss.stun = Math.max(boss.stun || 0, 2.6);
         this.emit("fx", "coreBreak", boss);
-        this.note("星核粉碎 · 噬音星龙陷入虚弱！");
+        this.note("星核粉碎 · "+(this.run199?.name||"噬音星龙")+"陷入虚弱！");
       }
       return;
     }
@@ -3481,6 +3520,8 @@ export class Game {
       this.hazards = [];
       this.darkNight = false;
     }
+    if(this.run199)return;
+    if(!this.arena&&!this.nian&&o.type===3&&s.nian.wins&&s.nian.follow)remember(s,8);
     if (this.arena) {
       this.arena.count++;
       if (o.type === 3 || o.type === 8) {
@@ -3730,6 +3771,7 @@ export class Game {
         this.syncBossStats();
         this.checkRatingHints();
         p.starGuard = .42;
+        rewardGuard(p);
         this.emit("fx", "parry", p);
         const parryRange =
           a.range +
@@ -3820,6 +3862,7 @@ export class Game {
     interruptRating(p.rating);
     p.streak = 0;
     const prevPlayerHp = s.hp;
+    if(this.run199?.powers&64)d=Math.max(1,Math.ceil(d*.7));
     s.hp = Math.max(0, s.hp - d);
     if(d>0)cancelPose(p);
     if (s.hp < prevPlayerHp && this.bossReport && !this.bossReport.finalized) {
@@ -3951,6 +3994,7 @@ export class Game {
       p.step += 38;
       this.emit("fx", "dashSlash", p);
     }
+    adaptSwing(this);
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
     p.spinReturned = false;
@@ -4236,6 +4280,7 @@ export class Game {
       return;
     }
 
+    if (boss && o.seal && lordCast(this,o,dt)) return;
     // A delayed mark pressures camping without tracking the player after lock.
     if (boss && o.challenge) {
       if (o.nightSeal || o.rush > 0 || (o.wind > 0 && (o.mode === "breath" || o.mode === "rush")) ||
@@ -4864,7 +4909,16 @@ export class Game {
       this.nian.impact.age += dt;
     } else s.clock += dt;
     const sky = weatherAt(s);
+    if(this.crossing)return tickCross(this,dt,input);
+    if(this.run199){
+      const prev=this.run199;
+      tickRun(this,dt);
+      if(prev!==this.run199||prev.choices)return;
+    }
     tickBuddy(this,dt,input,sky);
+    if(p.buddy.pose==="cover"&&p.buddy.age>=.86&&!(s.odyssey.memories&16)){
+      remember(s,16);this.save();this.note("相册 · 小小屋檐");
+    }
     if (s.zone === 3 && !sky.night && !this.arena) {
       for (const o of this.mobs) if (o.nightEcho && o.hp > 0) {
         o.hp = 0;
@@ -4892,6 +4946,7 @@ export class Game {
       p.dashEligible = false;
     }
     const stTick = stats(s);
+    tickForms(this,dt,stTick);
     const dAbTick = stTick.dragon || dragonAbilities(s);
 
     // Stage 2: Double-dash independent charge recovery (keeps p.cool synced for 1-charge Stage 1 compat)
@@ -5065,7 +5120,9 @@ export class Game {
           ? 96
           : (p.attack ? (p.hit ? 82 : 148) : p.cast ? 120 : 258) *
             st.speedMult *
-            (p.mounted ? (this.path.length?1.32:1.54) : p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
+            (s.moments?.warmth>0&&!this.arena&&!this.nian&&!this.trial&&!this.evoTrial&&!this.run199?1.12:1) *
+            (this.run199?.powers&16?1.22:1) *
+            (p.mounted ? (this.path.length?1.32:p.buddy.air>0?1.9:1.54) : p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
       (p.slow > 0 ? 0.72 : 1);
     const prevSpeed = Math.hypot(p.vx, p.vy);
     if (x || y) {
@@ -5190,6 +5247,8 @@ export class Game {
             }
           }
         }
+      } else if(p.ars.weapon){
+        formStrike(this,st);
       } else {
       let connected = false;
       p.hit = false;

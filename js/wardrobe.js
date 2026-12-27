@@ -1,3 +1,4 @@
+import {fitRestLook} from "./restLook.js";
 import {prepareBond} from "./bondArt.js";
 import {fitActor} from "./atelier.js";
 // A costume is independent of equipped gear, weapon effects and evolution.
@@ -53,6 +54,7 @@ export function prepareOutfit(assets, raw) {
   if (!assets || typeof document === "undefined") return;
   const outfit = normalizeOutfit(raw), id = signature(outfit);
   prepareBond(assets,outfit);
+  if(assets.hearthPose)assets.resting=fitRestLook(assets.hearthPose,outfit);
   if (!id) return;
   for (const sheet of sheets) {
     const src = assets[sheet];

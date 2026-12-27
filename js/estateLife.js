@@ -1,3 +1,4 @@
+import { chamber } from "./decor.js";
 // Home companions use the same collision map as Lumi. Decisions and actions
 // are local to this visit: no timeouts or background simulation while away.
 import { walkable, route, spotsAtNest } from "./estateMap.js";
@@ -155,7 +156,7 @@ export class EstateCub {
     this.change("forage");
   }
   tick(e,h) {
-    const p=e.p, lounge=e.lounge, inside=e.area==="room";
+    const p=e.p, lounge=e.lounge, inside=e.area==="room"||chamber(e.area)&&lounge.prop;
     this.pose=this.hop=0;
     this.time+=h;
     this.rethink-=h;this.cool-=h;
@@ -230,7 +231,7 @@ export class EstateCub {
       this.side(e,wet?41:63);
       this.seek(e,this.gx,this.gy,h,228);
       if(!this.path.length)this.face=this.x<p.x?1:-1;
-      if(!wet&&this.rest>1.25&&this.cool<=0&&!e.orders.length && e.picker.hidden){
+      if(!wet&&(!chamber(e.area)||e.area==="orchard")&&this.rest>1.25&&this.cool<=0&&!e.orders.length && e.picker.hidden){
         this.turn*=-1;
         this.side(e,113);
         this.fx=this.gx;this.fy=this.gy;

@@ -10,6 +10,9 @@ const forecasts = [
   ["mist", "clear", "rain", "snow", "storm"],
   ["snow", "mist", "clear", "storm", "rain"],
   ["clear", "storm", "rain", "mist", "snow"],
+  ["mist", "rain", "clear", "storm", "clear"],
+  ["snow", "clear", "snow", "snow", "mist"],
+  ["mist", "clear", "clear", "mist", "clear"],
 ].map(zone => Array.from({ length: 20 }, (_, i) => {
   const weather = zone[i % 5], index = i % 4;
   return Object.freeze({
@@ -125,7 +128,7 @@ export function bakeWeather() {
 }
 
 function lights(view, z, t, strength, stat) {
-  const c = view.c, anchors = lamps[z];
+  const c = view.c, anchors = lamps[z] || lamps[2];
   const lamp = z === 1 || z === 2 ? cool : amber;
   c.save();
   c.globalCompositeOperation = "lighter";

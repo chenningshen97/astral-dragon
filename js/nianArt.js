@@ -1,3 +1,4 @@
+import {CubPlay, travelWarmth} from "./moments.js";
 import {walk} from "./world.js";
 import {stageOf,stroll} from "./nian.js";
 
@@ -99,13 +100,14 @@ export function paintCub(c,assets,tier,pose,x,y,size,dir,t,lite,hop=0){
 // One transient, non-targetable actor. Follow behind the last footfall, stop
 // before hitting the player's feet, and snap on map transitions only.
 export class CubTrail{
-  constructor(p,z){
+  constructor(p,z,g){
     this.side=p.face===-1?-1:1;
     if(!walk(z,p.x+this.side*79,p.y+16))this.side*=-1;
     this.x=p.x+this.side*79;this.y=p.y+16;this.px=p.x;this.py=p.y;this.zone=z;
+    this.play=g?.s.moments&&g.objects?new CubPlay(g):null;this.moodGesture="";
     this.idle=this.stride=0;this.face=-this.side;this.pose=0;this.hop=0;
   }
-  tick(p,a,dt,partner=false){
+  tick(p,a,dt,partner=false,g){
     const dx=p.x-this.px,dy=p.y-this.py,d=Math.hypot(dx,dy);
     this.px=p.x;this.py=p.y;
     // Settle beside the boots after a turn. When a combat familiar is
@@ -121,11 +123,14 @@ export class CubTrail{
     if((this.x-p.x)*(tx-p.x)<0 || abs(this.x-p.x)<44){
       if(walk(this.zone,p.x,p.y+73))ty=p.y+73;
     }
+    const guided=this.play&&g&&this.play.update(g,this,dt);
+    if(guided){tx=this.play.tx;ty=this.play.ty;}
     const diffX=tx-this.x,diffY=ty-this.y;
     const len=Math.hypot(diffX,diffY);
     if(len>1.6){
       const step=min(len,dt*min(510,38+len*6.8));
-      this.x+=step*diffX/len;this.y+=step*diffY/len;
+      const nx=this.x+step*diffX/len,ny=this.y+step*diffY/len;
+      if(!guided||walk(this.zone,nx,ny)){this.x=nx;this.y=ny;}
       if(abs(diffX)>4)this.face=diffX>0?1:-1;
       this.idle=0;
       this.stride=(this.stride+step/73)%1;
@@ -138,18 +143,20 @@ export class CubTrail{
       if(this.idle>.3)this.face=p.x>this.x?1:-1;
       this.pose=this.idle>10?2:this.idle>2&&this.idle<3.45?1:0;
     }
+    this.play?.animate(this,p,guided);
     return stroll(a,d);
   }
 }
 export function followCub(g,dt){
+  travelWarmth(g,dt);
   if(g.arena||g.nian||g.p.mounted||g.p.buddy?.pose||g.p.buddy?.burst||!g.s.nian?.follow||!g.s.nian.wins){
     g.cub=null;
     return;
   }
   if(!g.cub||g.cub.zone!==g.s.zone||Math.hypot(g.cub.x-g.p.x,g.cub.y-g.p.y)>480)
-    g.cub=new CubTrail(g.p,g.s.zone);
+    g.cub=new CubTrail(g.p,g.s.zone,g);
   const a=g.s.nian,prev=stageOf(a);
-  if(g.cub.tick(g.p,a,dt,g.s.stage>=3) && stageOf(a)>prev){
+  if(g.cub.tick(g.p,a,dt,g.s.stage>=3,g) && stageOf(a)>prev){
     g.emit("note",stageOf(a)===2?"小年兽披上了守岁金甲！":"小年兽学会了追逐星光！");
     g.emit("fx","evolve",g.p);
     g.emit("save");

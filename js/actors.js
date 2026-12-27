@@ -13,7 +13,7 @@ const facets = [
   [92, 182, "M47 147L75 139L113 154L119 222L45 220Z"],
   [388, 187, "M335 188L351 147L450 163V214L371 215Z"],
 ];
-let dragon, mirror, light, townsfolk;
+let dragon, lords, mirror, light, townsfolk;
 function layer(img, n, cell, mask, bleed = 0) {
   const sprite = document.createElement("canvas");
   sprite.width = sprite.height = n;
@@ -42,19 +42,89 @@ function layer(img, n, cell, mask, bleed = 0) {
   );
   return sprite;
 }
-export function prepareActors(assets) {
-  const folk = assets.folk,
-    shade = assets.boss_mirror;
+// Dye only the cool scales and amethysts. Keep the painted gold settings,
+// warm iris, paper-white glints and alpha fringe intact. Read a single
+// atlas cell once at preload, then cut all frames on identical joints.
+function bakeLords(folk) {
+  const out = [dragon];
+  const cell = document.createElement("canvas");
+  cell.width = cell.height = 418;
+  const ctx = cell.getContext("2d", {willReadFrequently:true});
+  const n = folk.width / 3;
+  ctx.drawImage(folk, 0, n*2, n, n, 0, 0, 418, 418);
+  const src = ctx.getImageData(0, 0, 418, 418);
+  const data = src.data;
+  const pixels = new Uint8ClampedArray(data);
+  for (let id = 1; id <= 3; id++) {
+    for (let i = 0; i < data.length; i += 4) {
+      if (!pixels[i + 3]) continue;
+      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+      const violet = b - g;
+      if (violet <= 0 || b < r * .68) continue;
+      const f = Math.min(1, (b - r * .68) / 24, violet / 14);
+      // Light through a membrane picks up the mineral colour more
+      // strongly than the shaded side of a scale.
+      const edge = violet * (.8 + g / 520);
+      if (id === 1) {
+        data[i]   = r + f * (g + (r - g) * .14 - r);
+        data[i+1] = g + f * edge * .89;
+        data[i+2] = b - f * violet * .23;
+      } else if (id === 2) {
+        data[i]   = r + f * (g + (r - g) * .26 - r);
+        data[i+1] = g + f * edge * .47;
+        data[i+2] = b + f * violet * .19;
+      } else {
+        data[i]   = r + f * (b + edge * .14 - r);
+        data[i+1] = g + f * edge * .05;
+        data[i+2] = b - f * violet * .44;
+      }
+    }
+    ctx.putImageData(src, 0, 0);
+    out.push(dragonRig(cell, -1));
+  }
+  return out;
+}
+
+function dragonRig(folk, cell) {
   // One contiguous outline for the torso, avoiding overlapping mask holes.
   const body =
     "M0 148L82 154L121 146L141 153L175 166L230 138L187 208L227 244L272 219L289 247L253 254L251 315L278 332L192 382H0Z";
-  townsfolk = prepareFriends(folk);
-  dragon = [
-    layer(folk, 418, 6, wing, 7),
-    layer(folk, 418, 6, tail, 12),
-    layer(folk, 418, 6, body, 9),
-    layer(folk, 418, 6, skull, 2),
+  const rig = [
+    layer(folk, 418, cell, wing, 7),
+    layer(folk, 418, cell, tail, 12),
+    layer(folk, 418, cell, body, 9),
+    layer(folk, 418, cell, skull, 2),
   ];
+  // Pre-bake a fractured point and a split collar. Keep the sockets
+  // unchanged so the surviving pieces still articulate during a roar.
+  rig[4] = layer(rig[3],418,-1,"M0 0H418V418H0Z");
+  const head = rig[4].getContext("2d");
+  head.globalCompositeOperation = "destination-out";
+  head.fill(new Path2D("M163 0H242V30L194 34L187 23L182 27L180 17L175 21L169 12Z"));
+  head.globalCompositeOperation = "source-atop";
+  head.strokeStyle = "#ffbaea";
+  head.lineWidth = 3;
+  head.stroke(new Path2D("M170 14L175 22L180 18L182 29L187 24L194 35"));
+  rig[5] = layer(rig[2],418,-1,"M0 0H418V418H0Z");
+  const plate = rig[5].getContext("2d");
+  plate.globalCompositeOperation = "source-atop";
+  const crack = new Path2D("M57 221L70 240L81 238L74 253L86 269L83 285 M81 238L104 230L107 219 M74 253L54 253");
+  plate.lineJoin = "bevel";
+  plate.strokeStyle = "#200e40";
+  plate.lineWidth = 8;
+  plate.stroke(crack);
+  plate.strokeStyle = "#ff9fe0";
+  plate.lineWidth = 2.5;
+  plate.stroke(crack);
+  return rig;
+}
+
+export function prepareActors(assets) {
+  const folk = assets.folk,
+    shade = assets.boss_mirror;
+  townsfolk = prepareFriends(folk);
+  dragon = dragonRig(folk, 6);
+  lords = bakeLords(folk);
   mirror = shade
     ? [
         layer(
@@ -129,21 +199,22 @@ function at(c, x, y, angle, scale) {
 }
 function drawDragon(c, o, t) {
   const a = sampleBossBones(pose, o, t);
+  const rig = o.lord>=1 && o.lord<=3 ? lords[o.lord] || dragon : dragon;
   c.save();
   at(c, 247, 284, a.tail, 1);
-  c.drawImage(dragon[1], 0, 0);
+  c.drawImage(rig[1], 0, 0);
   c.restore();
   c.save();
   at(c, 207, 205, a.wing, a.fold);
-  c.drawImage(dragon[0], 0, 0);
+  c.drawImage(rig[0], 0, 0);
   glint(c, 272, 78, a.heat * 26, -0.8, 0.38);
   c.restore();
-  c.drawImage(dragon[2], 0, 0);
+  c.drawImage(rig[o.parts?.mail===0 ? 5 : 2], 0, 0);
   glint(c, 83, 242, 4 + 12 * a.heat, 1.82, 0.4);
   c.save();
   c.translate(0, -a.lift);
   at(c, 123, 148, a.head, 1);
-  c.drawImage(dragon[3], 0, 0);
+  c.drawImage(rig[o.parts?.horn===0 ? 4 : 3], 0, 0);
   glint(c, 95, 109, a.heat * 38, -0.28, 0.92);
   glint(c, 92, 43, a.heat * 19, 1.33, 0.22);
   c.restore();
@@ -153,6 +224,7 @@ function drawMirror(c, o, t) {
     o.wind > 0 ? Math.sin(Math.PI * clamp(o.wind / (o.duration || 1))) : 0;
   c.drawImage(mirror[0], 0, 0);
   for (let i = 0; i < 3; i++) {
+    if (i===0 && o.parts?.horn===0 || i===1 && o.parts?.mail===0) continue;
     const x = facets[i][0],
       y = facets[i][1],
       a = t * 1.9 + (TAU * i) / 3;

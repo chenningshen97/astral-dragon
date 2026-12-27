@@ -18,6 +18,9 @@
     <link rel="stylesheet" href="./js/spring.css" />
     <link rel="stylesheet" href="./js/lion.css" />
     <link rel="stylesheet" href="./js/nian.css" />
+    <link rel="stylesheet" href="./js/decor.css" />
+    <link rel="stylesheet" href="./js/onsen.css" />
+    <link rel="stylesheet" href="./js/shanhai.css" />
     <title>铃谷纪行 · 失声的星钟</title>
   </head>
   <body>
@@ -50,6 +53,7 @@
           <button id="kin-ride" data-action="ride" title="骑乘或下骑 · 2" hidden><kbd>2</kbd><span id="kin-travel">骑乘</span></button>
           <button id="kin-pair" data-action="pair" title="铃火同心 · 合击附近敌人，冷却 18 秒" hidden><kbd>3</kbd><span id="kin-cd">合击</span></button>
         </div>
+        <div id="trailBar" hidden><button data-action="atlas">山海行纪 <kbd>M</kbd></button><button data-action="memories" title="同行相册">相册</button></div>
         <button id="task" data-action="guide">
           <i data-i="15"></i
           ><span><b id="chapter"></b><span id="objective"></span></span
@@ -103,6 +107,8 @@
           <canvas id="miniMap" width="230" height="230"></canvas><b>Ｎ</b>
         </button>
       </aside>
+      <div id="armed" hidden></div>
+      <button id="trek" data-action="route199" hidden></button>
       <section id="king" hidden>
         噬音星龙<span class="bar"><i id="boss"></i></span>
         <span class="bar resolve-bar" aria-label="韧性"><i id="resolve"></i></span>

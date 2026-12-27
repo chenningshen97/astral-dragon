@@ -1,3 +1,7 @@
+import { arsenalState } from "./arsenal.js";
+import { odysseyState } from "./travel.js";
+import { momentsState } from "./moments.js";
+import { decorState } from "./decor.js";
 import { nianState } from "./nian.js";
 import { springState } from "./spring.js";
 import { festivalState } from "./festival.js";
@@ -31,7 +35,7 @@ import {
 import { createAwakeningState, sanitizeAwakeningState } from "./awakening.js";
 import { createSoundscapeState, sanitizeSoundscapeState } from "./soundscape.js";
 
-export const zones = ["铃兰小镇", "萤火月林", "沉星王庭", "风铃海湾"];
+export const zones = ["铃兰小镇", "萤火月林", "沉星王庭", "风铃海湾", "青篁溪", "白鹿雪岭", "沉星地宫"];
 export const chapters = [
   "没有声音的早晨",
   "林间的回响",
@@ -236,6 +240,7 @@ export function fresh() {
     festival: festivalState(),
     spring: springState(),
     nian: nianState(),
+    odyssey: odysseyState(), arsenal: arsenalState(), moments: momentsState(), decor: decorState(),
     life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
   };
 }
@@ -363,6 +368,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if (!old.spring) suffix = ".pre190";
   else if (!old.nian) suffix = ".pre195";
   else if (!Number.isFinite(old.nian.fullness)) suffix = ".pre196";
+  else if (!old.odyssey || !old.arsenal || !old.decor || !old.moments) suffix = ".pre199";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -397,7 +403,7 @@ export function needsMigration(raw) {
         !x.awakening ||
         !x.swordTrials ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness))
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments)
     );
   } catch {
     return false;
@@ -416,7 +422,7 @@ export function parseSave(raw) {
       throw Error("存档数值异常");
   }
   for (const [k, max] of Object.entries({
-    zone: 3,
+    zone: 6,
     pet: 1,
     stage: 11,
     level: 100000,
@@ -433,6 +439,7 @@ export function parseSave(raw) {
   )
     throw Error("无效图鉴");
   if (
+    (x.zone >= 4 && !(odysseyState(x.odyssey).visited & (1<<(x.zone-4)))) ||
     (x.stage < 4 && x.zone === 1) ||
     (x.stage < 8 && x.zone === 2) ||
     (x.pet && x.stage < 7)
@@ -494,6 +501,10 @@ export function parseSave(raw) {
   x.festival=festivalState(x.festival);
   x.spring=springState(x.spring);
   x.nian=nianState(x.nian);
+  x.odyssey=odysseyState(x.odyssey);
+  x.arsenal=arsenalState(x.arsenal);
+  x.moments=momentsState(x.moments);
+  x.decor=decorState(x.decor);
   const life=x.life;
   x.life={
     outfit:normalizeOutfit(life?.outfit),

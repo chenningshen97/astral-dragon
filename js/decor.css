@@ -1,0 +1,60 @@
+/* Landscape-first room editor. The stage and the floor share 900x600 art units. */
+#estate :is(.dc-frame,.lf-board){
+  --ink:#fff5dd;--line:#fac58155;--glow:#ffe29a;
+  box-sizing:border-box;color:var(--ink);border-radius:24px;
+  border:1px solid #edc68a9a;box-shadow:0 28px 95px #130b2fba,inset 0 0 0 4px #fce7b207;
+  background:radial-gradient(100% 90% at 12% 0,#5c3f64cc,transparent),linear-gradient(145deg,#332542,#1e1730);
+  padding:clamp(12px,1.5vw,23px);
+  width:min(1350px,100%);height:min(815px,100%);max-height:100%;min-height:0;
+  display:grid;gap:14px;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr) clamp(312px,27vw,382px);
+  font:500 clamp(13px,1vw,16px)/1.5 "Microsoft YaHei","PingFang SC",sans-serif;
+}
+#estate :is(.dc-frame,.lf-board) button{font:inherit;line-height:1.3;min-width:0;min-height:34px;cursor:pointer;border:1px solid var(--line);color:var(--ink);background:#ffffff0a;border-radius:11px;padding:7px 10px}
+#estate :is(.dc-frame,.lf-board) button:is(:hover,:focus-visible):enabled{background-color:#fff8c913;border-color:#f5cc97ee}
+#estate :is(.dc-frame,.lf-board) button:disabled{opacity:.53;cursor:default}
+#estate :is(.dc-frame,.lf-board) button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #f9c47222;color:#ffe9b3;background-color:#faa64c20;border-color:#ffcd87}
+.dc-head{grid-column:1/-1;display:flex;align-items:center;gap:17px;padding:0 2px 11px;border-bottom:1px solid var(--line)}
+.dc-head span,.dc-head small{display:flex;gap:10px;align-items:center}
+.dc-head span{font:700 clamp(21px,1.7vw,30px)/1.3 "STKaiti","KaiTi",serif;letter-spacing:3px;color:var(--glow)}
+.dc-head small{flex:auto;font-size:1em;color:#e4d7ec}
+.dc-head svg{width:44px;height:44px}
+.dc-head b{font-size:.98em;color:#f4cc8a}
+#estate .dc-head button,#estate .dc-detail div button:last-child{background:linear-gradient(160deg,#ffedbd,#ebbc82);border-color:#fff1af;color:#411f3a;padding:.65em 1.3em;font-weight:700}
+.dc-piece{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;gap:10px}
+.dc-stage{min-width:0;min-height:0;position:relative;overflow:hidden;border-radius:16px;background:#160f24;display:grid;place-items:center;grid-template:100%/100%;box-shadow:inset 0 0 0 1px #f5bb5e45}
+.dc-stage canvas{max-width:100%;max-height:100%;aspect-ratio:3/2;display:block;touch-action:none;cursor:crosshair;border-radius:13px}
+.dc-tips{letter-spacing:.04em;font-size:.98em;color:#ffdf9a;text-align:center;min-height:2em;padding:.5em;background:#fff3ca09;border-radius:12px}
+.dc-shelf{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;min-width:0;min-height:0}
+.dc-shelf nav,.dc-detail>div{display:flex;gap:5px}
+.dc-shelf nav button,.dc-detail>div button{flex:auto}
+.dc-shelf nav button{min-height:38px}
+.dc-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:#9c7e9c transparent;scrollbar-width:thin}
+.dc-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#estate .dc-list button{padding:.55em 0;display:grid;gap:4px;justify-items:center}
+#estate .dc-list svg{width:auto;max-width:100%;height:clamp(48px,min(9.2vh,6vw),95px);overflow:hidden}
+#estate .dc-list small,.dc-print small{font-size:.82em;color:#e6cbbb}
+.dc-swatches{margin-bottom:1em}
+.dc-swatches b{color:#ffecc6;font-size:1.08em;font-weight:600}
+.dc-swatches>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:.4em}
+#estate .dc-swatches button{font-size:.9em;flex-grow:1}
+.dc-detail p,.dc-print p{font-size:.97em;margin:0 0 .56em;text-align:center;color:#f4dbb8}
+.dc-print{text-align:center;padding:5%}
+.dc-print img,.dc-print svg{display:block;margin:3em auto 2em;max-width:92%;max-height:16em;width:auto}
+.dc-print img{box-shadow:0 0 0 3px #fff4cf,0 0 0 5px #7e412f,0 0 0 9px #ebbb7e,0 17px 22px #180c27}
+#estate .lf-board{width:min(1080px,100%);height:min(664px,100%);grid-template-columns:1fr}
+.lf-map{min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
+#estate .lf-map .lf-card{display:flex;justify-content:start;align-items:end;position:relative;overflow:hidden;isolation:isolate;padding:0;border-color:#f5ca8b88;text-align:left}
+#estate .lf-map .lf-card:before{content:"";position:absolute;inset:0;z-index:-1;background-image:url("../art/loft.webp");background-size:200% 200%;transition:transform .35s}
+#estate .lf-map .lf-card:hover:enabled:before{transform:scale(1.05)}
+#estate .lf-map .lf-room{grid-row:span 2}
+#estate .lf-map .lf-room:before{background-image:url("../art/cottage.webp");background-size:cover;background-position:center}
+#estate .lf-bedroom:before{background-position:right top}
+#estate .lf-study:before{background-position:left bottom}
+#estate .lf-orchard:before{background-position:right bottom}
+.lf-card div{width:100%;padding:26% 8% 7%;text-shadow:0 2px 4px #211325;background:linear-gradient(transparent,#210f26dc)}
+.lf-card strong,.lf-card small{display:block;line-height:1.56}
+.lf-card strong{font-family:"STKaiti","KaiTi",serif;color:#fff1d6;font-size:clamp(22px,1.9vw,31px)}
+.lf-card small{font-size:.95em}
+#studio [data-action="photo:frame"]{background:#704552;color:#fff0c4}
+#studio .proof>div,#studio .cam-row>div{flex-wrap:wrap}
+#estate .estate-signs button[data-kind="loft"]{background:#3d2339f2;color:#ffe1a2;border-color:#f9d388}

@@ -1,3 +1,4 @@
+import { roadSites } from "./travel.js";
 import { addWildSites } from "./wild.js";
 import { ECHOES, echoVisible } from "./encounters.js";
 export const W = 1536,
@@ -15,6 +16,7 @@ export const spawns = [
   pos(204, 533),
   pos(768, 715),
   pos(300, 481),
+  pos(746,772),pos(746,772),pos(746,772),
 ];
 const paths = [
   [
@@ -98,6 +100,13 @@ const paths = [
     [112, 492],
   ],
 ];
+
+// The mountain paths have broad central arenas and narrower north and south thresholds.
+for(const edge of [0,12,22]) paths.push([
+  [98+edge,508],[207,351],[380,269],[620,224],[912,222],[1210,270],
+  [1344,375],[1442-edge,495],[1310,665],[1110,785],[862,854],
+  [826,949],[686,949],[637,841],[361,767],[212,654]
+]);
 
 // Foreground canopies/arches that automatically fade when Lumi passes behind them.
 export const occluders = [
@@ -353,6 +362,7 @@ export function canFlyAt(z, x, y) {
 
 // Surface type lookup for terrain-aware footsteps (grass, stone, snow/starlight, water).
 export function getSurfaceType(z, x, y) {
+  if(z>=4)return z===5?"snow":z===6?"stone":"grass";
   if (z === 3) {
     return x > 620 || y > 620 ? "water" : "stone";
   }
@@ -461,6 +471,8 @@ export function places(s, now = Date.now()) {
   function add(id, x, y, label, sprite, size = 72) {
     list.push({ id, x, y, label, sprite, size });
   }
+  if(s.odyssey)roadSites(s,list);
+  if(z>=4)return list;
   if (z === 0) {
     add("bay", 102, 508, "风铃海湾", -1);
     add("mira", 579, 415, "米菈", 0, 108);
@@ -610,6 +622,8 @@ export function places(s, now = Date.now()) {
 
 // Only traverse exits connected to the current map, including the bay detour.
 export function exitToward(zone, dest) {
+  if(zone>=4)return dest<4?"road-home":dest>zone?"road-east":"road-west";
+  if(zone===0&&dest>=4)return "road-east";
   if (zone === 0) return dest === 3 ? "bay" : "forest";
   if (zone === 1) return dest === 2 ? "gate" : "town";
   return zone === 2 ? "back" : "town";

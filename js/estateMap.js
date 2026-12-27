@@ -1,9 +1,14 @@
 // Art-space coordinates. Each prop has a painted footprint and a separate
 // approach point. Keyboard movement and click paths share the same collision map.
 import { FURNITURE } from "./cottage.js";
+import { byPiece, chamber, furnishedRoom, putAway } from "./decor.js";
 import { spots } from "./room.js";
 
 export const locations = {
+  pantry:{title:"暖麦厨房",bounds:[48,239,852,563],spawn:[458,465]},
+  bedroom:{title:"枕月卧室",bounds:[48,239,852,563],spawn:[458,465]},
+  study:{title:"观星书房",bounds:[48,239,852,563],spawn:[458,465]},
+  orchard:{title:"云端露台",bounds:[48,239,852,563],spawn:[458,465]},
   room:{title:"龙娘的小屋",bounds:[42,254,860,567],spawn:[454,465]},
   flowers:{title:"铃兰花园",bounds:[46,300,858,558],spawn:[472,360]},
   farm:{title:"风铃农场",bounds:[122,133,775,535],spawn:[450,478]}
@@ -33,6 +38,7 @@ for(let i=0;i<3;i++) {
 }
 export const spotsAtNest=site("rest:nest","年兽小窝",508,345,83,65,508,386,true);
 const indoor=[
+  site("stairs","阁楼",856,432,58,65,852,437,true),
   site("to:town","铃兰小镇",450,588,126,36,450,553,true),
   site("to:flowers","花园",844,515,99,125,799,535,true),
   site("to:farm","农场",53,518,103,124,91,533,true),
@@ -44,14 +50,49 @@ const indoor=[
   site("dragon","雾铃",609,435,106,117,609,462,true,.62),
   site("room","休息与邀约",299,515,86,78,299,541,true,.6),
 ];
+const suite={
+  pantry:[
+    site("kitchen","烹饪台",734,293,128,124,734,323,true,.68),
+    site("market","作物收购",146,288,99,86,146,315,true,.62),
+    site("rest:fire","烤火",600,282,75,46,600,313,true),
+  ],
+  bedroom:[
+    site("rest:canopy","铺床休息",244,343,194,156,244,383,true,.8),
+    site("closet","衣橱",737,300,101,114,737,329,true,.7),
+  ],
+  study:[
+    site("echoes","四境风物志",158,313,135,139,158,344,true,.72),
+    site("room","休息与邀约",697,333,132,115,697,368,true,.67),
+  ],
+  orchard:[
+    site("telescope","观云望星",155,295,120,138,155,325,true,.65),
+    site("mail","云上信箱",728,297,106,112,728,326,true,.7),
+    site("to:flowers","花园",73,486,105,110,92,512,true)
+  ]
+};
+function placedSites(list,area,s){
+  for(const p of s.decor?.placed||[]){
+    if(p.area!==area||!s.cottage.owned.includes(p.id)||s.cottage.layout.includes(p.id))continue;
+    const def=byPiece[p.id];
+    const o=site("use:"+p.id,def.name,p.x,p.y,def.ink,def.ink,p.x,p.y>500?p.y-45:p.y+36,p.id==="chair"||p.id==="bed",.74);
+    o.placed=p;
+    list.push(o);
+  }
+  return list;
+}
 export function makeSites(area,s) {
   if (area==="farm") return farm;
   if (area==="flowers") return flowers;
+  if(chamber(area))return placedSites([
+    site("to:room","小屋",450,568,112,56,450,535,true),
+    site("stairs","换房间",823,473,92,115,806,495,true),
+    ...suite[area]
+  ],area,s);
   const list=indoor.slice();
   // A guest futon fills one empty space until the owner puts up a canopy
   // bed. No free purchases, no mutations to the player's chosen layout.
-  if(!s.cottage.layout.includes("bed")){
-    const i=[8,5,4,6,7,3,0,2,1].find(i=>!s.cottage.layout[i]);
+  if(!s.cottage.layout.includes("bed")&&!s.decor?.placed?.some(a=>a.id==="bed"&&a.area==="room"&&s.cottage.owned.includes("bed"))){
+    const i=[8,5,4,6,7,3,0,2,1].find(i=>!s.cottage.layout[i]&&!s.decor?.placed?.some(p=>p.area==="room"&&Math.abs(p.x-spots[i][0])<107&&Math.abs(p.y-spots[i][1])<57));
     if(i!==undefined){
       const [x,y]=spots[i];
       list.push(site("rest:mat","春眠软榻",x,y,116,66,x,y>500?y-45:y+36,true,.79));
@@ -67,7 +108,7 @@ export function makeSites(area,s) {
   if(s.cottage.guest!==-1) list.push(site("visit",s.cottage.guest?"青羽":"小满",285,408,70,85,342,411));
   if(s.life.wild.cat.adopted) list.push(site("pet:cat","泡芙",369,553,64,62,379,501));
   if(s.life.wild.fox.adopted) list.push(site("pet:fox","柚灯",561,544,63,65,560,500));
-  return list;
+  return placedSites(list,area,s);
 }
 export function walkable(area,list,x,y) {
   const b=locations[area].bounds;
@@ -135,4 +176,41 @@ export function route(area,list,p,x,y) {
     dir=i-prev[i];
   }
   return path;
+}
+
+// Drag previews do the cheap footprint test. On release, build the entire
+// prospective room before committing. Doors, walk targets, residents, and
+// original slot contents must all remain reachable after a move.
+export function freeSpot(area,list,p){
+  const w=byPiece[p.id]?.ink;
+  if(!w||!furnishedRoom(area)||!Number.isInteger(p.x)||!Number.isInteger(p.y)||
+    p.x<65||p.x>835||p.y<248||p.y>557)return false;
+  for(const o of list){
+    if(o.id==="use:"+p.id)continue;
+    const horizontal=Math.abs(o.x-p.x),vertical=Math.abs(o.y-p.y);
+    if(horizontal<(w+o.w)*.42 && vertical<55)return false;
+    if(Math.abs(o.ax-p.x)<w*.4+6&&Math.abs(o.ay-p.y+10)<25)return false;
+    if(o.solid&&horizontal<o.w*.4+4&&Math.abs(o.y-(p.y>500?p.y-45:p.y+36)-10)<22)return false;
+  }
+  const [x,y]=locations[area].spawn;
+  return Math.abs(x-p.x)>w*.4+5||Math.abs(y-p.y+10)>27;
+}
+
+export function relocate(s,p){
+  if(!s.cottage.owned.includes(p.id)||!furnishedRoom(p.area)||
+    !Number.isInteger(p.turn)||p.turn<0||p.turn>3)return false;
+  const next={...s,cottage:{...s.cottage,layout:s.cottage.layout.slice()},decor:{...s.decor}};
+  putAway(next,p.id);
+  next.decor.placed.push({...p});
+  const list=makeSites(p.area,next);
+  if(!freeSpot(p.area,list,p))return false;
+  const [x,y]=locations[p.area].spawn;
+  for(const o of list){
+    if(!walkable(p.area,list,o.ax,o.ay))return false;
+    const point=route(p.area,list,{x,y},o.ax,o.ay)[0]||{x,y};
+    if(proximity(o,point.x,point.y)>60)return false;
+  }
+  s.cottage.layout=next.cottage.layout;
+  s.decor.placed=next.decor.placed;
+  return true;
 }

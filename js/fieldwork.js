@@ -1,3 +1,4 @@
+import { furnishedRoom } from "./decor.js";
 // Field effects share the estate clock and the existing crop/prop atlases.
 // Two small ring buffers also allow a second action before the first settles.
 // The arcs and their individual grains/drops are sampled analytically: no
@@ -113,12 +114,12 @@ export class Fieldwork {
     // Footfalls are distance-driven, with a gate for fast click-to-run turns.
     if(actor.t-this.lastStep<.18) return;
     this.lastStep=actor.t;
-    sound(actor.area==="room"?203:145,.071,.008,.53,0,"triangle");
+    sound(furnishedRoom(actor.area)?203:145,.071,.008,.53,0,"triangle");
   }
   ground(c,actor) {
-    const snow=actor.area!=="room"&&actor.sky.weather==="snow",life=snow?1.25:.48;
+    const snow=!furnishedRoom(actor.area)&&actor.sky.weather==="snow",life=snow?1.25:.48;
     if(this.reduced || !this.stepId || actor.t-this.steps[(this.stepId-1)%this.steps.length].at>life) return;
-    const wet=actor.area!=="room" && (actor.sky.weather==="rain" || actor.sky.weather==="storm");
+    const wet=!furnishedRoom(actor.area) && (actor.sky.weather==="rain" || actor.sky.weather==="storm");
     c.save();
     for(let i=0;i<this.steps.length;i++) {
       const s=this.steps[i],u=(actor.t-s.at)/life;
@@ -128,7 +129,7 @@ export class Fieldwork {
         ellipse(c,s.x,s.y+1,5.3,2.8,-s.side*.21,"#f1edfc");
         ellipse(c,s.x,s.y,4.6,2.1,-s.side*.21,"#867999cf");
       }else if(wet) ripple(c,s.x,s.y,u,14);
-      else if(actor.area==="room") ellipse(c,s.x,s.y,5.5+u*3,1.9,-s.side*.21,"#fff3c853");
+      else if(furnishedRoom(actor.area)) ellipse(c,s.x,s.y,5.5+u*3,1.9,-s.side*.21,"#fff3c853");
       else {
         ellipse(c,s.x,s.y,5,2,-s.side*.21,"#54304479");
         const flower=actor.area==="flowers";

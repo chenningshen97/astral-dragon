@@ -1,0 +1,111 @@
+/* The road atlas shares the brass accents and glass of the village HUD. */
+#hud #trailBar{position:absolute;left:var(--left);top:calc(var(--dock-y,var(--top)) + 155px);display:flex;gap:5px}
+#hud :is(#trailBar button,#trek,#armed){color:#ffefcb;font-weight:600;font-size:13px;
+  border:1px solid #f6ce8ba8;background:linear-gradient(125deg,#16384df7,#1a233cee);
+  border-radius:14px 5px;box-shadow:inset 0 0 0 2px #10152880,0 3px 8px #23153044}
+#hud #trailBar button{padding:4px 11px}
+#hud :is(#trailBar,#armed) kbd{display:inline-block;position:static;transform:none;font:600 11px/1.38 system-ui;
+  padding:0 4px;color:inherit;border:1px solid #f6e8c88a;background:#111b3566;border-radius:4px}
+#hud #trek{position:absolute;top:calc(var(--top) + 60px);left:50%;transform:translateX(-50%);padding:.45em 1.25em;letter-spacing:.06em}
+#hud:has(#king:not([hidden])) #trek{top:calc(var(--top) + 150px)}
+#hud #armed{display:flex;position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);padding:4px;gap:3px;
+  background:linear-gradient(#253750f7,#13192ff5);border-radius:16px 5px}
+#armed span{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#09142aed 15% 85%,transparent);padding:2px 26px;text-shadow:0 1px 4px #000;font-size:12px}
+#hud #armed button{height:31px;display:flex;align-items:center;gap:5px;padding:0 8px;color:var(--hue);border:1px solid transparent;border-radius:11px 4px;white-space:nowrap}
+#hud #armed [aria-pressed=true]{border-color:var(--hue);background:color-mix(in srgb,var(--hue) 24%,transparent);box-shadow:0 0 8px #a4deff32}
+#hud :is(#trek,#armed button,#trailBar button):hover{filter:brightness(1.36)}
+#hud :is(#trailBar,#armed,#trek)[hidden],.cutin #hud :is(#trailBar,#armed,#trek){display:none}
+@media(max-width:1140px){
+  #hud #armed button{padding:0 4px;font-size:12px;gap:3px}
+}
+@media(max-height:660px){#hud #trailBar{top:calc(var(--dock-y,var(--top)) + 140px)}}
+@media(max-width:960px){#hud #armed{bottom:calc(var(--bottom) + 90px)}}
+
+#popup:is(.atlas,.memories,.journey) {
+  --serif:"Songti SC","STSong","SimSun",serif;
+  --lake:#b9f5e8;--line:#d7ba7c77;--paper:#ffedc3;
+  color:var(--paper);background:#061121a1;font-size:clamp(12px,min(1.2vw,1.8vh),18px);
+}
+#popup :is(.travelBook,.memoryPage,.mountCard){
+  position:relative;border-radius:1.4em .35em;border:1px solid #f4d89b;
+  box-shadow:0 1.2em 6em #03061699,inset 0 0 0 4px #081928,inset 0 0 0 5px #dab87854;
+  background-color:#0f2436;overflow:hidden;animation:enter .18s ease-out;
+}
+#popup .travelBook{
+  width:min(95vw,144vh,1520px);height:min(91vh,66vw,969px);
+  display:flex;flex-direction:column;padding:1em 1.55em 1.5em;
+  background:radial-gradient(ellipse at top left,#346964,transparent 49%),linear-gradient(120deg,#102537,#10192d 80%,#30263d);
+}
+#popup :is(.travelBook,.mountCard) .dialog-note{position:absolute;z-index:8;bottom:12%;left:50%;transform:translateX(-50%);background:#101d31;color:var(--paper);padding:.7em 2em;border-radius:2em}
+#popup :is(.travelBook,.mountCard,.memoryPage) button{
+  border:1px solid var(--line);background:#0f2438db;border-radius:1em .3em;padding:.62em 1.2em;line-height:1.4;
+}
+#popup :is(.travelBook,.mountCard,.memoryPage) button:enabled:is(:hover,:focus-visible){
+  border-color:#fff2c6;filter:brightness(1.23);box-shadow:inset 0 0 1.4em #9ff3ea18}
+#popup :is(.travelBook,.mountCard) .shine{background:linear-gradient(108deg,#f9e6ae,#eabd71);color:#192335;text-shadow:none;font-weight:700}
+.crest{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1em;
+  padding:.18em 0 1em;border-bottom:1px solid var(--line);margin-bottom:1em}
+.crest>span{color:var(--lake);font-size:.9em;letter-spacing:.15em}
+.crest>b{letter-spacing:.27em;font:700 1.75em var(--serif)}
+.crest>b:before,.crest>b:after{content:'✧';font-size:.68em;vertical-align:middle;margin:0 1.1em;color:#cba775}
+.crest>div{display:flex;gap:.55em;justify-content:flex-end;align-items:center;font-size:.9em}
+#popup .crest button.end{font-size:1.48em;padding:0;width:1.72em;height:1.72em;border-radius:50%}
+.atlasFlex{display:grid;grid-template-columns:20% 1fr;min-height:0;gap:1.25em;flex:1}
+.atlasFlex nav{display:grid;grid-template-rows:repeat(7,1fr);gap:.52em;min-height:0}
+#popup .atlasFlex nav button{
+  text-align:left;position:relative;overflow:hidden;min-height:0;display:flex;align-items:center;
+  border:1px solid #8ecbb943;padding:.35em .45em .35em 35%;background:#08142985;
+}
+.atlasFlex nav i{position:absolute;inset:0 auto 0 0;width:44%;background-size:cover;background-position:center;mask-image:linear-gradient(90deg,black 30%,transparent)}
+.atlasFlex nav span{position:relative;font-size:1.02em;font-weight:700;letter-spacing:.06em}
+.atlasFlex small{display:block;margin-top:.22em;font-weight:400;letter-spacing:.035em;font-size:.82em;color:#bbd1da}
+#popup .atlasFlex nav .current{border-color:#f5dda3;background:linear-gradient(115deg,#639d9d,#284f5a);box-shadow:0 0 1em #eacf7533}
+.atlasFlex nav .current small{color:var(--lake)}
+.atlasFlex article{min-width:0;display:flex;flex-direction:column;gap:1em}
+.canvasMap{position:relative;flex:1;overflow:hidden;touch-action:none;border:1px solid #ecc57f;border-radius:.44em 1.18em}
+.panMap,.panMap img,.canvasMap::after{position:absolute;inset:0;width:100%;height:100%}
+.panMap{cursor:crosshair}
+.panMap img{pointer-events:none}
+.canvasMap::after{content:"";box-shadow:inset 0 0 3em #0b112a8c;pointer-events:none}
+.landmark199{position:absolute;transform:translate(-50%,-50%) scale(var(--rev,1));white-space:nowrap;pointer-events:none;line-height:1.5;z-index:1}
+.landmark199.gate{background:#0b1a34de;border:1px solid #ffe8adad;font-size:.82em;padding:.1em .65em;border-radius:.65em .12em}
+.landmark199:is(.pin,.here){display:grid;place-items:center;background:#1b6473;color:#effff3;border:2px solid;border-radius:50%;font-size:1.15em;width:1.75em;height:1.75em;
+  box-shadow:0 0 0 .33em #1e799857,0 0 1.3em #92fcf9;z-index:2}
+.landmark199.pin{background:#a13845;color:#ffecaf;box-shadow:0 0 0 .33em #f4bc7e7d,0 0 1em #ffa52e}
+.zoomBar,.mapTips{position:absolute;bottom:1em;z-index:4;display:flex;gap:.34em}
+.zoomBar{right:1em}
+#popup .zoomBar button{padding:.46em .78em;border-color:#ffda8a}
+.mapTips{left:1.2em;font-size:.84em;background:#05152abf;padding:.5em 1em;border-radius:.35em;pointer-events:none}
+.atlasFlex footer{display:flex;align-items:center;gap:.7em}
+.atlasFlex footer div{flex:1}
+.atlasFlex footer strong{color:var(--lake);font-size:1.2em;letter-spacing:.08em}
+.atlasFlex footer small{font-size:.88em}
+.polaroids{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;flex:1;gap:1.1em;min-height:0}
+#popup .polaroids button{display:flex;flex-direction:column;text-align:left;padding:0 0 1em;overflow:hidden;
+  background:linear-gradient(140deg,#26505a,#15273c);opacity:1}
+.polaroids i{position:relative;display:grid;place-items:center;width:100%;flex:1;color:#ffe2a6;background-position:center;font:normal 2em serif;margin-bottom:.37em}
+.polaroids :disabled i{box-shadow:inset 0 0 0 12em #111931c9;filter:saturate(.55)}
+.polaroids :disabled i:after{content:"";backdrop-filter:blur(4px);position:absolute;inset:0;mask-image:radial-gradient(circle,transparent .6em,#000 1.5em)}
+.polaroids small,.polaroids em{font:normal .83em system-ui;padding:0 1.26em;color:#bbd5da}
+.polaroids b{font:700 1.27em var(--serif);margin:.24em .8em}
+.memoryPage{width:min(92vw,127vh);aspect-ratio:1.5;background-repeat:no-repeat}
+.memoryPage>div{position:absolute;bottom:0;width:100%;padding:12% 5% 4%;background:linear-gradient(transparent,#101e32df 48%,#10162af7)}
+.memoryPage small,.mountCard .inlay{color:var(--lake);letter-spacing:.24em}
+#popup :is(.mountCard,.memoryPage) h2{color:var(--paper);margin:.36em 0 0;font:700 2.2em var(--serif);letter-spacing:.15em}
+.memoryPage p,.mountCard p{color:#fff4dc;line-height:1.85;margin:.62em 0 1.3em}
+.memoryPage button+button{margin-left:1em}
+#popup .mountCard{width:min(80vw,43em);padding:7.7em 2.3em 2.4em;text-align:center;
+  background:linear-gradient(#0b123636,#0a1730d9 38%,#0d1e34 72%,#142b37),var(--view) center 45%/cover}
+.mountCard>div:last-of-type:not(.inlay,.dialog-note){display:flex;flex-wrap:wrap;gap:.6em;justify-content:center}
+#popup .mountCard .boon{flex:1;padding:1.5em .6em;min-height:8em;background:linear-gradient(120deg,#315d61,#14273d)}
+.boon b{display:block;color:#ffe2a8;font:700 1.35em var(--serif);margin:0 0 .5em}
+.boon small{color:#ddf1f8;line-height:1.7}
+@media(max-height:685px){
+  .polaroids{gap:.65em}
+  #popup .polaroids button{padding-bottom:.48em}
+  .polaroids b{font-size:1.1em;margin:.1em .9em}
+  .atlasFlex nav{gap:.25em}
+}
+.traversing #hud>:not(#trek){display:none!important}
+.traversing #hud #trek{top:var(--top)}

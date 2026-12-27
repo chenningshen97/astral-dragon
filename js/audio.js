@@ -450,6 +450,22 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     return { layers, duck, pan, tag, minGap: 0.08 };
   }
 
+  if (type === "formCut" || type === "formBeat") {
+    const w = type === "formCut" ? o?.ars?.weapon : d;
+    const gain = type === "formCut" ? .57 : .48;
+    if (w === 1) {
+      layers.push({cat:"slash_mid",gain,delay:0,pitchScale:1.23,priority:2});
+      layers.push({cat:"whoosh_light",gain:.28,delay:.066,pitchScale:1.12,priority:1});
+    } else if (w === 2) {
+      layers.push({cat:"thrust",gain,delay:0,pitchScale:.89,priority:2});
+      layers.push({cat:"whoosh_heavy",gain:.25,delay:.024,pitchScale:.92,priority:1});
+    } else {
+      layers.push({cat:"fx_void",gain,delay:0,pitchScale:1.18,priority:2});
+      layers.push({cat:"fx_bell",gain:.19,delay:.03,pitchScale:1.11,priority:1});
+    }
+    return {layers,duck,pan,tag,minGap:.045};
+  }
+
   if (type === "windup") {
     // Only heavy 5th finisher gets a subtle low air draw during anticipation; zero electronic beeps.
     const k = Math.min(4, Math.max(0, d || 0));
@@ -861,7 +877,7 @@ export function music(zone, getSounds = null) {
     if (!on || !ctx || document.hidden || ctx.state !== "running") return;
     if (Date.now() < musicSilentUntil) return;
     if (activeVoices >= MAX_VOICES - 4) return;
-    const z = zone(),
+    const here=zone(), z = here<4?here:here===4?1:2,
       unlocked = (typeof getSounds === "function" ? getSounds() : null) || {},
       root = [196, 164.81, 146.83, 220][z];
     const chords = [

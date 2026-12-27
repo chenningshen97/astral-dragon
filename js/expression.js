@@ -131,3 +131,61 @@ export function drawExpression(c,frame,blink,time,smile=0,yawn=0,gaze=0) {
   }
   c.restore();
 }
+
+// The painted iris remains inside the original eyelash contour even at
+// the limits of the look vector. Head, sight line and catch-light pivot
+// at different speeds. These two masks are baked with the portrait.
+let leftIris,rightIris;
+export function eyeMasks(){
+  if(leftIris||typeof Path2D==="undefined")return;
+  leftIris=new Path2D("M132 112Q140 102 153 110Q156 127 143 124Q135 124 132 112Z");
+  rightIris=new Path2D("M173 110Q184 101 193 109Q187 123 180 123Q171 123 173 110Z");
+}
+export function shiftEyes(c,src,x,y){
+  if(!leftIris||Math.abs(x)+Math.abs(y)<.02)return;
+  c.save();c.beginPath();c.clip(leftIris);
+  c.drawImage(src,.75*src.width,.25*src.height,.25*src.width,.25*src.height,x*2.6,y*1.55,314,314);
+  c.restore();c.save();c.clip(rightIris);
+  c.drawImage(src,.75*src.width,.25*src.height,.25*src.width,.25*src.height,x*2.6,y*1.55,314,314);
+  c.restore();
+}
+export function drawFeeling(c,a,t){
+  if(!a.emotion||a.feel<.03)return;
+  const mood=a.emotion,shy=mood==="shy",sad=mood==="sad",angry=mood==="angry",happy=mood==="happy";
+  c.save();c.globalAlpha*=a.feel;
+  c.lineCap="round";
+  if(shy||happy){
+    for(let j=-1;j<=1;j+=2){
+      c.save();c.translate(162+j*24,127);c.rotate(-.15);
+      c.fillStyle="#ff6c7f57";
+      c.beginPath();c.ellipse(0,0,10,3.8,0,0,Math.PI*2);c.fill();
+      c.strokeStyle="#e0537f98";c.lineWidth=1;
+      for(let k=-1;k<=1;k++){
+        c.beginPath();c.moveTo(k*4+1,-1.5);c.lineTo(k*4-1,1.9);c.stroke();
+      }
+      c.restore();
+    }
+  }
+  if(sad||angry){
+    c.strokeStyle=angry?"#74415e":"#a3657d";c.lineWidth=angry?2.4:1.65;
+    for(let k=-1;k<=1;k+=2){
+      c.beginPath();c.moveTo(162+k*13,angry?106:98);
+      c.quadraticCurveTo(162+k*21,angry?100:104,162+k*27,angry?100:102);c.stroke();
+    }
+    c.beginPath();c.ellipse(162.7,130.6,9,6.6,0,0,Math.PI*2);
+    c.fillStyle="#ffe9e2";c.fill();c.strokeStyle="#a25567";c.lineWidth=1.45;
+    c.beginPath();c.moveTo(158,132);c.quadraticCurveTo(162,angry?130:126,167,132);c.stroke();
+    if(sad){
+      c.translate(185,123+Math.sin(t*4));
+      c.beginPath();c.arc(0,0,2.8,0,Math.PI*2);
+      c.fillStyle="#9adeffdc";c.fill();
+      c.fillStyle="#fff";c.fillRect(-1,-1.5,1.7,1.7);
+    }
+  }
+  if(mood==="surprise"){
+    c.strokeStyle="#8b5571";c.lineWidth=1.5;
+    c.beginPath();c.moveTo(130,98);c.quadraticCurveTo(138,92,145,95);c.stroke();
+    c.beginPath();c.moveTo(179,95);c.quadraticCurveTo(186,91,192,97);c.stroke();
+  }
+  c.restore();
+}

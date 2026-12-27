@@ -7,6 +7,9 @@ import { finishNian, bond } from "./nian.js";
 import { followCub } from "./nianArt.js";
 import { SpringView } from "./springView.js";
 import { FestivalView, festivalHtml } from "./festivalView.js";
+import {Onsen} from "./onsen.js";
+import {handleTrip,journeyHud,roadPanel} from "./shanhai.js";
+import {remember, canWarp, countRegion} from "./travel.js";
 import { PhotoStudio, photoHtml } from "./photo.js";
 import { Estate, estateHtml } from "./estate.js";
 import { weatherAt } from "./weather.js";
@@ -332,9 +335,10 @@ function pauseNian(){
   if(festivalGame&&!active&&!nianOutcome)nianPage("pause",game.nian);
 }
 let festival = null, festivalReturn = null;
+let bath = null;
 let studio = null;
 let returnTab = "";
-const homeLinks = new Map(["home","farm","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
+const homeLinks = new Map(["home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
 const previewPose = {
   drawn: 0,
   vx: 0,
@@ -514,7 +518,7 @@ function paintIcons() {
 function mountModalNote() {
   if (!modalNoteText || performance.now() > modalNoteUntil) return;
   if (active === "cottage" && hearth) return hearth.say(modalNoteText);
-  const dlg = popup.querySelector(".dialog");
+  const dlg = popup.querySelector(".dialog, .travelBook, .mountCard");
   if (!dlg) return;
   let node = dlg.querySelector(".dialog-note");
   if (!node) {
@@ -572,6 +576,7 @@ function save() {
       note("此存档已在另一窗口更新，已暂停写入");
       return;
     }
+    remember(s);
     const val = JSON.stringify(s);
     localStorage.setItem(key(slot), val);
     snapshot = val;
@@ -765,6 +770,10 @@ function events(event, ...args) {
     return;
   }
   if(festivalGame && event!=="fx" && event!=="zone" && event!=="note")return;
+  if(event==="journey"){
+    if(args[0]==="onsen")return act("onsen");
+    return show("journey",roadPanel(game,args[0],args[1]));
+  }
   if (event === "note") note(...args);
   if (event === "hint") queueHint(args[1]);
   if (event === "fx") {
@@ -868,6 +877,10 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="journey"&&game?.run199?.choices)return;
+  if(active==="onsen"){bath?.destroy();bath=null;}
+  if(["memories","atlas","onsen"].includes(active)&&["#onsen","#atlas","#memories"].includes(location.hash))
+    history.replaceState(history.state,"",location.pathname+location.search);
   if(active==="spring"){
     spring?.destroy();
     spring=null;
@@ -1328,7 +1341,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "失声的星钟　1.9.6 · 万物有灵",
+      "失声的星钟　1.9.9 · 山海共鸣",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("photo", "拍照") + btn("help", "操作"),
     ) +
@@ -1444,7 +1457,7 @@ function journal() {
 
 // A peaceful shortcut must never abandon an active boss or challenge.
 function inChallenge() {
-  return game.arena || game.ko || game.trial || game.evoTrial || scene.running ||
+  return game.run199 || game.crossing || game.arena || game.ko || game.trial || game.evoTrial || scene.running ||
     game.mobs.some(m=>m.hp>0 && (m.nightEcho || m.type===3 || m.type===8));
 }
 
@@ -1581,7 +1594,7 @@ function panel(id, key) {
               "warp" + i,
               `<img src="art/${maps[i]}.webp" alt="" draggable="false">${v}`,
               i === s.zone,
-              n < [0, 4, 8, 0][i],
+              !canWarp(s,i),
             ),
           )
           .join("") +
@@ -1590,7 +1603,7 @@ function panel(id, key) {
         HOME_PORTALS.map(o=>btn("visit:"+o.id,o.label)).join("")+"</div>" +
         row(15, target, chapters[chapter(n)], btn("track:main", "主线", true)) +
         journal() +
-        (s.zone === 3
+        (s.zone>=4 ? row(7,"山海行纪","三铃、守境与灵兽",btn("atlas","大地图")) : s.zone === 3
           ? row(
               fishArt(1),
               "海湾垂钓",
@@ -1695,6 +1708,10 @@ function panel(id, key) {
     case "help":
       title = "冒险与战斗指南";
       body = [
+        "【1.9.9 山海共鸣】",
+        "M 打开山海行纪。滚轮缩放，点击标记，任务与寻路可查看旧手记。从铃兰小镇东南的山海古道出发。进入新地图后，点上方提示能走向下一个目标。秘径按 W 前进，A、D 侧移穿过两圈星光。旗阵守住 8 秒并击退敌人，之后能召唤龙君。",
+        "4 星剑　5 双刀　6 长枪　7 法杖。J 连招，命中后 0.8 秒内换武衔接，U 完美格挡后接 J。K 放武技，龙息满时 K 或 R 放断夜。骑乘中 V 腾空或着陆，K 踏焰冲击。合击后 10 秒进入焰冠。",
+        "按 8 陪小年兽追逐，9 抛绣球，金圈时再按 9 接住。在月林或青篁溪找到月隐温泉，按 F 泡脚。打开相册查看同行回忆。回家走进阁楼布置新房间，拍照后可装裱挂墙。",
         "【1.9.6 万物有灵】",
         "按 F4 看望小年兽。守岁首胜后可以喂食、听铃、改变性格。跟随时按 1 贴贴，雨天站一会儿，它会躲进翅膀下。亲密 30 解锁 3 铃火同心，攻击附近目标两次，冷却 18 秒，高兴、吃饱都有加成。满 90 按 2 骑乘，攻击或闪避自动下骑。离线不扣饱腹。",
         "小屋里可以坐下喝茶、烤火、卧床休息。去花园或农场找蝴蝶，采收时小年兽偶尔会捡回落果。留意黄昏点灯、雨后倒影和雪地脚印。",
@@ -1926,6 +1943,12 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(id==="onsen"){
+    if(!ready||inChallenge()||game.inCombat()||game.parade||game.p.attack)return note("先回到安全地带吧");
+    game.stop();show("onsen","");
+    bath=new Onsen(popup,s,assets,settings.reducedFx,save,close);return;
+  }
+  if(ready&&handleTrip(id,game,active,show,close,save,note,panel))return;
   if(id==="cuddle"||id==="ride"||id==="pair"){
     if(ready&&!active&&!scene.running&&!festivalGame){
       game.command(id,direction());hud(true);
@@ -1963,7 +1986,7 @@ function act(id) {
     returnTab=hearth?.ticket() || "";
     clearModalNote();
     show("photo",photoHtml);
-    studio=new PhotoStudio(popup,game,assets,view,returnTab,settings.reducedFx);
+    studio=new PhotoStudio(popup,game,assets,view,returnTab,settings.reducedFx,save);
     return;
   }
   if (id.startsWith("photo:")) return studio?.act(id.slice(6));
@@ -2204,6 +2227,7 @@ function act(id) {
     if (!game.seekHome(id.slice(6))) return note("战斗结束后再出发吧");
     return close();
   }
+  if(id==="guide"&&!active&&s.zone>=4)return act("route199");
   if (id.startsWith("track:") || id === "guide") {
     close();
     return game.guide(id.split(":")[1]);
@@ -2507,6 +2531,7 @@ function act(id) {
     return;
   }
   if (id.startsWith("warp")) {
+    if(!canWarp(s,+id.at(-1))||inChallenge())return note("此刻无法传送");
     close();
     return game.change(+id.at(-1));
   }
@@ -2645,7 +2670,7 @@ el("file").onchange = async (e) => {
   const i = [1, 2, 3].find((i) => !read(i));
   if (!i) return note("没有空存档位，不会覆盖已有进度");
   try {
-    if (f.size > 250000) throw Error();
+    if (f.size > 720000) throw Error();
     const val = parseSave(await f.text());
     if (read(i)) throw Error();
     close();
@@ -2736,7 +2761,7 @@ function direction() {
 }
 
 function pick(e) {
-  if (active || !ready || scene.running) return;
+  if (active || !ready || scene.running || game.crossing) return;
   const q = view.screen(e.clientX, e.clientY);
   if(game.parade?.pick(q))return;
   const o = [...game.objects, ...game.mobs].find(
@@ -2765,9 +2790,21 @@ const inputCtrl = new MultiTouchController({
 });
 inputCtrl.bind();
 
+window.addEventListener("pointermove",e=>{
+  if(ready&&!active&&view?.rig&&game?.p&&e.pointerType==="mouse"){
+    const pt=view.screen(e.clientX,e.clientY);
+    view.rig.lookAt?.(pt.x-game.p.x,pt.y-game.p.y+66);
+  }
+});
 window.onkeydown = (e) => {
   if (!ready) return;
   const k = e.code;
+  if(active==="onsen"&&bath){
+    if(k==="Space")e.preventDefault();
+    if(!e.repeat)bath.key(k);
+    return;
+  }
+  if(active==="atlas"&&k==="KeyM"){if(!e.repeat)close();return;}
   if (active==="spring" && spring) {
     if(k==="F4" && !e.altKey && spring.page==="den"){e.preventDefault();if(!e.repeat)close();return;}
     if(e.target.id==="sp-by"){
@@ -2811,6 +2848,12 @@ window.onkeydown = (e) => {
   if(game.parade?.key(k)){e.preventDefault();return;}
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
+  if(!scene.running&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    if(/^Digit[4-7]$/.test(k))return act("weapon199:"+(+k.at(-1)-4));
+    if(k==="Digit8"||k==="Digit9")return act("play199:"+k.at(-1));
+    if(k==="Escape"&&(game.crossing||game.run199))return act("route199");
+    if(k==="KeyQ"&&s.zone>=4)return act("route199");
+  }
   if(!scene.running && (k==="F4"||k==="Digit1"||k==="Digit2"||k==="Digit3")){
     if(e.altKey||e.ctrlKey||e.metaKey)return;
     e.preventDefault();return act(k==="F4"?"bond":k==="Digit1"?"cuddle":k==="Digit2"?"ride":"pair");
@@ -2823,7 +2866,7 @@ window.onkeydown = (e) => {
   }
   if(k==="KeyE" && !scene.running){
     const o=game.nearby();
-    if(o?.home||o?.id==="spring")return game.interact(o);
+    if(o?.home||o?.road||o?.id==="spring")return game.interact(o);
   }
   keys[k] = true;
   const action = combatKeys[k];
@@ -3051,6 +3094,7 @@ function hud(force = false) {
     (game.mobs.length &&
       (player.chain > 0 || player.streak > 0 || player.attack > 0))
   );
+  journeyHud(game,inCombat);
   document.body.classList.toggle("in-combat", inCombat);
 
   // Stage 3-5 & Companion Combo contextual HUD buttons (only visible once unlocked)
@@ -3302,6 +3346,11 @@ function hud(force = false) {
       text("chapter", "自由探索 · " + chapters[chapter(n)]);
       text("objective", "自由探索 · 委托板已开放");
     }
+    if(sCur.zone>=4&&!a1){
+      const next=game.goal();
+      text("chapter",game.run199?.name||"山海行纪 · 探索 "+countRegion(sCur,sCur.zone)+" / 5");
+      text("objective",game.crossing?"退出秘径":game.run199?"撤出挑战":next?"前往"+next.label:"自由探索");
+    }
     el("task").dataset.action = a1 ? "practice" : "guide";
     document.body.classList.toggle("in-lesson", !!lesson);
     el("heal").disabled = !!lesson;
@@ -3334,7 +3383,7 @@ function hud(force = false) {
       }
       text("town", "星庭试剑");
     }
-    el("use").hidden = !o || !!(game.mobs.length && player.chain);
+    el("use").hidden = !!game.crossing || !o || !!(game.mobs.length && player.chain);
     if (o)
       text(
         "use",
@@ -3364,7 +3413,7 @@ function hud(force = false) {
           aw_altar: "激活龙魂法阵",
           aw_starsand: "收集星砂",
         }[o.id] ||
-          (o.wild ? o.label : o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
+          (o.road ? "E　"+o.label : o.wild ? o.label : o.id.startsWith("echo") ? "调查 · " + o.label : o.id.startsWith("sky")
             ? "御风开启 · " + o.label
             : explorationDefs[o.id]
             ? "探索 · " + explorationDefs[o.id].label
@@ -3403,6 +3452,7 @@ function hud(force = false) {
             ? "暗夜吐息 · 进青圈 / 格挡"
           : boss.coreShield && boss.challenge
             ? "击碎星核 · 剩 " + boss.coresLeft + " 颗"
+          : game.run199?game.run199.name+"　·　"+(boss.coreShield?"击碎星核":boss.finisherReady?"永夜终结":"第 "+(boss.phase||1)+" 阶")
           : boss.finisherReady
             ? "噬音星龙 · 四阶 ✦ 永夜终结"
             : boss.phase === 3
@@ -3494,6 +3544,10 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if (active==="onsen" && bath) {
+    if(!document.hidden)bath.tick(dt);
+    return;
+  }
   if (active === "spring" && spring) {
     if (!document.hidden) spring.tick(dt);
     return;
@@ -3585,7 +3639,7 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
+  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));

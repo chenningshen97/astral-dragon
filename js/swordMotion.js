@@ -321,12 +321,50 @@ function cursor(p, k, u) {
   return 9 * u;
 }
 
+// The same painted wrist sockets support three additional disciplines.
+// Contact is cell 3 in every track, locked to the physical hit window.
+// Twin blades alternate high/low arcs, the lance travels from the back
+// shoulder to full extension, and the staff rises before the spell releases.
+const twinHigh = [[16,-3,0,-5,97],[0,-4,2,-3],[17,1,3,2],[1,8,4,6],[3,4,2,5],[18,1,0,0,96],[4,0,0,1]];
+const twinLow  = [[4,-3,0,4,93],[3,-1,2,3],[1,4,3,1],[5,7,7,-3],[6,4,10,-5],[19,0,4,-3],[5,0,0,-1,99]];
+const twinSpin = [[12,-4,1,-4],[13,-5,3,-3],[0,0,5,2],[9,7,7,2],[17,8,7,3],[10,4,3,4],[11,0,0,0,94]];
+const jab      = [[16,-4,0,-3,96],[0,-7,0,-6,96],[17,-1,2,-2],[2,12,3,4],[2,10,2,5],[1,4,1,3],[4,0,0,0,96]];
+const skyJab   = [[18,-4,0,2,93],[4,-6,0,0,97],[3,0,1,2],[1,9,4,1],[5,8,7,-3],[6,1,5,-4],[5,0,0,-1]];
+const lance    = [[13,-5,0,-7,94],[12,-9,1,-10],[0,-6,2,-4],[2,17,6,6],[2,13,5,8],[1,9,2,5],[3,1,0,2,97]];
+const cast     = [[5,-1,0,-3],[6,-2,4,-6],[5,-3,7,-5],[1,3,7,4],[1,5,6,3],[3,2,2,1],[4,0,0,0,98]];
+const weave    = [[4,-1,0,2,99],[3,-3,3,1],[1,-2,6,-1],[5,2,9,-3],[6,1,7,-4],[5,0,3,-2],[1,0,0,0]];
+const comet    = [[6,-2,3,-3],[7,-4,6,-6],[8,-5,9,-7],[5,2,13,1],[2,7,9,6],[1,4,4,4],[3,1,0,0,96]];
+const formTracks = [
+  null, [twinHigh,twinLow,twinHigh,twinSpin,twinLow],
+  [jab,skyJab,jab,skyJab,lance], [cast,weave,cast,weave,comet]
+];
+// Skills have their own poses and contact timing, separate from J.
+// In particular the second, fifth and eighth frames of the spin meet
+// the three hit windows, while the lance commits at 188 ms.
+const choreography = [
+  null,
+  [[0,-4,2,-4],[17,1,3,2],[1,6,6,4],[3,3,4,3],[18,-1,4,-2],[5,6,8,-3],
+   [6,3,11,-5],[7,0,10,-5],[9,7,6,1],[10,6,4,2],[3,4,2,4],[4,1,0,0,94],[4,0,0,0]],
+  [[13,-4,1,-5],[12,-6,2,-8],[0,-8,3,-7],[16,-10,4,-7,93],[17,0,1,-4],
+   [2,18,7,7],[2,17,6,8],[2,13,5,7],[1,8,3,5],[3,3,1,2],[4,0,0,0,98]],
+  [[4,-2,1,-1],[5,-2,3,-2],[6,0,7,-3],[7,-2,13,-5],[6,1,19,-6],[5,4,19,-3],
+   [5,4,16,-1],[1,5,9,2],[1,2,4,0],[3,1,1,2],[4,0,0,0,98]]
+];
+const nightDescent = [
+  [14,0,3,0],[14,0,5,0],[6,-1,10,-3],[7,-3,21,-5],[24,-4,31,-7],
+  [24,-4,39,-7],[24,-4,43,-8],[8,-1,39,-8],[6,3,24,-4],[5,7,14,2],
+  [10,13,2,7,91],[11,7,0,3,91],[11,4,0,2,94],[4,1,0,0,98],[4,0,0,0]
+];
 export function sampleSword(sp, p, state) {
   const strike = state.startsWith("Attack");
   let id = -1,
     u = 0;
   const finishing = p.salute > 0 && !p.attack && !p.dash && !p.cast && !p.art;
-  if (finishing) id = 9;
+  const casting = state==="Cast" && p.ars && p.cast>0 && !p.art;
+  const ultimate = casting && p.enhanced;
+  const form = casting && !ultimate && p.ars.skill?.life>0 && choreography[p.ars.weapon];
+  if(ultimate || form) id=4;
+  else if (finishing) id = 9;
   else if (strike) {
     id =
       p.follow === "air"
@@ -354,9 +392,15 @@ export function sampleSword(sp, p, state) {
     return;
   }
   const diving = id === 7 && p.bossDive;
-  const t = diving ? dive : finishing ? salute : tracks[id];
+  const variant = id<5 && formTracks[p.ars?.weapon]?.[id];
+  const t = ultimate ? nightDescent : form || variant || (diving ? dive : finishing ? salute : tracks[id]);
   const age = p.followAge;
-  const f = diving
+  const f = ultimate ? segment(.84-p.cast,0,.84,0,t.length-1)
+    : form ? segment(p.ars.skill.age,0,p.ars.weapon===1?.5:.39,0,t.length-1)
+    : variant ? p.hit
+    ? segment(u,0,strikes[id].hit/strikes[id].span,0,2.999)
+    : segment(u,strikes[id].hit/strikes[id].span,1,3,t.length-1)
+    : diving
     ? age < .28 ? segment(age, 0, .28, 0, 5)
     : age < .37 ? segment(age,.28,.37,5,7)
     : age < BOSS_IMPACT ? segment(age,.37,BOSS_IMPACT,7,10.99)
@@ -390,8 +434,10 @@ export function sampleSword(sp, p, state) {
     si = (Math.sin(sp.tilt) * 128) / 314;
   const x = (blade.x - sp.ax) * face,
     y = (blade.y - sp.ay) * sp.squashY;
-  const tx = (blade.tx - sp.ax) * face,
-    ty = (blade.ty - sp.ay) * sp.squashY;
+  const w=p.ars?.weapon;
+  const tip = w===1 ? 134 : w===2 ? 204 : w===3 ? 200 : 0;
+  const tx = ((tip ? blade.x+tip*Math.cos(blade.angle) : blade.tx) - sp.ax) * face,
+    ty = ((tip ? blade.y+tip*Math.sin(blade.angle) : blade.ty) - sp.ay) * sp.squashY;
   sp.hx = x * co - y * si;
   sp.hy = x * si + y * co;
   sp.tx = tx * co - ty * si;

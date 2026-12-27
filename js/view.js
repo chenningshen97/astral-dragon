@@ -1,3 +1,6 @@
+import { ringGapHalf } from "./arsenal.js";
+import { drawParts, drawArms, drawResonance } from "./arsenalArt.js";
+import {paintRoad,paintTravel,paintTraverse} from "./scenery.js";
 import {drawDuet,drawRide,paintPair} from "./bondArt.js";
 import { paintNian, paintCub } from "./nianArt.js";
 import { stageOf } from "./nian.js";
@@ -26,7 +29,7 @@ import { readyCanvasAssetEntries } from "./assets150.js";
 import { ELITE_AFFIXES } from "./difficulty.js";
 
 export const assets = {};
-export const maps = ["village", "grove", "palace", "bay"];
+export const maps = ["village", "grove", "palace", "bay", "jadeThicket", "frostVale", "vault"];
 
 export async function preload() {
   prepareLife();
@@ -61,7 +64,7 @@ export async function preload() {
   await Promise.all(
     [
       ...maps,
-      "saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
+      "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
       "lumi",
@@ -216,7 +219,7 @@ export class View {
     return pos(x / this.scale + this.x, y / this.scale + this.y);
   }
 
-  sprite(img, id, x, y, size, flip = 1, angle = 0, scaleY = 1, style = null) {
+  sprite(img, id, x, y, size, flip = 1, angle = 0, scaleY = 1, style = null, holstered = false) {
     if (!assets[img]) return;
     const c = this.c,
       n = img === "folk" ? 3 : 4,
@@ -234,7 +237,7 @@ export class View {
     if (img === "lumi" || img === "combat" || img === "follow") {
       c.translate(-size / 2, -size);
       c.scale(size / 314, size / 314);
-      drawLumiCell(c, costumeSheet(img,a,this.outfit), img, id, true, style, null, false, this.outfit?.weapon);
+      drawLumiCell(c, costumeSheet(img,a,this.outfit), img, id, !holstered, style, null, false, this.outfit?.weapon, holstered?0:undefined);
     } else {
       c.drawImage(
         a,
@@ -399,7 +402,7 @@ export class View {
     } else if (o.mode === "ringBarrage") {
       const r = o.radius || 225;
       const gapA = o.ringGapAngle || 0;
-      const gapHalf = 0.46;
+      const gapHalf = ringGapHalf(o);
       this.circle(o.x, o.y, r, "#c40d4e2a", "#ff4a7c", 3.5);
       this.circle(o.x, o.y, r * k, "#ff2a6244", "#ffe3ec", 2);
       for (const ga of [gapA, gapA + Math.PI]) {
@@ -551,7 +554,7 @@ export class View {
       }
       c.restore();
     }
-    garden(this, z, t, climate);
+    if(z<4)garden(this, z, t, climate);
     // Animated water / bay waves / waterfall shimmer
     if (z === 3) {
       for (let j = 0; j < 32; j++) {
@@ -653,7 +656,10 @@ export class View {
       fx.overlay(this, assets);
       return;
     }
-    const mapImg = game.nian ? assets.nianCourt : assets[maps[z]];
+    if(game.crossing){paintTraverse(this,game,assets,dt);return;}
+    const room=game.run199;
+    const mapZ=room?.kind==="dungeon"?[4,6,2,5,6][room.rooms[room.stage]]:z;
+    const mapImg = game.nian ? assets.nianCourt : assets[maps[mapZ]];
     const pad = 28;
     const dx0 = clamp(Math.floor(this.x - pad), 0, W);
     const dy0 = clamp(Math.floor(this.y - pad), 0, H);
@@ -670,7 +676,8 @@ export class View {
     const climate = game.arena || game.nian ? null : weatherAt(s);
     if (climate) {
       paintWeather(this, s, t);
-      paintSeasons(this, game, t, climate, assets);
+      if(z<4)paintSeasons(this, game, t, climate, assets);
+      paintTravel(this,game,t,assets);
     }
     if (!game.nian) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
@@ -837,6 +844,8 @@ export class View {
 
     people.sort((a,b)=>(a.depth??a.y)-(b.depth??b.y));
     if (foreground) people.push(p);
+    drawResonance(c,p,t,game.cub,fx.lite||lowQuality);
+    drawArms(c,p,fx.lite||lowQuality,true);
     for (const o of people) {
       const { x, y } = o;
       const labelLift = o.id === "echo3" ? SHIP_LIFT : 0;
@@ -860,7 +869,8 @@ export class View {
       }
       if(o===game.cub){
         const tier=stageOf(s.nian);
-        paintCub(c,assets,tier,o.pose,x,y,64+tier*9,o.face,t,fx.lite||lowQuality,o.hop);
+        paintCub(c,assets,tier,o.pose,x,y,(64+tier*9)*(p.ars?.evolve>0?1.26:1),o.face,t,fx.lite||lowQuality,o.hop);
+        o.play?.paint(c,o,p,fx.lite||lowQuality);
         continue;
       }
       if (o === p) {
@@ -877,6 +887,7 @@ export class View {
         const petSide = pet ? (pet.x < p.x ? -1 : 1) : -1;
         this.rig.hasFollowAtlas=!!assets.follow;
         const reacting = climate && !lowQuality && !fx.lite && !p.dragonForm ? climate : null;
+        this.rig.setFeel?.(lowHp,game.cub?.moodGesture);
         this.rig.update(p, bladeDt, appearance, s.stage >= 3, petSide, s.hp <= 0, reacting);
         this.trace.record(this.rig.sprite, p, bladeDt);
         const combat = !!(p.dash || p.cast || p.attack || p.art || p.charging);
@@ -940,7 +951,7 @@ export class View {
           fx.drawDragonSpirit(this, assets, p);
           if (p.bossDive) fx.drawDive(c,p);
           if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
-          this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
+          if (!p.ars?.weapon || p.follow) this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
           this.rig.draw(c, x, y, {
             outfit:s.life?.outfit,
             atlas: assets,
@@ -1251,7 +1262,7 @@ export class View {
         }
         c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
-        const articulated = o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && !fx.lite && !lowQuality &&
+        const articulated = o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && (o.lord || !fx.lite && !lowQuality) &&
           drawBoss(c, o, x, y-liftY+(o.type === 8 ? 1.4 : 1)*bob,
             o.type === 8 ? 192 : o.size*(1+.064*wind), t,
             o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009));
@@ -1415,6 +1426,7 @@ export class View {
             "#ffb443",
           );
         }
+        if(o.parts) drawParts(this,o);
         if (o.type !== 3 && o.type !== 8) {
           if (o.isElite) {
             const bx = x - 34;
@@ -1469,7 +1481,8 @@ export class View {
           }
         }
       } else {
-        if (o.id === "spring") {
+        if(o.road){paintRoad(this,o,t,game,assets);}
+        else if (o.id === "spring") {
           drawFair(this, o, t, climate, p);
         } else if (o.wild) {
           drawWild(this,o,t,game);
@@ -1625,6 +1638,7 @@ export class View {
       this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
 
+    drawArms(c,p,fx.lite||lowQuality);
     if(p.buddy?.burst)paintPair(this,assets,game,fx.lite||lowQuality);
     fx.paint(this, assets, bladeDt, game, false, dt);
     game.parade?.overlay(this);

@@ -2,7 +2,7 @@
 // flared sleeves, fringe and temple jewellery have separate pivots. No second
 // pair of arms is drawn over a resting sprite. The exposed bits of the lining
 // and the hidden curls are painted once, when fitting a costume.
-import {drawExpression} from "./expression.js";
+import {drawExpression,eyeMasks,shiftEyes,drawFeeling} from "./expression.js";
 
 const PI=Math.PI;
 const {sin,cos,exp,min,max,abs}=Math;
@@ -30,6 +30,7 @@ const boxes=[
 export function fitActor(src,hair=0){
   if(!src?.width || typeof document==="undefined" || typeof Path2D==="undefined")return;
   prepareLooseEnds();
+  eyeMasks();
   let platesForSheet=plates.get(src);
   if(!platesForSheet){
     platesForSheet=boxes.map(box=>{
@@ -132,6 +133,53 @@ export class Acting {
     this.swordPhase=this.recoil=0;
     this.appearance=-1;
     this.variant=0;this.wind=false;
+    this.kindTimer=0;this.lookTime=this.aimX=this.aimY=this.eyeX=this.eyeY=0;
+    this.trackX=this.trackY=this.recover=this.feel=this.rise=0;
+    this.emotion=this.request=this.weather="";
+    this.sit=0;
+  }
+  lookAt(dx,dy){
+    if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+    const dist=Math.hypot(dx,dy);
+    const range=1-ramp(dist,130,290);
+    this.lookTime=range>0?2.5:0;
+    this.aimX=range*max(-1,min(1,dx/81));
+    this.aimY=range*max(-1,min(1,dy/80));
+  }
+  // A glance leads the head turn. Relax after the pointer leaves the character.
+  emotions(p,h,quiet,t,sp){
+    const sign=p.face<0?-1:1;
+    this.lookTime=max(0,this.lookTime-h);
+    const watching=quiet&&this.lookTime>0&&this.kind!=="rubEyes";
+    this.eyeX+=((watching?this.aimX*sign:0)-this.eyeX)*(1-exp(-h*23));
+    this.eyeY+=((watching?this.aimY:0)-this.eyeY)*(1-exp(-h*23));
+    this.trackX+=(this.eyeX-this.trackX)*(1-exp(-h*7));
+    this.trackY+=(this.eyeY-this.trackY)*(1-exp(-h*7));
+    if(p.hitTimer>0||p.knockbackTimer>0)this.recover=2.35;
+    else this.recover=max(0,this.recover-h);
+    const emotion=this.fatigue>.5?"sad":this.recover>0?"angry":this.request||
+      (this.kind==="catchDrop"?"surprise":this.kind==="dress"?"shy":this.kind==="stretch"?"happy":"");
+    if(emotion!==this.emotion&&this.feel<.03)this.emotion=emotion;
+    this.feel+=((emotion&&this.emotion===emotion&&quiet?1:0)-this.feel)*(1-exp(-h*15));
+    if(!quiet)return;
+    this.head+=this.trackX*.106;
+    this.nod+=this.trackY*4.7;
+    this.gaze+=this.eyeX;
+    if(this.emotion==="shy"){
+      this.head+=.13*this.feel;
+      this.nod+=3.7*this.feel;
+      this.blink=max(this.blink,this.feel*ramp(this.feel,.51,.92));
+    }
+    if(this.emotion==="happy")this.nod-=2.3*this.feel;
+    if(this.emotion==="surprise")this.nod-=4.6*this.feel;
+    if(this.emotion==="angry")this.head-=.079*this.feel;
+    // A wounded character lets the wrist settle before drawing the sword back.
+    if(this.swordPhase>0){
+      this.nod+=this.recoil*(2+6*this.fatigue);
+      this.head+=this.recoil*(.082+.078*this.fatigue);
+      sp.tilt+=sign*.037*this.recoil*this.fatigue;
+    }
+
   }
   setOutfit(o){
     if(!o)return;
@@ -165,6 +213,8 @@ export class Acting {
     this.right=.027*sin(t*2.6);
     this.bendL=this.bendR=this.effort=this.blink=this.gaze=0;
     this.kind="";
+    this.sit=0;
+    this.rise=0;
     if(quiet&&show){
       this.kind="dress";
       this.right-=.86*show;
@@ -201,6 +251,35 @@ export class Acting {
         this.blink=envelope(ap,.11,.36,.56,.80);
       }
       if(gesture==="lookPet")this.nod=3*sin(PI*ap);
+      if(gesture==="rubEyes"){
+        const reach=envelope(ap,.03,.34,.75,.97);
+        const rub=sin(ap*PI*13)*envelope(ap,.31,.42,.65,.78);
+        this.right-=(2.10+.10*rub)*reach;
+        this.effort=-1.08*reach;
+        this.bendR=-.18*reach+.09*rub;
+        this.head+=.18*reach+.033*rub;
+        this.blink=envelope(ap,.20,.30,.77,.86);
+        this.nod=7.8*reach;
+        this.left+=.05*reach;
+      }
+      if(gesture==="catchDrop"){
+        const reach=envelope(ap,.03,.41,.68,.94);
+        this.right-=1.12*reach;
+        this.bendR=-.21*reach;
+        this.rise=reach;
+        this.nod=-5*reach+2.6*sin(ap*PI*2)*reach;
+        this.head+=.124*reach;
+        this.gaze=.9*reach;
+        this.blink=envelope(ap,.61,.68,.72,.78);
+      }
+      if(gesture==="sit"){
+        this.sit=envelope(ap,.025,.146,.855,.982);
+        this.nod=6*this.sit;
+        this.head-=.082*this.sit;
+        this.left-=.1*this.sit;
+        this.right-=.14*this.sit;
+        sp.squashY*=1-.076*this.sit;
+      }
     }
     if(quiet&&this.fatigue>.01){
       const f=this.fatigue;
@@ -222,6 +301,7 @@ export class Acting {
     this.recoil=sin(PI*this.swordPhase);
     sp.tilt+=this.recoil*.055*sp.face;
     sp.squashY*=1-.024*this.recoil;
+    this.emotions(p,dt,quiet,t,sp);
   }
 }
 
@@ -283,12 +363,32 @@ export function drawAtelier(c,image,rig,sp,drops,style,t){
   hinge(c,152,37,.052*sin(t*3.6)+rig.springs.hair.value*.4);
   part(c,p,2);c.restore();
   drops(c,sp,style,rig.springs.charm.value,rig.springs.ribbon.value,false);
-  const mouth=max(a.kind==="yawn"?sin(PI*rig._sampleOpts.actionProgress):0,
+  shiftEyes(c,image,a.eyeX,a.eyeY);
+  const mouth=max(a.kind==="yawn"?sin(PI*rig._sampleOpts.actionProgress):0,a.emotion==="surprise"?a.feel:0,
     a.fatigue*(.65+.33*a.chest));
   drawExpression(c,7,max(a.blink,rig.blinkAmount),t,max(rig.smile*(1-a.fatigue),.9*a.blink),mouth,rig.pose.lookX+a.gaze);
+  drawFeeling(c,a,t);
   c.restore();
   sleeve(c,p,-1,a.left,a.kind==="stretch"?1+.24*a.effort:1,up,a.bendL);
   sleeve(c,p,1,a.right,1+.30*a.effort,up,a.bendR);
+  if(a.rise>.66){
+    const u=rig._sampleOpts.actionProgress;
+    c.save();c.translate(231,125-62*max(0,1-u/.59));
+    c.globalAlpha*=envelope(u,.22,.38,.69,.78);
+    c.lineWidth=1.9;c.strokeStyle="#c8f7ff";c.fillStyle="#86c9ffc9";
+    if(a.weather==="snow"){
+      c.rotate(u*1.4);
+      for(let i=0;i<6;i++){
+        c.rotate(PI/3);c.beginPath();c.moveTo(0,0);c.lineTo(0,9);
+        c.moveTo(-3,5);c.lineTo(0,3);c.lineTo(3,5);c.stroke();
+      }
+    }else{
+      c.beginPath();c.moveTo(0,-10);
+      c.bezierCurveTo(1,-6,5,-4,5,0);c.arc(0,0,5,0,PI);
+      c.quadraticCurveTo(-5,-4,0,-10);c.fill();c.stroke();
+    }
+    c.restore();
+  }
   return true;
 }
 // Travel cels have three moving edges. The overlap stays hidden under the

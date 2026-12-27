@@ -1,10 +1,41 @@
-# 铃谷纪行 · 失声的星钟｜1.9.6 万物有灵
+# 铃谷纪行 · 失声的星钟｜1.9.9 山海共鸣
 
 [开始冒险](https://chenningshen97.github.io/astral-dragon/play.html) · [小年兽的窝](https://chenningshen97.github.io/astral-dragon/play.html#bond) · [春雷惊岁](https://chenningshen97.github.io/astral-dragon/play.html#nian) · [新春年集](https://chenningshen97.github.io/astral-dragon/play.html#spring) · [星灯夜航](https://chenningshen97.github.io/astral-dragon/play.html#festival) · [龙娘的小屋](https://chenningshen97.github.io/astral-dragon/play.html#home) · [风铃农场](https://chenningshen97.github.io/astral-dragon/play.html#farm) · [铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers) · [星光留影](https://chenningshen97.github.io/astral-dragon/play.html#photo) · [星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html)
 
 一款单人手绘风 2D 动作 RPG。扮演龙娘露弥，和小满、青羽找回四境的声音。可以沿主线走向两个结局，也可以在海湾钓鱼，去农场照看庄稼，或在晴朗的夜晚去南广场许愿。
 
 **推荐在电脑上用键盘和鼠标游玩。** 链接打开 GitHub Pages 当前部署的版本。首次进入需要联网，离线游玩需等浏览器完成资源缓存。存档保存在当前设备和浏览器中。
+
+## [1.9.9 山海共鸣](https://chenningshen97.github.io/astral-dragon/play.html#atlas)
+
+[山海行纪](https://chenningshen97.github.io/astral-dragon/play.html#atlas) · [同行相册](https://chenningshen97.github.io/astral-dragon/play.html#memories) · [月隐温泉](https://chenningshen97.github.io/astral-dragon/play.html#onsen) · [阁楼书房](https://chenningshen97.github.io/astral-dragon/play.html#study)
+
+![游戏内山海行纪地图](docs/atlas199.jpg)
+
+**第一趟远行**　按 M 选青篁溪，点「前往古道入口」。也可以从小镇东南走到古道，按 E 或 F 和路标互动。每到新地方，按 Q 前往下一个目标。按地图提示依次敲响三枚铃，北面的隐窟就会开启。可以用滚轮缩放地图，按住左键拖动，单击可以落脚的地方留下标记。第一次走到的新区域会开放传送。想回主线，打开 M → 任务与寻路。
+
+| 地点 | 西侧秘径 | 要找的小家伙 | 守住旗阵后 |
+| --- | --- | --- | --- |
+| 青篁溪 | 泅水 | 碧团子 | 翠岚龙君的篁风三叠会锁定你的位置，移动到三道风刃之间。 |
+| 白鹿雪岭 | 攀岩 | 雪角貂 | 霜角龙君的冰环中心是安全区，也能向外闪避。 |
+| 沉星地宫 | 滑翔 | 星鳍灵 | 蚀星龙君会布下交叉星弦，在两条斜线之间找空隙。 |
+
+秘径中按住 W 向前，用 A、D 穿过两道金环。找到灵兽后，留意地图上方的特殊天象提示。东南旗阵需要在圈内守满 8 秒并击退来敌。搜过宝箱后可从隐窟挑战百变星窟，每轮有三间不重复的战室和一场首领战。前三层各选一次祝福。Esc 可撤离，阵亡、撤离或刷新会结束本轮。探索、收藏和通关纪录随存档保留。
+
+![沉星地宫秘径滑翔](docs/glide199.jpg)
+
+**四种武器架势**　沿用身上武器的属性和强化。命中后 0.8 秒内换武，强化下一击。按 J 普攻，按 K 放武技。满龙息时 K 或 R 释放断夜。正面重击或星反可以破角，绕到背后攻击可加速碎甲。
+
+| 切换 | 武器 | 武技与打法 |
+| --- | --- | --- |
+| 4 | 星剑 | 星落。第二击挑飞，重新按 J 追空。 |
+| 5 | 双刀 | 绯蝶乱舞。冲进怪群近身连击，末击聚敌。 |
+| 6 | 长枪 | 苍龙穿云。找好角度让枪尖贯穿多名敌人。 |
+| 7 | 法杖 | 织星天幕。远距离牵制，落下四重星阵。 |
+
+**和小年兽出门**　守岁首胜并开启跟随后，在安全空地按 8 追逐，或按 9 抛绣球，球到手边时再按 9。亲密 90 后按 2 骑乘，V 腾空，K 踏焰冲击。此时用 3 发动合击还会获得 10 秒焰冠追击。萤火月林与青篁溪都有温泉，按 F 沐足，等「暖意盈身」出现再离开，探索移速提高 12%，持续 5 分钟。点击水面掬星。同行相册有八页，未解锁的每页都写着线索。
+
+**进屋布置**　回小屋进入阁楼，逛厨房、卧室、书房和露台。打开布置，拖动家具，R 转向，方向键微调，Delete 收起。可用收成制作部分家具，也能更换地面、墙面、窗帘和灯光。Z 拍照后可装裱，每间房保留一张缩略图。想留原图可另存 PNG。
 
 ## [万物有灵 · 小年兽的窝](https://chenningshen97.github.io/astral-dragon/play.html#bond)
 
@@ -158,7 +189,7 @@
 三个本地档位沿用 `bellvale.story.1.1`、`bellvale.story.1.2`、`bellvale.story.1.3`。每个档位独立保存小屋、田地、雾铃、奇遇、时装、鱼缸、花圃、信件、收养与许愿进度。操作设置共用 `bellvale.settings.1`。
 
 - 从旧版升级时保留已有三块田及库存，补上六块空田和新作物栏。已完成的奇遇、钓获和装备继续使用。
-- 迁移前先保存升级前的原文。默认备份键为 `bellvale.backup.1.<slot>`。已有不同备份时保留原件，家园升级按来源使用 `.pre170` 或 `.pre175` 后缀，必要时追加序号。无法备份时停止写入该档位。
+- 迁移前先保存升级前的原文。默认备份键为 `bellvale.backup.1.<slot>`。已有不同备份时保留原件，家园升级按来源使用 `.pre170` 或 `.pre175` 后缀，1.9.6 升级到 1.9.9 时有冲突则使用 .pre199 后缀，必要时追加序号。无法备份时停止写入该档位。
 - 换浏览器、换设备或清除网站数据前，先按 Esc 打开设置，选择「导出进度」。到新设备后选「导入到空位」。GitHub Pages 不会跨设备同步存档，本地测试地址与线上网址也各有自己的进度。
 
 ## 运行与部署

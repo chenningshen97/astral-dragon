@@ -132,14 +132,16 @@ export function drawDuet(c,assets,kind,t,x,y,size,dir,lite){
 }
 export function mountFrame(p){
   const b=p.buddy;
-  if(b.ride<.36)return 5;
+  if(b.alt>.18||b.ride<.36||p.ars?.skill.weapon===4&&p.ars.skill.life>.25)return 5;
   if(Math.abs(p.dir.y)>.84)return p.dir.y>0?3:4;
   if(b.pace<.1)return 0;
   return b.step<.11||b.step>=.89?2:b.step<.23||b.step>.75?0:1;
 }
 export function drawRide(c,assets,p,t,lite){
   const b=p.buddy,idx=mountFrame(p);
-  const stride=b.step*TAU,launch=sin(min(1,b.ride/.36)*PI);
+  const rush=p.ars?.skill;
+  const stride=b.step*TAU,launch=Math.max(sin(min(1,b.ride/.36)*PI),
+    rush?.weapon===4&&rush.life>0?sin(min(1,rush.age/.34)*PI):0);
   // A forward stride transfers weight from paw to paw. Do not mirror
   // the tail, brooch and hair every half stride.
   const straight=idx===3||idx===4;
@@ -147,8 +149,20 @@ export function drawRide(c,assets,p,t,lite){
   const lift=lite?0:launch*19+b.pace*(straight?3.9*(1-cos(2*stride)):(1-cos(stride))*4.3);
   const sway=straight&&!lite?sin(stride)*b.pace:0;
   const roll=lite?0:(straight?sway*.032:sin(stride)*b.pace*.039*dir)+sin(t*2.7)*.009;
-  const x=p.x,y=p.y;
-  contact(c,x,y,55-lift*.7,14-lift*.24);
+  const altitude=(b.alt||0)*(48+(lite?0:sin(4*t)*5));
+  const x=p.x,y=p.y-altitude;
+  contact(c,x,p.y,55-lift*.7-altitude*.32,14-lift*.24-altitude*.10);
+  if(altitude>5&&!lite){
+    c.save();c.globalCompositeOperation="lighter";
+    for(let i=0;i<5;i++){
+      const u=(i*.2+t*.98)%1;c.globalAlpha=sin(PI*u)*b.alt*.85;
+      c.strokeStyle=i%2?"#ffb240":"#ffefbc";c.lineWidth=3.5-2*u;
+      c.beginPath();c.moveTo(x+dir*(27-i*17),y-16);
+      c.quadraticCurveTo(x-dir*65,y-18+u*37,x-dir*(87+50*u),y-21+u*21-i*6);
+      c.stroke();
+    }
+    c.restore();
+  }
   // Register the hooves to the same stride, letting the straightened
   // forelegs carry the rider into the rising half of the gallop.
   const base=idx===3||idx===4?160:idx===5?177:184;

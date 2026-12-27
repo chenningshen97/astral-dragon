@@ -239,6 +239,8 @@ export const IDLE_INTERACTIONS = Object.freeze([
 ]);
 
 const FEATURED_GESTURES = ["fixHair","stretch","touchHorn"];
+const QUIET_GESTURES = ["rubEyes","catchDrop","sit"];
+const idleDuration=name=>name==="blink"?.35:name==="sit"?5.3:1.7;
 const SOLO_GESTURES = IDLE_INTERACTIONS.filter(name => name !== "lookPet");
 
 // Five-stage appearance looks. These only affect presentation (palette/effects/
@@ -506,7 +508,7 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
       fx = "yawn";
       return true;
     }
-    if (name === "fixHair" || name === "stretch" || name === "touchHorn") {
+    if (name === "fixHair" || name === "stretch" || name === "touchHorn" || QUIET_GESTURES.includes(name)) {
       pickFrame(o, "lumi", opts.planted ? 7 : ap < 0.5 ? 5 : 6);
       tilt = 0.055 * env;
       fx = name==="fixHair"?"hair":name;
@@ -1286,11 +1288,16 @@ export class LumiRig {
   }
 
   dressReveal() { this.acting.reveal=1.46; }
+  setFeel(low,request="") {
+    this.acting.wind=!!low;
+    this.acting.request=request;
+  }
+  lookAt(dx,dy) { this.acting.lookAt(dx,dy); }
 
   triggerGesture(name = null) {
     const pool = ["fixHair", "flapWings", "playStarlight", "lookPet", "yawn", "lookAround"];
     const pick =
-      name && (IDLE_INTERACTIONS.includes(name) || name==="stretch" || name==="touchHorn")
+      name && (IDLE_INTERACTIONS.includes(name) || name==="stretch" || name==="touchHorn" || QUIET_GESTURES.includes(name))
         ? name
         : pool[Math.floor(Math.random() * pool.length)];
     this.idleActionTimer = 0;
@@ -1399,10 +1406,15 @@ export class LumiRig {
       const pick = pool[index] !== this.lastIdleAction ? pool[index] : pool[(index+1)%pool.length];
       // Alternate the featured unarmed gestures with the classic set.
       const beat=this.acting.variant++;
-      this.idleAction = p.drawn===0 && beat%2===0
-        ? FEATURED_GESTURES[beat/2%3] : pick;
+      const precip=climate?.weather==="rain"||climate?.weather==="storm"||climate?.weather==="snow";
+      // Keep a regular spacing between gestures. Stretch, yawn, get
+      // sleepy, then sit down for a moment after the last full cycle.
+      this.idleAction = p.drawn!==0 ? pick :
+        precip && beat%3===0 ? "catchDrop" :
+        beat%8===1 ? "yawn" : beat%8===3 ? "rubEyes" : beat%8===5&&!precip ? "sit" :
+        beat%2===0 ? FEATURED_GESTURES[beat/2%3] : pick;
       this.lastIdleAction = this.idleAction;
-      this.idleActionTimer = this.idleAction === "blink" ? 0.35 : 1.7;
+      this.idleActionTimer = idleDuration(this.idleAction);
       if (this.idleAction === "blink") {
         this.blinkProgress = 0.22;
         this.blinkDuration = 0.22;
@@ -1414,7 +1426,7 @@ export class LumiRig {
     if (this.manualGestureTimer > 0) {
       actionProgress = 1 - this.manualGestureTimer / 1.65;
     } else if (this.idleActionTimer > 0) {
-      const total = this.idleAction === "blink" ? 0.35 : 1.7;
+      const total = idleDuration(this.idleAction);
       actionProgress = 1 - this.idleActionTimer / total;
     }
 
@@ -1447,6 +1459,7 @@ export class LumiRig {
       sp.blink = false;
       sp.tilt += sp.face * .025 * Math.sin(Math.min(1,this.headingTime/.2)*Math.PI);
     } else this.headingTime = 0;
+    this.acting.weather=climate?.weather||"clear";
     this.acting.update(p,sp,h,this.time,this.state,isQuietIdle && sp.motion<0,gesture,actionProgress);
     const stepShadow = travel ? clamp(p.gait?.shadow ?? 1,.79,1.07) : 1;
     this.contact += (stepShadow-this.contact) * (1-Math.exp(-h*46));
@@ -1685,8 +1698,12 @@ export class LumiRig {
     const vxNorm = clamp((p.vx || 0) / 260, -1.4, 1.4) * face;
     const speedNorm = clamp(g.speed || 0, 0, 1.3);
     const breeze = Math.sin(t * 2.3) * 0.08;
-    this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze, h);
-    this.springs.tail.step(P.tailWag - vxNorm * 0.25, h);
+    // The shoulders decelerate first. Loose hair, hems and the heavier
+    // tail lag behind different points of the step even in a straight run.
+    const weave = Math.sin((g.phase || 0)*Math.PI-.46)*speedNorm;
+    const inertial = this.acting.pivot*face;
+    this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze + .10*weave + .09*inertial, h);
+    this.springs.tail.step(P.tailWag - vxNorm * 0.25 - .16*weave + .11*inertial, h);
     this.springs.wing.step(P.wingFlap - speedNorm * 0.14, h);
     this.wings.shelter = this.shelter;
     this.wings.gesture = this.acting.kind;
@@ -1694,7 +1711,7 @@ export class LumiRig {
     this.wings.update(p, this.sprite, this.state, h, this.springs.wing.value, this.appearance);
     this.silkLeft.update(p, this.sprite, t, h);
     this.silkRight.update(p, this.sprite, t, h);
-    this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6, h);
+    this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6 + .09*inertial + .071*weave, h);
     // Pendants answer the sword's follow-through without altering any
     // sword transform or timing. Carry inertia across a braking step.
     const slash = sp.motion >= 0 ? Math.sin(sp.frame*.55)*.42 : 0;
@@ -1747,6 +1764,17 @@ export class LumiRig {
       c.ellipse(0, 1.5, 28 * s * this.contact * (1 - liftN * 0.24), 7.4 * s * this.contact * (1 - liftN * 0.22), 0, 0, Math.PI * 2);
       c.fill();
       c.restore();
+    }
+
+    // The resting cel already contains a pair of folded wings, hands,
+    // shoes and tail. Never draw the standing rig over the seated pose.
+    if(this.acting.sit>.76 && atlas?.hearthPose?.width && !preview && !opts.player?.drawn && sp.motion<0){
+      const plate=atlas.resting||atlas.hearthPose;
+      c.save();c.scale(desiredFace*s,s);
+      if(!lite)c.rotate(.012*Math.sin(t*2.48));
+      const size=105,breath=lite?0:Math.sin(2.5*t)*.8;
+      c.drawImage(plate,0,plate.height/2,plate.width/2,plate.height/2,-size*.5,-size+breath,size,size);
+      c.restore();c.restore();return;
     }
 
     // S-rank+: occasional translucent golden-violet star crest underfoot (purely visual).

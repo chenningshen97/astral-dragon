@@ -1,6 +1,6 @@
 {
   "name": "bellvale",
-  "version": "1.9.6",
+  "version": "1.9.9",
   "private": true,
   "type": "module",
   "scripts": {

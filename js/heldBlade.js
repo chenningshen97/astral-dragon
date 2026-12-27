@@ -1,3 +1,4 @@
+import { bakeArsenal, drawForm } from "./arsenalArt.js";
 // Measured at the guard and point of each illustrated sword in 314px cells.
 // Keep the painted grip and gem on the hand. Only extend the steel beyond it.
 // Both the rig and the world-space trail read the same resized tip.
@@ -278,6 +279,7 @@ function bakeShimmer(id) {
 
 export function bakeHeldBlades() {
   if (blades.size) return;
+  bakeArsenal();
   gold = glint("#ffb52b");
   silver = glint("#a5eaff");
   for (const id of Object.keys(palettes)) {
@@ -307,6 +309,7 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 
   const base = blades.get(key) || blades.get("frost");
   const cached = blades.get(sheaths[weapon]) || base;
   if (!pose || !cached) return;
+  if (drawForm(c,pose,p,lite,sheet,index)) return;
   const image = pose.curved ? cached.curved : cached.straight;
   if (!image) return;
   const scale = pose.length / 132;

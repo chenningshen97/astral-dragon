@@ -1,16 +1,18 @@
+import { chamber } from "./decor.js";
+import { roomFinish, fillLight, drawFurniture, stageProps, paintChamber, drawNest } from "./decorArt.js";
 import { paintFloor } from "./estateLifeArt.js";
 import { springEstate } from "./springTown.js";
 import { drawProp } from "./estateAtlas.js";
 import { cropStage } from "./cottage.js";
 import { drawCrop } from "./harvest.js";
 import { drawFriend, glint } from "./actors.js";
-import { stamp, prop, spots, cottageBackdrop } from "./room.js";
+import { stamp, prop, cottageBackdrop } from "./room.js";
 import { pet, drawMeadow } from "./daylight.js";
 import { prepareLife } from "./lifeArt.js";
 import { terraceMailReady } from "./terrace.js";
 
 const tau=Math.PI*2;
-const furnishingOrder=[1,2,0,4,3,5,7,8,6];
+
 function shadow(c,x,y,w) {
   c.fillStyle="#35173f45";
   c.beginPath();c.ellipse(x,y,w,w*.19,0,0,tau);c.fill();
@@ -19,12 +21,15 @@ function shadow(c,x,y,w) {
 function interior(c,s,t,lite,actor,sky) {
   const a=s.cottage;
   cottageBackdrop(c,sky,t,lite);
+  roomFinish(c,s,"room",t,lite,sky);
   if(s.spring?.decor!==false) springEstate(c,"room",t,lite,sky,s.spring?.fu);
   actor?.fx?.ground(c,actor);
   drawProp(c,"closet",226,239,90);
   drawProp(c,"tank",528,239,99);
   drawProp(c,"kitchen",815,245,118);
   if(actor)paintFloor(c,actor,t,lite);
+  else if(s.nian?.wins)drawNest(c,s.decor?.nest,508,345,lite?0:t);
+  drawProp(c,"sign",856,432,59);
   drawProp(c,"book",314,242,60);
   drawProp(c,"rest",450,586,82);
   drawProp(c,"arch",844,515,108);
@@ -36,31 +41,29 @@ function interior(c,s,t,lite,actor,sky) {
     glint(c,828,206,8+4*Math.sin(t*7),t*.24);
   }
   let drawn=false;
-  for (let step=0;step<12;step++) {
-    const idx=furnishingOrder[step<7?step:step-3];
-    const foot=step===7?408:step===8?435:step===9?515:spots[idx][1];
-    if(!drawn && actor && actor.p.y<foot) {actor.drawLumi(c);drawn=true;}
-    if(step===7) {
+  for(const piece of actor?.props||stageProps(s,"room")) {
+    const idx=piece.fixed;
+    if(!drawn && actor && actor.p.y<piece.y) {actor.drawLumi(c);drawn=true;}
+    if(idx===undefined)drawFurniture(c,piece,t,lite,actor?.dim);
+    else if(idx===9) {
       if(a.guest!==-1) {
         shadow(c,285,408,26);
         c.save();c.translate(285,408-(a.guest?8+5*Math.sin(t*4):0));
         drawFriend(c,a.guest+1,86,t);c.restore();
       }
-    } else if(step===8) {
+    } else if(idx===10) {
       const level=a.dragon.level;
       shadow(c,609,433,41);
       if(!level) drawProp(c,"nest",609,435,109);
       stamp(c,12+level,609,level?435-Math.abs(Math.sin(t*1.83))*6:416,level?89+level*9:75);
       if(!lite && a.dragon.startedAt!==null) glint(c,618,377,8+Math.sin(t*3)*5,t*.15);
-    } else if(step===9) drawProp(c,"desk",299,515,94);
+    } else if(idx===11) drawProp(c,"desk",299,515,94);
     else if(a.layout[idx]) prop(c,idx,a.layout[idx],t,lite,actor?.dim,.68);
   }
   if(s.life.wild.cat.adopted) pet(c,"cat",369,553,66,t+1);
   if(s.life.wild.fox.adopted) pet(c,"fox",561,544,73,t+2,true);
   if(actor&&!drawn) actor.drawLumi(c);
-  if(actor?.dim && a.layout.includes("lamp")) {
-    c.fillStyle="#180b4280";c.fillRect(0,0,900,600);
-  }
+  fillLight(c,s,"room",actor?.dim && (a.layout.includes("lamp")||actor.props?.some(p=>p.id==="lamp")));
 }
 
 // The four gold clasps sit on the wooden posts, not over the crops.
@@ -140,6 +143,7 @@ export function paintFarm(c,s,t,lite,now,actor=null) {
 }
 
 export function landscape(c,area,s,t,lite,now,sky,actor=null) {
+  if(chamber(area))return paintChamber(c,s,area,t,lite,actor,sky);
   if(area==="room") return interior(c,s,t,lite,actor,sky);
   if(area==="farm") paintFarm(c,s,t,lite,now,actor);
   else {

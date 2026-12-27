@@ -1,3 +1,6 @@
+import { furnishedRoom, setFrame, wallSnapshot } from "./decor.js";
+import { loftSheet } from "./decorArt.js";
+import { locations } from "./estateMap.js";
 import { drawFestivalLamp, prepareLantern } from "./lantern.js";
 import { drawFair, springTown } from "./springTown.js";
 import { landscape } from "./estateArt.js";
@@ -14,12 +17,12 @@ import { drawFriend } from "./actors.js";
 
 export const frames = [[1620,1080],[1080,1350],[1280,1280]];
 const labels = {
-  scene:["旅途","小屋","花园","鱼缸","农场"],
+  scene:["旅途","小屋","花园","鱼缸","农场","厨房","卧室","书房","露台"],
   pose:["静立","拔剑","展翼","施法","凯旋","风景"],
   filter:["原色","暖阳","海盐","绯樱","银幕"],
   format:["横幅","竖照","方形"]
 };
-const tabs = ["","room","flowers","tank","farm"];
+const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard"];
 function row(key,title) {
   return `<div class="cam-row"><b>${title}</b><div>${labels[key].map((name,i)=>
     `<button data-option="${key}" data-value="${i}" data-action="photo:${key}:${i}">${name}</button>`).join("")}</div></div>`;
@@ -37,7 +40,7 @@ export const photoHtml = `<section id="studio" role="dialog" aria-label="星光�
   </div>
   <div class="proof" hidden>
     <img alt="照片预览" id="proof-image">
-    <div><button data-action="photo:again">重新取景</button><a id="save-shot">保存 PNG</a><button data-action="photo:share" hidden>分享</button></div>
+    <div><button data-action="photo:again">重新取景</button><button data-action="photo:frame">装裱到墙上</button><a id="save-shot">保存 PNG</a><button data-action="photo:share" hidden>分享</button></div>
     <small role="status"></small>
   </div>
 </section>`;
@@ -70,7 +73,8 @@ function finish(c,filter,w,h) {
 // An independent, paused portrait renderer. Nothing here advances game state,
 // moves the real camera or includes HUD, nameplates or combat hit indicators.
 export class PhotoStudio {
-  constructor(popup,game,assets,view,tab,reduced) {
+  constructor(popup,game,assets,view,tab,reduced,commit=()=>{}) {
+    this.commit=commit;
     this.root=popup.querySelector("#studio");
     this.canvas=this.root.querySelector("#snapshot");
     this.proof=this.root.querySelector(".proof");
@@ -84,7 +88,7 @@ export class PhotoStudio {
     this.now=Date.now();
     prepareHarvest();
     const input=tab?.sheet==="tank"?"tank":tab?.area||tab;
-    this.scene=input==="farm"?4:input==="flowers"?2:input==="tank"?3:input?1:0;
+    this.scene=input?Math.max(1,tabs.indexOf(input)):0;
     this.pose=this.scene===3?5:tab?.sheet==="closet"?1:0;
     this.filter=this.format=0;
     this.flip=1;
@@ -103,7 +107,7 @@ export class PhotoStudio {
     for (let i=0;i<84;i++) r.rig.update(p,FIXED_DT,r.opts.appearance);
   }
   reset() {
-    this.zoom=[2.05,1.04,1,1,1][this.scene];
+    this.zoom=[2.05,1.04][this.scene]??1;
     this.cx=this.scene?450:this.game.p.x;
     this.cy=this.scene?300:this.game.p.y-66;
     this.sync();
@@ -124,7 +128,7 @@ export class PhotoStudio {
   }
   world(c) {
     const {game,v}=this, s=game.s, climate=weatherAt(s);
-    c.drawImage(this.assets[["village","grove","palace","bay"][s.zone]],0,0,W,H);
+    c.drawImage(this.assets[["village","grove","palace","bay","jadeThicket","frostVale","vault"][s.zone]],0,0,W,H);
     paintWeather(v,s,v.t);
     v.drawEnvironment(s.zone,v.t,climate,s.soundscape?.unlocked);
     if (!s.zone && s.spring?.decor !== false) springTown(v,v.t,climate);
@@ -159,7 +163,7 @@ export class PhotoStudio {
     if (!scene) this.world(c);
     else {
       r.tab=tabs[scene];
-      this.dirty ||= !prepareLife("estate").naturalWidth || (scene===1 ? !roomReady() :
+      this.dirty ||= !prepareLife("estate").naturalWidth || (furnishedRoom(r.tab) ? !roomReady() || !loftSheet()?.naturalWidth :
         !prepareLife(scene===2?"meadow":scene===3?"lagoon":"farm").naturalWidth);
       if (scene===2 || scene===4) this.dirty ||= !prepareHarvest().naturalWidth;
       if (scene===3) r.paint(c,true);
@@ -167,9 +171,9 @@ export class PhotoStudio {
     }
     if(this.pose!==5) {
       const here=this.station?.area===tabs[scene] && scene!==1;
-      c.translate(here?this.station.x:scene?450:p.x,here?this.station.y:scene?[0,452,379,437,469][scene]:p.y);
+      c.translate(here?this.station.x:scene?450:p.x,here?this.station.y:scene?([0,452,379,437,469][scene]??435):p.y);
       c.scale(this.flip,1);
-      r.opts.scale=[1.52,1.54,1.28,1.94,1.18][scene];
+      r.opts.scale=[1.52,1.54,1.28,1.94,1.18][scene]??1.32;
       r.opts.drawShadow=scene!==3;
       r.rig.draw(c,0,0,r.opts);
       if (s.festival?.equipped) {
@@ -250,6 +254,9 @@ export class PhotoStudio {
       this.file=new File([blob],name,{type:"image/png"});
       this.proof.querySelector('[data-action="photo:share"]').hidden=!navigator.canShare?.({files:[this.file]});
       this.proof.querySelector("small").textContent=frames[this.format].join(" × ")+"　·　无界面原图";
+      this.frameArea=furnishedRoom(tabs[this.scene])?tabs[this.scene]:
+        (furnishedRoom(this.station?.area)?this.station.area:"room");
+      this.proof.querySelector('[data-action="photo:frame"]').textContent="装裱到"+locations[this.frameArea].title;
       this.proof.hidden=false;
       this.root.querySelector(".photo-tools").inert=true;
     },"image/png");
@@ -257,6 +264,17 @@ export class PhotoStudio {
   act(id) {
     if (this.shooting) return;
     if (!this.proof.hidden) {
+      if(id==="frame"){
+        const note=this.proof.querySelector("small");
+        try{
+          if(!setFrame(this.game.s,this.frameArea,wallSnapshot(this.canvas)))throw Error();
+          this.commit();
+          note.textContent="已挂在"+locations[this.frameArea].title+"。可以继续保存原图。";
+        }catch{
+          note.textContent="无法制作墙面小照，请保存原图。";
+        }
+        return;
+      }
       if (id==="again") this.release();
       if (id==="share" && this.file && navigator.share)
         navigator.share({files:[this.file]}).catch(err=>{
