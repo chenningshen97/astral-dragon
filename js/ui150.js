@@ -98,7 +98,7 @@ export function renderHeroHub(s, uiState) {
     ["overview", "角色总览"],
     ["evolve", `龙族进化${evoCheck.ok ? " ✦" : ""}`],
     ["talents", `三系天赋${ptSum.available ? ` (${ptSum.available})` : ""}`],
-    ["echoes", `铃谷回响 ${soundProg.count}/6`],
+    ["echoes", `铃谷回响 ${soundProg.count}/${soundProg.total}`],
   ];
 
   const tabBar = `<div class="rpg-tabs">${tabs
@@ -404,51 +404,63 @@ function renderTalentTab(s, uiState) {
   );
 }
 
+// The field journal in the cottage uses its own .echo-card flex rows.
+// These are illustrated pages, with separate text and reward areas.
+const soundViews = {
+  chimes: ["village", 30], birds: ["grove", 24], waves: ["bay", 43],
+  cicadas: ["nightGorge", 83], melody: ["starlit1", 26], anthem: ["nightTower", 91],
+};
+function rewardList(r) {
+  const rewards = [
+    ["金币", r.coins], ["星矿", r.ore], ["星辉结晶", r.starlight],
+    ["月华龙鳞", r.moonscale], ["龙魂核心", r.soulcore], ["天赋点", r.points],
+  ];
+  return rewards.filter(([,n]) => n).map(([name,n]) =>
+    `<span>${name} <b>+${n}</b></span>`).join("");
+}
+
 function renderEchoesTab(s) {
   const sc = ensureSoundscape(s);
   const prog = soundscapeProgress(s);
   const cards = WORLD_SOUNDS.map((w) => {
     const on = !!sc.unlocked[w.id];
     const claimed = !!sc.claimed[w.id];
-    const r = w.reward;
-    const rewTxt = [
-      r.coins ? `金币+${r.coins}` : "",
-      r.ore ? `星矿+${r.ore}` : "",
-      r.starlight ? `星辉结晶+${r.starlight}` : "",
-      r.moonscale ? `月华龙鳞+${r.moonscale}` : "",
-      r.soulcore ? `龙魂核心+${r.soulcore}` : "",
-      r.points ? `天赋点+${r.points}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    return `<div class="rpg-card echo-card${on ? " unlocked" : " locked"}">
-      <div class="echo-head">
-        <b>${on ? "♫" : "♪"} ${w.name}</b>
-        <span class="rpg-crest">${w.zoneName} · ${on ? "已恢复" : "沉寂中"}</span>
+    const [art, horizon] = soundViews[w.id];
+    const status = !on ? "沉寂中" : claimed ? "已领取" : "领取奖励";
+    const action = on && !claimed
+      ? btn("soundClaim:" + w.id, status, true, false, "sm")
+      : `<span class="chime-status">${claimed ? "✓ " : ""}${status}</span>`;
+    return `<article class="chime-page${on ? "" : " dormant"}" aria-labelledby="sound-${w.id}">
+      <div class="chime-scene" style="--scenery:url('art/${art}.webp');--horizon:${horizon}%">
+        <span>${on ? "♫" : "♪"}　${w.zoneName}${on ? "　·　已恢复" : ""}</span>
+        <h3 id="sound-${w.id}">${w.name}</h3>
       </div>
-      <small>${on ? w.desc : "解锁条件：" + w.unlockHint}</small>
-      ${on ? `<small style="color:#ffe4a6">场景变化：${w.visualEffect}</small><small style="color:#b8dcff">${w.npcLine}</small>` : ""}
-      <div class="echo-foot">
-        <small>收藏奖励：${rewTxt}</small>
-        ${on ? (claimed ? `<span class="rpg-crest">已领取</span>` : btn("soundClaim:" + w.id, "领取奖励", true, false, "sm")) : ""}
+      <div class="chime-story">${on
+        ? `<div>${w.desc}</div><div class="chime-change">场景变化　${w.visualEffect}</div><div class="chime-voice">${w.npcLine}</div>`
+        : `<div>解锁条件　${w.unlockHint}</div>`}</div>
+      <div class="chime-foot">
+        <div class="chime-rewards" aria-label="收藏奖励">${rewardList(w.reward)}</div>
+        ${action}
       </div>
-    </div>`;
+    </article>`;
   }).join("");
 
   const grandReady = prog.complete && !sc.grandClaimed;
-  return `<div class="rpg-card">
-      <div class="rpg-meter-label"><span>铃谷世界声音恢复进度</span><b>${prog.count} / ${prog.total}（${prog.pct}%）</b></div>
+  return `<section class="chime-book" aria-label="铃谷回响">
+    <div class="chime-progress">
+      <div class="rpg-meter-label"><span>世界之声 · 恢复进度</span><b>${prog.count} / ${prog.total}（${prog.pct}%）</b></div>
       <div class="rpg-bar xp"><i style="width:${prog.pct}%"></i></div>
-      <small>每次恢复都会永久为对应区域增添环境音律、场景微光音符与新的 NPC 对白。</small>
+      <small>每找回一种声音，当地就会响起新的旋律。回去看看风景的变化，也听听伙伴怎么说。</small>
     </div>
-    ${cards}
-    <div class="rpg-card echo-grand">
+    <div class="chime-pages">${cards}</div>
+    <div class="chime-grand">
       <div>
-        <b>✦ 终极收藏 · 称号「${GRAND_ECHO_REWARD.title}」</b>
-        <small>集齐全部 6 处铃谷回响：金币+${GRAND_ECHO_REWARD.coins} · 星矿+${GRAND_ECHO_REWARD.ore} · 全进化材料×2 · 天赋点+1</small>
+        <strong>✦　集齐 ${prog.total} 处回响 · 称号「${GRAND_ECHO_REWARD.title}」</strong>
+        <div class="chime-rewards">${rewardList(GRAND_ECHO_REWARD)}</div>
       </div>
-      ${sc.grandClaimed ? `<span class="rpg-crest gold">已达成</span>` : btn("soundClaim:grand", grandReady ? "领取终极奖励" : "尚未集齐", grandReady, !grandReady, "sm")}
-    </div>`;
+      ${sc.grandClaimed ? `<span class="chime-status">✓ 已达成</span>` : btn("soundClaim:grand", grandReady ? "领取终极奖励" : "尚未集齐", grandReady, !grandReady, "sm")}
+    </div>
+  </section>`;
 }
 
 export function renderCompanionHub(s, uiState) {

@@ -209,3 +209,28 @@ test("1.5.9 • reduced motion uses a still with no sound cues or staging", (t) 
     files.includes("art/moonrise.webp") && files.includes("art/bg_hero.webp"),
   );
 });
+
+test("星穹斩收势留在星台，剑渐隐，重播还原，旧特写只在开场出现", (t) => {
+  const { reel } = mockStage(t);
+  let portraits = 0;
+  reel.c.drawImage = img => { if (img === reel.assets.moonrise) portraits++; };
+  function reach(seconds) {
+    while (reel.t < seconds - 1e-8) reel.tick(Math.min(1 / 60, seconds - reel.t));
+  }
+  reach(1.5);
+  assert.ok(portraits > 0);
+  const initial = portraits;
+  reach(STRIKE);
+  assert.equal(reel.player.drawn, 1);
+  assert.ok(Math.abs(reel.player.airLift) < 1e-8);
+  reach(4.75);
+  assert.ok(reel.player.drawn > 0 && reel.player.drawn < 1);
+  reach(LENGTH);
+  assert.equal(reel.player.drawn, 0);
+  assert.equal(reel.player.attack, 0);
+  assert.equal(portraits, initial);
+  reel.replay();
+  assert.equal(reel.player.drawn, 1);
+  reach(0.2);
+  assert.ok(portraits > initial);
+});

@@ -2491,28 +2491,79 @@ kbd {
 }
 
 /* Echoes, Companions & Awakening Journal */
-.echo-head,
-.echo-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+/* Album pages adapt to the dialog width, including desktop zoom. */
+.chime-book {
+  color: #e2e6fa;
+  line-height: 1.55;
+  font-size: 13px;
+  min-width: 0;
 }
-.echo-card.locked {
-  opacity: 0.72;
+.chime-progress { padding: 1px 3px 12px }
+.chime-progress .rpg-meter-label { font-size: 14px; margin-bottom: 5px }
+.chime-progress small { display:block; margin-top: 5px; font-size:12px; color:#c1c9e2 }
+.chime-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+  gap: 12px;
 }
-.echo-card.unlocked {
-  border-color: rgba(255, 224, 138, 0.62);
+.chime-page, .chime-grand {
+  min-width: 0;
+  background: linear-gradient(118deg,#21274b,#141830);
+  border: 1px solid #e8c88d75;
+  border-radius: 13px;
 }
-.echo-grand {
-  border-color: #ffe184;
-  background: linear-gradient(135deg, rgba(96, 62, 162, 0.35), rgba(24, 30, 66, 0.92));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+.chime-page { display: flex; flex-direction: column }
+.chime-scene {
+  border-radius: 12px 12px 0 0;
+  background:
+    linear-gradient(90deg,#131737 1%,#171a38e6 30%,#171a380d 80%),
+    linear-gradient(0deg,#191e3a,transparent 34%), var(--scenery) center var(--horizon) / cover;
+  padding: 10px 14px 13px;
+  text-shadow: 0 1px 4px #070b20,0 0 8px #0e102b;
+  color: #ffde99;
+  font-size: 12px;
 }
+.chime-scene h3 {
+  margin: 2px 0 0;
+  font: bold 19px/1.4 "Songti SC","STSong","Noto Serif CJK SC",serif;
+  letter-spacing: .07em;
+  color: #fff6dc;
+}
+.chime-story { display:grid; gap:4px; margin: 7px 14px 10px }
+.chime-change { color:#f3cf90; font-size:12px }
+.chime-voice { color:#bcd7fc; border-inline-start:2px solid #958de487; padding-inline-start:8px }
+.chime-foot, .chime-grand {
+  display:flex;
+  gap:9px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+}
+.chime-foot { border-top:1px solid #e2d0a32b; margin: auto 13px 0; padding: 9px 0 }
+.chime-rewards {
+  display:flex;
+  gap:2px 12px;
+  flex-wrap:wrap;
+  font-size:12px;
+  color:#ced5ed;
+}
+.chime-foot .chime-rewards { flex:1 1 180px }
+.chime-rewards b {color:#ffe19b; font-weight:600; font-variant-numeric:tabular-nums}
+.chime-status, .chime-rewards span, .chime-book .btn {white-space: nowrap}
+.chime-status { color:#9ee6d2; font-weight:600; font-size:12px }
+.chime-page.dormant { border-color:#b1b7df42 }
+.chime-page.dormant .chime-scene { filter:saturate(.34) }
+.chime-page.dormant .chime-status { color:#bbc0da }
+.chime-grand {
+  padding:12px 14px;
+  margin-top:12px;
+  border-color:#ffe184;
+  color:#ffe5a8;
+  background:linear-gradient(110deg,#4a347a85,#181e42);
+}
+.chime-grand strong {font-size:15px}
+.chime-grand .chime-rewards {margin-top:4px}
+.chime-grand > div {flex:1 1 260px; min-width:0}
 .pet-hero {
   display: flex;
   align-items: center;
@@ -3146,17 +3197,6 @@ body.modal #toast {
   font-weight: 600;
   font-size: 11px;
 }
-.echo-foot > div {
-  min-width: 0;
-}
-.echo-foot .btn {
-  flex: none;
-  white-space: nowrap;
-}
-.echo-head {
-  row-gap: 3px;
-}
-
 /* ---------- Gear ---------- */
 #popup.gear .gear-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));

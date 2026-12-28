@@ -898,6 +898,8 @@ function show(page, html) {
 }
 
 function close() {
+  if (active === "hero" && location.hash === "#echoes")
+    history.replaceState(history.state,"",location.pathname+location.search);
   if(active==="roads211"){
     roam=null;
     if(["#world","#overland"].includes(location.hash))history.replaceState(history.state,"",location.pathname+location.search);
@@ -1372,7 +1374,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "风起铃谷　2.1.5",
+      "风起铃谷　2.1.6",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -3792,8 +3794,9 @@ function frame(now) {
 function openShowcaseLink() {
   const link = location.hash;
   if (ready&&!active&&(link==="#world"||link==="#overland"||link==="#hanabi"||link==="#diary"))return act(link.slice(1));
-  if ((link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
+  if ((link !== "#echoes" && link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
+  if (link === "#echoes") return act("htab:echoes");
   if (homeLinks.has(link)) panel("cottage",homeLinks.get(link));
   else act(link.slice(1));
 }
