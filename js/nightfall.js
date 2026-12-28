@@ -1,6 +1,7 @@
 // 断夜. Drive the camera from the actual cast, including hit-stop and menu pauses.
 // No secondary timer, animation loop, or delayed damage callback.
 import { clamp } from "./world.js";
+import { WEAPONS } from "./arsenal.js";
 import { FIXED_DT } from "./perf.js";
 import { NightfallFilm, IMPACT } from "./nightfallFilm.js";
 
@@ -44,10 +45,11 @@ export class Nightfall {
     this.t = 0;
   }
   start(p) {
+    this.form = WEAPONS[p.ars?.weapon] ? p.ars.weapon : 0;
     this.duration = p.pulse;
     this.running = !!(p.enhanced && this.duration > 0);
     this.t = 0;
-    if (this.running) this.film.start(p.ars?.weapon);
+    if (this.running) this.film.start(this.form);
   }
   // Return the time still owed since the last fixed step, including its
   // fractional remainder. Only Game.tick can detonate or deal damage.
@@ -253,11 +255,12 @@ function title(v, shade, beam, t, portrait, mid, half) {
   c.lineWidth = em * 0.063;
   c.lineJoin = "round";
   c.strokeStyle = "#26164f";
-  c.strokeText("星龙·断夜", 0, 0);
+  const name = (WEAPONS[v.vfx.nightfall?.form] || WEAPONS[0]).ultimate;
+  c.strokeText(name, 0, 0);
   c.fillStyle = "#ffe6aa";
-  c.fillText("星龙·断夜", 0, em * 0.026);
+  c.fillText(name, 0, em * 0.026);
   c.fillStyle = "#fffaf1";
-  c.fillText("星龙·断夜", 0, 0);
+  c.fillText(name, 0, 0);
   const u = em * 0.76;
   beam(c, 0, u, em * 5.22 * show, em * 0.046, 0, "#ffbe36");
   glint(c, beam, 0, u, em * 0.37, t * 0.72);

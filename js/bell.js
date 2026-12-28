@@ -132,6 +132,7 @@ import {
   stagePortraitSrc,
   stageAvatarSrc,
 } from "./ui150.js";
+import { WEAPONS } from "./arsenal.js";
 import { checkEvolutionStatus, dragonAbilities } from "./dragon.js";
 import { isComboUnlocked, isCompanionUnlocked, COMPANION_PROFILES } from "./companions.js";
 import { AWAKENING_NODES, AWAKENING_SIDES, currentAwakeningNode, isAwakeningUnlocked } from "./awakening.js";
@@ -1371,7 +1372,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "风起铃谷　2.1.4",
+      "风起铃谷　2.1.5",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1496,7 +1497,10 @@ function inChallenge() {
 
 function openRoad(start,mode,dest){
   if(!ready||scene.running||festivalGame||roam)return;
-  if(game.homeBlocked()||game.inCombat()||game.p.attack||game.p.flying||game.p.mounted){
+  // A known landing (physical exit, peaceful destination, initial load)
+  // must stay accessible even when a field mob is near the spawn point.
+  // Menu shortcuts still require peace. Challenges always lock the road.
+  if(game.homeBlocked()||(!start&&game.inCombat())||game.p.attack||game.p.flying||game.p.mounted){
     if(mode==="peek")return act("atlas");
     return note("请先落地、下骑并结束当前战斗或挑战");
   }
@@ -1510,16 +1514,29 @@ function openRoad(start,mode,dest){
     },
     enter(o){
       s.trail.position=null;save();close();
-      if(o.id==="hanabi")return act("hanabi");
-      if(o.index>=13)return panel("cottage",o.id);
+      if(o.id==="hanabi")return openRiver("hanabi",true);
+      if(o.index>=13)return panel("cottage",o.id,true);
       if(s.zone!==o.index)game.change(o.index);
       if(o.index===0)game.leaveHome("room");
       view.reset();hud(true);
     },
   },start||ports["zone"+s.zone],mode,dest);
 }
-function panel(id, key) {
-  if(id==="overland")return openRoad(null,"walk",key==="zone0"?null:ports[key]);
+function openRiver(id,fromRoad=false){
+  if(river||game.journeyBlocked()||game.nian||game.parade||scene.running||(!fromRoad&&game.inCombat())||game.p.flying||game.p.mounted){
+    note("请先落地、下骑并结束当前战斗或挑战");return;
+  }
+  game.stop();
+  river=new River21({...cloudEnv(),sound:fxAudio,
+    world(){close();openRoad(ports.hanabi,"map");},
+    close(){close();if(id==="hanabi")openRoad(ports.hanabi,"walk");},
+    lite:settings.reducedFx||view.vfx.lite},id==="diary"?"book":"walk");
+}
+function panel(id, key, fromRoad=false) {
+  if(id==="overland"){
+    const start=ports["zone"+s.zone];
+    return openRoad(start,"walk",key===start.id?null:ports[key]);
+  }
   if(id==="spring")return act("spring");
   const a = stats(s),
     n = s.stage;
@@ -1534,7 +1551,7 @@ function panel(id, key) {
     case "cottage":
       if (!ready || game.arena || game.ko || scene.running) return;
       if (inChallenge() ||
-          (active !== 'echo' && game.mobs.length && (game.p.attack || game.p.streak || game.p.chain))) {
+          (!fromRoad && active !== 'echo' && game.mobs.length && (game.p.attack || game.p.streak || game.p.chain))) {
         note("战斗结束后再回小屋吧");
         return;
       }
@@ -1797,7 +1814,7 @@ function panel(id, key) {
         "✦ Boss 破韧与战绩结算：打空 Boss 金色韧性条触发中心碎裂与短暂电影慢镜，击败首领后展示本次真实战绩卡（统计耗时、实际伤害、连击、闪避、星反、破韧、处决与受击，全程零伤获「无伤征服」金徽）。",
         "【基础操作与系统】",
         "点击地面移动，点击角色、地标或宝箱自动走近互动。左下支持浮动/固定双模式摇杆，支持三指同时移动、连斩与放技能。",
-        "长按剑或 J 五段连斩，护手金星亮起时精准衔接增伤 35%、削韧 +25%。I 寒霜新星（打断减速）、O 龙影突袭（推摇杆定向贯穿）、R 满龙息释放 2.5 秒「星龙·断夜」、H 喝药。",
+        "长按剑或 J 五段连斩，护手金星亮起时精准衔接增伤 35%、削韧 +25%。I 寒霜新星（打断减速）、O 龙影突袭（推摇杆定向贯穿）、R 满龙息释放 2.5 秒武器专属必杀、H 喝药。",
         "五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；设置可切换四档世界难度、画质、帧率（最高 120 FPS）、减弱特效与独立音乐/音效音量。",
         "星庭试剑点左上武器名可切换武器、品质、难度、四类训练目标（含无限血木桩与实时 DPS）及「风起 / 镜闪 / 断星」三项剑技试炼。",
       ]
@@ -2003,20 +2020,14 @@ function act(id) {
     return;
   }
   if(ready&&id.startsWith("road:"))return roam?.click(id.slice(5));
-  if(ready&&["map","world","overland"].includes(id))
-    return openRoad(id==="map"?null:s.trail.position,id==="map"?"peek":id==="world"?"map":"walk");
-  if(ready&&river&&id.startsWith("river:"))return river.click(id.slice(6));
-  if(ready&&(id==="hanabi"||id==="diary")){
-    if(river||game.journeyBlocked()||game.nian||game.parade||scene.running||game.inCombat()||game.p.flying||game.p.mounted){
-      note("请先落地、下骑并结束当前战斗或挑战");return;
-    }
-    game.stop();
-    river=new River21({...cloudEnv(),sound:fxAudio,
-      world(){close();openRoad(ports.hanabi,"map");},
-      close(){close();if(id==="hanabi")openRoad(ports.hanabi,"walk");},
-      lite:settings.reducedFx||view.vfx.lite},id==="diary"?"book":"walk");
-    return;
+  const startingJourney = !loopRunning || active==="opening2";
+  if(ready&&["map","world","overland"].includes(id)){
+    const here=ports["zone"+s.zone];
+    const start=startingJourney ? s.trail.position||here : game.nearby()?.trail ? here : null;
+    return openRoad(start,id==="map"?"peek":id==="world"?"map":"walk");
   }
+  if(ready&&river&&id.startsWith("river:"))return river.click(id.slice(6));
+  if(ready&&(id==="hanabi"||id==="diary"))return openRiver(id,startingJourney);
   if(ready&&id==="saveNow2"){save();if(!outdated&&!unavailable&&snapshot===JSON.stringify(s))note("存档已写入此浏览器");return;}
   if(ready&&game.traverse2&&id!=="audio"){if(id==="guide"||id==="use")game.traverse2=null;return;}
   if(ready&&s.zone>=7&&id==="log")id="sky:saga";
@@ -2607,6 +2618,11 @@ function act(id) {
   sound(738, 0.12, 0.022);
   if (id === "close") return close();
   if (id === "next") return advance();
+  if (id === "localExit") {
+    const gate = game.nearby();
+    if (!active && !scene.running && gate?.trail) game.interact(gate);
+    return;
+  }
   if (["use", "garden", "chest"].includes(id)) {
     close();
     if (id === "use") return game.interact();
@@ -2859,7 +2875,7 @@ function pick(e) {
     view.rig.triggerGesture("touchHorn");
     return;
   }
-  game.go(o || q, !!o);
+  game.go(o ? game.primarySite(o) : q, !!o);
 }
 
 const inputCtrl = new MultiTouchController({
@@ -2970,7 +2986,7 @@ window.onkeydown = (e) => {
   }
   if(k==="KeyE" && !scene.running){
     const o=game.nearby();
-    if(o?.home||o?.road||o?.sky||o?.saga||o?.id==="spring")return game.interact(o);
+    if(o?.trail||o?.home||o?.road||o?.sky||o?.saga||o?.id==="spring")return game.interact(o);
   }
   keys[k] = true;
   const action = combatKeys[k];
@@ -3314,6 +3330,7 @@ function hud(force = false) {
   const sky = weatherAt(sCur);
   const stars=!a1 && hasShower(sCur);
 
+  const blockedExit = !!(o?.trail && game.homeBlocked());
   const lesson = a1?.lesson;
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
@@ -3336,11 +3353,12 @@ function hud(force = false) {
     sCur.side.vigil.step,
     !!game.trial,
     !!player.chain,
-    full,
+    full, player.ars?.weapon,
     sCur.flowers,
     sCur.kills,
     mailCnt,
     o?.id || "",
+    blockedExit,
     sCur.dragon?.stage || 1,
     sCur.dragon?.appearance || 1,
     sCur.awakening?.step || 0,
@@ -3359,7 +3377,8 @@ function hud(force = false) {
     lastHudKey = sig;
     reflectKeys(sCur);
     document.body.classList.toggle("duel2active",!!game.duel);
-    el("skill").setAttribute("aria-label", full ? "星龙·断夜" : "星落");
+    const weapon = WEAPONS[player.ars?.weapon] || WEAPONS[0];
+    el("skill").setAttribute("aria-label", full ? weapon.ultimate : weapon.skill);
     el("spar").hidden = !!a1 || sCur.zone !== 0;
     el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
@@ -3498,8 +3517,13 @@ function hud(force = false) {
       }
       text("town", "星庭试剑");
     }
-    el("use").hidden = !!game.crossing || !o || !!(game.mobs.length && player.chain);
-    if (o)
+    el("use").hidden = !!game.crossing || !o || blockedExit || !!(game.mobs.length && player.chain);
+    const localExit=el("localExit");
+    if (localExit) localExit.hidden = el("use").hidden || !o?.trail;
+    if (o?.trail) {
+      text("use", keyLabel(sCur,"KeyF")+"　返回"+o.trail.label+"　›");
+      text("localExit", keyLabel(sCur,"KeyE")+"　"+(sCur.zone===2?"萤火月林":"铃兰小镇"));
+    } else if (o)
       text(
         "use",
         ({

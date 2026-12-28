@@ -1,6 +1,8 @@
 import { silk, bakeSilk } from "./silk212.js";
 import { contactDuration, paintContact } from "./impact212.js";
 import { starfall, tintFor } from "./bladeLight.js";
+import { bakeNightfall, paintRelease } from "./nightfall215.js";
+import { WEAPONS } from "./arsenal.js";
 import { IMPACT } from "./nightfallFilm.js";
 import { Nightfall, drawNightfall } from "./nightfall.js";
 import { clamp } from "./world.js";
@@ -60,6 +62,7 @@ function surface(w, h) {
 export function bakeEffects() {
   if (shade) return;
   bakeSilk();
+  bakeNightfall();
   const colorSet = new Set([
     "#eafcff",
     "#9983ff",
@@ -400,6 +403,7 @@ export class StageFX {
     this.light = 0;
     this.dark = 0;
     this.nightfall.stop();
+    this.castForm = null;
     this.frost = 0;
     this.bossKillSlow = 0;
     this.breakSlow = 0;
@@ -1132,10 +1136,14 @@ export class StageFX {
         break;
       }
       case "oath":
+        // Snapshot the actor (including trial-only forms) even when the player
+        // has disabled movies. Never select a release from the last decoded MP4.
+        this.castForm = WEAPONS[o.ars?.weapon] ? o.ars.weapon : 0;
         if (!this.lite) this.nightfall.start(o);
         this.dark = 0.66;
         this.zoom = 0.075;
-        this.add("seal", x, o.y, 0.97, { size: 700 });
+        if (this.castForm) this.add("sigil", x, o.y, .62, { r: 244, hue: WEAPONS[this.castForm].color });
+        else this.add("seal", x, o.y, 0.97, { size: 700 });
         break;
       case "gather":
         this.add("seal", x, o.y, 0.59, { size: 514 });
@@ -1144,20 +1152,26 @@ export class StageFX {
       case "nova":
       case "spell": {
         const full = type === "nova";
+        const form = full ? this.castForm ?? (WEAPONS[o.ars?.weapon] ? o.ars.weapon : 0) : 0;
         if (full) {
+          this.castForm = null;
           this.nightfall.finish();
-          this.add("dragon", x, y, 0.78, { r: 370 });
+          if (form) {
+            this.add("release", x, y, WEAPONS[form].release, {
+              form, face: o.face === -1 ? -1 : 1,
+            });
+          } else this.add("dragon", x, y, WEAPONS[0].release, { r: 370 });
           if (!this.lite) this.dark = Math.max(this.dark, 0.57);
         } else this.add("bloom", x, y, 0.61, { size: 510 });
         this.add("ring", x, o.y, 0.45, {
           r: full ? 370 : 260,
-          hue: full ? "#f4a4ff" : "#98e4ff",
+          hue: form ? WEAPONS[form].color : full ? "#f4a4ff" : "#98e4ff",
         });
         this.kick = (full ? 15 : 9) * this.shakeScale;
         this.zoom = 0.082;
         this.light = this.lite ? 0.04 : full ? 0.135 : 0.1;
         view.freeze = full ? 0.064 : 0.032;
-        this.scatter(x, y, full ? 76 : 17, "#ffd883", null, 880);
+        this.scatter(x, y, form ? 38 : full ? 76 : 17, form ? WEAPONS[form].color : "#ffd883", null, 880);
         break;
       }
       case "level":
@@ -1656,7 +1670,12 @@ export class StageFX {
   behind(v, art, dt) {
     const c = v.c;
     for (const e of this.items) {
-      if (e.left <= dt || !(e.life > 0) || (e.kind !== "slash" && e.kind !== "ghost")) continue;
+      if (e.left <= dt || !(e.life > 0)) continue;
+      if (e.kind === "release") {
+        paintRelease(v, art, e, 1 - (e.left - dt) / e.life, false, this.detail, this.lite);
+        continue;
+      }
+      if (e.kind !== "slash" && e.kind !== "ghost") continue;
       const t = clamp(1 - (e.left - dt) / e.life, 0, 1);
       c.save();
       c.translate(e.x, e.y);
@@ -1794,6 +1813,10 @@ export class StageFX {
         continue;
       const t = 1 - e.left / e.life,
         q = fade(t);
+      if (e.kind === "release") {
+        paintRelease(v, art, e, t, true, this.detail, this.lite);
+        continue;
+      }
       c.save();
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.66 : 1);

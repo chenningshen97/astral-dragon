@@ -1954,12 +1954,32 @@ export class Game {
     return "echo";
   }
 
-  interact(o = this.nearby()) {
-    if ((o?.homeTo || o === OVERLAND_GATE) && this.homeBlocked()) return this.stop();
+  primarySite(o = this.nearby()) {
+    return o?.trail || o;
+  }
+
+  interact(o = this.primarySite()) {
+    if ((o?.homeTo || o === OVERLAND_GATE || o?.trail || o?.id === "trailExit") && this.homeBlocked()) {
+      this.stop();
+      if (o?.trail || o?.id === "trailExit") this.note("先结束当前挑战再离开吧");
+      return;
+    }
     if (!o || this.traverse2 || this.duel || this.nian || this.crossing || this.run199) return;
     const s = this.s,
       n = s.stage,
       id = o.id;
+    // Sites are rebuilt every scan. Validate both the current zone and the
+    // live gate, never a cached waypoint's coordinates or destination alone.
+    if (id === "trailExit" || o.trail) {
+      const fork = o.trail || o;
+      const gate = this.objects.find(site => site.trail?.zone === s.zone);
+      if (!gate || fork.zone !== s.zone || fork.x !== gate.x || fork.y !== gate.y) return this.stop();
+      if (id === "trailExit") {
+        if (dist(this.p, gate) > 110) return this.go(gate.trail);
+        this.stop();
+        return this.emit("panel", "overland", "zone"+s.zone);
+      }
+    }
     if (dist(this.p, o) > 110) return this.go(o);
     const follow = this.guiding;
     this.stop();

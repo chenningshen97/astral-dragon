@@ -783,6 +783,7 @@ kbd {
   padding: 2px 5px;
   white-space: nowrap;
 }
+#localExit,
 #use,
 #toast {
   position: fixed;
@@ -797,9 +798,18 @@ kbd {
   color: #ffe4a4;
   white-space: nowrap;
 }
+#localExit,
 #use {
   bottom: 25%;
   z-index: 4;
+}
+#use:has(+ #localExit:not([hidden])) {
+  left: 50%;
+  transform: translateX(calc(-100% - 4px));
+}
+#hud #localExit {
+  left: 50%;
+  transform: translateX(4px);
 }
 #toast {
   top: 24%;
@@ -1082,6 +1092,7 @@ kbd {
   aside {
     zoom: 0.68;
   }
+  #localExit,
   #use {
     bottom: 27%;
     font-size: 13px;
@@ -1164,6 +1175,7 @@ kbd {
     gap: 8px;
     bottom: calc(14px + env(safe-area-inset-bottom));
   }
+  #localExit,
   #use {
     bottom: 33%;
   }
@@ -1549,6 +1561,7 @@ kbd {
     left: 10px;
     bottom: calc(104px + env(safe-area-inset-bottom));
   }
+  #localExit,
   #use {
     bottom: 42%;
   }
@@ -1591,6 +1604,7 @@ kbd {
   box-shadow: 0 0 4px #ffeb68;
 }
 @media (orientation: portrait) and (max-height: 700px) {
+  #localExit,
   #use {
     bottom: auto;
     top: 36%;

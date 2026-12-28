@@ -1,9 +1,11 @@
-# 铃谷纪行 · 风起铃谷｜2.1.4 山海行旅
+# 铃谷纪行 · 风起铃谷｜2.1.5 山海行旅
 
 [踏上原野](https://chenningshen97.github.io/astral-dragon/play.html#overland) · [打开世界地图](https://chenningshen97.github.io/astral-dragon/play.html#world) · [标题页与存档](https://chenningshen97.github.io/astral-dragon/) · [山海行旅指南与按键表](docs/山海行旅指南.md)
 
 从铃兰小镇往西北，风车旁是露弥的农场。收了麦子，顺路去玻璃花房摘一篮苹果。黄昏再穿过花园，到河边看长街放烟花。
 
+- [六种必杀收招 · 10 秒实战慢放](https://chenningshen97.github.io/astral-dragon/docs/release215.mp4)　[进试剑场](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.1.5) 换一把兵器，按 `R` 看演出结束后战场上的一击。
+- **从月林返回**　点击左侧「铃谷原野」路标，或走到路标旁按 `F`，出门就在原野的月林入口。想直接回镇，走到同一个路口按 `E`。
 - [看露弥和小年兽逛长街 · 10.6 秒](https://chenningshen97.github.io/astral-dragon/docs/walk214.mp4)　[走进花火长街](https://chenningshen97.github.io/astral-dragon/play.html#hanabi)　[去铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers)
 - **第一次出门**　在标题页按 `Enter` 踏上原野，按 `M` 打开世界地图。点一个地名，按 `Q` 沿金线出发，到门口按 `F` 进入。`Tab` 可在铃谷原野、云海六境之间切换，合计 24 处目的地。想查当前区域的任务，点「区域详图」。
 - **找家园**　按 `P` 自动走到小屋。农场、花园、庭院、牧场、花房、钓台和温泉都能在原野上单独找到。小屋的楼梯只通往屋内各房间和观景台。

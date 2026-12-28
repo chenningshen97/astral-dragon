@@ -28,7 +28,7 @@ export function atlas(root,g,sel,save,note){
   const items=zones.map((name,i)=>click("region:"+i,`<i style="background-image:url(./art/${art[i]}.webp)"></i><span>${name}<small>${i===s.zone?"当前位置":i>=7?(canWarp(s,i)?"探索 "+explored(s,i)+" / 5":"云舟可达"):canWarp(s,i)?i>3?"探索 "+countRegion(s,i)+" / 5":"可传送":i>=4?"由"+zones[i===4?0:i-1]+"进入":"随主线开放"}</small></span>`,z===i?"current":"")).join("");
   const pins=z>=7?s.sky.pins:a.pins,pin=pins[z];
   const action=here?click("to-pin","前往标记","shine",!pin):canWarp(s,z)?click("travel:"+z,"传送到这里","shine"):z>=7?click("sky:travel:"+z,"乘云舟","shine"):z>=4?click("routeEast","前往古道入口","shine"):click("close","暂未开放","",true);
-  const way=here?g.objects.filter(v=>v.sky||v.saga||v.road||v.home||v.sprite===-1).map(v=>marker(v.x,v.y,"gate",v.label)).join(""):"";
+  const way=here?g.objects.filter(v=>v.sky||v.saga||v.road||v.home||v.sprite===-1).map(v=>marker(v.x,v.y,"gate",v.trail?.label || v.label)).join(""):"";
   root.innerHTML=`<section class="travelBook" aria-label="山海行纪">
   <div class="crest"><span>铃 谷 纪 行　 /　行 旅</span><b>山海行纪</b><div>${click(s.zone>=7?"sky:saga":"journal199","任务与寻路")}${click("memories","同行相册")}${click("close","×","end")}</div></div>
   <div class="atlasFlex"><nav>${items}</nav>
@@ -180,8 +180,9 @@ export function journeyHud(g,combat){
   hidden(armed,off||g.crossing);
   if(armed.hidden)return;
   const w=p.ars?.weapon||0,isRide=p.mounted,evolved=p.ars?.evolve>0;
-  const sig=w+":"+isRide+":"+evolved+":"+!!g.arena?.lesson+":"+Math.ceil(s.moments.warmth);
+  const ready=p.energy>=100;
+  const sig=w+":"+ready+":"+isRide+":"+evolved+":"+!!g.arena?.lesson+":"+Math.ceil(s.moments.warmth);
   if(armed.dataset.state===sig)return;
   armed.dataset.state=sig;
-  armed.innerHTML=`<span>${evolved?"焰冠　":""}${isRide?"V 腾空　K 踏焰":"K　"+WEAPONS[w].skill}${timed(s)}</span>`+WEAPONS.map((a,i)=>`<button data-action="weapon199:${i}" style="--hue:${a.color}" title="${a.desc}" aria-pressed="${i===w}"><kbd>${i<4?i+4:i===4?"[":"]"}</kbd>${a.name}</button>`).join("");
+  armed.innerHTML=`<span>${evolved?"焰冠　":""}${isRide?"V 腾空　K 踏焰":ready?"R　"+WEAPONS[w].ultimate:"K　"+WEAPONS[w].skill}${timed(s)}</span>`+WEAPONS.map((a,i)=>`<button data-action="weapon199:${i}" style="--hue:${a.color}" title="${a.desc} · 满龙息 R ${a.ultimate}" aria-pressed="${i===w}"><kbd>${i<4?i+4:i===4?"[":"]"}</kbd>${a.name}</button>`).join("");
 }

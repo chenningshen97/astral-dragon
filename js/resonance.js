@@ -1,3 +1,4 @@
+import { WEAPONS } from "./arsenal.js";
 // Transient combat state only. No settings/save schema changes.
 export const ranks = [
   ["C", "初鸣", 0],
@@ -174,7 +175,7 @@ export function rate(r, source, action, meta) {
     r.feed = {
       id: ++r.feedSeq,
       move,
-      label: MOVE_LABELS[move] || move,
+      label: move === "nova" ? (WEAPONS[meta?.form] || WEAPONS[0]).ultimate : MOVE_LABELS[move] || move,
       delta: applied,
       tags,
       count: 1,

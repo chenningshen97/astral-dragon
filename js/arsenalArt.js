@@ -412,20 +412,17 @@ function sweep(c,img,u,scale){
 }
 function finisher(c,w,u,lite){
   const f=1-(1-u)**3;
+  // The new release supplies the broad silhouette. Keep only a low floor seal.
+  if(w) {
+    ring(c,w,0,42,97+246*f,lite?0:f*PI*.36,.47);
+    return;
+  }
   ring(c,w,0,27,108+295*f,lite?0:f*PI*.57);
   if(lite)return;
-  // Beating fan, lance, constellations or twin crosses finish the clip at the
-  // detonation frame. No video state changes or extra animation loop.
-  for(let j=0;j<(w===2?3:6);j++){
-    const a=turn*j/(w===2?3:6);
-    c.save();c.rotate(a+f*.24);
-    if(w===3)c.drawImage(cache[w].bolt,210*f,-36,120,72);
-    else if(w===2)c.drawImage(cache[w].plume,80*f,-140,370,280);
-    else {
-      c.translate(114*f,0);
-      if(w===1&&j%2)c.scale(1,-1);
-      sweep(c,cache[w].plume,f,1.05);
-    }
+  for(let j=0;j<6;j++){
+    c.save();c.rotate(turn*j/6+f*.24);
+    c.translate(114*f,0);
+    sweep(c,cache[0].plume,f,1.05);
     c.restore();
   }
 }

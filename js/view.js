@@ -78,6 +78,7 @@ export async function preload() {
       "thrust",
       "impacts",
       "astral",
+      "nocturne215", "lance215", "lotus215",
       "combat",
       "follow",
       "flare",
@@ -1614,8 +1615,8 @@ export class View {
               o.sprite === 0 ? bob * 0.007 : 0,
             );
         }
-        if (o.home || o.id==="spring")
-          this.text(o.label,x,Math.max(this.y+29,y-o.size+1),sz,"#ffe9ad");
+        if (o.trail || o.home || o.id==="spring")
+          this.text(o.trail?.label || o.label,x,Math.max(this.y+29,y-o.size+1),sz,"#ffe9ad");
         else if (o.label && (!(o.sky||o.saga)||Math.hypot(p.x-x,p.y-y)>95) && (!(o.sky||o.saga)||o.kind==="main"||o.sky==="port"||o.sky==="shop"||o.sky==="cross"||Math.hypot(p.x-x,p.y-y)<245) && y - o.size - labelLift - this.y > 28)
           this.text(o.label, x, y - o.size - labelLift - 7, sz);
       }

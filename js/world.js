@@ -468,16 +468,27 @@ export const SPRING_FAIR = Object.freeze({
 export const OVERLAND_GATE = threshold("overland", "zone0", "铃谷原野", 846,838,96, 796,848);
 export const HOME_PORTALS = Object.freeze([OVERLAND_GATE]);
 
+// A return sign has two destinations at one physical point. The main
+// interaction takes the traveller to this area's landing on the chart.
+// Keep the original site intact for quest navigation and the local shortcut.
+function withTrailExit(zone,list) {
+  if (!zone) return list;
+  const gate=list.find(o=>o.id===exitToward(zone,0));
+  if (gate) gate.trail={ id:"trailExit", zone, x:gate.x, y:gate.y,
+    label:zone>=7?"云海六境":"铃谷原野" };
+  return list;
+}
+
 export function places(s, now = Date.now()) {
   const z = s.zone,
     list = [];
   function add(id, x, y, label, sprite, size = 72) {
     list.push({ id, x, y, label, sprite, size });
   }
-  if(z>=7)return skyPlaces(s);
+  if(z>=7)return withTrailExit(z,skyPlaces(s));
   if(s.odyssey)roadSites(s,list);
   if(z===0&&s.sky)list.push({id:"cloudPort",sky:"port",x:1300,y:480,sprite:-13,size:86,label:"云上铃都"});
-  if(z>=4)return list;
+  if(z>=4)return withTrailExit(z,list);
   if (z === 0) {
     add("bay", 102, 508, "风铃海湾", -1);
     add("mira", 579, 415, "米菈", 0, 108);
@@ -622,7 +633,7 @@ export function places(s, now = Date.now()) {
     if (!(s.harvest[id] > now)) add(id, x, y, "", 8, 59);
   });
   addWildSites(s, list);
-  return list;
+  return withTrailExit(z,list);
 }
 
 // Only traverse exits connected to the current map, including the bay detour.
