@@ -8,8 +8,8 @@ import {FIXED_DT} from "../js/perf.js";
 import {makeFrost,stepFrost,swapFrost,frostDanger,frostState,frostPrize,iceBridge} from "../js/frostBattle222.js";
 const reload=s=>parseSave(JSON.stringify(s));
 
-function clear(ride=0,difficulty=0,stop=false){
- const w=makeFrost(ride,difficulty),moves=new Set(),parts=w.targets;
+function clear(ride=0,difficulty=0,stop=false,save=null){
+ const w=makeFrost(ride,difficulty,undefined,save),moves=new Set(),parts=w.targets;
  const keys={KeyJ:true,KeyK:true,ShiftLeft:true,KeyR:!stop};
  const seen=new Set();
  let mounted=false,warm=0;
@@ -94,7 +94,8 @@ test("霜龙 · 站桩会失败，伊芙琳可救援一次，撤退不扣主线�
 test("霜龙 · 太古首胜、满包信箱、难度纪录、双外观开关与独立存档",()=>{
  const s=fresh(),ore=s.ore;
  for(let i=0;i<BAG_LIMIT;i++)s.gear.bag.push(rollGear(s,{rng:()=>.25}));
- const w=clear(0,1);bindFrostLook(s);assert.ok(!frostLook(s.life.outfit));
+ Object.assign(s.snow222,{step:8,room:5,opened:63,night:true});
+ const w=clear(0,1,false,s);bindFrostLook(s);assert.ok(!frostLook(s.life.outfit));
  const first=frostPrize(s,w,()=>.96);
  assert.match(first,/冰龙蛋/);assert.match(first,/信箱/);assert.equal(frostPrize(s,w),"");
  assert.ok(frostLook(s.life.outfit));assert.ok(!frostLook(fresh().life.outfit));
@@ -105,7 +106,7 @@ test("霜龙 · 太古首胜、满包信箱、难度纪录、双外观开关与�
  const b=a.gear.mailbox[0];assert.equal(b.rarity,6);assert.equal(b.name,"霜月神裁");
  assert.equal(b.vfxStyle,"frost");assert.equal(b.set,"starfrost");
  a.frost222.wings=a.frost222.saddle=false;
- frostPrize(a,clear(),()=>.96);
+ frostPrize(a,clear(0,0,false,a),()=>.96);
  const final=reload(a);assert.equal(final.frost222.wins,2);assert.equal(final.frost222.eggs,1);
  assert.equal(final.frost222.saddle,false);assert.equal(final.frost222.wings,false);
 });

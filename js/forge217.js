@@ -1,3 +1,5 @@
+import {ranks230} from './mastery230.js';
+import {WEAPONS} from './arsenal.js';
 // The workshop owns cosmetic state only. IDs of displayed items continue to
 // live in decor.arms so the gallery never duplicates real equipment.
 export const FINISH217 = ["摘星式","蝶返式","贯日式","星祷式","落梅式","破岳式"];
@@ -57,6 +59,10 @@ export function creditStrike(g,dmg,src,meta){
   const hits=p.forge217.hits;
   if(hits[w]>=999999)return;
   const count=++hits[w];
+  if(ranks230.includes(count)){
+    g.note(WEAPONS[w].name+' · 解锁精通第 '+(ranks230.indexOf(count)+1)+' 层，去装备页选武技');
+    g.save();
+  }
   if(count===FINISH_AT||count===10||count===60){
     const skin=count===10?2:count===24?3:4;
     g.note((count===FINISH_AT?"领悟「"+FINISH217[w]+"」 · ":"")+"六兵器工坊 · "+INLAYS[skin].name);

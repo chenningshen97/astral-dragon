@@ -1,5 +1,6 @@
 // A rush reads an enemy's facing at takeoff so an AI turn during the dodge
 // cannot erase an earned flank. No steering, teleports or extra damage calls.
+import {kin230} from "./mastery230.js";
 import {depthEvent} from "./depth219.js";
 import {visible} from "./impact.js";
 const {max,min,hypot,abs,round}=Math;
@@ -72,6 +73,16 @@ function fracture(g,m,meta,src,serial,id){
   depthEvent(g,"prism222",m,id,.55,"碎晶 · 易伤",1);
   return true;
  }
+}
+export function echo230(g,m){
+ const i=m.resonance230,p=g.p;
+ if(!(i>=0)||g.arena||g.trial||g.nian||g.evoTrial||g.run199||g.fusion218||g.ko||g.parade||g.room2||g.crossing||g.traverse2)return false;
+ // One accent per cadence, even for area attacks against a crowded pack.
+ if(!(p.resonance230>g.time)){
+  p.resonance230=g.time+1.59;
+  depthEvent(g,"pact230",m,i,.55,kin230[i]+" · 共鸣",.53);
+ }
+ return true;
 }
 export function contact222(g,m,src,meta){
  if(src!=="sword"&&src!=="charge"&&src!=="pierce"&&src!=="parry"&&src!=="plunge")return;

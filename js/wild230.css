@@ -1,0 +1,81 @@
+#road211[data-mode=wild]>:not(#wild230){display:none!important}
+#wild230{
+ --sun:#ffe3a2;--trim:1px solid #ffeca455;--wash:linear-gradient(119deg,#161c3afb,#152941f7);
+ --offset:clamp(14px,2.7vh,42px);--mist:#c0daed;--ink:#fdf6df;
+ position:absolute;inset:0;isolation:isolate;background:#0a1c34;color:var(--ink);
+ overflow:hidden;font:560 clamp(13px,1.14vw,20px)/1.55 var(--serif)
+}
+#wild230 *{box-sizing:border-box}
+#wild230 [hidden]{display:none!important}
+#wild230 canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#wild230 h2,#wild230 p,#wild230 h3{margin:0;line-height:1.6}
+#wild230 h2{font-size:1.87em;letter-spacing:.13em;color:var(--sun);text-shadow:0 2px 3px #090e24b8}
+#wild230 h3{font-size:1.26em;color:var(--sun)}
+#wild230 header,#wild230 nav,#wild230 .w-details,#wild230 .w-details>div:first-child,#wild230 .w-head{display:flex;align-items:center;justify-content:space-between;gap:.68em}
+#wild230 nav{justify-content:flex-end;flex-wrap:wrap}
+#wild230 small{display:block;font-size:.85em;letter-spacing:.045em;font-family:system-ui;color:var(--mist)}
+#wild230 button{
+ color:var(--ink);background:#1a2945eb;border:var(--trim);border-radius:1.6em;font:inherit;
+ line-height:1.35;letter-spacing:.02em;min-width:2.45em;padding:.63em 1.16em;
+ box-shadow:inset 0 0 .4em #9adaff13,0 .17em .65em #05142a47;
+ transition:transform .16s,border-color .16s;cursor:pointer
+}
+#wild230 button.gold{background:linear-gradient(170deg,#fff2b7,#f0c37c);color:#302342;font-weight:800;box-shadow:0 1px 14px #ffd58b30}
+#wild230 button:is(:hover,:focus-visible){border-color:#fff2bc;transform:translateY(-2px)}
+#wild230 button:active{transform:translateY(1px)}
+#wild230 .w-head{position:absolute;inset:var(--offset) var(--offset) auto;pointer-events:none;align-items:flex-start}
+#wild230 .w-head div,#wild230 .w-hint,#wild230 .w-notice{border-radius:1em;box-shadow:0 6px 24px #0d1a3633;background:var(--wash);border:var(--trim);backdrop-filter:blur(11px)}
+#wild230 .w-head div{font-size:1.29em;color:var(--sun);padding:.45em 1.35em;letter-spacing:.07em}
+#wild230 .w-head div small{font-size:.65em}
+#wild230 .w-head nav{pointer-events:auto}
+#wild230 .w-notice{position:absolute;top:15%;left:50%;transform:translateX(-50%);z-index:3;max-width:80%;width:max-content;text-align:center;padding:.6em 1.54em;pointer-events:none;color:var(--sun)}
+#wild230 .w-hint{position:absolute;bottom:var(--offset);left:50%;transform:translateX(-50%);text-align:center;padding:.6em 1.5em;width:max-content;max-width:88%;pointer-events:none}
+#wild230 .w-hint button{pointer-events:auto;background:none;border:0;padding:0 0 .28em;color:var(--sun);box-shadow:none}
+#wild230 aside{
+ position:absolute;inset:0;z-index:1;display:grid;place-items:center;overflow:auto;padding:var(--offset);
+ background:radial-gradient(ellipse at 50% 40%,#122f4326,#040d208c);backdrop-filter:blur(4px)
+}
+#wild230 aside>section{padding:clamp(20px,2.38vw,48px);width:min(40em,94vw);border:var(--trim);border-radius:1.5em;box-shadow:0 12px 80px #02071a8c,inset 0 0 3em #598dc120;background:var(--wash)}
+#wild230 aside.w-chart{background:linear-gradient(107deg,#08172ef7,#132d52b0 60%,#112549d9),url("../art/tempest230.webp") center/cover}
+#wild230 .w-chart>section{width:min(94vw,84em);padding:clamp(18px,2.3vw,52px);background:linear-gradient(131deg,#14203ac7,#162540f2);overflow:visible}
+#wild230 .w-chart small{font-size:.88em}
+#wild230 .w-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.3vw,27px);margin:clamp(17px,3.5vh,52px) 0 0}
+#wild230 .w-cards button{border-radius:1.04em;display:flex;position:relative;flex-direction:column;align-items:flex-start;text-align:left;padding:1.2em;min-height:clamp(14em,42vh,30em);overflow:hidden;isolation:isolate;gap:.4em}
+#wild230 .w-cards button.selected{border-color:var(--sun);outline:1px solid #ffeec4ab;outline-offset:3px;box-shadow:0 0 28px #82d4ff58}
+#wild230 .w-cards img,#wild230 .w-cards button:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;z-index:-2;transition:transform .62s}
+#wild230 .w-cards button:before{z-index:-1;content:"";background:linear-gradient(#11153016 0%,#07122f18 30%,#07152ebf 63%,#0a1836f7 91%)}
+#wild230 .w-cards button:hover img{transform:scale(1.06)}
+#wild230 .w-cards span{font:600 .81em system-ui;background:#0e2045d1;color:#ffeabe;border:var(--trim);border-radius:1.2em;padding:.33em 1em;margin-bottom:auto}
+#wild230 .w-cards strong{font-size:1.32em;letter-spacing:.05em;text-shadow:0 1px .4em #07102a}
+#wild230 .w-details{gap:1.52em;margin-top:1.62em}
+#wild230 .w-details>div:first-child{gap:.97em;text-align:center}
+#wild230 .w-details>div:first-child button{font:450 1.4em system-ui;padding:.3em;min-width:1.9em;border-radius:50%}
+#wild230 .w-details>div:nth-child(2){flex:1;border-left:var(--trim);padding-left:1.38em}
+#wild230 .w-details strong{color:var(--sun);letter-spacing:.06em}
+#wild230 .w-details .gold{font-size:1.15em;min-width:7.7em}
+#wild230 .w-book>section{width:min(56em,94vw)}
+#wild230 .w-book h3{margin-top:.8em}
+#wild230 ul{display:grid;grid-template-columns:repeat(2,1fr);gap:1em;padding:0;margin:1.22em 0 0;list-style:none}
+#wild230 li{padding:1.12em;background:#0a1838a3;border:var(--trim);border-radius:1em}
+#wild230 li strong,#wild230 .w-puzzle p{color:var(--sun)}
+#wild230 li p{font-size:.9em;margin:.48em 0}
+#wild230 aside:not(.w-chart,.w-book) p{margin:.9em 0}
+#wild230 aside:not(.w-chart,.w-book) nav{margin-top:1.5em;justify-content:flex-start}
+@media(max-width:970px){
+ #wild230 .w-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2em}
+ #wild230 .w-cards button{min-height:12em}
+ #wild230 .w-details{flex-wrap:wrap}
+ #wild230 .w-chart>section{padding:1.2em}
+}
+@media(max-width:640px){
+ #wild230 header{flex-wrap:wrap}
+ #wild230 .w-head nav{max-width:53%;font-size:.78em}
+ #wild230 .w-cards button{padding:.75em}
+ #wild230 .w-details>div:nth-child(2){flex:1 1 100%;border:none;padding-left:0}
+ #wild230 ul{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){#wild230 button,#wild230 .w-cards img{transition:none}}
+
+#wild230 .w-face{width:4.65em;height:4em;position:static;pointer-events:none;background:radial-gradient(ellipse,#75b6fa50,transparent 70%)}
+#wild230 .w-details div:first-child .w-face{margin:0 -.57em}
+#wild230 .w-cards strong:before{content:"";display:block;width:2.2em;height:.115em;background:linear-gradient(90deg,var(--sun),transparent);margin-bottom:.6em}

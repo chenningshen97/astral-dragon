@@ -1,5 +1,6 @@
 // 胎光 · the hilt and every swipe share one light palette. All material stamps
 // are constructed in the loading pass. Rendering only reads the simulation.
+import {pact230} from "./winterArt230.js";
 import {drawAnimal,spiritGlow} from "./spiritArt217.js";
 import {drawEdge222,bakeEdge222} from "./meleeArt222.js";
 import {behind222} from "./melee222.js";
@@ -504,6 +505,8 @@ export function paintDepthWorld(c,g,lite){
       c.scale(power,power);wake(c,u,lite,e.dir);
     }else if(e.kind==="step220"||e.kind==="charge220"||e.kind==="link220"){
       slash220(c,e,u,lite);
+    }else if(e.kind==="pact230"){
+      c.save();c.scale(power,power);pact230(c,e.id,0,0,u,lite);c.restore();
     }else if(e.kind==="edge222"||e.kind==="prism222"){
       drawEdge222(c,e,u,lite,glint);
     }else if(e.kind==="execute221"){

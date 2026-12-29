@@ -56,7 +56,7 @@ import { ELITE_AFFIXES } from "./difficulty.js";
 export const assets = {};
 export const maps = ["village", "grove", "palace", "bay", "jadeThicket", "frostVale", "vault", ...Array.from({length:6},(_,i)=>"realm"+i)];
 
-export async function preload() {
+export async function preload(progress) {
   prepareLife();
   bakeEffects();
   bakeStarBlades();
@@ -87,11 +87,9 @@ export async function preload() {
     "#c78affaa",
   ])
     getPrebakedGlow(hex);
-  await Promise.all(
-    [
-      ...maps,"foxvale222","icewell222","pass222","boreal222","chancel222","fir222","snowkit222","stories222","eve222",
-      "frost222","frostBack222","denGifts222","denRoom222","denAnnex222","denItems222","denCare222",
-      "wyrm221","wyrmBack221","island221","hatchery221","brood221","villas221","pals221","care221",
+  let loaded=0;
+  const first=[
+      ...maps,"snowkit222","eve222","brood221",
       "hollow220","atoll220","gate220","market220","flower220","storm220","whale220","ruins220","throne220","air220","clouds220","vendors220","ride219","stride219","tideBoss219","sunBoss220","tideblade219","shoal219","reef219","wreck219","city219","altar219","cabin219","seaFolk219","tideItems219","shore219","grotto219",
       "tender218","ascend218","grove218","crystal218","skyway218","sanctum218","spirits217","leap217","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
@@ -110,10 +108,13 @@ export async function preload() {
       "combat",
       "follow",
       "flare",
-    ].map(async (key) => {
+    ];
+  await Promise.all(
+    first.map(async (key) => {
       const img = new Image();
       img.src = "./art/" + key + ".webp";
       await img.decode();
+      progress?.(++loaded,first.length);
       assets[key] = ["flare", "blades", "impacts", "astral", "thrust"].includes(
         key,
       )

@@ -1,3 +1,7 @@
+import {WEAPONS} from "./arsenal.js";
+import {masteryPanel,masteryAction,masteryCredit,masteryGain,masteryAffinity} from "./mastery230.js";
+import {paintMastery} from "./masteryDraw230.js";
+import {winterKit,winterDamage,reach230,pace230,wardHit,pacts230,selectSnowWeapon} from "./winterCombat230.js";
 import {eyePath,trackPoints,lands,backdrops,stories,goals,styles,visitLand,unlocked,stepStory,memory,currentEvent,roll,nextSeason,finishEvent,count,claim,treasures,noteStep,hasIce,destination,epilogues,relicNames,eventNames,hints,sites} from "./winter222.js";
 import {mount219,bondRide221,cycle219,stepRide219,rideAction220,rideSpeed219} from "./ride219.js";
 import {FIXED_DT,MAX_FRAME_DT} from "./perf.js";
@@ -10,7 +14,10 @@ import {paintSnow,prepareSnow,scatter,stepSnow} from "./snowArt222.js";
 const {sin,cos,hypot,min,max,abs,exp,sign}=Math;
 const bound=(n,l,h)=>min(h,max(l,n));
 const b=(id,text,cl="",disabled=false)=>'<button class="'+cl+'" data-action="road:extra:'+id+'"'+(disabled?" disabled":"")+'>'+text+'</button>';
-const keys=b("map","雪域地图　M")+b("journal","雪境手记　N")+b("ride","换骑　B")+b("out","返回群岛");
+const snowKeys={Digit0:0,Digit5:1,Digit6:2,Digit7:3,BracketLeft:4,BracketRight:5};
+const skillRadius=[340,246,426,515,303,294],skillPower=[37,46,50,39,40,57];
+const techniques230=["星落","蝶旋","穿云","织星","居合","裂岳"];
+const keys=b("mastery","武技　G")+b("map","雪域地图　M")+b("journal","雪境手记　N")+b("ride","换骑　B")+b("out","返回群岛");
 const shell='<canvas class="winter" aria-label="永冬雪域"></canvas><div class="flurry"><div class="place"></div><nav>'+keys+'</nav><div class="status"></div><div class="near"></div><div class="path"></div></div><div class="page"></div><div class="notice" role="status" hidden></div>';
 const metres=["灯火初明","林间朝雾","风雪月脊","千年蓝冰","长夜将至","春铃沉眠"];
 const trinkets=["月影鳟","琉璃鱼","雪绒鲤"];
@@ -33,6 +40,7 @@ export class SnowWalk{
   this.world=world;this.s=world.s;this.a=this.s.snow222;this.lite=world.lite;this.assets=world.assets;this.sound=world.env.sound;
   this.a.inside=true;this.s.garden221.inside=this.s.den222.inside=false;
   this.p={x:620,y:610,face:1,drawn:0,style:world.p.style,ars:{weapon:0},buff:0,attack:0,cast:0,dash:0};
+  winterKit(this.s,this.p,180);
   this.rig=new LumiRig();this.rig.hasFollowAtlas=true;this.mount=mount219();
   this.look={outfit:this.s.life.outfit,atlas:this.assets,player:this.p,appearance:this.s.dragon?.appearance||1,scale:1.3,lite:this.lite,drawShadow:true,face:1};
   this.watch={...weatherAt(this.s),weather:"snow"};
@@ -73,10 +81,10 @@ export class SnowWalk{
  }
  returnHunt(){
   const a=this.a;
-  if(a.step===8&&a.room===5&&this.s.frost222.wins){
-   bondRide221(this.mount,this.s);this.advance("door");
-  }
-  else this.enter(a.room,true);
+  if(this.springVictory){
+   bondRide221(this.mount,this.s);this.eve.cast=0;this.build();
+   this.say(this.springVictory);this.springVictory=null;this.story(epilogues[8],5);
+  }else this.enter(a.room,true);
  }
  build(){
   const a=this.a,r=a.room,z=this.list=[],goal=destination(a);
@@ -192,7 +200,6 @@ export class SnowWalk{
   const a=this.a,id=o.id;
   if(id==="prev"||id==="next")return this.enter(a.room+(id==="next"?1:-1));
   if(id==="door"){
-   if(a.step===8&&this.s.frost222.wins)return this.advance("door");
    return this.world.frostGate();
   }
   if(id==="eve"){
@@ -265,9 +272,24 @@ export class SnowWalk{
   for(let k=0;k<3&&a.fish!==7&&a.fish&1<<i;k++)i=(i+1)%3;
   a.fish|=1<<i;this.s.fish[i]++;this.save();this.sound("bellBloom");this.say("钓到 "+trinkets[i]+"　·　同类鱼获 +1");
  }
+ mastery(i=this.p.ars.weapon){
+  this.panel("mastery","六兵精通",masteryPanel(this.s,i,"road:extra:mst:"));
+  paintMastery(this.page,this.s);
+ }
+ equip(i){
+  if(this.p.attack>0||!selectSnowWeapon(this.world,this.p,i))return;
+  this.save();this.sound("unsheathe");this.last="";
+  if(this.mode==="mastery")return this.mastery(i);
+  this.say(WEAPONS[i].name+"　·　K "+techniques230[i]);
+ }
  click(id){
   const a=this.a,i=Number(id.slice(-1));
   if(id==="close")return this.close();
+  if(id==="mastery"&&this.mode==="walk"&&!this.fight&&!this.trial)return this.mastery();
+  if(this.mode==="mastery"&&id.startsWith("mst:")){
+   if(/^mst:equip-[0-5]$/.test(id))return this.equip(i);
+   const form=masteryAction(this.s,id.slice(4));this.save();return this.mastery(form);
+  }
   if(id==="more"&&this.cut)return this.more();
   if(id.startsWith("spring")&&this.cut?.choice){
    a.choice=i;this.cut.choice=false;this.cut.lines=[i===1?"好。等钟响的那一刻，我会把另一头的绳子交给你。":"那就说好啦，听见蛋壳里的声音，要先和它说早安。"];
@@ -321,15 +343,26 @@ export class SnowWalk{
    if(f&&this.mode==="down")return this.click("retry");
    if(f&&this.mode==="trade")return this.click("deal");
    if(this.mode==="map"&&k==="KeyQ")return this.guide();
-   if(k==="KeyM"||k==="KeyN"||f)this.close();return;
+   if(k==="KeyM"||k==="KeyN"||k==="KeyG"||f)this.close();return;
   }
   if(this.trial){if(f||k==="Space"||k.startsWith("Arrow"))this.pulse(k);return;}
   this.world.keys[k]=true;
   if(k==="Space"&&!this.dodge){
-   this.dodge=.78;rideAction220(this.mount,"dash");this.p.dash=.18;return;
+   const fight=this.fight;
+   if(fight){
+    for(const m of fight.army)if(m.hp>0&&m.fire>0&&m.fire<.185){
+     const x=this.p.x-m.x,y=this.p.y-m.y;
+     if(x*m.dx+y*m.dy>=-45&&Math.abs(x*m.dy-y*m.dx)<89&&hypot(x,y)<278){
+      fight.counter=1.4;fight.imm=.49;this.say("完美闪避　·　J 追击");this.sound("ring219");break;
+     }
+    }
+   }
+   this.dodge=.78*(fight?fight.kit.dash:1);rideAction220(this.mount,"dash");this.p.dash=.18;return;
   }
   if(k==="KeyB"||digit>=1&&digit<=4)return this.summon(digit?digit-1:undefined);
+  if(Object.hasOwn(snowKeys,k))return this.equip(snowKeys[k]);
   if(this.fight)return;
+  if(k==="KeyG")return this.mastery();
   if(k==="KeyM")return this.map();
   if(k==="KeyN")return this.journal();
   if(k==="KeyQ")return this.guide();
@@ -359,46 +392,78 @@ export class SnowWalk{
  wolves(elite){
   this.close();this.blur();const p=this.p;
   p.x=570;p.y=588;this.eve.x=426;this.eve.y=505;
-  const army=Array.from({length:elite?4:3},(_,j)=>({x:890+j*93,y:438+j*85,hp:elite?185:114,max:elite?185:114,fire:.62+j*.45,rush:0,stiff:0,glint:0,dx:0,dy:0}));
-  this.fight={elite,army,hp:180,energy:34,cd:0,ward:0,dive:0,imm:0,cut:0,call:0,step:0,hit:0};
+  const kit=winterKit(this.s,p,180),size=Math.round((elite?224:142)*kit.hardness);
+  const army=Array.from({length:elite?4:3},(_,j)=>({x:890+j*93,y:438+j*85,hp:size,max:size,fire:.62+j*.45,rush:0,stiff:0,glint:0,dx:0,dy:0}));
+  this.fight={elite,army,hp:kit.hp,kit,counter:0,energy:34,cd:0,ward:0,dive:0,imm:0,cut:0,call:0,step:0,hit:0};
   this.sound("bellStep");
  }
  melee(h){
   const f=this.fight,k=this.world.keys,p=this.p,o=this.eve;
-  f.cd=max(0,f.cd-h);f.ward=max(0,f.ward-h);f.dive=max(0,f.dive-h);f.imm=max(0,f.imm-h);f.cut=max(0,f.cut-h);f.call=max(0,f.call-h);f.hit=max(0,f.hit-h);
+  f.counter=max(0,f.counter-h);f.cd=max(0,f.cd-h);f.ward=max(0,f.ward-h);f.dive=max(0,f.dive-h);f.imm=max(0,f.imm-h);f.cut=max(0,f.cut-h);f.call=max(0,f.call-h);f.hit=max(0,f.hit-h);
   let n=null,best=1e4;
   for(const m of f.army)if(m.hp>0){
    const d=hypot(m.x-p.x,m.y-p.y);
    if(d<best){best=d;n=m;}
   }
   if(!n){
-   this.fight=null;this.a.animals|=4;p.drawn=0;o.cast=0;
+   this.fight=null;this.a.animals|=4;p.drawn=p.attack=0;o.cast=0;
    if(f.elite)this.complete(7);else this.advance("pack");return;
   }
-  const joint=k.KeyR&&f.energy>=100,field=k.KeyK&&!f.ward,dive=k.KeyL&&!f.dive;
+  const joint=k.KeyR&&f.energy>=100,field=!joint&&k.KeyK&&!f.ward,dive=!joint&&!field&&k.KeyL&&!f.dive;
   if(!f.cd&&(k.KeyJ||joint||field||dive)){
-   f.step=(f.step+1)%3;f.cd=joint?.79:field?.49:dive?.39:.285;f.cut=.28;
+   const form=p.ars.weapon,ride=this.mount.id,kit=f.kit,art=joint||field||dive;
+   const boost=!art&&!!f.counter;
+   f.step=art?4:(f.step+1)%5;
+   f.cd=joint?.79:field?.49:dive?.39:pace230[form];f.cut=f.span=min(f.cd,.36);
+   f.form=form;f.ride=ride;f.large=!!art||boost;
    p.drawn=1;p.attack=p.total=f.cd;p.combo=f.step;p.face=sign(n.x-p.x)||1;
    if(dive){
-    f.dive=2.6;p.x=n.x-37*p.face;p.y=n.y;p.dash=.15;
+    f.dive=2.6*kit.cool;p.x=n.x-37*p.face;p.y=n.y;p.dash=.15;
     rideAction220(this.mount,"dive",n.x-p.x,n.y-p.y);
    }else rideAction220(this.mount,field||joint?"skill":"attack",n.x-p.x,n.y-p.y);
    if(field||joint){
-    if(field)f.ward=4;
-    if(joint){f.call=1.2;f.energy=0;f.imm=1.15;}
+    if(field){
+     f.ward=4*kit.cool;
+     if(form===4){f.counter=1.1;f.imm=.55;}
+    }
+    if(joint){
+     f.call=1.2;f.energy=0;f.imm=ride===3?2.55:1.15;
+     if(ride===0)f.ward=0;
+     if(ride===2)f.hp=min(kit.max,f.hp+Math.round(.12*kit.max));
+    }
     o.cast=1;o.joint=joint;o.aimX=p.x;o.aimY=p.y;
    }
    this.sound(joint?"level":field?"bellBloom":"bellStep");
-   for(const m of f.army)if(m.hp>0&&hypot(m.x-p.x,m.y-p.y)<(joint?1500:field?340:173)){
-    m.hp-=joint?108:field?31:dive?38:19+5*f.step;m.glint=.19;
-    m.stiff=field?1.35:joint?1.1:.19;
-    if(field||joint)m.rush=0;
-    f.energy=min(100,f.energy+(joint?0:10));scatter(this,m.x,m.y-53,10,joint?2:3);
-    m.x=bound(m.x+sign(m.x-p.x)*11,80,1460);this.shake=this.lite?0:.075;
+   const r=joint?1550:field?skillRadius[form]:dive?185:reach230[form];
+   const nx=(n.x-p.x)/(best||1),ny=(n.y-p.y)/(best||1);
+   f.fx=p.x;f.fy=p.y;f.tx=p.x+nx*min(best,r);f.ty=p.y+ny*min(best,r);
+   let struck=false;
+   for(const m of f.army)if(m.hp>0){
+    const dx=m.x-p.x,dy=m.y-p.y,d=hypot(dx,dy);
+    if(d>=r)continue;
+    if(!joint&&!dive){
+     if(form===2&&(dx*nx+dy*ny< -26||abs(dx*ny-dy*nx)>(field?129:84)))continue;
+     if(form===3&&hypot(m.x-n.x,m.y-n.y)>(field?210:66))continue;
+    }
+    const base=joint?(ride===1?154:108):field?skillPower[form]:dive?38:19+4*f.step;
+    m.num=winterDamage(this.s,kit,form,ride,base*(1+this.mount.strength),m,d,art,boost,f.hp);
+    m.hp=max(0,m.hp-m.num);m.glint=.19;m.numTime=.46;
+    m.stiff=field?(form===3?1.85:1.18):joint?1.1:boost?.65:.13;
+    if(field||joint||boost)m.rush=0;
+    if(!struck&&!art&&masteryCredit(this.s,form))this.say(WEAPONS[form].name+" · 新武技可选，战后按 G");
+    struck=true;
+    if(!joint)f.energy=min(100,f.energy+Math.round(10*kit.energy*(art?1:masteryGain(this.s,form))));
+    scatter(this,m.x,m.y-53,10,joint?2:3);
+    m.x=bound(m.x+sign(dx)*(field&&form===1?-31:form===5?26:11),80,1460);
+    this.shake=this.lite?0:f.large?.104:.045;
+   }
+   if(struck){
+    if(boost)f.counter=0;
+    if(!art)this.sound(boost||form===5?"steel219":"ring219");
    }
   }
   for(const m of f.army)if(m.hp>0){
-   m.glint=max(0,m.glint-h);m.stiff=max(0,m.stiff-h);
+   m.numTime=max(0,(m.numTime||0)-h);m.glint=max(0,m.glint-h);m.stiff=max(0,m.stiff-h);
    // Preserve a readable flank and space out the wind-up indicators.
    for(const q of f.army){
     if(q===m||q.hp<=0)continue;
@@ -413,7 +478,7 @@ export class SnowWalk{
     m.rush-=h;
     m.x=bound(m.x+m.dx*h*655,88,1440);m.y=bound(m.y+m.dy*h*655,347,769);
     if(!f.imm&&!p.dash&&hypot(m.x-p.x,m.y-p.y)<91){
-     f.hp=max(0,f.hp-22);f.imm=.72;f.hit=.26;o.hit=.32;scatter(this,p.x,p.y-45,12,2);this.sound("bellPet");
+     f.hp=max(0,f.hp-wardHit(f.kit,f.elite?26:22));f.imm=.72;f.hit=.26;o.hit=.32;scatter(this,p.x,p.y-45,12,2);this.sound("bellPet");
      if(!f.hp){
       this.panel("down","风雪暂歇","<p>伊芙琳护住了你。可以重新挑战，也能先回去休整。旅途生命和物品不会损失。</p>"+b("retry","重整旗鼓　F","hot")+b("flee","返回"));return;
      }
@@ -428,20 +493,20 @@ export class SnowWalk{
  }
  sync(){
   const a=this.a,n=this.closest(),z=this.trial,m=this.mount,f=this.fight,fish=this.mode==="fish";
-  const id=this.mode+(n?.id||"")+":"+a.step+":"+m.id+":"+a.night+":"+(z?z.i+z.id:"")+(f?f.hp+"-"+f.energy+"-"+Math.ceil(f.ward):"");
+  const id=this.mode+this.p.ars.weapon+(n?.id||"")+":"+a.step+":"+m.id+":"+a.night+":"+(z?z.i+z.id:"")+(f?f.hp+"-"+f.energy+"-"+Math.ceil(f.ward):"");
   if(id===this.last)return;
   this.last=id;this.hud.classList.toggle("busy",!!(z||f||fish));
   const g=goals[a.step];
   this.place.innerHTML='<small>永 冬 雪 域　　/　　0'+(a.room+1)+'</small><strong>'+lands[a.room]+'</strong><span>'+(a.night&&a.room===4?"极光初现":metres[a.room])+'　·　'+(styles[m.id]||"徒步")+'</span>';
-  this.status.innerHTML=f?'<strong>生命 '+f.hp+' / 180　·　合击 '+f.energy+'%</strong><small>J 连击　K 霜域 '+(Math.ceil(f.ward)||"就绪")+'　L 飞扑　空格 闪避　R 合击</small>':"";
+  this.status.innerHTML=f?'<strong>'+WEAPONS[this.p.ars.weapon].name+(masteryAffinity(this.s,this.p.ars.weapon,m.id)>=0?" ✧":"")+'　·　生命 '+f.hp+' / '+f.kit.max+'　·　'+(pacts230[m.id]||"合击")+' '+f.energy+'%</strong><small>J 连击　K '+techniques230[this.p.ars.weapon]+' '+(Math.ceil(f.ward)||"就绪")+'　L 飞扑　空格 闪避　R 合击</small>':"";
   this.status.hidden=!f;this.near.innerHTML="";
-  this.path.innerHTML=f?'<strong>击退'+(f.elite?"雪原狼王":"林中冰狼")+'</strong><small>避开红线　·　Esc 撤退</small>':
+  this.path.innerHTML=f?'<strong>击退'+(f.elite?"雪原狼王":"林中冰狼")+'</strong><small>避开红线　·　Esc 撤退</small><small>0 / 5–7 / [ ] 换武器</small>':
    z||fish?'<strong>'+(fish?"冰钓":styles[z.m]+" · "+mountWords[z.m].split(" · ")[0])+'</strong><small>'+(fish?"光点进入金色区间时按 F 收竿":z.m===0?"按箭头方向穿过风眼":"光点进入金色区间时按 F")+'　·　Esc 取消</small>':
    b("guide","<small>✧　"+(a.step<10?stories[a.step]:"自由探索")+"　　Q</small><strong>"+g[2]+"</strong>","quest");
   if(z&&z.m===0)this.near.innerHTML='<strong>'+["↑","→","↓","↑","✦"][z.i]+'　'+z.i+' / 4</strong>';
   else if(z||fish)this.near.innerHTML=b(fish?"fish":"use",fish?"F　提竿":"F　"+mountWords[z.m].slice(0,2)+"　"+z.i+"/4","hot");
   else if(n&&!f)this.near.innerHTML=b("use","F　"+n.label+"　›","hot");
-  else if(!f)this.near.innerHTML='<span>WASD 移动　·　Shift 疾跑　·　F 互动　·　1–4 召唤神兽</span>';
+  else if(!f)this.near.innerHTML='<span>WASD 移动　·　F 互动　·　1–4 召唤神兽　·　G 武技</span>';
  }
  step(h){
   this.t+=h;this.flash=max(0,this.flash-h);this.shake=max(0,this.shake-h);
@@ -465,7 +530,7 @@ export class SnowWalk{
    if(p.dash&&!(x||y))x=p.face;
    const r=a.room,d=hypot(x,y);
    const heavy=m.id<0&&(r===2||r===1&&p.y>660);
-   const speed=(p.dash?710:fast?362:242)*rideSpeed219(m.id,m)*(heavy?.69:1);
+   const speed=(p.dash?710:fast?362:242)*(this.fight?.kit.speed||1)*rideSpeed219(m.id,m)*(heavy?.69:1);
    if(d){p.x=bound(p.x+x*h*speed/d,64,1472);p.y=bound(p.y+y*h*speed/d,341,770);}
    if(r===3&&abs(p.x-810)<100&&abs(p.y-530)<77&&m.id!==3&&m.id!==0){
     this.ice+=h;
@@ -478,6 +543,7 @@ export class SnowWalk{
   const dx=p.x-oldX,dy=p.y-oldY;
   stepTravel(p,dx,dy,h,242,this.look.scale);
   stepRide219(m,p,h,this.s.sea.ride,!!fast);this.look.face=p.face;
+  p.starAngle=this.t*1.44;
   this.rig.update(p,h,this.look.appearance,true,-1,false,this.watch);
   if(!this.trial&&m.id!==0&&m.id!==2&&(this.foot+=hypot(dx,dy))>36){
    this.foot=0;const q=this.steps[this.nextStep++%this.steps.length];

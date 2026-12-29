@@ -90,7 +90,7 @@ export function prepareEden(a){
  const g=ctx.createRadialGradient(45,45,1,45,45,45);g.addColorStop(0,"#1519409c");g.addColorStop(1,"#0e294600");
  ctx.fillStyle=g;ctx.fillRect(0,0,90,90);
  const shells=egg.map(im=>[halfShell(im,true),halfShell(im,false)]);
- return baked={im:a,masks,shadow:c,twinkle,pets,nap,limbs,egg,shells,decor:build.map(r=>cut(a.villas221,r)),
+ return baked={den,im:a,masks,shadow:c,twinkle,pets,nap,limbs,egg,shells,decor:build.map(r=>cut(a.villas221,r)),
    lumi:actors.map(r=>cut(a.care221,r)),pals:guests.map(r=>cut(a.pals221,r))};
 }
 function gl(c,x,y,r,k=0){c.drawImage(baked.twinkle[k],x-r,y-r,r*2,r*2)}
@@ -106,7 +106,7 @@ function still(c,im,x,y,h,r=0,flip=1){
  c.save();c.translate(x,y);c.rotate(r);const k=h/im.height;c.scale(k*flip,k);
  c.drawImage(im,-im.width*.5,-im.height);c.restore();
 }
-function animal(c,p,x,y,h,t,face,run,sleep=false,pose=0,lite=false){
+export function animal(c,p,x,y,h,t,face,run,sleep=false,pose=0,lite=false){
  const k=p.frost?8:p.id+(p.shiny?4:0),stage=p.stage,im=sleep?baked.nap[k]:baked.pets[k][stage];
  const w=im.width*h/im.height;
  if(!sleep&&!p.shiny&&!p.frost&&(stage===1||stage===2)){
@@ -315,6 +315,7 @@ function grounded(c,w){
  for(const o of list)if(o[0]===12) villa(c,o,t,phase,w.lite);
  for(const o of list)if(o[0]!==12&&(o[2]<=w.p.y||edit))villa(c,o,t,phase,w.lite);
  if(!edit){
+  w.farm.gate(c,sign,shadow);
   for(const o of w.friends){
    shadow(c,o.x,o.y,111);still(c,baked.pals[o.id+1],o.x,o.y,126+sin(t*2+o.id)*2+abs(sin(o.stride))*6,.027*sin(o.stride),o.face);
   }
@@ -408,7 +409,8 @@ export function paintEden(w){
  c.setTransform(1,0,0,1,0,0);
  c.fillStyle="#0a2033";c.fillRect(0,0,v.width,v.height);
  c.setTransform(w.scale,0,0,w.scale,w.ox,w.oy);
- if(w.mode==="interior")drawDen(c,w);
+ if(w.mode==="hamlet")w.farm.draw(c,baked,still,gl,shadow,sign,night,gleam);
+ else if(w.mode==="interior")drawDen(c,w);
  else if(w.mode==="nest"){
   c.drawImage(w.assets.hatchery221,0,0,1536,864);pup(c,w);
  }else if(w.mode==="sea")voyage(c,w);

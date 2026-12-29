@@ -1,0 +1,36 @@
+/* Cloud Meadow panels inherit type and button states from Eden. */
+#eden221[data-screen=hamlet] .use{bottom:14%}
+#eden221[data-screen=hamlet] .shade{background:linear-gradient(90deg,#13284618,#15325047);justify-content:flex-end;padding-right:max(3vw,var(--gap))}
+#eden221[data-screen=hamlet] .homeNote{top:16%;z-index:8}
+#eden221 .wheatBox{
+ --trim:#ffdd9d59;
+ position:absolute;right:3vw;top:50%;transform:translateY(-50%);
+ width:min(92vw,32em);display:flex;flex-direction:column;gap:.6em;
+ background:linear-gradient(145deg,#102a3fee,#174452fc 55%,#0d3341fc);
+ box-shadow:0 18px 45px #1e292d60,inset 0 0 0 4px #f4d58b12;
+ border:1px solid #fce4a7ea;outline:1px solid #ffd99248;outline-offset:-7px;
+ border-radius:25px 11px;padding:1.55em 1.7em;max-height:92vh;pointer-events:auto;
+}
+#eden221 .wheatBox .wheatBody{display:flex;flex-direction:column;gap:.9em;padding:1em .4em .4em 0;border-top:1px solid var(--trim);overflow-y:auto;scrollbar-color:#d0a47266 transparent;scrollbar-width:thin}
+#eden221 .wheatBox h3{color:#ffe2ac;font-family:var(--serif);letter-spacing:.045em}
+#eden221 .wheatBody>*{flex:none}
+#eden221 .wheatLine{display:grid;grid-template-columns:3.3em minmax(0,1fr) auto;align-items:center;gap:.86em;padding:.49em 0;border-bottom:1px solid #ffecbb25;color:#fff5d7}
+#eden221 .wheatLine small{color:#b8dedc;margin-top:.18em}
+#eden221 .wheatIcon{display:inline-block;width:3.3em;height:3.3em;background-size:400%;background-repeat:no-repeat;filter:drop-shadow(0 2px 2px #0919354a);vertical-align:middle}
+#eden221 .wheatTabs{display:flex;gap:.47em}
+#eden221 .wheatTabs button{flex:1;border-radius:12px;padding:.45em .21em}
+#eden221 .wheatTabs i{display:block;margin:0 auto .24em}
+#eden221 .seeds230{position:absolute;bottom:var(--gap);right:var(--gap);display:flex;gap:.24em;padding:.2em;background:#132b3beb;border:var(--edge);box-shadow:0 4px 18px #24192c4d;border-radius:15px}
+#eden221 .seeds230 button{padding:.3em .78em .3em .5em;border-radius:12px;border-color:transparent}
+#eden221 .seeds230 .wheatIcon{width:2.3em;height:2.3em;margin-right:.4em}
+@media(max-width:1040px){
+ #eden221 .strip{gap:.24em}
+ #eden221 .strip button{font-size:.91em;padding:.42em .72em}
+ #eden221 .seeds230 button{padding:.27em}
+}
+@media(max-width:790px){
+ #eden221 .strip{max-width:58%;flex-wrap:wrap;justify-content:flex-end}
+ #eden221[data-screen=hamlet] .tips{display:none}
+}
+#eden221 .wheatLine:has(button+button){grid-template-columns:3.3em minmax(0,1fr) auto auto;column-gap:.6em}
+#eden221 .wheatLine:has(button+button) button{font-size:.87em;padding-inline:.72em}

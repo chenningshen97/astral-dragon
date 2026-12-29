@@ -164,7 +164,7 @@ export function stepCub(w,o,k,h,inside){
  else if(wet){
   const shelter=feature(list,0);
   act="shelter";x=(shelter?.[1]??277)+side*(55+31*(k>>1));y=(shelter?.[2]??492)+21+35*(k%3);
- }else if(!bedtime&&(early&&(loves||m===0||o.p.fox)||m===0&&cycle<9||o.joy>0)){
+ }else if(!bedtime&&(early&&(w.homecoming||loves||m===0||o.p.fox)||m===0&&cycle<9||o.joy>0)){
   act="greet";x=p.x+side*(78+31*(k>>1));y=p.y+24+32*(k%3);speed=289;
  }else if(inside&&!bedtime&&cycle>22&&feature(list,1)&&k%2===0){
   const sofa=feature(list,1);act="sofa";x=sofa[1]+side*42;y=sofa[2]-12;lift=57;

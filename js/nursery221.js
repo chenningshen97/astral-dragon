@@ -25,6 +25,7 @@ export function nurseryState(raw){
   const xp=int(p.xp,142),id=p.id;
   pack.push({id,quality:int(p.quality,3),mood:int(p.mood,3),trait:int(p.trait,4,int(p.mood,3)),frost:id===0&&p.frost===true,talent:int(p.talent,3),shiny:p.shiny===true,
    xp,stage:stage(xp),love:int(p.love,100),serial:int(p.serial,1e9,pack.length+1),
+   party:int(p.party,1e8),keeps:int(p.keeps,63),
    hunger:int(p.hunger,100,55),clean:int(p.clean,100,75),last:int(p.last,4,-1),care:int(p.care,9999)});
  }
  const able=k=>pack[k]?.stage>=2?k:-1;
@@ -78,6 +79,7 @@ export function hatch(a,rng=Math.random){
  if(a.incubating<0||a.heat<100||a.pack.length>=maxCubs)return null;
  const i=a.incubating,frost=i===16,id=frost?0:i>>2,quality=frost?3:i%4;
  const p={id,quality,mood:floor(rng()*4),talent:a.lineage>=0?a.lineage:floor(rng()*4),
+  keeps:0,party:0,
   shiny:frost||rng()<(1+quality*2)/400,frost,trait:floor(rng()*5),serial:a.next++,xp:0,stage:0,love:0,hunger:52,clean:78,last:-1,care:0};
  a.picked=a.pack.length;a.pack.push(p);a.births++;a.incubating=-1;a.lineage=-1;a.heat=a.warm=a.timer=0;
  return p;
@@ -100,6 +102,7 @@ export function tend(s,i,k){
  if(k===3&&p.hunger<16)return "肚子咕咕叫，先喂点东西吧";
  if(k===3&&p.clean<12)return "爪子沾满了泥，先洗个澡吧";
  const fav=k===p.mood,prev=p.stage;
+ if(k===0||k===2)p.keeps|=k===0?1:32;
  p.hunger=k===1?100:max(0,p.hunger-(k===3?24:5));
  p.clean=k===2?100:max(0,p.clean-(k===3?27:4));
  p.love=min(100,p.love+(fav?9:5));p.last=k;p.care=min(9999,p.care+1);

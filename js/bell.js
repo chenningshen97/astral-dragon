@@ -131,6 +131,13 @@ import {
 import { explorationDefs, HOME_PORTALS } from "./world.js";
 import { WingGallery, wingHtml } from "./wingGallery.js";
 import { Showcase, reelHtml } from "./showcase.js";
+import {intent,slots,recoveryKey,place,duration} from "./slots230.js";
+import {makePad} from "./pad230.js";
+import {collect,badges} from "./journey230.js";
+import {journal230} from "./journal230.js";
+import {masteryPanel,masteryAction} from "./mastery230.js";
+import {paintMastery} from "./masteryDraw230.js";
+import {Prologue} from "./prologue230.js";
 import { View, assets, maps, preload } from "./view.js";
 import {
   sound,
@@ -603,32 +610,44 @@ function read(i) {
   }
 }
 
-function save() {
+let prologue=null,writingFailed=false;
+const pollPad=makePad(),backPad=()=>act("close");
+function save(silent=false) {
   if (!s || outdated) return;
   try {
+    if(intent.guest)return;
     if (unavailable) throw Error();
-    if (read(slot) !== snapshot) {
+    const current=read(slot);
+    if(unavailable)throw Error();
+    if (current !== snapshot) {
       outdated = true;
       note("此存档已在另一窗口更新，已暂停写入");
       return;
     }
     remember(s);
     chronicle(s);
+    const medal=collect(s);
+    s.journey230.savedAt=Date.now();
     const val = JSON.stringify(s);
     localStorage.setItem(key(slot), val);
-    snapshot = val;
+    snapshot = val;writingFailed=false;
+    if(!silent&&medal>=0)note("✦ 成就达成　"+badges[medal].name);
   } catch {
+    writingFailed=true;
     note("浏览器无法保存，请在设置里导出进度");
   }
 }
 
-function start(i, replace) {
-  const raw = read(i);
+function start(i,replace,expected=undefined) {
+  const raw=intent.guest?null:read(i);
+  if((expected!==undefined&&expected!==raw)||(replace&&raw!==null)){
+    note("存档已变化，未覆盖。请重新选择");return false;
+  }
   let state;
   try {
     if (replace) {
       state = replace;
-    } else if (raw) {
+    } else if (raw!==null) {
       // Save recoverable pre-migration backup before upgrading an older save.
       if (needsMigration(raw)) {
         try {
@@ -639,8 +658,12 @@ function start(i, replace) {
         }
       }
       state = parseSave(raw);
+      if(!needsMigration(raw))try{localStorage.setItem(recoveryKey(i),raw);}catch{
+        note("空间不足，未能保留上次进入前的副本");
+      }
     } else {
       state = fresh();
+      if(intent.route==="new"||intent.guest)state.journey230.intro=0;
     }
   } catch {
     note("存档无法读取，已保留原始数据，请切换存档位");
@@ -652,15 +675,16 @@ function start(i, replace) {
   setMirrorLook(assets,s);
   snapshot = raw;
   outdated = false;
+  expanded230=false;
   selectedGearId = null;
   selectedSalvageIds.clear();
   gearFilter = defaultGearFilter();
   hideGearTip();
-  try {
-    localStorage.setItem("bellvale.current", String(slot));
-  } catch {}
   game = new Game(s, events, { difficulty: settings.difficulty });
-  save();
+  save(true);
+  if(!intent.guest&&!writingFailed&&!outdated){
+    try{localStorage.setItem("bellvale.current",String(slot));}catch{}
+  }
   if (!s.hp) {
     game.ko = true;
     panel("ko");
@@ -1445,10 +1469,11 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "雪境传说　2.2.2",
-      "自动保存在当前浏览器 · 存档 " + slot,
+      "万物有灵　2.3.0",
+      intent.guest?"临时试玩 · 请导出进度":"自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
+    options(btn("journal230","旅程成就"),btn("load230","读取存档"),btn("return230","返回标题")) +
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
     `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
     `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
@@ -1494,14 +1519,14 @@ function renderSettingsPanel() {
     `<div class="row"><div><b>攻击输入缓冲 (${settings.attackBufferMs}ms)</b></div><input class="ctrl-range" type="range" min="100" max="150" step="5" value="${settings.attackBufferMs}" data-setting="attackBufferMs"></div>` +
     options(btn("resetSettings", "恢复默认操作设置")) +
     `<div class="section-h">本地存档位</div>` +
-    [1, 2, 3]
+    slots
       .map((i) => {
         let info = "新冒险";
         try {
           const val = read(i);
           if (val) {
             const v = parseSave(val);
-            info = `Lv.${v.level}　${zones[v.zone]}　${Math.floor(v.clock / 60)} 分钟`;
+            info = `Lv.${v.level}　${place(v)}　${duration(v.journey230.seconds)}`;
           }
         } catch {
           info = "无法读取";
@@ -1512,9 +1537,9 @@ function renderSettingsPanel() {
           info,
           btn(
             "slot" + i,
-            slot === i ? "当前" : "进入",
+            slot === i ? "当前" : info==="新冒险"?"新建":"进入",
             false,
-            i === slot && !outdated,
+            intent.guest||info==="无法读取"||(i === slot && !outdated),
           ),
         );
       })
@@ -1654,9 +1679,13 @@ function panel(id, key, fromRoad=false) {
       title="六兵器工坊";
       body=forgePanel217(s,key?.form??game.p.ars.weapon,key?.skin,settings.reducedFx||view.vfx.lite);
       break;
+    case "journal230":
+      title="旅程手记";body=journal230(s,key||0);break;
+    case "mastery230":
+      title="六兵精通";body=masteryPanel(s,key?.form??game.p.ars.weapon);break;
     case "gear":
       title = "龙裔装备";
-      body = renderGearPanel();
+      body = '<button class="open217" data-action="mastery230">六兵精通　·　武技谱　›</button>'+renderGearPanel();
       break;
     case "fish0":
     case "fish1":
@@ -2099,12 +2128,26 @@ function panel(id, key, fromRoad=false) {
     id,
     `<section class="dialog" role="dialog" aria-label="${title}"><header><h2>${title}</h2>${id === "ko" ? "" : '<button aria-label="关闭" data-action="close">×</button>'}</header>${body}</section>`,
   );
+  if(id==="mastery230")paintMastery(popup,s);
   if(id==="forge217")paintStudio217(popup,s,settings.reducedFx||view.vfx.lite,assets);
 }
 
 function act(id) {
   awaken();
   if (!id) return;
+  if(prologue)return;
+  if(ready&&(id==="return230"||id==="load230")){
+    save();
+    if((outdated||writingFailed||intent.guest)&&!confirm("此进度未能保存。返回将丢失未保存进度。取消可先导出，仍要离开吗？"))return;
+    return location.assign("./index.html"+(id==="load230"?"?menu=load":""));
+  }
+  if(id==="journal230")return panel("journal230",0);
+  if(id.startsWith("journal:"))return panel("journal230",Number(id.slice(8))||0);
+  if(id==="expand230"){expanded230=!expanded230;return hud(true);}
+  if(id==="mastery230")return panel("mastery230");
+  if(active==="mastery230"&&id.startsWith("mst:")){
+    const form=masteryAction(s,id.slice(4));save();return panel("mastery230",{form});
+  }
   if(festivalGame && id!=="audio"){
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
@@ -2112,7 +2155,7 @@ function act(id) {
   if(ready&&id==="sky:resume"&&active==="opening2"&&s.isles?.inside){
     close();return openRoad(ports.heaven,"walk");
   }
-  if(ready&&["snow:start","frost:start","den:start"].includes(id)&&active==="opening2"){
+  if(ready&&["snow:start","frost:start","den:start","wild:start","hamlet:start"].includes(id)&&active==="opening2"){
     close();openRoad(ports.heaven,"isles");return roam?.skyExtra(id.slice(0,-6));
   }
   if(ready&&(id==="nest:start"||id==="hunt:start")&&active==="opening2"){
@@ -2877,10 +2920,13 @@ function act(id) {
     close();
     return game.change(+id.at(-1));
   }
-  if (id.startsWith("slot")) {
+  if (/^slot[1-6]$/.test(id)) {
     save();
+    if((writingFailed||outdated)&&!confirm("当前进度无法写入。确定要放弃未保存的进度并切换吗？"))return;
     close();
-    if (!start(+id.at(-1))) panel("settings");
+    const n=+id.at(-1);
+    if(read(n)===null)return location.assign("./index.html?menu=load&new="+n);
+    if (!start(n)) panel("settings");else resume230();
     return;
   }
   if (id === "revive") {
@@ -3008,14 +3054,16 @@ el("file").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
   e.target.value = "";
-  const i = [1, 2, 3].find((i) => !read(i));
+  const i = slots.find((i) => read(i)===null);
   if (!i) return note("没有空存档位，不会覆盖已有进度");
   try {
-    if (f.size > 720000) throw Error();
+    if (f.size > 2500000||intent.guest||outdated||writingFailed) throw Error();
     const val = parseSave(await f.text());
-    if (read(i)) throw Error();
+    if (read(i)!==null) throw Error();
+    save();if(outdated||writingFailed)throw Error();
     close();
-    start(i, val);
+    if(!start(i,val,null)||writingFailed)throw Error();
+    resume230();
     note("已导入存档 " + i);
   } catch {
     note("请选择有效的铃谷纪行备份");
@@ -3145,6 +3193,8 @@ window.addEventListener("pointermove",e=>{
 window.onkeydown = (e) => {
   if (!ready) return;
   const mod=e.ctrlKey||e.altKey||e.metaKey;
+  if(prologue){if(!mod){e.preventDefault();prologue.key(e.code,e.repeat);}return;}
+  if(!mod&&!active&&!storyGame&&e.code==="KeyP"&&e.shiftKey){e.preventDefault();if(!e.repeat)act("journal230");return;}
   const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
   if(!mod&&!active&&k==="KeyQ"&&huntZone(game)){
     e.preventDefault();if(!e.repeat)aimHunt(game.duel.lord);return;
@@ -3272,6 +3322,7 @@ window.onkeydown = (e) => {
     );
 };
 window.onkeyup = (e) => {
+  if(prologue)delete prologue.keys[e.code];
   if(roam)delete roam.keys[e.code];
   if(river)delete river.keys[e.code];
   spring?.release(e.code);
@@ -3283,7 +3334,7 @@ window.onkeyup = (e) => {
     game?.command("chargeRelease", direction());
   }
 };
-window.onblur = ()=>{resetInput();pauseNian();};
+window.onblur = ()=>{if(prologue)prologue.keys={};resetInput();pauseNian();};
 window.onresize = () => {
   view.resize();
   inputCtrl.refreshLayoutCache();
@@ -3376,10 +3427,15 @@ function textNian(cue,n){
   cue.lastChild.style.transform="scaleX("+Math.max(0,1-n.progress).toFixed(3)+")";
   if(cue.dataset.act!==n.action)cue.dataset.act=n.action;
 }
+let expanded230=false;
 function hud(force = false) {
   const sCur = game.s;
   const player = game.p,
     a1 = game.arena;
+  const novice=!!(sCur.journey230?.choice&&sCur.stage<4&&!sCur.zone&&!a1&&!game.nian&&!game.duel&&!game.parade&&!game.traverse2&&!game.run199);
+  el("hud").classList.toggle("quiet230",novice&&!expanded230);
+  el("expand230").hidden=!novice;
+  if(novice)text("expand230",expanded230?"收起":"更多");
   const full = player.energy >= 100;
   const den=sCur.spirits;
   el("spiritHud").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing||game.traverse2||game.trial||game.evoTrial||game.room2);
@@ -4004,6 +4060,11 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if(!document.hidden){
+    pollPad(active&&!prologue&&!roam&&popup.querySelector(".dialog")?popup:null,backPad,prologue?"intro":roam?"road":"field");
+    if(!active||roam||prologue||hearth||river||spiritRoom)s.journey230.seconds+=Math.min(.1,dt);
+    if(prologue){prologue.tick(dt);return;}
+  }
   if(active==="spirits"&&spiritRoom){if(!document.hidden)spiritRoom.tick(dt);return;}
   if(active==="roads211"&&roam){if(!document.hidden)roam.tick(dt);return;}
   if(active==="river21"&&river){if(!document.hidden)river.tick(dt);return;}
@@ -4107,7 +4168,7 @@ function frame(now) {
 function openShowcaseLink() {
   const link = location.hash;
   if(ready&&(game.fusion218||game.care218||game.duel||game.p.attack||game.p.cast||game.nian))return;
-  if(["#isles","#nest","#wyrm","#snow","#frost","#den"].includes(link)&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
+  if(["#isles","#nest","#wyrm","#snow","#frost","#den","#wild","#hamlet"].includes(link)&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
     if(active)close();
     history.replaceState(history.state,"",location.pathname+location.search);
     openRoad(ports.heaven,"isles");
@@ -4135,25 +4196,51 @@ function openShowcaseLink() {
 }
 window.addEventListener("hashchange", openShowcaseLink);
 
+function resume230(){
+  if(active||!ready)return;
+  if(s.journey230.intro<5){
+    resetInput();scene.film.pause();active="prologue230";
+    prologue=new Prologue(s,assets,settings.reducedFx||view.vfx.lite,fxAudio,save,()=>{
+      prologue=null;active="";resetInput();hud(true);save();
+      note("已结缘 · 奶糕　　靠近米菈按 F 交谈");
+    },game.p.style);
+  }else if(intent.route.startsWith("visit:")){
+    const dest=intent.route.slice(6);
+    intent.route="";
+    s.isles.inside=s.sea.inside=s.ancient.inside=s.garden221.inside=s.wild230.inside=s.den222.inside=s.hamlet230.inside=s.snow222.inside=false;
+    if(dest==="sea")return openRoad(ports.coast,"sea");
+    if(dest==="ancient")return openRoad(ports.ancient,"ancient");
+    if(dest==="world")return act("world");
+    openRoad(ports.heaven,"isles");
+    if(dest!=="isles")roam?.skyExtra(dest);
+  }
+  else if(s.isles?.inside)openRoad(ports.heaven,"walk");
+  else if(s.sea?.inside)openRoad(ports.coast,"walk");
+  else if(s.ancient?.inside)openRoad(ports.ancient,"walk");
+  else if(s.trail.position)act("overland");
+}
+
 async function run() {
   paintIcons();
   applySettingsToRuntime(false);
-  await preload();
+  await preload(intent.progress);
   let i = 1;
   try {
     i = +localStorage.getItem("bellvale.current") || 1;
   } catch {}
-  i = [1, 2, 3].includes(i) ? i : 1;
-  if (!start(i)) {
+  i = intent.slot||(slots.includes(i)?i:1);
+  if (!start(i,null,intent.slot?intent.expected:undefined)) {
+    if(intent.slot){intent.error();return;}
     s = fresh();
     game = new Game(s, events);
     outdated = true;
     panel("settings");
   }
   ready = true;
-  if (location.pathname.endsWith("/battle.html") && !active) act("spar");
+  if(intent.slot||(!active&&!location.hash&&s.journey230.intro<5))resume230();
+  else if (location.pathname.endsWith("/battle.html") && !active) act("spar");
   else if(!active&&location.hash==="#cloud")act("sky:book");
-  else if(!active&&!location.hash&&!location.pathname.endsWith("play.html"))act("sky:titleScreen");
+  else if(!active&&!location.hash&&!location.pathname.endsWith("play.html"))resume230();
   else if(!active&&!location.hash&&s.trail.position)act("overland");
   else openShowcaseLink();
   // Warm only this save's weapon. Loading a clip never blocks entering the world.
@@ -4166,10 +4253,11 @@ async function run() {
     requestAnimationFrame(frame);
   }
   el("load").hidden = true;
+  intent.done?.();
 }
 
 run().catch((e) => {
-  console.error(e);
+  console.error(e);intent.error?.();
   text("loading", "场景加载失败，请联网刷新");
 });
 

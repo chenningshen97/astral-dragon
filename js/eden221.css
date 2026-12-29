@@ -1,4 +1,5 @@
 @import url("./den222.css");
+@import url("./hamlet230.css");
 #load,#popup.opening2,.start2{background:#123653 url(../art/cover221.webp) center/cover no-repeat}
 #load::before,.start2::before{background:linear-gradient(90deg,#08283dee,#17375dae 24%,transparent 57%),linear-gradient(0deg,#04173b96,transparent 23%)}
 .start2>div>button.btn{margin:clamp(5px,1.25vh,13px) 0;min-height:clamp(39px,5.7vh,52px)}

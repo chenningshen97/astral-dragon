@@ -1,5 +1,7 @@
 // The four seals and the attack masks live in the same projected space as
 // the articulated dragon. No story HP, consumables or mount choice is lost.
+import {masteryState,masteryCredit,masteryGain} from "./mastery230.js";
+import {winterKit,winterDamage,wardHit,mayHunt,reach230,pace230} from "./winterCombat230.js";
 import {resetTravel,stepTravel} from "./motion.js";
 import {mount219,rideAction220,stepRide219,bondRide221} from "./ride219.js";
 import {rollGear,addGearToBag} from "./gear.js";
@@ -21,9 +23,10 @@ export function frostState(raw){
 }
 const seal=(name,hp)=>({name,x:0,y:0,hp,max:hp,flash:0,fall:0});
 function approach(w,n){
- const hp=v=>round(v*(1+.36*w.difficulty));
+ const hp=v=>round(v*w.kit.hardness*(1+.36*w.difficulty));
  w.phase=n;w.age=0;w.shift=0;w.sealTime=0;w.charge=null;w.guard=1.24;
- w.life=min(health,w.life+(n===2?22:18));w.freeze=w.slash=w.dash=w.roll=w.k=w.j=0;
+ if(n>1)w.life=min(w.kit.max,w.life+round(w.kit.max*(n===2?22:18)/health));
+ w.counter=0;w.freeze=w.slash=w.dash=w.roll=w.k=w.j=0;
  w.pattern=0;w.next=1.19;w.hazard=null;w.rage=0;
  w.current=w.bridge=w.burn=0;w.aim=null;
  for(const h of w.gale)h.age=-1;
@@ -34,13 +37,15 @@ function approach(w,n){
  resetTravel(p);stepRide219(w.saddle,p,0,w.ride);
  placeFrost(w);target(w);
 }
-export function makeFrost(ride=0,difficulty=0,sound=none,save=null){
+export function makeFrost(ride=0,difficulty=0,sound=none,save=null,practice=false){
  const w={ride:min(3,number(ride)),difficulty:min(2,number(difficulty)),save,sound,
   p:{x:0,y:0,face:1,drawn:1,ars:{weapon:0},combo:0,attack:0,cast:0,dash:0,buff:0},
   saddle:mount219(),life:health,t:0,elapsed:0,state:"battle",resolved:false,lost:"",
+  practice:practice||!mayHunt(save),link:0,pact:0,counter:0,counters:0,mastered:0,
   hits:0,finish:0,shake:0,hurt:0,swap:0,seed:601,ix:0,
   pool:Array.from({length:156},()=>({life:0})),
   gale:Array.from({length:4},()=>({age:-1})),wind:0,targets:[]};
+ w.kit=winterKit(save,w.p,health);w.life=w.kit.hp;
  approach(w,1);if(save)bondRide221(w.saddle,save);
  return w;
 }
@@ -85,41 +90,50 @@ function target(w){
   const d=hypot(w.p.x-q.x,w.p.y-q.y);
   if(d<r&&(q.hp||!w.hp)){r=d;w.aim=q;}
  }
- w.distance=r;w.range=w.phase===2?505+(w.current?314:0):235;
+ w.distance=r;w.range=(w.phase===2?505+(w.current?314:0):235)+(reach230[w.p.ars.weapon]-173)*(w.phase===2?.66:1);
 }
 // K is shared by all four beasts so swapping never cancels a cooldown.
 function arm(w,skill){
  const p=w.p,q=w.aim,air=w.phase===2;
  if(skill){
-  w.k=4.6;w.special=w.ride;w.glint=.76;
+  w.k=4.6*w.kit.cool;w.special=w.ride;w.glint=.76;
+  w.unison=w.link>=100;if(w.unison){w.link=0;w.pact=1.24;}
   w.gx=p.x;w.gy=p.y;w.seekX=q.x;w.seekY=q.y;
   switch(w.ride){
-   case 0:w.current=3.1;w.guard=1.09;break; // lift, crosswinds and flight range
+   case 0:w.current=w.unison?4.6:3.1;w.guard=1.09;break; // lift, crosswinds and flight range
    case 1:{
     const f=min(.8,335/max(1,w.distance));
     p.x+=(q.x-p.x)*f;p.y+=(q.y-p.y)*f;w.guard=.51;
     break;
    }
-   case 2:w.freeze=0;w.burn=3.2;w.life=min(health,w.life+14);break;
-   case 3:w.bridge=4.15;w.guard=1.08;w.bx=p.x;w.by=p.y;w.ex=q.x;w.ey=q.y;break;
+   case 2:w.freeze=0;w.burn=3.2;w.life=min(w.kit.max,w.life+round(w.kit.max*(14/health+(w.unison?.12:0))));break;
+   case 3:w.bridge=4.15;w.guard=w.unison?2.48:1.08;w.bx=p.x;w.by=p.y;w.ex=q.x;w.ey=q.y;break;
   }
   target(w);
   splash(w,p.x,p.y,20,w.ride+1);w.sound("bellCall");
  }else if(w.distance>w.range)return;
- w.charge=q;w.strong=skill;w.j=skill?.34:air?.215:.25;
- w.delay=skill?.16:air?.105:.075;w.windup=w.delay;
+ w.charge=q;w.strong=skill;w.j=skill?.34:(air?.215:.25)*pace230[p.ars.weapon]/.285;
+ w.delay=skill?.16:w.j*(air?.46:.3);w.windup=w.delay;
  p.face=q.x>=p.x?1:-1;p.combo=skill?4:(p.combo+1)%4;
- p.attack=p.total=skill?.47:.235;
+ p.attack=p.total=skill?.47:w.j;
  if(air)rideAction220(w.saddle,skill?"skill":"attack",q.x-p.x,q.y-p.y);
 }
+const special=[187,274,180,141];
 function hit(w){
  const q=w.charge,p=w.p,skill=w.strong,air=w.phase===2;
  w.charge=null;
  if(!q.hp||hypot(q.x-p.x,q.y-p.y)>w.range+(skill?178:58))return;
- const base=skill?[187,274,180,141][w.ride]:air?41:48;
- const n=min(q.hp,round(base*(1+(air?w.saddle.strength:0)+(w.current&&air?.25:0)+(w.burn?.15:0))));
+ const base=skill?special[w.ride]*(w.unison&&w.ride===1?1.45:1):air?41:48;
+ const v=base*(1+(air?w.saddle.strength:0)+(w.current&&air?.25:0)+(w.burn?.15:0));
+ w.riposte=!skill&&w.counter>0;
+ const n=min(q.hp,winterDamage(w.save,w.kit,p.ars.weapon,w.ride,v,q,w.distance,skill,w.riposte,w.life));
+ if(w.riposte){w.counter=0;w.counters++;}
+ if(!skill){
+  w.link=min(100,w.link+round(16*pace230[p.ars.weapon]/.285*w.kit.energy*masteryGain(w.save,p.ars.weapon)));
+  if(!w.practice&&masteryCredit(w.save,p.ars.weapon))w.mastered=1.5;
+ }
  q.hp-=n;w.hp-=n;q.flash=.14;w.shake=skill?.11:.034;
- w.tx=q.x;w.ty=q.y;w.fx=p.x;w.fy=p.y;w.large=skill;w.slash=skill?.32:.19;
+ w.tx=q.x;w.ty=q.y;w.fx=p.x;w.fy=p.y;w.large=skill||w.riposte;w.lastDamage=n;w.popup=.39;w.slash=w.large?.32:.19;
  splash(w,q.x,q.y,skill?19:9,skill?w.ride+1:0);
  if(q.hp){w.sound(skill?"steel219":"ring219");return;}
  w.sound("break219");w.shake=.21;splash(w,q.x,q.y,39,3);
@@ -165,8 +179,9 @@ export function iceBridge(w,x,y){
 function hurt(w,n,frost=false){
  if(w.guard||w.state!=="battle")return;
  const p=w.p;
+ n=wardHit(w.kit,n);
  if(w.life<=n&&!w.aided&&w.save?.snow222?.companion){
-  w.aided=true;w.aid=2.65;w.guard=2.6;w.life=max(45,w.life);
+  w.aided=true;w.aid=2.65;w.guard=2.6;w.life=max(round(w.kit.max*.29),w.life);
   splash(w,p.x,p.y,46,2);w.sound("bellCall");return;
  }
  w.life=max(0,w.life-n);w.hits++;w.hurt=.28;w.shake=.17;w.guard=.59;
@@ -208,10 +223,10 @@ function hazards(w,h){
    hurt(w,(z.kind==="beam"?33:23)+8*d,z.kind!=="tail");
  }
 }
-const timers=["j","k","roll","dash","swap","hurt","guard","shake","slash","current","bridge","burn","freeze","glint","aid"];
+const timers=["popup","pact","counter","mastered","j","k","roll","dash","swap","hurt","guard","shake","slash","current","bridge","burn","freeze","glint","aid"];
 export function stepFrost(w,k,h){
  if(w.state!=="battle")return;
- w.t+=h;const p=w.p;
+ w.t+=h;const p=w.p;p.starAngle=w.t*1.44;
  for(const a of timers)if(w[a])w[a]=max(0,w[a]-h);
  p.attack=max(0,p.attack-h);p.dash=max(0,p.dash-h);
  for(const q of w.targets){
@@ -243,12 +258,17 @@ export function stepFrost(w,k,h){
  const d=hypot(x,y),air=w.phase===2;
  if(d){x/=d;y/=d;}
  if(k.Space&&!w.dash){
-  w.dash=1.09;w.roll=.178;w.guard=max(.345,w.guard);
+  const z=w.hazard;
+  if(z&&!z.parried&&z.lead>=z.age&&z.lead-z.age<.185&&frostDanger(z,p.x,p.y)){
+   z.parried=true;w.counter=1.56;w.guard=max(w.guard,.44);
+   splash(w,p.x,p.y,23,w.ride+1);w.sound("ring219");
+  }
+  w.dash=1.09*w.kit.dash;w.roll=.178;w.guard=max(.345,w.guard);
   w.rx=d?x:p.face;w.ry=y;p.dash=w.roll;w.charge=null;
   if(air)rideAction220(w.saddle,"dash",w.rx,w.ry);
   w.sound("bellStep");
  }
- const speed=(air?377*(1+w.saddle.swiftness):355)*(k.ShiftLeft||k.ShiftRight?1.29:1)*(w.current?1.32:1)*(w.freeze?.56:1);
+ const speed=(air?377*(1+w.saddle.swiftness):355)*(k.ShiftLeft||k.ShiftRight?1.29:1)*(w.current?1.32:1)*(w.freeze?.56:1)*w.kit.speed;
  const ox=p.x,oy=p.y;
  p.x=clamp(ox+(w.roll?w.rx*1165:x*speed)*h,114,1422);
  p.y=clamp(oy+(w.roll?w.ry*1165:y*speed)*h,182,715);
@@ -268,9 +288,14 @@ export function stepFrost(w,k,h){
  if(w.hp)hazards(w,h);
 }
 export function frostPrize(s,w,rng=Math.random){
- if(w.resolved||w.state!=="won"||w.phase!==3||w.hp!==0||w.finish<1.65)return "";
+ if(w.save!==s||w.resolved||w.state!=="won"||w.phase!==3||w.hp!==0||w.finish<1.65)return "";
  w.resolved=true;
  const a=s.frost222,d=w.difficulty,first=!a.wins,seconds=max(1,round(100*w.elapsed));
+ if(w.practice||!mayHunt(s)){
+  const m=s.mastery230??=masteryState();
+  m.trials=min(999999,m.trials+1);m.best[d]=min(seconds,m.best[d]||seconds);
+  return "练习完成 · 不消耗首胜，不推进主线或发放战利品。";
+ }
  const tokens=(first?30:9)+d*11,ore=18+12*d;
  a.wins++;a.best[d]=min(seconds,a.best[d]||seconds);
  award(s,tokens);s.ore+=ore;

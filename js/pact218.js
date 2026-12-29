@@ -32,7 +32,7 @@ export function wear(s,id,i){
 }
 const eligible=g=>!g.ko&&!g.run199&&g.s.hp>0&&!g.trial&&!g.evoTrial&&!g.arena&&!g.parade&&!g.nian&&!g.room2&&!g.crossing&&!g.traverse2;
 const valid=m=>m.hp>0&&m.type!==9&&!m.tutor&&!m.isDummy&&!m.phaseInv&&!m.spawnInv&&!m.coreShield&&!m.nightSeal&&!(m.duel?.wild&&!m.duel.awake);
-export function gainBond(g,source,crit=false){
+export function gainBond(g,source,crit=false,linked=false){
  const q=g.s.spirits,v=q?.pack[q.active];
  if(!v?.owned||!eligible(g)||g.fusion218||q.resonance>=100)return;
  if(source!=="perfect"&&source!=="parry"){
@@ -40,7 +40,7 @@ export function gainBond(g,source,crit=false){
    g.gain218=.14;
  }
  const charge=source==="perfect"||source==="parry"?20:source==="pet"?13:crit?10:7;
- q.resonance=min(100,q.resonance+charge+((v.gear&1)?2:0));
+ q.resonance=min(100,q.resonance+charge+((v.gear&1)?2:0)+(linked?3:0));
  if(q.resonance===100){g.note("灵契共鸣已满 · "+UNIONS[q.active].name);g.emit("fx","bellCall",g.p);}
 }
 export function protect(g,st){

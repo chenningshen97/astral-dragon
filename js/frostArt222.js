@@ -1,3 +1,5 @@
+import {cut230,pact230,number230} from "./winterArt230.js";
+import {bakeEdge222} from "./meleeArt222.js";
 import {drawAnimal} from "./spiritArt217.js";
 import {drawRide219} from "./ride219.js";
 import {fallX,fallY,galeX} from "./frostBattle222.js";
@@ -41,6 +43,7 @@ function crystal(){
  return a;
 }
 export function prepareFrost(assets){
+ bakeEdge222();
  if(cache?.atlas===assets.frost222)return cache;
  const atlas=assets.frost222;
  const head=slice(atlas,0,0,364,379),wing=slice(atlas,365,0,395,379);
@@ -251,9 +254,10 @@ function marks(c,w,t){
   ring(c,0,0,size,ink,3);ring(c,0,0,size-8,"#dffaffb5",1);
   for(let i=0;i<4;i++){c.rotate(PI*.5);star(c,size,0,10,ink);}
   star(c,0,0,focus?21:13,ink);c.restore();
-  c.fillStyle="#071e48dc";c.beginPath();c.roundRect(x-55,y-size-54,110,42,17);c.fill();
-  if(q.hp){c.fillStyle=ink;c.fillRect(x-37,y-size-19,74*q.hp/q.max,4);}
-  c.fillStyle=ink;c.fillText(!q.hp?"终结 R":q.name,x,y-size-34);
+  const labelY=Math.abs(w.p.x-x)<129&&Math.abs(w.p.y-(y-size-34))<103?y+size+40:y-size-34;
+  c.fillStyle="#071e48dc";c.beginPath();c.roundRect(x-55,labelY-20,110,42,17);c.fill();
+  if(q.hp){c.fillStyle=ink;c.fillRect(x-37,labelY+15,74*q.hp/q.max,4);}
+  c.fillStyle=ink;c.fillText(!q.hp?"终结 R":q.name,x,labelY);
  }
  c.restore();
 }
@@ -303,20 +307,10 @@ function hero(c,z,w,t,lite){
  ring(c,x,y,7,"#132348dc");ring(c,x,y,4,cream);
 }
 function strikes(c,w,t,lite){
+ if(w.slash)cut230(c,w.p.ars.weapon,w.p.combo%2?1:-1,w.fx,w.fy,w.tx,w.ty,1-w.slash/(w.large?.32:.19),w.large,lite);
+ if(w.pact)pact230(c,w.special,w.special===1?w.seekX:w.gx,w.special===1?w.seekY:w.gy,1-w.pact/1.24,lite);
+ if(w.popup)number230(c,w.lastDamage,w.tx+61,w.ty-55,1-w.popup/.39,w.large);
  c.save();c.globalCompositeOperation="lighter";
- if(w.slash){
-  const f=1-w.slash/(w.large?.32:.19),x=w.tx,y=w.ty;
-  const ink=w.large?palette[w.special+1]:ice;
-  c.save();c.globalAlpha=1-f*f;
-  if(w.phase===2){
-   const dx=w.fx+(x-w.fx)*f,dy=w.fy+(y-w.fy)*f;
-   line(c,dx,dy,x,y,ink,9);line(c,dx,dy,x,y,cream,2);
-  }
-  c.translate(x,y);c.rotate(atan2(y-w.fy,x-w.fx));c.scale(.64,1.04);
-  const start=w.p.combo%2?-1.27:-.88;
-  for(let j=0;j<4;j++)ring(c,-71,0,106+j*9+f*53,ink,9-j*2,start+.1*j,start+2.49-.12*j);
-  star(c,0,0,24*(1-f),cream);c.restore();
- }
  if(w.glint&&!lite){
   const f=1-w.glint/.76;
   c.save();c.globalAlpha=1-f;

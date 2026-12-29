@@ -1,0 +1,29 @@
+/* Scoped to the two folios. Keep the same inlaid lacquer and warm paper
+   accents even when the surrounding window has the pale winter palette. */
+.mst230{isolation:isolate;position:relative;--mt-gold:#ffe7b3;color:#f3f6ff;font:550 1em/1.56 var(--serif);container-type:inline-size}
+.mst230::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 94% 37%,color-mix(in srgb,var(--mt) 9%,transparent),transparent 64%)}
+.mst230 :is(.mt-tabs,.mt-row,.mt-header,.mt-foot){display:grid;gap:.62em;align-items:stretch}
+.mst230 .mt-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mst230 :is(.mt-header,.mt-foot){grid-template-columns:1fr auto;align-items:center;gap:1em}
+.mst230 .mt-header{margin:1em 0 .56em}
+.mst230 .mt-header b{color:var(--mt);font-size:1.22em;letter-spacing:.06em}
+.mst230 .mt-header span{color:var(--mt-gold);font-size:1em}
+.mst230 .mt-track{height:.32em;border-radius:1em;background:#060f25;box-shadow:0 1px #ffffff28;overflow:hidden;margin-bottom:1.08em}
+.mst230 .mt-track i{display:block;height:100%;background:linear-gradient(90deg,var(--mt),var(--mt-gold))}
+.mst230 .mt-row{grid-template-columns:18% repeat(2,minmax(0,1fr));margin:.6em 0}
+.mst230 .mt-row>div{align-self:center;text-align:center;position:relative;padding:.35em;color:var(--mt-gold)}
+.mst230 .mt-row>div:after{content:"";width:.4em;height:.4em;border:1px solid var(--mt);position:absolute;right:.4em;top:calc(50% - .2em);transform:rotate(45deg);background:#15264f}
+:is(#snow222,#popup,body) .mst230 button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;height:auto;padding:.6em .45em;min-height:0;text-shadow:0 .1em .2em #001634;border:1px solid #95c1ef50;border-radius:.68em;box-shadow:inset 0 1px #c4dfff18;background:linear-gradient(145deg,#15294b,#121931);color:#eff6ff;line-height:1.48;font-size:1em;letter-spacing:normal}
+:is(#snow222,#popup,body) .mst230 .mt-tabs button{padding:.25em;color:var(--mt-gold)}
+:is(#snow222,#popup,body) .mst230 canvas{display:block;width:90%;max-width:7em;aspect-ratio:224/108;position:static;height:auto;pointer-events:none}
+:is(#snow222,#popup,body) .mst230 small{display:block;font-size:.85em;color:#c1cfed;font-weight:500}
+:is(#snow222,#popup,body) .mst230 button:disabled{opacity:.84;filter:saturate(.58);cursor:default}
+:is(#snow222,#popup,body) .mst230 button:is(:hover:not(:disabled),:focus-visible,[aria-pressed=true]){border-color:var(--mt);background:radial-gradient(ellipse at top,#7493ba66,transparent 120%),linear-gradient(#1d3356,#1a2245);color:var(--mt);box-shadow:inset 0 0 0 3px #193054,inset 0 0 0 4px #c8eaff36,inset 0 .25em 1em #86d4ff11}
+.mst230 .mt-foot{border-top:1px solid #ecd29f42;margin-top:1.12em;padding-top:.82em;font-size:.86em;color:#c6dbfc}
+.mst230 .mt-foot span+span{color:var(--mt-gold)}
+@container (max-width:35em){
+ .mst230 .mt-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mst230 .mt-row>div{grid-column:1/-1;display:flex;justify-content:center;gap:1em}
+ .mst230 .mt-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#popup.mastery230 .dialog{width:min(94vw,940px);max-height:94dvh;scrollbar-gutter:stable;background:radial-gradient(ellipse at 60% 0,#503f7a90,transparent 65%),linear-gradient(150deg,#171d3dfc,#100f23fc)}

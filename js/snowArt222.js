@@ -1,3 +1,5 @@
+import {cut230,pact230,number230} from "./winterArt230.js";
+import {bakeEdge222} from "./meleeArt222.js";
 import {backdrops,eyePath,trackPoints} from "./winter222.js";
 import {drawRide219} from "./ride219.js";
 import {spiritGlow as glow} from "./spiritArt217.js";
@@ -11,6 +13,7 @@ const pair=[[0,22,496,443],[499,11,532,451],[1032,88,504,370],[0,536,500,436],[5
 const hue=["#64ffec","#f7feff","#ffce73","#a3eaff"];
 
 export function prepareSnow(w){
+ bakeEdge222();
  w.flakes=Array.from({length:w.lite?50:166},(_,i)=>({x:random()*1536,y:random()*864,r:.75+(i%5)*.47,u:random()*7,v:29+random()*48}));
  w.dust=Array.from({length:162},()=>({age:0}));
  w.steps=Array.from({length:37},()=>({age:0}));w.nextStep=w.nextDust=0;
@@ -171,22 +174,28 @@ function wolf(w,m){
  }
  oval(c,x,y,49,14,"#20334e66");
  piece(w,6,x,y,116+4*sin(t*7)+(m.rush>0?12:0),m.dx<0?-1:1,m.dx*.075);
- if(m.glint)glow(c,3,x,y-57,91);
+ if(m.glint&&!w.lite){c.save();c.globalAlpha=m.glint*1.95;glow(c,3,x,y-57,76);c.restore();}
  if(m.stiff>.26)iceRing(c,x,y,73,t,false,w.lite);
- c.fillStyle="#102853";c.fillRect(x-44,y-129,88,8);c.fillStyle="#ffc390";c.fillRect(x-42,y-127,84*m.hp/m.max,4);
+ // Nudge readouts sideways when the actor stands in front of a wolf.
+ const side=abs(x-w.p.x)<88&&abs(y-126-(w.p.y-83))<65;
+ const lx=side?w.p.x+(x>=w.p.x?110:-110):x;
+ c.fillStyle="#102853";c.fillRect(lx-44,y-129,88,8);c.fillStyle="#ffc390";c.fillRect(lx-42,y-127,84*m.hp/m.max,4);
 }
 function combat(w){
  const c=w.c,f=w.fight,p=w.p;
- for(const m of f.army)wolf(w,m);
- if(f.cut){
-  c.save();c.translate(p.x,p.y-67);c.scale(p.face,f.step===1?-.7:.7);
-  const b=1-f.cut/.28;c.rotate(-1.53+b*3.6);
-  c.globalAlpha=sin(PI*b);c.globalCompositeOperation="lighter";
-  for(let i=0;i<14;i++){
-   c.lineWidth=1+i*.9;c.strokeStyle=i%2?"#65b4ff":"#d7fdff";
-   c.beginPath();c.arc(0,0,158,-2.34+i*.162,-2.115+i*.162);c.stroke();
-  }
-  glow(c,3,153,-13,42);c.restore();
+ // Depth-sort by the foot position. At contact, keep the face and
+ // hands visible even when a lunging wolf overlaps Lumi's footprint.
+ for(const m of f.army)if(m.y<=p.y+45)wolf(w,m);
+ hero(w);
+ for(const m of f.army)if(m.y>p.y+45){
+  c.save();if(abs(m.x-p.x)<70&&m.y-p.y<92)c.globalAlpha=.77;
+  wolf(w,m);c.restore();
+ }
+ if(f.cut)cut230(c,f.form,f.step%2?1:-1,f.fx,f.fy-64,f.tx,f.ty-55,1-f.cut/f.span,f.large,w.lite);
+ if(f.call&&f.ride>=0)pact230(c,f.ride,p.x,p.y-65,1-f.call/1.2,w.lite);
+ for(const m of f.army)if(m.numTime>0){
+  const x=abs(m.x-p.x)<88&&abs(m.y-147-(p.y-83))<74?p.x+(m.x>=p.x?110:-110):m.x;
+  number230(c,m.num,x,m.y-132,1-m.numTime/.46,m.num>=60);
  }
  if(f.call){
   const v=1-f.call/1.2;
@@ -226,13 +235,13 @@ export function paintSnow(w){
   if(show&&!w.trial)paintEve222(c,o,w.assets,w.lite,177,w.cut?.index===-1&&a.step===2?8:a.step===10&&a.room===0?7:-1);
   if(w.cut?.index===-1&&a.step===2)piece(w,2,891,598,77,-1);
   if(w.escort)piece(w,1,w.escort.x,w.escort.y,113,1,sin(t*7)*.045);
-  hero(w);
+  if(!w.fight)hero(w);
   if(!w.lite&&w.mount.id<0)breath(c,p.x+12*p.face,p.y-115,t);
   if(a.rescued&&a.room===1&&!w.fight&&!w.cut)piece(w,p.run?3:2,p.x-88*p.face,p.y+7-sin(t*7)*3,77,p.face);
   if(w.fight)combat(w);
   if(w.trial?.m===2)flare(w);
   for(const q of w.dust)if(q.age>0){
-   c.globalAlpha=min(1,q.age*5);glint(c,q.x,q.y,q.size*1.7,hue[q.id]);
+   c.globalAlpha=(w.fight?.61:1)*min(1,q.age*5);glint(c,q.x,q.y,q.size*1.7,hue[q.id]);
    if(!w.lite&&q.size>3)glow(c,q.id,q.x,q.y,18);
   }
   c.globalAlpha=1;

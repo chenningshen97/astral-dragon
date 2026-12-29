@@ -152,7 +152,7 @@ export function drawEdge222(c,e,u,lite,glint){
   cut(c,w,-1.12,159,66,3,-41);
  }
  c.globalCompositeOperation="lighter";c.globalAlpha*=.53;
- c.drawImage(glint,-34,-34,68,68);c.restore();
+ if(glint)c.drawImage(glint,-34,-34,68,68);c.restore();
 }
 export function impactPose222(c,m,t,lite,giant){
  if(lite||m.contact222==null)return;

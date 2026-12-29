@@ -47,7 +47,10 @@
     <link rel="stylesheet" href="./js/eden221.css" />
     <link rel="stylesheet" href="./js/frost222.css" />
     <link rel="stylesheet" href="./js/winter222.css" />
-    <title>铃谷纪行 · 雪境传说 | 神兽同行 2.2.2</title>
+    <link rel="stylesheet" href="./js/mastery230.css" />
+    <link rel="stylesheet" href="./js/wild230.css" />
+    <link rel="stylesheet" href="./js/dawn230.css" />
+    <title>铃谷纪行 · 万物有灵 | 2.3.0</title>
   </head>
   <body>
     <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
@@ -83,6 +86,7 @@
           <span id="spiritHud"><button data-action="sp:open" title="灵兽庭">灵兽庭 <kbd>F8</kbd></button>
           <button hidden id="spSkill" data-action="sp:cast"></button><button hidden id="fusion218" data-action="sp:fusion" title="攻击或完美闪避积累共鸣"></button></span>
         <button data-action="sky:book" id="cloudKey">云上铃都 <kbd>Tab</kbd></button><button data-action="sky:echo" id="echoKey">时之回响　0</button>
+        <button id="expand230" hidden data-action="expand230">更多</button>
         <button id="task" data-action="guide">
           <i data-i="15"></i
           ><span><b id="chapter"></b><span id="objective"></span></span
@@ -328,10 +332,13 @@
     <div id="popup" hidden></div>
     <div id="toast" hidden></div>
     <div id="load">
-      <div id="cloudTitle"><small>雪 境 传 说　　 /　　 2.2.2</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
+      <div id="cloudTitle"><small>万 物 有 灵　　 /　　 2.3.0</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
       <div id="loading">正在唤醒铃兰小镇…</div>
     </div>
     <input type="file" accept=".json" hidden id="file" />
-    <script type="module" src="./js/bell.js"></script>
+    <script type="module">
+      import { boot } from "./js/boot230.js";
+      boot(() => import("./js/bell.js"));
+    </script>
   </body>
 </html>

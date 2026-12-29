@@ -1,5 +1,6 @@
 import {stepEve222} from "./iceAlly222.js";
-import {dash222,behind222,crest222,contact222,edge222,lock222} from "./melee222.js";
+import {groundStrike230,masteryGain} from './mastery230.js';
+import {echo230,dash222,behind222,crest222,contact222,edge222,lock222} from "./melee222.js";
 import {vault221,lockCounter221,flashStrike221,connect221,step221,brace221,tactics221,read221} from "./ground221.js";
 import {advance220,blood220,branch220,perfect220,relay220,release220,returnTick220,sendBack220,starHit220} from "./starBattle220.js";
 import {earnStar220} from "./stars220.js";
@@ -3376,6 +3377,7 @@ export class Game {
     if(!blockedFront){
       d=flashStrike221(this,o,d,source,hitMeta);
       d=edge222(this,o,d,source,hitMeta);
+      d=groundStrike230(this,o,d,source,hitMeta,crit,stats);
     }
     if(!o.nian&&!(o.duel?.sun&&o.phase===3))
       d=starHit220(this,o,d,source,hitMeta,crit,blockedFront);
@@ -3427,7 +3429,7 @@ export class Game {
     }
     if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
     creditStrike(this,realDmg,source,hitMeta);
-    if(realDmg)gainBond(this,source,crit);
+    if(realDmg)gainBond(this,source,crit,!blockedFront&&echo230(this,o));
     if(realDmg&&o.hp<=0)earnStar220(this,o);
     if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8) && realDmg > 0) {
       this.bossReport.damage += realDmg;
@@ -3454,7 +3456,7 @@ export class Game {
               ? 22
               : 16
             : 0;
-      const mult = stats(this.s).energyGainMult || 1;
+      const mult = (stats(this.s).energyGainMult || 1) * (this.arena?.lesson || blockedFront ? 1 : masteryGain(this.s,hitMeta?.form??this.p.ars.weapon));
       markHit(this.p, Math.round(eGain * mult));
       if (source === "sword" || source === "charge" || source === "pierce") {
         this.addAvatarCharge(crit ? 9 : 6);

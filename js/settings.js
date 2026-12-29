@@ -139,7 +139,8 @@ export function sanitizeSettings(raw) {
   };
 }
 
-export function loadSettings(storage = typeof localStorage !== "undefined" ? localStorage : null) {
+function browserStorage(){try{return globalThis.localStorage;}catch{return null;}}
+export function loadSettings(storage = browserStorage()) {
   const base = defaultSettings();
   if (!storage) return base;
   try {
@@ -158,7 +159,7 @@ export function loadSettings(storage = typeof localStorage !== "undefined" ? loc
 
 export function saveSettings(
   cfg,
-  storage = typeof localStorage !== "undefined" ? localStorage : null,
+  storage = browserStorage(),
 ) {
   const clean = sanitizeSettings(cfg);
   if (!storage) return clean;

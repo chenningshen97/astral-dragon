@@ -1,3 +1,6 @@
+import {remember,memoryLine} from "./wildState230.js";
+import {Hamlet} from "./hamlet230.js";
+import {hamletState,souvenirs} from "./hamletState230.js";
 import {DenVisit} from "./denVisit222.js";
 import {denState,populateDen,stepCub,familiar,gesture,nature,natures,embrace} from "./den222.js";
 import {LumiRig} from "./rig.js";
@@ -13,7 +16,7 @@ const {min,max,hypot,abs,exp,sin,cos}=Math;
 const bound=(a,b,c)=>max(b,min(c,a));
 const btn=(id,label,cl="",off=false)=>'<button class="'+cl+'" data-action="road:extra:'+id+'"'+(off?' disabled':'')+'>'+label+'</button>';
 const icon=(id,k="build")=>'<canvas width="112" height="100" data-kind="'+k+'" data-id="'+id+'"></canvas>';
-const nav=btn("interior","小屋　J")+btn("nest","孵化室　N")+btn("build","布置　V")+btn("meet","相约　C")+btn("out","回群岛");
+const nav=btn("interior","小屋　J")+btn("hamlet","牧场　P")+btn("nest","孵化室　N")+btn("build","布置　V")+btn("meet","相约　C")+btn("out","回群岛");
 const shell='<canvas class="lawn" aria-label="露弥的空中花园"></canvas><div class="homeBoard"></div><div class="homeNote" hidden></div>';
 const names=["曦羽","沧海龙姬"],weather={clear:"风把花香送上了云层。",mist:"雾挡住归途，我给你掌灯。",rain:"雨敲着屋顶，像谁在叩门。",storm:"等雷声过去再走吧。",snow:"雪落在你的角上了。"};
 const words=[
@@ -41,7 +44,12 @@ export class Eden {
   prepareEden(this.assets);
   this.zoom=this.lens=1;this.cx=768;this.cy=432;this.friends=[];this.cubs=[];
   this.s.den222??=denState();this.den=new DenVisit(this);this.order();
-  this.screen(this.s.den222.inside?"interior":"island");
+  const w=this.s.wild230;
+  this.homecoming=!!(w&&w.home&&day21(this.s)-w.home>=2);
+  if(w)w.home=day21(this.s);
+  this.s.hamlet230??=hamletState();this.farm=new Hamlet(this);
+  this.screen(this.s.hamlet230.inside?"hamlet":this.s.den222.inside?"interior":"island");
+  if(this.homecoming&&this.a.pack.length)this.say("好久不见！听见你的脚步声，小家伙们全都跑了过来。");
   v.onpointermove=e=>{if(this.mode==="interior")return this.den.move(e);if(this.mode==="build"&&this.ghost)this.placeAt(e)};
   v.oncontextmenu=e=>e.preventDefault();
   v.onpointerdown=e=>this.point(e);
@@ -60,10 +68,12 @@ export class Eden {
  }
  order(){this.items.sort((u,v)=>u[2]-v[2]);}
  screen(m){
+  this.s.hamlet230.inside=m==="hamlet";
   this.denBack=m==="nest"&&this.mode==="interior";
   this.blur();this.mode=m;this.root.dataset.screen=m;this.lens=this.zoom=1;this.until=0;this.note.hidden=true;
   this.motion=0;this.stamp="";
   if(m==="island"){this.s.den222.inside=false;this.look.scale=1.06;this.populate();this.order();}
+  if(m==="hamlet"){this.s.den222.inside=false;this.farm.enter();}
   if(m==="interior")this.den.enter(this.s.den222.room);
   if(m==="nest"){
    this.offering=-1;this.tab=this.a.incubating<0&&this.a.pack.length&&!this.s.frost222?.eggs?"care":"eggs";this.resting=false;this.firstParent=-1;
@@ -76,6 +86,7 @@ export class Eden {
  key(k,repeat){
   if(repeat)return;
   const m=this.mode;
+  if(m==="hamlet")return this.farm.key(k);
   if(m==="interior")return this.den.key(k);
   if(k==="Escape")return this.click(m==="island"?"out":m==="build"&&this.ghost?"cancel":"back");
   if(m==="moment"&&(k==="Space"||k==="Enter"||k==="KeyF"))return this.click("next");
@@ -93,6 +104,7 @@ export class Eden {
    return;
   }
   if(m==="island"){
+   if(k==="KeyP")return this.click("hamlet");
    if(k==="KeyJ")return this.click("interior");
    if(k==="KeyC")return this.click("meet");
    if(k==="KeyN")return this.click("nest");
@@ -127,6 +139,7 @@ export class Eden {
    }
    return;
   }
+  if(this.mode==="hamlet")return this.farm.point(x,y);
   if(this.mode!=="island"&&this.mode!=="sea")return;
   const at=this.find(x,y,true);
   if(at&&hypot(this.p.x-at.x,this.p.y-at.y)<121)return this.use(at);
@@ -143,6 +156,7 @@ export class Eden {
   this.moving=-1;this.ghost=repeat?[id,-400,-400,f]:null;this.drawPanel();
  }
  find(x,y,mouse){
+  if(this.mode==="hamlet")return this.farm.find(x,y,mouse);
   let best=null,d=mouse?120:105;
   const check=(id,name,u,v,type,o,up=50)=>{
    const dd=hypot(x-u,y-v+(mouse?up:0));
@@ -152,6 +166,7 @@ export class Eden {
    for(let j=0;j<3;j++)if(!(this.home.found&1<<j))check(j,"拾取遗珠",pearls[j][0],pearls[j][1],"pearl",null,20);
    return best;
   }
+  if(this.mode==="island")check(-5,"云麦牧场",this.farm.gateX,this.farm.gateY,"farmGate",null,71);
   for(const o of this.items)if([0,1,2,3,5,7,9,13,14].includes(o[0]))check(o[0],props[o[0]][0],o[1],o[2],"prop",o,props[o[0]][1]*.4);
   for(const f of this.friends)check(f.id,names[f.id],f.x,f.y,"pal",f,54);
   for(const o of this.cubs)check(o.idx,nickname(o.p),o.x,o.y,"cub",o,31);
@@ -159,6 +174,8 @@ export class Eden {
  }
  use(o){
   this.blur();
+  if(o.type==="farmGate")return this.screen("hamlet");
+  if(o.type==="farm")return this.farm.use(o.id);
   const i=o.id,h=this.home,day=day21(this.s);
   if(o.type==="pearl"){
    h.found|=1<<i;motes(this,o.x,o.y,2,28);this.sound("bellBloom");
@@ -207,6 +224,8 @@ export class Eden {
  click(id){
   const [cmd,arg]=id.split(":"),n=Number(arg),a=this.a,s=this.s,p=a.pack[a.picked];
   if(cmd==="den"&&this.mode==="interior")return this.den.click(id.slice(4));
+  if(cmd==="farm"&&this.mode==="hamlet")return this.farm.click(id.slice(5));
+  if(cmd==="hamlet")return this.screen("hamlet");
   if(cmd==="interior")return this.screen("interior");
   if(cmd==="back"&&this.denBack)return this.screen("interior");
   if(cmd==="out")return this.world.leaveExtra();
@@ -254,6 +273,7 @@ export class Eden {
   if(cmd==="hatch"){
    const born=hatch(a);
    if(!born)return;
+   remember(s,born,true);
    this.tab="care";this.resting=false;this.perform=5;this.motion=1.85;
    this.sound("level");motes(this,624,544,1+born.id,39);this.say("初次见面！"+nickname(born)+"　·　"+cubName(born));
   }
@@ -312,9 +332,10 @@ export class Eden {
    const n=a.picked,adult=p.stage>=2;
    const skill=["传雷追击","霜牙减速","火羽溅射","甘霖回血"][p.id],gift=["援护冷却缩短","追击伤害提升","短暂无敌","回复龙息"][p.talent];
    u+='<h2>'+nickname(p)+'　<em>'+cubName(p)+' · '+growth[p.stage]+'</em></h2><p>'+grades[p.quality]+'　'+talents[p.talent]+'　'+natures[nature(p)]+'　♡ '+cares[p.mood]+'</p>'+
-    meter("成长",p.xp,goals[p.stage+1]||142)+meter("亲密",p.love)+meter("饱腹",p.hunger)+meter("清洁",p.clean)+
+    '<p>'+memoryLine(s,p)+'</p>'+meter("成长",p.xp,goals[p.stage+1]||142)+meter("亲密",p.love)+meter("饱腹",p.hunger)+meter("清洁",p.clean)+
     '<div class="care">'+cares.map((v,i)=>btn("care:"+i,(i+1)+" "+v,p.last===i?"past":"",p.last===i)).join("")+btn("sleep",this.resting?"叫醒":"安睡")+'</div>';
    u+=btn("bond",gesture(p)+(p.love>=45?"　·　相伴":"　·　亲密 45 解锁"),"go wide",p.love<45);
+   u+='<p>生活回忆 · '+(souvenirs.filter((v,i)=>p.keeps&1<<i).join(" ／ ")||"还没有回忆。试着抱抱它吧。")+'</p>'+btn("hamlet","带"+nickname(p)+"去牧场　›","wide");
    if(adult)u+='<p>'+skill+'　·　'+gift+'</p><div class="pair">'+btn("ride",n===a.ride?"取消备鞍":"备鞍骑乘",n===a.ride?"on":"go")+btn("battle",n===a.battle?"取消援护":"地面援护",n===a.battle?"on":"go")+'</div>';
    else u+='<p>交替照顾，成长到 68 可骑乘和援护。</p>';
    if(this.offering===n)u+='<p>送往星鲸保护区后无法找回。</p><div class="pair">'+btn("keep","留在身边","on")+btn("send","确认送走")+'</div>';
@@ -333,6 +354,7 @@ export class Eden {
   this.stamp=m+this.tab;
   const title=(name,tag)=>'<div class="badge"><h2>'+name+'</h2><small>'+tag+'</small></div>';
   const strip=(x)=>'<div class="strip">'+x+'</div>';
+  if(m==="hamlet")return this.farm.panel();
   if(m==="interior")return this.den.panel();
   const back=btn("back",this.denBack?"返回小屋　Esc":"返回庭院　Esc");
   let u="";
@@ -370,6 +392,7 @@ export class Eden {
  }
  sync(){
   const a=this.a,b=this.board,m=this.mode;
+  if(m==="hamlet")return this.farm.sync();
   if(m==="interior")return this.den.sync();
   if(m==="nest"){
    const heat=b.querySelector(".heat");
@@ -400,7 +423,7 @@ export class Eden {
   const p=this.p,k=this.world.keys,sea=this.mode==="sea",t=this.t;
   let u=0,v=0;
   const inside=this.mode==="interior";
-  if(sea||this.mode==="island"||inside&&!this.den.editing&&!this.den.pose&&!this.den.sheet){
+  if(sea||this.mode==="island"||this.mode==="hamlet"&&!this.farm.sheet&&!this.farm.scene||inside&&!this.den.editing&&!this.den.pose&&!this.den.sheet){
    u=!!(k.KeyD||k.ArrowRight)-!!(k.KeyA||k.ArrowLeft);
    v=!!(k.KeyS||k.ArrowDown)-!!(k.KeyW||k.ArrowUp);
    if(u||v)this.target=null;
@@ -418,6 +441,7 @@ export class Eden {
   p.x=bound(p.x+u*r,58,1478);p.y=bound(p.y+v*r,sea?305:inside?438+max(0,200-min(p.x,1536-p.x))*.76:370,801);
   stepTravel(p,p.x-x,p.y-y,h,245,this.look.scale);this.look.face=p.face;
   this.rig.update(p,h,this.look.appearance,true,-1,false,this.watch);
+  if(this.mode==="hamlet")return this.farm.after(h);
   if(inside)return this.den.after(h);
   if(sea){
    this.seer.x+=(p.x-p.face*115-this.seer.x)*(1-exp(-h*3));

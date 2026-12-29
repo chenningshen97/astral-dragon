@@ -64,7 +64,7 @@ self.addEventListener('fetch', event => {{
   if (url.origin !== location.origin) return;
   event.respondWith(
     caches.open(name).then(cache =>
-      cache.match(url.href === self.registration.scope ? './index.html' : event.request, {{ignoreSearch: true}}).then(hit => hit || fetch(event.request))
+      cache.match(url.origin + url.pathname === self.registration.scope ? './index.html' : event.request, {{ignoreSearch: true}}).then(hit => hit || fetch(event.request))
     )
   );
 }});

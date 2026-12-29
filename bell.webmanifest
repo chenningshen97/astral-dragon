@@ -1,7 +1,7 @@
 {
-  "name": "铃谷纪行 · 风起铃谷",
+  "name": "铃谷纪行 · 万物有灵",
   "short_name": "铃谷纪行",
-  "start_url": "./play.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#152539",
   "theme_color": "#152539",
