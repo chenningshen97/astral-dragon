@@ -1,3 +1,6 @@
+import {drawCare} from "./tender218.js";
+import {MOODS,TRINKETS,UNIONS,wear} from "./pact218.js";
+import {showUnion} from "./unionArt218.js";
 import {FOUR,PATHS,careTime,tierOf,stageArt,spiritAction,pathsOpen,cubClass,cubSkin,countSpirits} from "./spirits217.js";
 import {drawAnimal,spiritEffects} from "./spiritArt217.js";
 import {paintCub} from "./nianArt.js";
@@ -8,6 +11,30 @@ const cmd=(id,label,cls="",lock=false)=>'<button class="'+cls+'" data-action="sp
 const moon='<i class="spMoon">✦</i>';
 const badge=(a,b)=>'<span>'+a+'</span><strong>'+b+'</strong>';
 const row=(a,b)=>'<div class="spRow">'+badge(a,b)+'</div>';
+const menu=["灵契","相处","灵饰","合体技"];
+function page218(s,i,page,key){
+ const q=s.spirits,v=q.pack[i],f=FOUR[i],m=UNIONS[i];
+ const head='<h3>'+f.nick+' <span>·</span> '+menu[page]+'</h3>';
+ if(page===1)return head+'<div class="spPower"><h4>'+MOODS[v.mood][0]+'<small>性格</small></h4><p>'+MOODS[v.mood][1]+'</p></div>'+
+ '<div class="spBtns">'+MOODS.map(([name],j)=>cmd("mood:"+j,name,j===v.mood?"on218":"",!v.owned)).join("")+'</div>'+
+ row("亲密互动",v.owned?"灵契 "+v.xp:"可先试演")+
+ '<div class="spBtns">'+cmd("care:pet","摸摸头")+cmd("care:hug","抱起来")+cmd("care:feed","喂花"+(v.owned?" ×1":""),"",v.owned&&(s.flowers<=(s.stage<3?2:0)||v.xp>=300||v.food>0))+cmd("care:rest","一起睡")+'</div>'+
+ '<small>'+(v.owned?'安全地带按 = 抱起同行幼兽。喂花有 15 秒间隔，摸头每 35 秒可增加一次灵契。':'先试试跟它相处吧。结缘后可选性格、投喂和佩戴灵饰。')+'</small>';
+ if(page===2){
+   const scales=s.sky.battle?.eclipse?.scales||0;
+   return head+row("全庭共享","星矿 "+s.ore+"　月鳞 "+scales)+
+    '<div class="baubles">'+TRINKETS.map(([name,note,where],j)=>{
+     const on=v.gear&1<<j,label=q.gear[j]?on?"卸下":"佩戴":j>1&&scales?"月鳞 ×1":where;
+     return cmd("gear:"+j,'<b>'+name+'</b><small>'+label+'</small><span>'+note+'</span>',on?"on218":"",!v.owned||!q.gear[j]&&j>1&&!scales);
+    }).join("")+'</div><small>'+(v.owned?"灵饰可同时佩戴，点亮后其他神兽也能使用。":"结缘后可佩戴，先去古境寻找灵饰吧。")+'</small>';
+ }
+ return '<h3>'+m.name+'</h3><div class="spLead"><b>'+m.mark+'</b><span>'+f.name+' × 露弥</span></div>'+
+ '<div class="spPower"><h4>合体技<small>共鸣满时按 '+key+'</small></h4><p>'+m.note+'</p></div>'+
+ row("当前共鸣",q.resonance+" / 100")+'<div class="spMeter"><i style="width:'+q.resonance+'%"></i></div>'+
+ '<p>实战命中、完美闪避和灵技均可积累共鸣。合体技演出期间，战场时间暂停。</p>'+
+ cmd('short',q.short?'战斗演出 · 精简':'战斗演出 · 完整')+
+ cmd('tour','试演　'+m.name,'spPrimary')+'<small>试演不消耗共鸣。减弱特效时自动精简。</small>';
+}
 function detail(s,id,tier,key){
  const q=s.spirits,v=q.pack[id],f=FOUR[id],owned=v.owned,rank=tierOf(v),withMe=q.active===id;
  const {score,need}=countSpirits(s),free=need===0;
@@ -52,29 +79,32 @@ function shine(c,x,y,r,col){
 // The observatory shares the game's clock. No second animation loop, rAF,
 // timer, simulation target or collision is created for the skill rehearsal.
 export class SpiritPanel{
- constructor(s,assets,root,show,save,sound,lite,key){
+ constructor(s,assets,root,show,save,sound,lite,key,unionKey="−"){
+  this.unionKey=unionKey;this.page=0;
   this.s=s;this.assets=assets;this.root=root;this.show=show;this.save=save;this.sound=sound;
   this.t=0;this.lite=lite;this.key=key;
   this.pick(max(0,s.spirits.active));
  }
  pick(i){
-  this.lookCub=false;this.i=i;this.j=i===4?max(0,cubClass(this.s)):stageArt(this.s.spirits.pack[i]);
+  this.lookCub=false;if(i===4)this.page=0;this.i=i;this.last=null;this.j=i===4?max(0,cubClass(this.s)):stageArt(this.s.spirits.pack[i]);
   this.render();
  }
  render(line=""){
   const {s,i,j}=this,f=FOUR[i],cub=i===4;
-  this.fx=null;this.reaction=0;this.dir=1;
+  this.fx=this.tour=this.care=null;this.reaction=0;this.dir=1;
   this.col=f?.color||["#ffa16d","#98cdff","#ffda7d"][j];
   const opts=cub?PATHS.map(v=>v[0]):names;
   const help=cub?["等我冲出去，你就跟上来！","靠近一点，风雪就吹不着啦。","这边的泥土，有星星的味道。"][j]:f.line;
   const series=opts.map((v,k)=>cmd("stage:"+k,v+(cub?"":' <small>'+thresholds[k]+'</small>'),k===j?"sel":"")).join("");
   this.show("spirits",'<section role="dialog" aria-modal="true" class="spHome" style="--jade:'+this.col+'" aria-label="灵兽庭">'+
-   '<header><strong>'+moon+' 灵兽庭</strong><span>四象灵契　 /　 已结缘 '+countSpirits(s).owned+' 只</span>'+cmd('leave','返回　Esc','spExit')+'</header>'+
+   '<header><strong>'+moon+' 灵兽庭</strong><span>四象灵契　 /　 已结缘 '+countSpirits(s).owned+' 只</span>'+(cub?"":'<div class="spTabs">'+menu.map((v,k)=>cmd("page:"+k,v,k===this.page?"on218":"")).join("")+'</div>')+cmd('leave','返回　Esc','spExit')+'</header>'+
    '<nav aria-label="选择灵兽">'+choices(s,i)+'</nav><main><div class="spHeading">✦　'+(cub?(this.lookCub?"当前外观 · "+(s.spirits.baby?"幼年":cubClass(s)<0?"本相":PATHS[j][0]):"化形图鉴"):names[j]+(j>tierOf(s.spirits.pack[i])||!s.spirits.pack[i].owned?" · 预览":""))+'　✦</div>'+
    '<canvas id="spStage" width="1000" height="800" aria-label="轻点灵兽与它互动" data-action="sp:touch"></canvas>'+
    '<div class="spAside"><p aria-live="polite">'+(line||'「'+help+'」')+'</p>'+
    '<div class="spForms">'+series+'</div>'+cmd("demo","▷　"+(cub?"动作演示":f.move+" · 试演"),"spDemo")+'</div></main>'+
-   '<aside>'+(cub?cubPage(s,j):detail(s,i,j,this.key))+'</aside></section>');
+   '<aside>'+(cub?cubPage(s,j):this.page?page218(s,i,this.page,this.unionKey):detail(s,i,j,this.key))+'</aside></section>'+
+   '<div class="unionTour" hidden><canvas width="1600" height="860"></canvas>'+cmd("stop","结束试演　Esc")+'</div>');
+  this.overlay=this.root.querySelector(".unionTour");
   this.c=this.root.querySelector("#spStage").getContext("2d");
   this.root.querySelectorAll(".spHome nav canvas").forEach((el,k)=>{
     const c=el.getContext("2d");
@@ -82,17 +112,38 @@ export class SpiritPanel{
     else drawAnimal(c,k,stageArt(s.spirits.pack[k]),80,143,137,1,0,true,0,0,"",-1,false);
   });
   this.strokeBtn=this.root.querySelector('[data-action="sp:pet"]');
+  this.mealButton=this.root.querySelector('[data-action="sp:care:feed"]');
   this.feedBtn=this.root.querySelector('[data-action="sp:feed"]');
   this.preview={id:i,t:0,x:412,y:396,face:1,brace:0,shield:1};
   this.center={x:500,y:511};
   this.tick(0);
  }
+ stopTour(){this.tour=null;this.overlay.hidden=true;}
  act(a){
   const [op,value]=a.split(":"),{i,s,j}=this;
+  if(op==="stop")return this.stopTour();
   if(op==="pick")return this.pick(+value);
+  if(i!==4){
+    const v=s.spirits.pack[i];
+    if(op==="page"){this.page=+value;return this.render();}
+    if(op==="short"){s.spirits.short=!s.spirits.short;this.save();return this.render();}
+    if(op==="mood"&&v.owned&&MOODS[+value]){v.mood=+value;this.save();return this.render(MOODS[v.mood][1]);}
+    if(op==="gear"){const note=wear(s,i,+value);this.save();return this.render(note);}
+    if(op==="tour"||op==="demo"&&this.page===3){
+     this.overlay.hidden=false;this.tour={id:i,t:0,duration:3.3,quick:this.lite,dir:1,next:0};
+     this.sound("union218",i,-1);return;
+    }
+    if(op==="care"||op==="touch"||op==="pet"||op==="feed"){
+     const mode=op==="care"?value:op==="touch"?"pet":op;
+     const note=v.owned?spiritAction(s,i,mode):"";
+     if(note){this.j=stageArt(v);this.save();}
+     this.render(note||({pet:"它把脑袋往你的手心蹭了蹭。",feed:"花香飘进了它的梦里。",rest:"嘘，陪它做一个甜甜的梦。",hug:"小小的它，刚好能被抱个满怀。"}[mode]));
+     this.care={id:i,mode,t:0};this.last=this.care;this.sound("bellPet");return;
+    }
+  }
   if(op==="stage"){this.lookCub=false;this.j=+value;return this.render();}
   if(op==="demo"){
-   this.fx={age:0,turn:0,x:594,y:508,dir:1,level:j,chain:[{x:643,y:441},{x:723,y:316},{x:752,y:450}].slice(0,j+1)};
+   this.care=null;this.fx={age:0,turn:0,x:594,y:508,dir:1,level:j,chain:[{x:643,y:441},{x:723,y:316},{x:752,y:450}].slice(0,j+1)};
    this.preview.cast=this.fx;this.sound("bellCall");return;
   }
   if(op==="touch"){
@@ -110,6 +161,14 @@ export class SpiritPanel{
   const q=this.s.spirits,v=q.pack[id];
   const was=v&&(Math.ceil(v.pet)*100+Math.ceil(v.food));
   careTime(q,dt);
+  if(this.mealButton&&v?.owned){
+    const left=Math.ceil(v.food);
+    if(this.mealButton.dataset.left!==String(left)){
+      this.mealButton.dataset.left=left;
+      this.mealButton.disabled=left>0||this.s.flowers<=(this.s.stage<3?2:0)||v.xp>=300;
+      this.mealButton.textContent=v.xp>=300?"已饱足":left>0?"进食 "+left+" s":"喂花 ×1";
+    }
+  }
   if(this.strokeBtn&&was!==Math.ceil(v.pet)*100+Math.ceil(v.food)){
     this.strokeBtn.disabled=v.pet>0;
     this.strokeBtn.textContent=v.pet>0?"摸头 "+Math.ceil(v.pet)+"s":v.xp===300?"摸摸头":"摸摸头　+5";
@@ -134,11 +193,28 @@ export class SpiritPanel{
     const u=(n*.618+t*.105)%1;
     shine(c,500+cos(n*2.4+t*.23)*(287+124*sin(n)),718-u*593,2+sin(u*PI)*(5+n%4),n%2?col:"#ffe6af");
   }
+  if(this.tour){
+    const a=this.tour,cv=this.overlay.firstElementChild;
+    a.t+=min(dt,.05);
+    if(a.t>=a.duration)this.stopTour();
+    else{
+     if(a.t/a.duration>=UNIONS[id].hits[a.next])this.sound("union218",id,a.next++);
+     const ctx=cv.getContext("2d");ctx.clearRect(0,0,cv.width,cv.height);
+     showUnion(ctx,this.assets,a,cv.width,cv.height,true,this.lite);
+    }
+  }
+  if(this.care){
+   if((this.care.t+=min(dt,.05))<3){
+    drawCare(c,this.assets,id,j,502,609,480,1,this.care.mode,this.care.t,this.lite,v.gear);
+    return;
+   }
+   this.care=null;
+  }
   const pet=id===4;
   const h=pet?516:([451,492,556][j]);
   const x=500+leap*38,y=634-leap*69-(this.reaction?20*absSin(this.reaction*6):0);
   if(pet)paintCub(c,this.assets,stageOf(this.s.nian),age>0?age>.65?2:5:0,x,y,h,1,t,this.lite,0,this.lookCub?cubSkin(this.s):j);
-  else drawAnimal(c,id,j,x,y,h,this.dir,t,this.lite,0,0,this.reaction?"stroke":"",age);
+  else drawAnimal(c,id,j,x,y,h,this.dir,t,this.lite,0,0,this.reaction?"stroke":"",age,true,v.gear);
   if(age>=0&&!pet){
     c.save();c.translate(500,500);const magnify=id===3?3.78:1.74;c.scale(magnify,magnify);c.translate(-500,id===3?-486:-500);
     this.preview.t=t;

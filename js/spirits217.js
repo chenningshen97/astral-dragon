@@ -1,3 +1,4 @@
+import {TRINKETS} from "./pact218.js";
 // Only bond, travel, choices and remaining cooldowns enter a save. Targets,
 // skill impacts and navigation belong to one scene, never a different slot.
 export const FOUR = [
@@ -18,13 +19,15 @@ export const PATHS = [
 const integer=(n,cap,def=0)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,cap):def;
 const real=(n,cap)=>Number.isFinite(n)?Math.max(0,Math.min(n,cap)):0;
 export function spiritState(o){
+  const gear=TRINKETS.map((_,i)=>!i||o?.gear?.[i]===true);
+  const mask=gear.reduce((m,on,i)=>on?m|1<<i:m,0);
   const pack=FOUR.map((_,i)=>{
     const v=o?.pack?.[i];
-    return {owned:v?.owned===true,xp:v?.owned===true?integer(v?.xp,300):0,skin:integer(v?.skin,2,-1),
+    return {mood:integer(v?.mood,3,[2,0,3,1][i]),gear:v?.owned===true?integer(v.gear,15)&mask:0,owned:v?.owned===true,xp:v?.owned===true?integer(v?.xp,300):0,skin:integer(v?.skin,2,-1),
       pet:real(v?.pet,35),food:real(v?.food,15),travel:real(v?.travel,270)};
   });
   const active=integer(o?.active,4,-1);
-  return {pack,active:pack[active]?.owned?active:-1,auto:o?.auto!==false,cd:real(o?.cd,15),
+  return {pack,gear,resonance:integer(o?.resonance,100),short:o?.short===true,ward:real(o?.ward,40),active:pack[active]?.owned?active:-1,auto:o?.auto!==false,cd:real(o?.cd,15),
     path:o?.path<3?integer(o.path,2,-1):-1,baby:!!o?.baby,walk:real(o?.walk,1800),found:real(o?.found,1800),
     prey:integer(o?.prey,6),nurse:real(o?.nurse,28)};
 }
@@ -41,7 +44,7 @@ export function pathsOpen(s,i){
 }
 export const cubClass=s=>pathsOpen(s,s.spirits?.path)?s.spirits.path:-1;
 export const cubSkin=s=>s.spirits?.baby?-2:cubClass(s);
-function earn(s,id,xp,g){
+export function earn(s,id,xp,g){
   const v=s.spirits.pack[id];
   if(!v?.owned)return;
   const old=tierOf(v);
@@ -62,7 +65,7 @@ export function spiritAction(s,id,act){
   if(act==="pact"&&!v.owned){
     const {score,need}=countSpirits(s);
     if(score<need)return "";
-    v.owned=true;q.active=id;
+    v.owned=true;v.gear=1;q.active=id;
     return a.nick+" 轻轻碰了碰你的手心。";
   }
   if(!v.owned)return "";
@@ -89,7 +92,7 @@ export function careTime(q,dt){
 }
 export function advanceTravel(s,dt,d,g=null){
   const q=s.spirits;
-  q.cd=Math.max(0,q.cd-dt);q.nurse=Math.max(0,q.nurse-dt);
+  q.ward=Math.max(0,q.ward-dt);q.cd=Math.max(0,q.cd-dt);q.nurse=Math.max(0,q.nurse-dt);
   careTime(q,dt);
   if(!(d>0&&d<16))return; // Never credit a warp.
   if(s.nian?.wins&&s.nian.follow){

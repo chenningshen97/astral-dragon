@@ -29,11 +29,15 @@
     <link rel="stylesheet" href="./js/hanabi21.css" />
     <link rel="stylesheet" href="./js/overland211.css" />
     <link rel="stylesheet" href="./js/mirror217.css" />
+    <link rel="stylesheet" href="./js/eclipse218.css" />
     <link rel="stylesheet" href="./js/wander217.css" />
     <link rel="stylesheet" href="./js/forge217.css" />
     <link rel="stylesheet" href="./js/spirits217.css" />
     <link rel="stylesheet" href="./js/desktop217.css" />
-    <title>铃谷纪行 · 风起铃谷 | 铃谷夜行</title>
+    <link rel="stylesheet" href="./js/ancient218.css" />
+    <link rel="stylesheet" href="./js/home218.css" />
+    <link rel="stylesheet" href="./js/pact218.css" />
+    <title>铃谷纪行 · 风起铃谷 | 四象秘境 · 龙眠之地</title>
   </head>
   <body>
     <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
@@ -67,7 +71,7 @@
         </div>
         <div id="trailBar" hidden><button data-action="map">世界地图 <kbd>M</kbd></button><button data-action="memories" title="同行相册">相册</button></div>
           <span id="spiritHud"><button data-action="sp:open" title="灵兽庭">灵兽庭 <kbd>F8</kbd></button>
-          <button hidden id="spSkill" data-action="sp:cast"></button></span>
+          <button hidden id="spSkill" data-action="sp:cast"></button><button hidden id="fusion218" data-action="sp:fusion" title="攻击或完美闪避积累共鸣"></button></span>
         <button data-action="sky:book" id="cloudKey">云上铃都 <kbd>Tab</kbd></button><button data-action="sky:echo" id="echoKey">时之回响　0</button>
         <button id="task" data-action="guide">
           <i data-i="15"></i
@@ -314,7 +318,7 @@
     <div id="popup" hidden></div>
     <div id="toast" hidden></div>
     <div id="load">
-      <div id="cloudTitle"><small>铃 谷 夜 行　　 /　　 2.1.7</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
+      <div id="cloudTitle"><small>龙 眠 之 地　　 /　　 2.1.8</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
       <div id="loading">正在唤醒铃兰小镇…</div>
     </div>
     <input type="file" accept=".json" hidden id="file" />

@@ -1,0 +1,56 @@
+#estate .field-hint {margin-top:5px}
+#estate .estate-signs [data-kind=guest]{background:#215052db;border-color:#e1d395}
+#estate-sheet .chefs218{border:1px solid #c58f53a1;border-radius:13px;padding:10px;background:#fff3d8;margin:5px 0 14px}
+#estate-sheet .chefs218 summary{font-size:16px;color:#583356;font-weight:bold;cursor:pointer}
+#estate-sheet .chefs218 summary b{font-size:13px;float:right;color:#265955}
+#estate-sheet .chefs218 p{color:#58454b;line-height:1.55}
+#estate-sheet .fishRecipe218>div:first-child{position:relative;flex:none;width:62px;height:57px}
+#estate-sheet .fishRecipe218 .life-art{width:48px;height:48px}
+#estate-sheet .fishRecipe218 .crop-icon{width:32px;height:32px;position:absolute;right:0;bottom:0}
+#estate-sheet .lodge218 {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(355px,45%);width:min(1080px,100%);
+  max-height:100%;min-height:0;overflow:hidden;border:1px solid #efcf97;border-radius:27px 10px;
+  color:#ffecc0;background:radial-gradient(ellipse at 107% 0,#45557188,transparent 63%),linear-gradient(130deg,#183147,#171b36 74%);
+  box-shadow:0 26px 70px #120d24a1,inset 0 0 0 4px #ffffff0d;text-align:left;
+}
+#estate-sheet .lodge218 :is(figure,p,header,nav,figcaption){margin:0}
+#estate-sheet .lodge218 figure{position:relative;min-height:0;background:#242841;overflow:hidden}
+#estate-sheet .lodge218 canvas{display:block;width:100%;height:100%;object-fit:cover}
+#estate-sheet .lodge218 figure:after{content:"";position:absolute;inset:0;background:linear-gradient(133deg,#0b234bd1,#132e4017 40%,transparent 60%),linear-gradient(0deg,#191d42b8,transparent 22%)}
+#estate-sheet .lodge218 figcaption{position:absolute;z-index:1;top:5%;left:6%;color:#fff8db;text-shadow:0 2px 5px #080f22}
+#estate-sheet .lodge218 figcaption strong{display:block;font:700 36px "Songti SC",serif;letter-spacing:.17em;margin:5px 0}
+#estate-sheet .lodge218 .lodgeTip{position:absolute;z-index:1;bottom:6%;left:6%;right:6%;text-align:center;font-size:15px;line-height:1.5;padding:12px;color:#fff6df;background:#18213ce3;border:1px solid #ffe8b690;border-radius:14px}
+#estate-sheet .lodgeBook{min-height:0;padding:21px 26px;overflow-y:auto;scrollbar-width:thin}
+#estate-sheet .lodgeBook :is(header,nav,.lodgeBond,.lodgeBed,.lodgeGestures,.lodgeMeals button){display:flex;align-items:center;gap:9px}
+#estate-sheet .lodgeBook :is(nav,.lodgeBond,.lodgeBed,.lodgeGestures,.lodgeMeals){margin-top:16px;justify-content:space-between}
+#estate-sheet .lodgeBook header{font-size:14px;color:#ffe5a8}
+#estate-sheet .lodgeBook header strong,.lodgePact strong{font:700 24px "Songti SC",serif;letter-spacing:.12em;margin-right:auto}
+#estate-sheet .lodge218 small{font-size:12px;line-height:1.5}
+#estate-sheet .lodgeBook small{display:block;font-weight:400;color:#bdd6e7}
+#estate-sheet .lodgeBook p{font-size:13px;line-height:1.65;color:#beccdf;margin-top:13px}
+#estate-sheet .lodgeBook button{height:auto;border-radius:10px;padding:9px 12px;background:#b5dffe12;border:1px solid #c4ddee44;color:#fff5d6;font-size:14px;line-height:1.5;font-weight:600}
+#estate-sheet .lodgeBook button:enabled:hover{border-color:#ffde9c;background:#9dddb934}
+#estate-sheet .lodgeBook header button{width:34px;height:34px;border-radius:50%;font-size:20px;padding:0}
+#estate-sheet .lodgeBook nav button,#estate-sheet .lodgeGestures button{flex:1;white-space:nowrap;padding-inline:7px}
+#estate-sheet .lodgeBook nav button{font-size:16px}
+#estate-sheet .lodgeBook nav [aria-pressed=true],#estate-sheet .lodgeBed button,#estate-sheet .lodgePact button{background:linear-gradient(#fff4cc,#f2c579);border-color:#ffebb5;color:#452b22;text-shadow:none}
+#estate-sheet .lodgeBook nav [aria-pressed=true] small{color:#72482e}
+#estate-sheet .lodgeBook button:disabled{opacity:.64}
+#estate-sheet .lodgeBook .lodgeBond,#estate-sheet .lodgeBook .lodgeBed{font-size:14px;font-weight:600}
+#estate-sheet .lodgeMeter{border-radius:12px;background:#101831;height:7px;overflow:hidden;margin-top:7px}
+#estate-sheet .lodgeMeter i{display:block;height:100%;background:linear-gradient(90deg,#66dbc5,#ffeaad)}
+#estate-sheet .lodgeBed{border-block:1px solid #e2cc8644;padding-block:12px}
+#estate-sheet .lodgeBed span{margin-right:auto}
+#estate-sheet .lodgeBed svg{width:50px;height:50px}
+#estate-sheet .lodgeMeals{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+#estate-sheet .lodgeMeals button{font-size:13px;text-align:left;padding:7px}
+#estate-sheet .lodgeMeals svg{width:38px;height:38px}
+#estate-sheet .lodgeBook .lodgePact{margin:12% 5% 0}
+#estate-sheet .lodgePact button{margin-top:20px;padding:10px 25px}
+@media(max-height:520px){
+  #estate-sheet .lodge218 canvas{object-fit:contain}
+  #estate-sheet .lodge218 .lodgeTip{font-size:12px;bottom:2%;padding:6px}
+}
+/* Keep the full 17-scene list inside the studio's scrollable column. */
+#studio .cam-row:has([data-option="scene"])>div{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;min-width:0}
+#studio .cam-row [data-action="photo:scene:16"]{grid-column:1/-1}

@@ -1,3 +1,4 @@
+import {huntStep,huntDodge} from "./eclipse218.js";
 import {glassStep,glassCast,shatter,MOONSTRIKE} from "./mirror217.js";
 // The hit regions below also drive the telegraph renderer. All points are in
 // world space and lock at the start of a warning, including delayed strikes.
@@ -215,6 +216,7 @@ export function duelAI(g,m,dt){
     return false;
   }
   if(!g.duel||g.ko)return true;
+  if(d.eclipse)return huntStep(g,m,dt,ring,line);
   if(d.world)advance21(g,m,dt);
   if(d.mirror)glassStep(g,m,dt);
   if(d.strike>0)d.strike-=dt;
@@ -250,6 +252,7 @@ export function cancelCasts(g,m){
   for(const q of g.echo2.casts)if(q.owner===m){q.life=0;q.owner=null;}
   if(m.duel.boss){
     m.duel.cast=m.duel.echo=m.duel.clock=m.duel.root=0;
+    if(m.duel.eclipse)m.duel.aftershock=m.duel.ride=0;
     if(m.duel.world){
       const a=m.duel;a.charm=a.dream=a.read=a.high=a.glide=a.foresight=0;a.expose=1.25;
     }
@@ -281,9 +284,10 @@ export function tickCasts(g,dt){
     }
     if(!insideCast(q,p))continue;
     const old=g.s.hp;
-    const counter=q.fx===MOONSTRIKE&&p.inv>0&&p.dash>0&&p.buff<=0;
-    g.hurt(round(m.dmg*(q.fx===4?1.14:1)),m);
-    if(counter&&!g.ko)shatter(g,m);
+    const counter=(q.fx===MOONSTRIKE||m.duel.eclipse)&&p.inv>0&&p.dash>0&&p.buff<=0;
+    const power=m.duel.eclipse? (q.fx===85?1.38:!m.duel.wounds[0]&&(q.fx===81||q.fx===84)?.7:1):q.fx===4?1.14:1;
+    g.hurt(round(m.dmg*power),m);
+    if(counter&&!g.ko){if(m.duel.eclipse)huntDodge(g,m);else shatter(g,m);}
     if(g.ko)return;
     if(old<=g.s.hp)continue;
     if(q.fx===1||q.fx===2||q.fx===3)p.slow=max(p.slow||0,q.fx===1?2.75:1.56);

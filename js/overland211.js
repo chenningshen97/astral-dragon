@@ -1,3 +1,4 @@
+import {AncientWalk} from "./ancientPlay218.js";
 import {onRoad} from "./spiritAI217.js";
 import {STOPS,ports,nearestStop,dist211,ground211,snap211,path211,remaining211,follow211,recorded,lock211} from "./roads211.js";
 import {WanderPanel217} from "./wanderPanel217.js";
@@ -92,12 +93,14 @@ export class Overland211{
   this.wander=new WanderPanel217(this);
   this.interest217=findInterest217(this.wander.all,this.p);
   this.wire();
-  this.view(mode!=="walk");
+  const gate=mode==="ancient"||mode==="abyss"||mode==="walk"&&this.s.ancient?.inside&&start.layer===0&&dist211(start,ports.ancient)<1;
+  this.view(!gate&&mode!=="walk");
+  if(gate)this.enterAncient(mode==="abyss");
   if(dest)this.navigate(dest);
   this.tick(0);
  }
  paintWander217(c,mini){this.wander.paint(c,mini);}
- blur(){this.keys={};this.drag=null;}
+ blur(){this.keys={};this.drag=null;this.ancient?.blur();}
  toast(v){
   const el=this.el("msg211");el.textContent=v;el.hidden=false;this.until=this.t+2.45;
  }
@@ -224,6 +227,19 @@ export class Overland211{
  stop(){
   this.trip=null;this.placed=false;this.hudKey="";this.nextMini=0;
  }
+ enterAncient(boss=false){
+  this.blur();this.stop();this.origin=false;this.map=false;
+  const o=ports.ancient;
+  this.p.x=o.x;this.p.y=o.y;this.layer=this.p.layer=o.layer;
+  this.s.trail.visited|=1<<o.index;
+  this.ancient=new AncientWalk(this,boss);
+  this.save();
+ }
+ leaveAncient(){
+  this.ancient?.root.remove();this.ancient=null;
+  this.sel=ports.ancient;this.s.ancient.inside=this.s.ancient.hollow=false;
+  this.view(false);this.camera(0);this.env.sound("bellStep");
+ }
  enter(o){
   if(!Number.isInteger(o?.index)||o.layer!==this.p.layer||dist211(this.p,o)>=34)return;
   const lock=lock211(this.s,o);if(lock)return this.toast(lock);
@@ -232,9 +248,11 @@ export class Overland211{
   if(o.id==="dock"||o.id==="ship"){
    this.navigate(o.id==="dock"?ports.ship:ports.dock);return;
   }
+  if(o.id==="ancient")return this.enterAncient();
   this.env.enter(o);
  }
  click(key){
+  if(this.ancient)return key.startsWith("ant:")&&this.ancient.click(key.slice(4));
   const [cmd,id]=key.split(":");
   if(cmd==="tale")return this.wander.click(id);
   if(this.wander.mode)return;
@@ -275,6 +293,7 @@ export class Overland211{
   }
  }
  key(k,repeat){
+  if(this.ancient)return this.ancient.key(k,repeat);
   if(this.wander.mode){if(!repeat)this.wander.key(k);return;}
   if(k==="KeyG"){if(!repeat)this.wander.book();return;}
   this.keys[k]=true;
@@ -403,6 +422,7 @@ export class Overland211{
   this.s.cottage.offset+=h;
  }
  tick(dt){
+  if(this.ancient)return this.ancient.tick(dt);
   this.t+=dt;this.sky=weatherAt(this.s);
   if(!this.map&&!this.wander.mode){
    this.acc+=Math.min(MAX_FRAME_DT,dt);

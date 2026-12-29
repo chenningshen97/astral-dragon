@@ -1,3 +1,4 @@
+import {lootFlight218} from "./field218.js";
 import {paintRelic217} from "./forgeArt217.js";
 import { silk, bakeSilk } from "./silk212.js";
 import { contactDuration, paintContact } from "./impact212.js";
@@ -1881,6 +1882,7 @@ export class StageFX {
         if (pillars[e.rar]) c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
         v.circle(0, 0, w * 1.3, e.hue + "55", e.hue, 2, w * 0.45);
         paintRelic217(c,e,t,this.lite);
+        lootFlight218(c,e,t,game?.p,this.lite);
       } else if (e.kind === "iceCrack") {
         // Local frost fracture lines on Frost sword impact
         c.rotate(e.a);
@@ -2084,6 +2086,13 @@ export class StageFX {
         if (e.sprite != null && e.sprite >= 0 && t < 0.65) {
           c.save();
           c.globalAlpha = (1 - t / 0.65) * 0.72;
+          if(!this.lite){
+            const u=t/.65,fall=Math.min(1,u*1.72);
+            const side=-(e.face||1),impact=Math.sin(Math.PI*fall);
+            c.translate(side*e.size*.32*fall,e.size*(.18*fall*fall-.17*impact));
+            c.rotate(side*(.47*fall-.09*impact));
+            c.scale(1+.08*fall,1-.24*fall*fall);
+          }
           if (e.style === "flame") {
             // Burn away in staggered vertical strips, from the ground up.
             c.beginPath();

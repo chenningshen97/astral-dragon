@@ -2,7 +2,8 @@ import { farmFixtures } from "./homeArt2.js";
 import { chamber } from "./decor.js";
 import {pastime} from "./homeGuests21.js";
 import { roomFinish, fillLight, drawFurniture, stageProps, paintChamber, drawNest } from "./decorArt.js";
-import { paintFloor } from "./estateLifeArt.js";
+import {parkScene} from "./homeScenery218.js";
+import { paintFloor,shine } from "./estateLifeArt.js";
 import { springEstate } from "./springTown.js";
 import { drawProp } from "./estateAtlas.js";
 import { growth } from "./homestead21.js";
@@ -34,6 +35,11 @@ function interior(c,s,t,lite,actor,sky) {
   drawProp(c,"closet",226,239,90);
   drawProp(c,"tank",528,239,99);
   drawProp(c,"kitchen",815,245,118);
+  drawProp(c,"arch",68,462,80);
+  if(sky.night||actor?.dim){
+    shine(c,453,103,231,203,.52);
+    shine(c,458,258,280,67,.29);
+  }
   if(actor)paintFloor(c,actor,t,lite);
   else if(s.nian?.wins)drawNest(c,s.decor?.nest,508,345,lite?0:t);
   drawProp(c,"sign",856,432,59);
@@ -50,6 +56,13 @@ function interior(c,s,t,lite,actor,sky) {
     const idx=piece.fixed;
     if(!drawn && actor && actor.p.y<piece.y) {actor.drawLumi(c);drawn=true;}
     if(idx===undefined)drawFurniture(c,piece,t,lite,actor?.dim);
+    else if(idx===21){
+      const g=actor.visitor218,x=g.x,y=g.y;
+      shadow(c,x,y,22);
+      c.save();c.translate(x,y-g.bounce-(g.face===2?8+4*Math.sin(t*3.8):0));
+      if(g.left)c.scale(-1,1);
+      drawFriend(c,g.face,g.face?76:108,t,g);c.restore();pastime(c,g,t);
+    }
     else if(idx===9) {
       if(a.guest!==-1) {
         const o=actor?.company?.visit,x=o?.x??285,y=o?.y??408;
@@ -157,6 +170,7 @@ export function paintFarm(c,s,t,lite,now,actor=null,sky=weatherAt(s)) {
 }
 
 export function landscape(c,area,s,t,lite,now,sky,actor=null) {
+  if(area==="park")return parkScene(c,s,t,lite,actor,sky);
   if(area==="yard")return yard(c,s,t,lite,actor,sky);
   if(chamber(area))return paintChamber(c,s,area,t,lite,actor,sky,now);
   if(area==="room") return interior(c,s,t,lite,actor,sky);

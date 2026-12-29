@@ -763,6 +763,24 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
 
+  if(type==="union218"){
+    const id=o,beat=d;
+    if(beat<0){
+      duckMusic(.31,1.3,.6);
+      sweep(90,[3200,6500,4200,1100][id],.47,.16,0,.77);
+      sound([132,211,257,85][id],.62,.056,2.18,0,"triangle");
+      return;
+    }
+    if(!canPlay(type,.046,3))return;
+    const weight=beat===2||id===3;
+    sweep([6250,8000,3150,960][id],id===1?1200:75,[.23,.11,.39,.52][id],.27,0,.9);
+    sound([195,246,163,98][id],weight?.39:.2,.087,.19,0,"triangle");
+    if(id===0)sweep(3680,150,.12,.2,.085,.73);
+    if(id===1)sound(2410,.18,.014,.43,.018);
+    if(id===2)sweep(240,2600,.22,.09,.08,.7);
+    if(id===3)sound(84,.55,.054,.44,.06);
+    return;
+  }
   if(type==="bellCall"||type==="bellPet"){
     if(canPlay(type,.36,2)){
       const f=type==="bellPet"?830:670;

@@ -1,3 +1,4 @@
+import {paintDragon218,paintCast218} from "./eclipseArt218.js";
 import {paintCloudPet} from "./cloudCompanion217.js";
 // Every cast uses the same shape, width, delay and clock as the collision test.
 // The thin gold edge is the countdown; the middle of a hollow ring stays safe.
@@ -135,6 +136,7 @@ export function drawLord(view,m,x,y,t,assets){
     }
     return false;
   }
+  if(a.eclipse)return paintDragon218(view,m,x,y,t,assets,lite);
   const image=a.world?assets.war21:assets.lords2;
   if(!image?.width)return false;
   const id=a.id,k=a.cast>0?1-a.cast/a.span:0;
@@ -252,7 +254,7 @@ export function drawDuel(v,g,t,assets){
   if(!r)return;
   const c=v.c,lite=v.vfx.lite||v.preset.id==="low",p=g.p;
   c.save();
-  for(const q of r.casts)if(q.life&&q.delay<=0)cast(c,q,lite);
+  for(const q of r.casts)if(q.life&&q.delay<=0){if(q.owner?.duel?.eclipse)paintCast218(c,q,t,lite);else cast(c,q,lite);}
   for(const m of g.mobs){
     const d=m.duel;
     if(d?.boss){

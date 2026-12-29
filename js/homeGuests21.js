@@ -52,6 +52,7 @@ export function guestTick(e,dt){
   const group=e.guests;
   for(let i=0;i<group.length;i++){
     const o=group[i];
+    o.speed=0;
     if(o===e.target){o.bounce=0;continue;}
     if(o.wait>0){o.wait-=dt;continue;}
     if(!o.path.length){
@@ -74,6 +75,7 @@ export function guestTick(e,dt){
     if(distance){
       if(Math.abs(dx)>.1)o.left=dx<0;
       o.stride+=step*.18;
+      o.speed=.78;o.phase=o.stride/Math.PI;
       o.bounce=Math.sin(o.stride)**2*3;
       o.ax=o.x+=dx/distance*step;
       o.ay=o.y+=dy/distance*step;

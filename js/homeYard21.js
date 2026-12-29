@@ -1,3 +1,4 @@
+import {shine} from "./estateLifeArt.js";
 import {cellX,cellY,gardenCells,gardenTools} from "./homestead21.js";
 import {season21} from "./calendar21.js";
 import {makeSites,walkable,route,locations} from "./estateMap.js";
@@ -102,6 +103,13 @@ export function yard(c,s,t,lite,actor,sky){
   c.save();
   for(const a of v.tiles)if(!a.type)paving(c,cellX(a.index),cellY(a.index),a.index,a.turn);
   cottage(c,v,t);
+  drawProp(c,"arch",190,174,92);
+  if(sky?.night||sky?.phase==="dusk"){
+    const candle=lite?.67:.69+.05*Math.sin(t*4.4);
+    shine(c,403,145,80,80,candle);
+    shine(c,490,150,84,86,candle);
+    shine(c,450,191,163,53,.49);
+  }
   drawProp(c,"rest",450,590,102);
   const rows=actor?.scenery??v.tiles.filter(a=>a.type).sort((a,b)=>a.index-b.index);
   let player=actor;

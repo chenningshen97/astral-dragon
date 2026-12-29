@@ -1,3 +1,4 @@
+import {refuge218,cookDish} from "./homeNest218.js";
 import {acreState,newSeeds,stock21,noteHarvest,yield21} from "./homestead21.js";
 import { nursery, farmProducts, specialties, ranchState, jobs, newPieces } from "./homeCatalog2.js";
 // The cottage belongs to a story slot. Only the weather uses offset (seconds).
@@ -74,6 +75,7 @@ export function createCottage() {
   return {
     offset: 0,
     ranch: ranchState(),
+    refuge: refuge218(),
     acre: acreState(),
     plots: Array(PLOT_COUNT).fill(null),
     pantry: { berry: 2, wheat: 1, mint: 1, carrot: 0, pumpkin: 0, tomato: 0, corn: 0, eggplant: 0, melon: 0 },
@@ -110,6 +112,7 @@ export function sanitizeCottage(raw, saveContext = null) {
   if (Array.isArray(raw.plots))
     c.plots = c.plots.map((_, i) => cleanPlot(raw.plots[i]));
   c.ranch=ranchState(raw.ranch);
+  c.refuge=refuge218(raw.refuge);
   c.acre=acreState(raw.acre);
   if (record(raw.pantry)) {
     for (const { id } of MARKET_GOODS) {
@@ -376,6 +379,11 @@ export function cottageAction(s, id, now = Date.now()) {
     && (action === "plant" || action === "water" || action === "harvest"))
     return tend(s, action, Number(a), b, now);
   if (args.length === 2 && (action === "sell" || action === "sellall")) return sell(s, a, action === "sellall");
+  if(/^feast:[0-3]$/.test(id)){
+    const out=cookDish(s,+id.at(-1));
+    if(out.ok)out.msg+=warmBy(s.cottage,now,8);
+    return out;
+  }
   if (args.length === 2 && action === "cook") return cook(s, a, now);
   if (id === "warm" || id === "hatch" || (args.length === 2 && action === "feed"))
     return tendDragon(s, action, a, now);

@@ -1,3 +1,4 @@
+import {huntHit} from "./eclipse218.js";
 import {cloudProc} from "./cloudCompanion217.js";
 // Two bounded tapes. Capture slots never alias the take being played back.
 // A contact remembers a location, not an enemy reference. Moving out can dodge a replay.
@@ -124,6 +125,7 @@ function absorb(g,m,ele,tree,rank){
   return f;
 }
 export function duelHit(g,m,d,source,meta){
+  if(m.duel?.eclipse)d=huntHit(g,m,d,source,meta);
   const r=g.echo2,b=g.s.sky?.battle,p=g.p;
   if(!r||!b||d<=0||g.nian||g.arena?.lesson||!casts.has(source))return d;
   const w=meta?.form??p.ars.weapon,tree=2*w+b.path[w],rank=b.ranks[tree];

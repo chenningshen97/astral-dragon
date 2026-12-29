@@ -87,6 +87,9 @@ export class EstateCub {
     this.gy=this.y;
     this.side(e,62);
     this.x=this.gx;this.y=this.gy;
+    if(e.area==="room"&&!e.reduced&&a.follow){
+      this.x=spotsAtNest.x;this.y=spotsAtNest.y-22;
+    }
     if(e.area==="room"&&!a.follow) {
       this.x=spotsAtNest.x;this.y=spotsAtNest.y-22;
       this.state="nap";
@@ -245,6 +248,13 @@ export class EstateCub {
             if(this.settled>2.4)this.enjoy(e,"sleep");
           }
           if(lounge.pose==="warm"&&this.settled>1.1)this.pose=this.settled%5>4?1:0;
+        }
+      } else if(this.state==="arrive"&&this.time<=1&&!e.reduced){
+        this.side(e,54);
+        this.seek(e,this.gx,this.gy,h,232);
+        if(nextTo(this,this.gx,this.gy)<12){
+          this.face=this.x<p.x?1:-1;
+          this.cheer=.7;
         }
       } else if(this.state==="wake"&&this.time<2.8) {
         this.face=this.x<p.x?1:-1;

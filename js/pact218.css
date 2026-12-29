@@ -1,0 +1,37 @@
+#hud #top #fusion218{position:relative;overflow:hidden;isolation:isolate;color:#ffe7b2;background:#14213deb;border-color:#d4a65c;min-width:94px}
+#hud #top #fusion218:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--res);background:linear-gradient(112deg,#394578,#66478d);box-shadow:inset -2px 0 0 #edd6aa80;z-index:-1}
+#hud #top #fusion218[data-percent="100"]{color:#ffedbc;border-color:#ffe59b;box-shadow:0 0 12px #ffbf6680}
+#hud #top #fusion218[data-percent="100"]:before{background:linear-gradient(120deg,#7c2844,#b35e32)}
+body.inFusion218 :is(#hud,#toast,#fps-badge,#perf-panel){visibility:hidden;pointer-events:none}
+.spHome .spTabs{display:flex;border:1px solid var(--hair);background:#131c33a8;border-radius:4px 17px;gap:2px;padding:3px;margin-left:auto}
+.spHome .spTabs button{padding:.37em 1.28em;border:none;font-size:.95em;letter-spacing:.06em}
+.spHome .on218{box-shadow:inset 0 0 0 1px #9deccc78;background:linear-gradient(100deg,#295063,#324867);color:var(--jade)}
+.spHome .baubles{display:grid;gap:.64em}
+.spHome .baubles button{display:grid;align-items:center;grid-template-columns:auto 1fr;gap:2px;text-align:left;font-size:.91em;padding:.55em .82em}
+.spHome .baubles small{justify-self:end;color:var(--gold);font-size:.82em}
+.spHome .baubles span{grid-column:1/-1;color:var(--mist);font-size:.92em}
+.spHome .baubles :disabled{opacity:.75}
+#popup .unionTour:not([hidden]){position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#060819}
+.unionTour canvas{position:absolute;width:100%;height:100%;object-fit:contain}
+.unionTour button{position:absolute;top:4%;right:3%;padding:.65em 1.7em;border:1px solid #f8dea07f;border-radius:22px;color:#ffe9b9;background:#142038af}
+@media(max-width:1080px){
+ .spHome .spTabs button{padding:.37em .7em}
+ .spHome header{gap:1em}
+}
+@media(max-width:900px){.spHome header>span{display:none}}
+@media(max-height:740px){
+ .spHome aside{gap:9px;padding:18px}
+ .spHome aside p{line-height:1.5}
+ .spHome .baubles button{padding:.49em}
+}
+/* Keep the two combat actions close to the health bar on desktop.
+   The full menu remains available with F8 when the area is safe. */
+@media (hover:hover) and (pointer:fine) {
+ body[data-ui-mode="battle"] #hud #top #spiritHud [data-action="sp:open"]{display:none}
+ body[data-ui-mode="battle"] #hud #top #spiritHud{gap:4px}
+ #hud #top #fusion218:not([data-ward="0"]){border-color:#89eeff;box-shadow:inset 0 -2px 0 #95e6ff,0 0 10px #4ddffb35}
+ #hud #top #fusion218:not([data-ward="0"]):after{content:" ◇ " attr(data-ward);color:#baefff;font-size:.88em}
+ body[data-ui-mode="field"][data-cloud-hud="3"] #hud #spiritHud :is(#fusion218,#spSkill){display:none}
+ body[data-ui-mode="field"][data-cloud-hud="3"] #hud #spiritHud:is(:hover,:focus-within) :is(#fusion218,#spSkill):not([hidden]){display:inline-flex}
+ .start2 footer button[data-action="ancient:start"]{color:#ffdb86}
+}

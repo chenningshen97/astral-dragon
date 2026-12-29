@@ -1,9 +1,14 @@
+import {beginFusion,UNIONS} from "./pact218.js";
 import {SpiritPanel} from "./spiritPanel217.js";
 import {FOUR} from "./spirits217.js";
 import {castSpirit} from "./spiritAI217.js";
 import {setInlay} from "./forge217.js";
 import {forgePanel217,paintStudio217,animateStudio217,leaveForge217,demo217,compareTip217} from "./forgePanel217.js";
 import {mirrorZone,mirrorReady,mirrorPanel} from "./mirror217.js";
+import {ancientReady} from "./ancient218.js";
+import {huntZone,huntHUD,huntLabel,huntPanel,aimHunt,scaleTreat} from "./eclipse218.js";
+import {bakeHunt} from "./eclipseArt218.js";
+import {startHunt,retreatHunt} from "./duel2.js";
 import {startGlass} from "./duel2.js";
 import {bakeGlass} from "./mirror217Art.js";
 import {setMirrorLook} from "./wardrobe.js";
@@ -359,7 +364,7 @@ let festival = null, festivalReturn = null;
 let bath = null;
 let studio = null;
 let returnTab = "";
-const homeLinks = new Map(["glass","pier","springhouse","yard","pasture","home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
+const homeLinks = new Map(["park","glass","pier","springhouse","yard","pasture","home","farm","study","pantry","bedroom","orchard","echoes","tank","flowers","wild","mail","closet"].map(id=>["#"+id,id==="home"?"room":id]));
 const previewPose = {
   drawn: 0,
   vx: 0,
@@ -787,7 +792,14 @@ function renderBossSummaryHtml(rep) {
 }
 
 function cloudEnv(){return {g:game,show,close,note,save,panel,assets,btn,active};}
+let huntResult=null;
 function events(event, ...args) {
+  if(event==="eclipse218"){
+    view.reset();hud(true);huntResult=args[0];
+    return show("eclipsePage",huntPanel(s,huntResult));
+  }
+  if(event==="panel"&&args[0]==="ko"&&huntZone(game))return retreatHunt(game);
+  if(event==="duet218"){fxAudio("union218",args[0],args[1]);return;}
   if(event==="mirror217"){view.reset();hud(true);return show("seventh",mirrorPanel(s,3));}
   if(event==="sky2")return cloudEvent(cloudEnv(),"site",args[0]);
   if(event==="duel2"&&args[0]==="win")return cloudEvent(cloudEnv(),"win",args[1]);
@@ -911,7 +923,12 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="eclipsePage"&&!huntZone(game)){
+    active="";close();return act("ancient:abyss");
+  }
   if(active==="spirits"){
+    const last=spiritRoom?.last;
+    if(last&&!spiritRoad&&last.id===s.spirits.active&&!game.inCombat()&&!game.p.mounted&&!game.p.flying)game.care218={...last,t:0};
     spiritRoom=null;
     if(spiritRoad){
       roam=spiritRoad;spiritRoad=null;
@@ -1400,7 +1417,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "铃谷夜行　2.1.7",
+      "四象秘境　2.1.8",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1535,6 +1552,7 @@ function openRoad(start,mode,dest){
   game.stop();
   clearModalNote();
   roam=new Overland211({
+    eclipse(){act("eclipse:enter");},
     ...cloudEnv(),lite:settings.reducedFx||view.vfx.lite,sound:fxAudio,
     back(local){
       s.trail.position=null;save();close();hud(true);
@@ -1839,6 +1857,8 @@ function panel(id, key, fromRoad=false) {
         "在养成 → 角色总览点击「星穹斩 · 演武」，可暂停、重播。实战中对破韧首领发动星穹斩时会触发短特写。低画质或减弱特效会隐藏实战特写，减弱特效下演武只展示原画。",
         "【星辉觉醒 · 核心战斗机制】",
         "✦ 独立处决「星穹斩」：敌人金色韧性条归零破韧后，右侧弹出限时「星穹斩」紫金按钮（桌面按 Y 键）。普通攻击点按与长按均不会误触处决，可自由选择继续连招或主动处决。",
+        "✦ 四象灵契：F8 打开灵兽庭，选择神兽并结缘。按 = 在安全地带抱抱，灵技用数字 1 左侧的反引号键。攻击、完美闪避或星反积满共鸣后，靠近目标按减号键释放合体技。可在合体技页切换精简演出。",
+        "✦ 龙眠古境：在世界地图找到龙眠古境。Q 引路，F 调查，M 打开探索手记。在龙门挑战蚀月古龙时，Q 改为切换部位。",
         "✦ 空中追击连招：第二剑「逆月上挑」挑飞普通敌人后，出现青色风环时松开普攻再点按即可升空追击；空中继续点按最多追加两斩，长按可提前下劈，闪避随时取消。",
         "✦ 完美闪避与瞬反：受击瞬间按羽毛/空格闪避触发慢动作、空间折射与原地紫影；攻击者头顶亮起「✦ 瞬反」且普攻钮亮起紫金边时点按普攻，瞬身掠过并留剑痕打出双倍交叉反击。",
         "✦ 星辉护盾与星反：U 键开启护盾（免费，冷却 6 秒），前 0.2 秒精准格挡触发「星反」，震退敌人、回 24 龙息并激活当前武器专属强化（叠霜/铃舞重置闪避/快速蓄力/补三把星剑）。",
@@ -2052,8 +2072,23 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(ready&&id==="ancient:start"&&active==="opening2"){
+    close();return openRoad(ports.ancient,"ancient");
+  }
+  if(ready&&id==="ancient:abyss")return openRoad(ports.ancient,"abyss");
+  if(ready&&game.fusion218)return;
   if(ready&&id.startsWith("sp:")){
     const a=id.slice(3);
+    if(a==="bond"&&!active&&s.spirits.active>=0){
+      if(!game.inCombat()&&!game.p.mounted&&!game.p.flying&&!game.p.buddy?.pose&&!scene.running&&!game.p.attack&&!inChallenge()){
+        game.care218={id:s.spirits.active,mode:"hug",t:0};fxAudio("bellPet");
+      }
+      return;
+    }
+    if(a==="fusion"){
+      if(!active&&!scene.running&&!game.ko)beginFusion(game,stats(s),settings.reducedFx||view.vfx.lite);
+      return;
+    }
     if(a==="cast"){
       if(!active&&!scene.running&&!game.ko)castSpirit(game,true);
       return;
@@ -2064,14 +2099,43 @@ function act(id) {
         roam.blur();roam.save();spiritRoad=roam;
       }else if(inChallenge()||game.inCombat()||game.parade||game.p.attack)return note("先回到安全地带，再拜访灵兽庭");
       game.stop();
-      spiritRoom=new SpiritPanel(s,assets,popup,show,save,fxAudio,settings.reducedFx||view.vfx.lite,keyLabel(s,"Backquote"));
+      spiritRoom=new SpiritPanel(s,assets,popup,show,save,fxAudio,settings.reducedFx||view.vfx.lite,keyLabel(s,"Backquote"),keyLabel(s,"Minus"));
     }else if(active==="spirits"){
       if(a==="leave")return close();
       spiritRoom.act(a);
     }
     return;
   }
-  if(ready&&mirrorZone(game)&&(id==="spar"||id==="guide"))return;
+  if(ready&&huntZone(game)&&id==="sky:quit"){
+    if(retreatHunt(game)){close();view.reset();hud(true);act("ancient:abyss");}
+    return;
+  }
+  if(ready&&id.startsWith("eclipse:")){
+    const op=id.slice(8);
+    if(huntZone(game)){
+      if(op.startsWith("focus"))aimHunt(game.duel.lord,Number(op.slice(5)));
+      return;
+    }
+    if(op==="enter"){
+      if(!ancientReady(s))return note("先点亮四象神殿");
+      if(active!=="roads211"||game.homeBlocked())return;
+      roam?.blur();roam?.save();close();huntResult=null;
+    }else if(active!=="eclipsePage")return;
+    else if(op==="back")return close();
+    else if(op==="start"){
+      if(ancientReady(s)&&startHunt(game)){
+        bakeHunt(assets,s.zone);close();view.reset();hud(true);
+      }else note("请先结束当前挑战或回到地面");
+      return;
+    }else if(op==="wings"&&s.sky.battle.eclipse.wins){
+      const b=s.sky.battle.eclipse;
+      b.worn=!b.worn;
+      if(b.worn)s.soundscape.mirror.worn=false;
+      setMirrorLook(assets,s);save();
+    }else if(op==="treat"&&scaleTreat(s)){save();fxAudio("bellPet");}
+    return show("eclipsePage",huntPanel(s,huntResult));
+  }
+  if(ready&&(huntZone(game)||mirrorZone(game))&&(id==="spar"||id==="guide"))return;
   if(ready&&id.startsWith("mirror:")){
     if(game.arena||game.duel||scene.running||game.ko)return note("先结束当前挑战");
     const action=id.slice(7),m=s.soundscape.mirror;
@@ -2082,6 +2146,7 @@ function act(id) {
     }
     if(action==="wear"&&m.wins&&mirrorReady(s)){
       m.worn=!m.worn;
+      if(m.worn)s.sky.battle.eclipse.worn=false;
       setMirrorLook(assets,s);save();
     }
     return show("seventh",mirrorPanel(s,action==="enter"||action==="wear"?(m.wins?3:0):Number(action)));
@@ -2978,11 +3043,15 @@ window.onkeydown = (e) => {
   if (!ready) return;
   const mod=e.ctrlKey||e.altKey||e.metaKey;
   const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
+  if(!mod&&!active&&k==="KeyQ"&&huntZone(game)){
+    e.preventDefault();if(!e.repeat)aimHunt(game.duel.lord);return;
+  }
   if(!mod&&k==="F9"&&(!active||active==="roads211"&&roam&&!roam.map&&!roam.wander.mode)){
     e.preventDefault();
     if(!e.repeat)document.body.classList.toggle("hudHidden217");
     return;
   }
+  if(!mod&&active==="spirits"&&k==="Escape"&&spiritRoom?.tour){e.preventDefault();spiritRoom.stopTour();return;}
   if(!mod&&active==="spirits"&&((s.sky.keymap[e.code]||k)==="F8"||k==="Space"||k.startsWith("Arrow"))){
     e.preventDefault();
     if(!e.repeat){
@@ -3057,6 +3126,8 @@ window.onkeydown = (e) => {
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
   if(!scene.running&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    if(k==="Equal"){e.preventDefault();if(!e.repeat)act("sp:bond");return;}
+    if(k==="Minus"){e.preventDefault();if(!e.repeat)act("sp:fusion");return;}
     if(k==="F8"||k==="Backquote"){e.preventDefault();return act(k==="F8"?"sp:open":"sp:cast");}
     if(k==="BracketLeft"||k==="BracketRight")return act("weapon199:"+(k==="BracketLeft"?4:5));
     if(/^Digit[4-7]$/.test(k))return act("weapon199:"+(+k.at(-1)-4));
@@ -3209,6 +3280,22 @@ function hud(force = false) {
   const den=sCur.spirits;
   el("spiritHud").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing||game.traverse2||game.trial||game.evoTrial||game.room2);
   el("spSkill").hidden=den.active<0;
+  const unionBar=el("fusion218");
+  unionBar.hidden=den.active<0;
+  if(den.active>=0){
+    const pct=den.resonance;
+    text("fusion218",(pct===100?UNIONS[den.active].name:"共鸣 "+pct+"%")+"　"+keyLabel(sCur,"Minus"));
+    const shield=game.guard218>0?game.shield218:0;
+    if(unionBar.dataset.ward!==String(shield)){
+      unionBar.dataset.ward=shield;
+      unionBar.title=shield>0?"护主结界 · 剩余吸收 "+shield+" 伤害":"命中、灵技或完美闪避积累共鸣";
+    }
+    if(unionBar.dataset.percent!==String(pct)){
+      unionBar.dataset.percent=pct;
+      unionBar.style.setProperty("--res",pct+"%");
+    }
+  }
+  document.body.classList.toggle("inFusion218",!!game.fusion218);
   if(den.active>=0)text("spSkill",FOUR[den.active].move+"　"+(den.cd>0?Math.ceil(den.cd)+" s":keyLabel(sCur,"Backquote")));
   const replay=game.echo2;
   el("cloudKey").hidden=el("echoKey").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing);
@@ -3429,6 +3516,7 @@ function hud(force = false) {
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
+    boss?.duel?.eclipse?boss.duel.aim+":"+!!boss.duel.cast+":"+(boss.duel.retaliate>0)+":"+Math.ceil(100*boss.duel.wounds[0])+":"+Math.ceil(100*boss.duel.wounds[1])+":"+Math.ceil(100*boss.duel.wounds[2]):0,
     sky.phase, sky.weather, stars,game.room2?.i,game.duel?.name,game.traverse2?.collected,
     sCur.sky.saga.party,sCur.sky.saga.chapter,sCur.sky.saga.step,sCur.sky.saga.track,sCur.sky.saga.mask,
     lesson?.id, lesson && Math.ceil(lesson.timer), progress, hint,
@@ -3473,7 +3561,7 @@ function hud(force = false) {
     document.body.classList.toggle("duel2active",!!game.duel);
     const weapon = WEAPONS[player.ars?.weapon] || WEAPONS[0];
     el("skill").setAttribute("aria-label", full ? weapon.ultimate : weapon.skill);
-    el("spar").hidden = !!a1 || mirrorZone(game) || sCur.zone !== 0;
+    el("spar").hidden = !!a1 || huntZone(game) || mirrorZone(game) || sCur.zone !== 0;
     el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
@@ -3579,6 +3667,11 @@ function hud(force = false) {
       text("chapter",game.run199?.name||"山海行纪 · 探索 "+countRegion(sCur,sCur.zone)+" / 5");
       text("objective",game.crossing?"退出秘径":game.run199?"撤出挑战":next?"前往"+next.label:"自由探索");
     }
+    if(huntZone(game)){
+      text("town","龙眠深渊");text("sky-now","古境 · 月蚀");
+      text("chapter","蚀月古龙　·　完美闪避后普攻");
+      text("objective",keyLabel(sCur,"KeyQ")+" 切换部位　·　Esc 撤退");
+    }
     if(mirrorZone(game)){
       text("town","镜中铃谷");text("sky-now","月下 · 水镜");
       text("chapter","第七声回响 · 镜影露弥");
@@ -3661,6 +3754,7 @@ function hud(force = false) {
       );
     document.body.classList.toggle("duelling", !!boss);
     el("king").hidden = !boss;
+    huntHUD(el("king"),boss,keyLabel(sCur,"KeyQ"));
     el("location").hidden = !!boss;
     if (boss) {
       el("boss").style.width = (boss.hp / boss.max) * 100 + "%";
@@ -3676,6 +3770,7 @@ function hud(force = false) {
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
+        boss.duel?.eclipse ? huntLabel(boss) :
         boss.duel?.mirror ? "镜影露弥　·　"+boss.duel.line+"　/　"+["","壹","贰","叁"][boss.phase] :
         boss.duel? (game.duel?.name||boss.displayName)+"　·　第 "+boss.phase+" 阶" :
         boss.type === 8
@@ -3708,13 +3803,13 @@ function hud(force = false) {
   const now = performance.now();
   if (!game.nian && !a1 && (force || now - lastMini > 100)) {
     lastMini = now;
-    const goal = mirrorZone(game)?null:game.goal();
+    const goal = (huntZone(game)||mirrorZone(game))?null:game.goal();
     mini.fillStyle = "#172638";
     mini.fillRect(0, 0, 230, 230);
     if(game.room2){
       const img=assets.shops2,i=game.room2.i;
       mini.drawImage(img,(i%2)*img.width/2,(i>>1)*img.height/2,img.width/2,img.height/2,0,15,230,200);
-    }else mini.drawImage(mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
+    }else mini.drawImage(huntZone(game)?assets.sanctum218:mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
     mini.fillStyle = "#071b3438";
     mini.fillRect(0, 0, 230, 230);
     const dot = (obj, col, rad) => {
@@ -3838,7 +3933,9 @@ function frame(now) {
 
       for (let i = 0; i < stepInfo.steps && !active; i++) {
         const before=game.nian?.action,breaks=game.nian?.breaks;
+        const inUnion=!!game.fusion218;
         game.tick(FIXED_DT, input);
+        if(inUnion)continue;
         if(game.nian){
           if(before!=="aim"&&game.nian.action==="aim")fxAudio("nianFuse");
           if(game.nian.breaks>breaks)fxAudio("nianCrackle");
@@ -3893,6 +3990,12 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
+  if(ready&&(game.fusion218||game.care218||game.duel||game.p.attack||game.p.cast||game.nian))return;
+  if(link==="#ancient"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
+    if(active==="opening2")close();
+    history.replaceState(history.state,"",location.pathname+location.search);
+    return openRoad(ports.ancient,"ancient");
+  }
   if(link==="#spirits"&&ready&&!active&&!game.arena&&!scene.running&&!game.ko)return act("sp:open");
   if(link==="#mirror"&&ready&&!active&&!game.arena&&!scene.running&&!game.ko)return act("mirror:enter");
   if (ready&&!active&&(link==="#world"||link==="#overland"||link==="#hanabi"||link==="#diary"))return act(link.slice(1));

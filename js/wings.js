@@ -285,6 +285,35 @@ function festivalVane(c,skin,n) {
   return c.canvas;
 }
 
+// Broken crescent primaries. Each vane uses the same star-map enamel as the
+// abyss boss and still follows the existing eleven bones on each shoulder.
+cuts.push({
+ colors:["#241441","#46338d","#c099ff","#ffdc91"],
+ fan:[[114,.84,29,1],[90,.68,36,.98],[101,.41,35,.91],[92,.12,36,.84],
+      [68,-.13,29,.78],[82,-.40,27,.67],[51,-.67,18,.52],
+      [62,.68,24,.53],[66,.44,29,.46],[61,.12,24,.4],[44,-.23,19,.32]]
+});
+function eclipseVane(c,n){
+ const edge=new Path2D(n>6?"M0 0Q23 -10 48 -15L44 -10Q64 -18 100 -4Q82 11 48 14L54 10Q21 12 0 0Z":
+   "M0 0Q34 -13 71 -15Q63 -8 72 -8Q91 -10 100 -18C95 -2 80 12 55 14Q62 8 49 11Q21 13 0 0Z");
+ const enamel=c.createLinearGradient(4,8,85,-9);
+ enamel.addColorStop(0,"#29183f");enamel.addColorStop(.28,"#503087");
+ enamel.addColorStop(.61,n%2?"#211747":"#351e67");enamel.addColorStop(.82,"#6b499f");enamel.addColorStop(1,"#d792fd");
+ c.fillStyle=enamel;c.strokeStyle="#21112e";c.lineJoin="round";c.lineWidth=2.7;
+ c.stroke(edge);c.fill(edge);c.lineWidth=1;c.strokeStyle="#ffd891";c.stroke(edge);c.clip(edge);
+ c.fillStyle="#eda5ff7b";c.fill(new Path2D("M19 4L74 -10L63 -3L96 -9L51 5Z"));
+ c.fillStyle="#f3b856";c.fill(new Path2D("M0 0Q72 4 100 -17Q85 0 40 1L16 5Z"));
+ c.fillStyle="#fff3bf";c.fill(new Path2D("M92 -14 Q84 6 67 11L100 9V-20Z"));
+ c.fillStyle="#fff4c6";c.strokeStyle="#ffe3b1";c.lineWidth=.54;
+ c.beginPath();
+ for(let j=0;j<5;j++){
+   const x=21+j*11,y=Math.sin(j*2.4+n*3.1)*6;
+   c.lineTo(x,y);c.fillRect(x-.79,y-.8,1.5,1.5);
+ }
+ c.stroke();c.fill(new Path2D("M35 -6Q35 2 44 1Q35 2 35 8Q35 2 27 1Q35 1 35 -6"));
+ return c.canvas;
+}
+
 function costumeVane(skin, n) {
   const cv=document.createElement("canvas");
   cv.width=320;
@@ -292,6 +321,7 @@ function costumeVane(skin, n) {
   const c=cv.getContext("2d");
   c.setTransform(3,0,0,3,9,60);
   const [dark,mid,light,rim]=cuts[skin].colors;
+  if(skin===6)return eclipseVane(c,n);
   if(skin===5)return mirrorVane(c,n);
   if(skin>=3) return festivalVane(c,skin,n);
   const butterfly=skin===1;

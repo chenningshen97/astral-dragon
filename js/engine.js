@@ -1,3 +1,4 @@
+import {gainBond,protect,defend,advanceFusion} from "./pact218.js";
 import {spiritStep,guardSpirit} from "./spiritAI217.js";
 import {spiritKill,soothe} from "./spirits217.js";
 import {recordMirror} from "./mirror217.js";
@@ -330,6 +331,7 @@ export class Game {
     initFighter(this.p);
     this.p.ars=initArms(s);
     this.strides217=null;this.spirit=null;
+    this.fusion218=this.care218=null;this.gain218=this.shield218=this.guard218=0;
     this.p.buddy=buddyState();this.p.mounted=false;this.cub=null;
     cancelFollow(this.p);
     const dAb = dragonAbilities(s);
@@ -2681,6 +2683,8 @@ export class Game {
   }
 
   command(name, dir) {
+    if(this.fusion218)return false;
+    this.care218=null;
     const p = this.p;
     if (this.ko || this.arena?.finished || this.nian?.finished) return;
     if(this.traverse2||this.crossing||duelBlocked(this,name))return false;
@@ -3373,6 +3377,7 @@ export class Game {
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
     if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
     creditStrike(this,realDmg,source,hitMeta);
+    if(realDmg)gainBond(this,source,crit);
     if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8) && realDmg > 0) {
       this.bossReport.damage += realDmg;
       if (source === "execute") this.bossReport.executions++;
@@ -3412,6 +3417,7 @@ export class Game {
       o.pushY = Math.sin(o.angle);
       const wt = hitMeta?.weight ?? (crit ? 3 : 1);
       o.recoilWeight = wt;
+      if((wt>=3||crit)&&!giant(o)&&o.type!==7&&!o.duel&&!lift)o.stumble218=this.time+.32;
       if (!giant(o) && o.type !== 7 && source === "sword" && !lift) {
         const side = Math.abs(o.pushX) > .3 ? o.pushX : this.p.face;
         o.slashKick = side*(hitMeta?.beat === 3 ? -.21 : .09 + wt*.036);
@@ -3795,7 +3801,7 @@ export class Game {
         this.syncBossStats();
         this.triggerHint("perfect");
         this.checkRatingHints();
-        this.emit("fx", "perfect", p);
+        this.emit("fx", "perfect", p);gainBond(this,"perfect");
         // Stage 2: Perfect-dodge Starlight Afterimage counter-burst
         if (st.dragon?.starAfterimage) {
           const afterDmg = Math.round(
@@ -3909,7 +3915,7 @@ export class Game {
     ) {
       d = Math.max(1, Math.round(d * 0.65));
     }
-    if(d>0&&(d=guardSpirit(this,d))<=0)return;
+    if(d>0&&(d=defend(this,guardSpirit(this,d)))<=0)return;
     // Guard Shield absorb barrier (gd_shield)
     if (p.absorbShield > 0) {
       const absorbed = Math.min(p.absorbShield, d);
@@ -3949,7 +3955,7 @@ export class Game {
     const prevPlayerHp = s.hp;
     if(this.run199?.powers&64)d=Math.max(1,Math.ceil(d*.7));
     s.hp = Math.max(0, s.hp - d);
-    soothe(this,stHurt.max);
+    soothe(this,stHurt.max);protect(this,stHurt);
     if(d>0)cancelPose(p);
     if (s.hp < prevPlayerHp && this.bossReport && !this.bossReport.finalized) {
       this.bossReport.hitsTaken++;
@@ -4960,6 +4966,10 @@ export class Game {
   }
 
   tick(dt, input = {}) {
+    if(advanceFusion(this,dt))return;
+    if(this.gain218>0)this.gain218-=dt;
+    if(this.guard218>0)this.guard218-=dt;
+    if(this.care218 && ((this.care218.t+=dt)>3||input.x||input.y||input.attack||this.inCombat()))this.care218=null;
     const s = this.s,
       p = this.p;
     if (this.ko || this.arena?.finished || this.nian?.finished) return;

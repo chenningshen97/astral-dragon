@@ -1,0 +1,114 @@
+/* The sanctuary is a walking scene inside the chart. Keep the original map
+   mounted so that escaping a room always leaves us at its physical door. */
+#road211[data-mode=ancient]>:not(#ancient218){display:none!important}
+#ancient218,#ancientView,#ancient218 .antHud,#atlas218{position:absolute;inset:0;width:100%;height:100%}
+#ancient218{
+ --gold:#ffe3a7;--fog:#0b1830df;--line:#f1cf895c;--ant:#a2f2dc;
+ --gap:clamp(14px,1.6vw,35px);
+ font-size:clamp(14px,1.04vw,19px);isolation:isolate;background:#0b1e38;
+}
+#ancientView{display:block;cursor:crosshair}
+#ancient218 .antHud{pointer-events:none}
+#ancient218 .antHud button{pointer-events:auto}
+body.hudHidden217 #ancient218 .antHud{display:none}
+#ancient218 kbd{
+ position:static;display:inline-block;transform:none;padding:2px 6px;
+ font:600 .84em/1.16 system-ui;color:inherit;background:#ffffff16;
+ border:1px solid #ffedc490;border-radius:4px;box-shadow:none;vertical-align:1px;
+}
+#ancient218 button,#ancient218 .antHelp{
+ font:600 .96em/1.35 var(--serif);padding:.55em 1em;height:auto;letter-spacing:.03em;
+ border-radius:22px;color:#fff1d0;border:1px solid #f4d08d99;background:var(--fog);
+ box-shadow:inset 0 0 0 3px #ffeaba0d,0 3px 10px #1e162436;
+}
+#ancient218 button:is(:focus-visible,:hover){color:#ffe59d;background:#254257;border-color:#ffe4a6}
+#ancient218 .antTitle{
+ position:absolute;top:var(--gap);left:var(--gap);padding:.68em 4.8em .82em 1.5em;
+ background:linear-gradient(103deg,#092337f5 40%,#112941d1 65%,#11294100 96%);border-radius:9px 0 0 9px;
+ box-shadow:inset 2px 0 0 var(--ant);text-shadow:0 1px 5px #14263d;
+}
+#ancient218 .antTitle:before,#ancient218 .antTitle:after{
+ position:absolute;content:"";display:block;left:-4px;top:47%;width:9px;height:9px;
+ background:var(--ant);transform:rotate(45deg);box-shadow:0 0 8px var(--ant);
+}
+#ancient218 .antTitle:after{transform:scale(.45) rotate(45deg);background:#244353;box-shadow:none}
+#ancient218 .antTitle small{color:var(--ant);font:600 .84em var(--serif);letter-spacing:.17em}
+#ancient218 .antTitle strong{
+ display:block;font:700 1.68em/1.45 var(--serif);letter-spacing:.1em;color:#ffedbe;
+}
+#ancient218 .antTitle span{font-size:.84em;color:#e6eef4}
+#ancient218 .antTools{position:absolute;right:var(--gap);top:var(--gap);display:flex;gap:9px}
+#ancient218 .antNote,#ancient218 .antGoal{
+ position:absolute;left:50%;text-align:center;transform:translateX(-50%);
+ line-height:1.45;font-family:var(--serif);font-weight:600;color:#ffedbd;
+ background:linear-gradient(90deg,#06133200,#0a1638dd 12%,#0b213aee 50%,#0a1638dd 88%,#06133200);
+ text-shadow:0 1px 5px #14263d;
+}
+#ancient218 .antNote{
+ top:16%;width:min(49vw,730px);padding:.7em 3.2em;color:white;
+}
+#ancient218 .antGoal{top:4%;font-size:1.1em;padding:.7em 3.3em;width:max-content;max-width:44vw}
+#ancient218 .antGoal:after{
+ content:"";display:block;position:absolute;bottom:0;left:8%;width:84%;height:1px;
+ background:linear-gradient(90deg,transparent,var(--ant),transparent);
+}
+#ancient218 .antHelp{position:absolute;left:var(--gap);bottom:var(--gap);font:500 .9em/1.5 system-ui}
+#ancient218 .antUse,#ancient218 .antSeek{position:absolute;bottom:var(--gap)}
+#ancient218 .antUse{
+ left:50%;transform:translateX(-50%);padding:.77em 1.7em;font-size:1.15em;
+ color:#3b2417;background:linear-gradient(180deg,#fff2c5,#eeba6a);
+ border:1px solid #fff5d1;box-shadow:inset 0 0 0 3px #fffbdb57,0 4px 14px #170f3357;
+}
+#ancient218 .antUse:hover{filter:brightness(1.13)}
+#ancient218 .antUse.perfect{background:linear-gradient(#e3fff7,#79efcd);box-shadow:0 0 25px #52f5db}
+#ancient218 .antSeek{right:var(--gap);font-size:1.04em;color:var(--ant)}
+#ancient218 .antUse kbd{border-color:#854e38aa}
+#atlas218{
+ display:grid;place-items:center;z-index:5;
+ background:radial-gradient(ellipse at 50% 20%,#18385c65,#070d27cb);
+ backdrop-filter:blur(8px);overflow:auto;padding:1.7dvh 0;
+}
+#atlas218 .antBook{
+ width:min(94vw,1420px);background:radial-gradient(800px 620px at 30% 0%,#22485a,#12233d 69%,#0e2035);
+ border-radius:18px;border:1px solid #ffdb95c9;padding:clamp(16px,2.3vw,40px);
+ box-shadow:inset 0 0 0 6px #fff5da09,0 20px 80px #00152794;
+}
+#atlas218 .antHeader,#atlas218 .antFoot,#atlas218 .antCounts{display:flex;justify-content:space-between;align-items:center}
+#atlas218 .antHeader small{color:#9fdfdd;letter-spacing:.14em}
+#atlas218 h2{font:700 2em/1.2 var(--serif);letter-spacing:.1em;margin:.15em 0 0;color:var(--gold)}
+#atlas218 h2 span{font:400 .85em system-ui;color:#fff4de}
+#atlas218 .antMeter{background:#071931;border-radius:22px;overflow:hidden;margin:1.2em 0 .7em;height:6px}
+#atlas218 .antMeter i{height:100%;display:block;background:linear-gradient(90deg,#83e8de,#fff1b9)}
+#atlas218 .antCounts{font-size:.94em;margin:0 0 1.5em;color:#eaede9}
+#atlas218 .antRooms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,.93vw,18px)}
+#atlas218 article{
+ display:flex;flex-direction:column;overflow:hidden;border:1px solid #f5d28f6b;
+ background:#0e1d34;border-radius:9px;
+}
+#atlas218 .antPicture{height:clamp(6.3em,22vh,16.4em);background-size:cover;background-position:center 45%;padding:.85em}
+#atlas218 .antPicture span{
+ display:inline-grid;place-content:center;width:2em;height:2em;
+ border-radius:50%;font:600 1.1em var(--serif);color:#ffe6ac;border:1px solid var(--gold);background:#0c2440d9;
+}
+#atlas218 [data-s="4"] .antPicture{background-position:center 15%;background-blend-mode:multiply;background-color:#d6a0e6}
+#atlas218 article.closed .antPicture{filter:saturate(.33) brightness(.68)}
+#atlas218 article.now{border-color:var(--color);background:#19304b}
+#atlas218 .antRoomText{padding:1em 1em .8em;flex:1}
+#atlas218 article small{color:var(--color)}
+#atlas218 article h3{font:700 1.27em/1.44 var(--serif);color:#fff2d5;letter-spacing:.06em;margin:.3em 0 .4em}
+#atlas218 article p{margin:0;color:#bcd3e0;font:400 .92em/1.65 var(--serif)}
+#atlas218 article :is(button,em){font-size:.96em;margin:0 .9em 1em;text-align:center;line-height:1.5}
+#atlas218 article em{padding:.55em;color:#829cb1;font-style:normal}
+#atlas218 article.now button{background:#ffdfa3;color:#1d3039}
+#atlas218 .antFoot{gap:15px;margin-top:1.35em;font-size:.9em;color:#acccd4}
+@media(max-width:1320px){
+ #ancient218 .antGoal{top:11%}
+ #ancient218 .antNote{top:19%}
+}
+@media(max-height:730px),(max-width:1010px){
+ #ancient218{font-size:13px}
+ #atlas218 .antPicture{height:6.8em}
+ #atlas218 article h3{font-size:1.18em;letter-spacing:0}
+ #ancient218 .antNote{width:59vw;top:20%}
+ #ancient218 .antHelp{font-size:11px}
+}

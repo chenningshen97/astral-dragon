@@ -30,6 +30,8 @@ stop("pier","湖边钓台",232,580,207,643,"休憩","从海湾西岸上栈桥，
 stop("hanabi","花火长街",1324,824,1320,703,"庆典","去河畔找灯师小满。放河灯、捞金鱼，等一场烟花。");
 stop("dock","风帆驿站",1015,389,1084,291,"云舟","从东边码头乘云舟，前往云上六岛。");
 stop("ship","云海渡口",764,811,759,910,"云舟","走下钟楼广场，搭乘航船回到铃谷。",1);
+// Append new destinations only. Visited bits in old slots must retain their index.
+stop("ancient","龙眠古境",781,182,776,65,"秘境","穿过神木林与水晶地城，踏上浮桥，寻找四象神殿失落的守印。");
 export const STOPS=stops;
 export const ports=Object.fromEntries(stops.map(o=>[o.id,o]));
 export const LIMIT=(1<<stops.length)-1;
@@ -69,6 +71,7 @@ road("zone0","rose",833,640,878,650,916,661,927,681);
 // reaches the airship by way of the little bridge above town.
 road("orchard","north",542,444,568,430,600,411,632,369,692,341,712,337);
 road("north","watch",755,315);
+road("watch","ancient",758,292,750,265,790,243,806,219);
 road("watch","dock",867,315,892,331,925,346,959,364,994,392);
 road("north","zone5",709,318,680,294,597,266,581,250,594,233,648,216,654,197,625,180);
 road("watch","zone6",874,315,895,303,892,285,925,262,947,235,1005,216,1013,191);

@@ -27,7 +27,7 @@ export function bakeHearth(){
 function disc(c,x,y,w,h,color){
   c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fillStyle=color;c.fill();
 }
-function shine(c,x,y,w,h,a){
+export function shine(c,x,y,w,h,a){
   if(!embers)return;
   c.save();c.globalCompositeOperation="lighter";c.globalAlpha=a;
   c.drawImage(embers,x-w*.5,y-h*.5,w,h);c.restore();
@@ -51,19 +51,20 @@ export function paintFloor(c,e,t,lite){
   if(e.cub)drawNest(c,e.s.decor?.nest,spotsAtNest.x,spotsAtNest.y,lite?0:t);
   drawProp(c,"rest",750,291,72);
   const flicker=lite?0:.08*sin(t*9)+.07*sin(t*13.7);
+  shine(c,768,277,249,97,.33+flicker);
   shine(c,798,249,168,67,.47+flicker);
   shine(c,803,214,76,73,.64+flicker);
   if(lite)return;
   // Flames sit in the existing brick oven. The light illuminates the rug.
   c.save();c.globalCompositeOperation="lighter";
   for(let j=0;j<5;j++){
-    const x=791+j*6,y=222,h=10+sin(j+t*8)*2+cos(j*2+t*6)*3;
+    const x=791+j*6,y=222,h=13+sin(j+t*8)*3+cos(j*2+t*6)*3;
     c.beginPath();c.moveTo(x-3,y);
     c.quadraticCurveTo(x-4,y-6,x+sin(j*9+t*6)*4,y-h);
     c.quadraticCurveTo(x+6,y-4,x+1,y);
     c.fillStyle="#ffae3370";c.fill();
     const u=(t*.74+j*.32)%1;
-    disc(c,x+sin(j+t*4)*2,y-5-u*13,.72,.95,"#ffde83a8");
+    disc(c,x+sin(j+t*4)*2,y-5-u*24,.81,1.22,"#ffde83a8");
   }
   c.restore();
   steam(c,816,147,t*.73,.91);

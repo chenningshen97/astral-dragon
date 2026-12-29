@@ -41,14 +41,14 @@ export function castSpirit(g,manual=false){
     chain.push(next);
   }
   o.cast={age:0,turn:0,level,x:foe.x,y:foe.y,ox:o.x,oy:o.y,chain,dir:sign(foe.x-o.x)||o.face};
-  q.cd=FOUR[id].cd;
+  q.cd=FOUR[id].cd*(q.pack[id].gear&2?.9:1);
   if(manual)g.note(FOUR[id].move);
   g.emit("fx","bellCall",o);
   return true;
 }
 function hit(g,o,q,st){
   const id=o.id,a=q.level;
-  const dmg=st.atk*st.power*(1+.12*a);
+  const dmg=st.atk*st.power*(1+.12*a)*(g.s.spirits.pack[id].gear&8?1.12:1);
   const ok=m=>targetable(m)&&g.mobs.includes(m)&&(g.arena||visible(g.s.zone,g.p,m));
   if(id===3){
     o.shield=Math.ceil(st.max*(.08+.04*a));o.brace=5;
@@ -79,29 +79,41 @@ export function guardSpirit(g,d){
   if(absorb>0)g.emit("fx","block",g.p);
   return d-absorb;
 }
-function follow(o,p,dt,sky,info,scale,cub){
+function follow(o,p,dt,sky,info,scale,cub,mood){
   const moving=hypot(p.x-o.px,p.y-o.py)>.01;
   o.idle=moving?0:o.idle+dt;
   const rain=sky.weather==="rain"||sky.weather==="storm";
   const side=p.face||1;
   // Keep the wings, the familiar behind Lumi and her face unobstructed.
   const crowded=cub&&side*(cub.x-p.x)>0;
-  const dx=scale*(crowded?145:108);
+  const dx=scale*((crowded?145:108)+(mood===2?28:mood===3?-28:0));
   let tx=p.x+side*dx,ty=p.y-16*scale;
   o.kind="follow";
   if(info){
     const dx=info.x-p.x,dy=info.y-p.y,f=min(.8,130*scale/(hypot(dx,dy)||1));
     tx=p.x+dx*f;ty=p.y+dy*f;
     o.kind=info.danger?"alert":"find";
+    if(mood===1&&info.danger){tx=p.x-sign(dx)*80*scale;ty=p.y+(11+sin(o.t*6)*6)*scale;}
+    if(mood===0&&!info.danger){tx+=cos(o.t*3)*12*scale;ty+=sin(o.t*3)*14*scale;}
   }else if(rain&&!moving){
     tx=p.x+side*scale*(crowded?114:68);ty=p.y-15*scale;o.kind="shelter";
-  }else if(o.idle>3&&!sky.night&&o.idle%14<8&&o.idle%14>3){
+  }else if(mood===3&&o.idle>1&&o.idle<5){
+    tx=p.x+side*61*scale;ty=p.y+5*scale;o.kind="stroke";
+  }else if(mood===2&&!sky.night&&o.idle>2){
+    tx+=22*scale*cos(o.t*.98);ty+=45*scale*sin(o.t*1.2);o.kind="watch";
+  }else if(mood===0&&moving){
+    tx+=20*scale;ty+=sin(o.t*5.5)*16*scale;
+  }else if(mood===0&&o.idle>3&&!sky.night&&o.idle%14<8&&o.idle%14>3){
     tx=p.x+side*(dx+scale*(13+39*cos(o.t*2.4)));ty=p.y+scale*(sin(o.t*3)*33-16);
     o.kind="chase";
   }else if(o.idle>6&&sky.night)o.kind="nap";
   if(!info&&abs(tx-o.x)>100*scale&&(tx-p.x)*(o.x-p.x)<0)ty=p.y+scale*56;
   if(cub&&hypot(tx-cub.x,ty-cub.y)<62*scale)ty=cub.y-scale*71;
-  seek(o,tx,ty,dt,scale*465,info?sign(info.x-o.x):sign(p.x-o.x),scale);
+  const prev=o.face;
+  seek(o,tx,ty,dt,scale*(mood===0?508:mood===1?409:465),info?sign(info.x-o.x):o.kind==="watch"?side:sign(p.x-o.x),scale);
+  if(o.face!==prev)o.turn=1;
+  o.turn=max(0,(o.turn||0)-dt*6.6);
+  o.air=mood===0?scale*o.pace*max(0,sin(o.t*12))*10:0;
   if(abs(o.x-p.x)<46*scale&&abs(o.y-p.y)<53*scale)o.depth=p.y-1;
   o.px=p.x;o.py=p.y;
 }
@@ -116,10 +128,19 @@ export function spiritStep(g,dt,sky,st){
   if(!o||o.id!==q.active||hypot(o.x-p.x,o.y-p.y)>595)o=g.spirit=actor(p,q.active);
   o.maxHp=st.max;
   o.brace=max(0,o.brace-dt);
+  if(g.care218){o.kind="stroke";o.px=p.x;o.py=p.y;return;}
   if((o.scan-=dt)<=0&&!o.cast){
     o.scan=.21;
     const threat=closest(g,p,310);
     o.info=threat?{x:threat.x,y:threat.y,danger:true}:g.petHint;
+    if(!o.info){
+     let best=300;
+     for(const obj of g.objects||[]){
+       if(obj.id!=="chest"&&obj.kind!=="chest"&&obj.kind!=="cache"&&!obj.chest)continue;
+       const d=hypot(obj.x-p.x,obj.y-p.y);
+       if(d<best){best=d;o.info=obj;}
+     }
+    }
     if(q.auto&&threat)castSpirit(g);
   }
   const a=o.cast;
@@ -138,7 +159,7 @@ export function spiritStep(g,dt,sky,st){
     if(a.turn===0&&age>=.4||o.id===0&&a.turn<a.chain.length&&age>=.4+.115*a.turn||
       o.id===2&&a.level===2&&a.turn===1&&age>.77)hit(g,o,a,st);
     if(age>1.04){o.cast=null;o.air=0;o.scan=.36;}
-  }else follow(o,p,dt,sky,o.info,1,g.cub);
+  }else follow(o,p,dt,sky,o.info,1,g.cub,q.pack[q.active].mood);
 }
 export function onRoad(w,h,dist){
   const q=w.s.spirits;if(!q)return;
@@ -146,7 +167,7 @@ export function onRoad(w,h,dist){
   const p=w.p;
   if(q.active<0){w.spirit=null;return;}
   if(!w.spirit||w.spirit.id!==q.active||hypot(w.spirit.x-p.x,w.spirit.y-p.y)>220)w.spirit=actor(p,q.active);
-  follow(w.spirit,p,h,w.sky,w.interest217,.58,w.s.nian?.follow?w.cub:null);
+  follow(w.spirit,p,h,w.sky,w.interest217,.58,w.s.nian?.follow?w.cub:null,q.pack[q.active].mood);
 }
 // Shared small-scene companion. Never credit a door warp or a cinematic.
 export function visitSpirit(w,h,scale,inside=false){
@@ -156,7 +177,7 @@ export function visitSpirit(w,h,scale,inside=false){
   advanceTravel(w.s,h,d);
   if(q.active<0){w.spirit=null;return;}
   if(!o||o.id!==q.active||d>100)w.spirit=actor(p,q.active);
-  follow(w.spirit,p,h,inside?clearSky:w.sky||clearSky,null,scale,w.cub);
+  follow(w.spirit,p,h,inside?clearSky:w.sky||clearSky,w.treasure218,scale,w.cub,q.pack[q.active].mood);
   const a=w.spirit;
   if(w.lounge?.pose==="sleep"||inside&&w.sky?.night&&a.idle>3)a.kind="nap";
   if(w.area){

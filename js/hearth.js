@@ -1,3 +1,6 @@
+import {dishes218} from "./homeNest218.js";
+import {FOUR} from "./spirits217.js";
+import {lifeIcon} from "./lifeArt.js";
 import { OUTFITS, SUITS, prepareOutfit } from "./wardrobe.js";
 import { trySuit, wearing } from "./spring.js";
 import { renderWild } from "./wild.js";
@@ -22,7 +25,7 @@ const actions = {
   room:["rest","invite","trophy"],
   decor:["pick","buy","place","store","cancel"],
   dragon:["warm","hatch","feed"],
-  kitchen:["cook"],
+  kitchen:["cook","feast"],
   market:["sell","sellall"],
   closet:["wear","suit","turn"],
 };
@@ -30,7 +33,7 @@ const roomGestures = ["poke","pet","visit","use"];
 const scenic = new Set(["tank","closet","market"]);
 const phases = [["dawn","黎明"],["day","白昼"],["dusk","黄昏"],["night","夜晚"]];
 const poseNames = { warm:"hold",hatch:"playStarlight",
-  cook:"mix",feed:"lookPet",invite:"lookPet",place:"fixHair",buy:"playStarlight" };
+  cook:"mix",feast:"mix",feed:"lookPet",invite:"lookPet",place:"fixHair",buy:"playStarlight" };
 const button=(id,label,cls="",disabled=false)=>`<button type="button" data-action="home:${id}" class="${cls}"${disabled?" disabled":""}>${label}</button>`;
 const stamp=path=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none" aria-hidden="true"><path d="${path}"/></svg>`;
 const weatherIcon={
@@ -98,7 +101,17 @@ function studio(s,selected) {
     }).join("")}</div><p>田里收获的作物可以在集市换金币。家具买下后能反复挪动。</p>`;
 }
 
-function kitchen(c) {
+function kitchen(s) {
+  const c=s.cottage;
+  const catches=dishes218.map((dish,i)=>{
+    const crop=PRODUCTS.find(p=>p.id===dish.crop),n=c.pantry[crop.id]||0;
+    const enough=n>0&&s.meals>=dish.fish&&c.refuge.dishes[i]<99;
+    return `<div class="fishRecipe218"><div>${lifeIcon("fish"+i)}${cropIcon(crop.id)}</div><div>
+    <h4>${dish.name}　<small>× ${c.refuge.dishes[i]}</small></h4>
+    <p>鱼肉 ×${dish.fish}　${crop.name} ${n} / 1</p>
+    <small>${FOUR[i].nick}喜爱 · 灵契 +${dish.bonus+6}</small></div>
+    ${button("feast:"+i,c.refuge.dishes[i]===99?"已满":enough?"烹饪":"缺材料","honey",!enough)}</div>`;
+  }).join("");
   const pantry=PRODUCTS.filter(o=>Object.hasOwn(c.pantry,o.id));
   const recipes=ALL_RECIPES.filter(r=>Object.keys(r.needs).some(id=>Object.hasOwn(c.pantry,id)&&!CROPS.some(a=>a.id===id))||Object.keys(r.needs).every(id=>CROPS.some(a=>a.id===id)));
   const stock=pantry.map(a=>`<span>${cropIcon(a.id)}${a.name} <b>${c.pantry[a.id]}</b></span>`).join("");
@@ -110,7 +123,11 @@ function kitchen(c) {
     <p>${needs.map(a=>a.name+" ×"+r.needs[a.id]).join(" · ")}</p>
     <small>${r.effect}</small></div>${button("cook:"+r.id,enough?"制作":"缺材料","honey",!enough)}</div>`;
   }).join("");
-  return `<h3>食材篮<small>家常食谱 · ${recipes.length} / ${ALL_RECIPES.length} 道</small></h3>
+  return `<details class="chefs218" ${s.meals||c.refuge.recipes?"open":""}>
+    <summary>灵兽食谱 <b>鱼肉餐食　× ${s.meals}</b></summary>
+    <p>钓鱼获得的餐食用作鱼肉，图鉴和鱼缸会保留。到小屋西侧的灵兽乐园分享。</p>
+    <div class="recipes">${catches}</div>
+    </details><h3>食材篮<small>家常食谱 · ${recipes.length} / ${ALL_RECIPES.length} 道</small></h3>
     <div class="larder">${stock}</div>
     <div class="recipes">${dishes}</div>
     <p>采收新作物会解锁新食谱。药水会放进行囊，花蜜糕和星茶可在「伙伴」里赠送。</p>`;
@@ -391,7 +408,7 @@ export class Hearth {
       if (verb==="buy") this.selected=key;
       if (verb==="place" || verb==="store") this.selected="";
       if (poseNames[verb]) this.room.animate(poseNames[verb],verb==="warm"?2.9:2.2);
-      if(verb==="hatch" || verb==="cook" || this.tab==="market") sound(1120,.4,.035,1.48,.055);
+      if(verb==="hatch" || verb==="cook" || verb==="feast" || this.tab==="market") sound(1120,.4,.035,1.48,.055);
       this.commit();
     }
     this.refresh();
@@ -427,7 +444,7 @@ export class Hearth {
     if (this.tab==="tank" || this.tab==="mail") content=terracePage(this.s,this.tab,now);
     if (this.tab==="room") content=living(this.s);
     if (this.tab==="decor") content=studio(this.s,this.selected);
-    if (this.tab==="kitchen") content=kitchen(c);
+    if (this.tab==="kitchen") content=kitchen(this.s);
     if (this.tab==="market") content=market(c);
     if (this.tab==="dragon") content=dragon(c,now);
     if (this.tab==="echoes") content=`<h3>四境风物志<small>已寻回 ${this.s.echoes.won.filter(Boolean).length} / 4</small></h3><p>循着天气与时辰，寻找四个遗落的故事。</p>`+renderEchoes(this.s);

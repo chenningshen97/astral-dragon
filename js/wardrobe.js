@@ -61,10 +61,11 @@ const signature = o => o ? (worn.get(o)?.mirror?100000:0)+((worn.get(o)?.suit??-
 // never from update() or draw(). Original files and atlas references stay intact.
 export function prepareOutfit(assets, raw, sky, mirror) {
   // A deliberate costume change in the cottage or boutique replaces
-  // the mirror overlay. Returning to a save restores its own choice.
+  // the mirror or eclipse overlay. A loaded save supplies its mirror state.
   if(raw&&sky){
     const previous=mirrorOutfits.get(raw);
     if(previous&&!mirror)previous.worn=false;
+    if(sky.battle?.eclipse && (!mirror || mirror.worn))sky.battle.eclipse.worn=false;
     if(mirror?.worn)mirrorOutfits.set(raw,mirror);
     else mirrorOutfits.delete(raw);
   }

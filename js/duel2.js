@@ -1,3 +1,6 @@
+import {enterHunt,exitHunt,huntPhase,huntZone,huntState} from "./eclipse218.js";
+export const startHunt=g=>enterHunt(g,clearField,spawnLord);
+export const retreatHunt=g=>exitHunt(g,clearField,g.ko?"loss":"quit");
 import {enterGlass,exitGlass,mirrorZone,glassPhase} from "./mirror217.js";
 export const startGlass=g=>enterGlass(g,clearField,spawnLord);
 // Cloud city combats retain only earned progress. Monsters, arena geometry,
@@ -20,7 +23,7 @@ const values=(v,n,cap)=>Array.from({length:n},(_,i)=>nat(v?.[i],cap));
 export function battleState(raw={}){
   const a=raw||{};
   const wins=values(a.wins,8,9999999);
-  return {bosses:nat(a.bosses,255),wins,best:values(a.best,8,1e9),marks:values(a.marks,8,15),
+  return {eclipse:huntState(a.eclipse),bosses:nat(a.bosses,255),wins,best:values(a.best,8,1e9),marks:values(a.marks,8,15),
     rank:nat(a.rank,3),kills:nat(a.kills),bestiary:values(a.bestiary,40,9999999),
     floor:nat(a.floor,100),vault:nat(a.vault),ink:nat(a.ink,9999999,5),
     path:values(a.path,6,1),ranks:values(a.ranks,12,3),patterns:values(a.patterns,6,999),
@@ -49,7 +52,7 @@ export function resetDuel(g){
   scouts(g);
 }
 function clearField(g){
-  g.spirit=null;g.strides217=null;
+  g.spirit=null;g.strides217=null;g.fusion218=g.care218=null;g.guard218=g.shield218=0;
   g.mobs.length=g.shots.length=g.hazards.length=g.domains.length=g.queue.length=0;
   g.objects=[];g.darkNight=false;g.stop();g.clearBossReport();
   const p=g.p;
@@ -131,6 +134,7 @@ function leave(g){
 }
 export function abandonDuel(g){
   if(!g.duel||g.ko)return false;
+  if(huntZone(g))return retreatHunt(g);
   if(mirrorZone(g)){exitGlass(g,clearField,false);g.note("已退出水镜");return true;}
   leave(g);g.note("已撤退，未领取本轮奖励");return true;
 }
@@ -173,6 +177,7 @@ export function tickDuel(g,dt){
   r.elapsed+=dt;r.age+=dt;
   if(r.age<.45)return false;
   for(const m of g.mobs)if(m.hp>0&&(!r.lord||m===r.lord))return false;
+  if(huntZone(g))return exitHunt(g,clearField,"win");
   if(mirrorZone(g))return exitGlass(g,clearField,true);
   if(r.stage+1<r.rooms.length){
     r.stage++;openRoom(g);return true;
@@ -207,9 +212,12 @@ export function duelHurt(g,m,source){
     return;
   }
   if(!d.boss)return;
-  if(m.broken||source==="parry"||d.world&&m.stun>0){
+  // Chain finishers may flinch ordinary targets. The dragon only yields
+  // the current telegraph on a parry, a broken part or a real poise break.
+  if(d.eclipse&&!m.broken&&d.expose<=0&&source!=="parry")m.stun=0;
+  if(m.broken||source==="parry"||(d.world||d.eclipse)&&m.stun>0){
     cancelCasts(g,m);
-    d.timer=1.32;
+    d.timer=d.eclipse?.57:1.32;
   }
   if(m.phase<3&&m.hp<=m.max*(m.phase===1?.65:.3)){
     cancelCasts(g,m);m.phase++;d.step=0;
@@ -217,6 +225,7 @@ export function duelHurt(g,m,source){
     m.phaseInv=.63;
     m.finalPhase=m.phase===3;
     if(d.mirror)glassPhase(g,m);
+    if(d.eclipse)huntPhase(g,m);
     flare(g,m,m.phase===2?"第二幕":"终幕",4,205);
     g.emit("fx",m.phase===2?"bossPhase2":"bossPhase3",m);
   }

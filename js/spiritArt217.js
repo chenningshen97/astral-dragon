@@ -88,6 +88,63 @@ function splitWing(source,tier){
  body.clip();body.drawImage(wing,0,0);body.restore();
  return {wing,x,y};
 }
+// Neck base / shoulder / ear or crest root, measured in each cel's local coordinates.
+const sockets=[
+ [166,145,127,161,135,87],[255,155,183,176,211,76],[273,158,212,197,259,80],
+ [163,131,117,145,101,51],[227,154,181,176,188,65],[310,157,240,166,251,70],
+ [151,153,110,155,146,41],[235,134,182,156,199,56],[334,154,282,164,289,49],
+ [177,128,119,137,0,0],[230,148,182,174,0,0],[335,171,269,200,0,0]
+];
+function cutEar(f,i){
+ const [,,,,x,y]=sockets[i];
+ if(!x)return;
+ const radius=i<3?26:i<6?30:32;
+ const c=f.head.getContext("2d"),rim=new Path2D();
+ rim.moveTo(x-radius*1.5,0);rim.lineTo(x+radius*.76,0);rim.lineTo(x+radius,y+3);
+ rim.quadraticCurveTo(x,y+radius*.67,x-radius,y);rim.closePath();
+ const part=piece(f.head,[0,0,f.r[2],f.r[3]],rim,0);
+ // Keep a small overlap at the joint. Opaque ear root never separates.
+ // Inset the negative mask. The ear may rotate over a filled lock of
+ // hair without opening a dark slit in the forehead.
+ c.save();c.clip(rim);c.clearRect(x-radius,0,radius*1.48,y-12);c.restore();
+ f.ear=part;
+}
+function ornaments(c,i,gear,t,pace,u,lite){
+ const [x,y,sx,sy]=sockets[i],r=rest[i],wave=lite?0:sin(t*4)*.07+sin(u)*pace*.17;
+ c.save();c.scale(r[2]/300,r[2]/300);
+ const a=300/r[2];
+ c.lineCap="round";c.lineJoin="round";
+ if(gear&4){
+   c.save();c.translate(sx*a,sy*a);c.rotate(.23+wave*.36);
+   for(let j=2;j>=0;j--){
+     c.save();c.translate(2*j,j*10);
+     c.beginPath();c.moveTo(-25,-12);c.quadraticCurveTo(-6,-33,22,-15);
+     c.lineTo(16,2);c.lineTo(-5,13);c.lineTo(-22,3);c.closePath();c.fillStyle=j?"#353781":"#7071c3";c.fill();
+     c.lineWidth=2;c.strokeStyle="#ffc474";c.stroke();c.restore();
+   }
+   c.fillStyle="#8df5ff";star(c,-1,-6,12);c.restore();
+ }
+ c.translate(x*a,y*a);c.rotate(wave);
+ if(gear&2){
+   c.lineWidth=11;c.strokeStyle="#722948";c.beginPath();c.moveTo(-33,-17);
+   c.quadraticCurveTo(-13,7,11,0);c.stroke();c.strokeStyle="#ed405c";c.lineWidth=7;c.stroke();
+   c.beginPath();c.moveTo(-36,-18);c.quadraticCurveTo(-52,-26,-55,-13);
+   c.lineTo(-39,-10);c.lineTo(-55,2);c.lineTo(-33,-1);c.closePath();c.fillStyle="#ed5162";c.fill();
+   c.lineWidth=1.5;c.strokeStyle="#ffcd90";c.stroke();
+ }
+ if(gear&1){
+   c.beginPath();c.moveTo(-15,-4);c.lineTo(1,7);c.lineTo(17,-6);c.strokeStyle="#f9d977";c.lineWidth=2;c.stroke();
+   oval(c,1,12,10,10,"#a75422");oval(c,1,11,8.6,8.6,"#ffd671");
+   oval(c,-2,7,3.9,2.7,"#ffffed");oval(c,1,17,2.5,3.3,"#9a4635");
+   c.lineWidth=1.8;c.strokeStyle="#ad5c24";c.beginPath();c.moveTo(-7,13);c.lineTo(9,13);c.stroke();
+ }
+ c.restore();
+ if(gear&8){
+   const b=lite?-.8:t*1.92,xp=r[2]*(.49+.53*cos(b)),yp=r[3]*(.69+.24*sin(b));
+   light(c,0,xp,yp,28);oval(c,xp,yp,10,10,"#5356c8");oval(c,xp,yp,9,9,"#70f1fe",1.9);
+   c.fillStyle="#efffff";star(c,xp,yp,8);
+ }
+}
 export function prepareSpirits(assets){
  for(let i=0;i<4;i++)motes[i]=bloom(FOUR[i].color);
  for(let i=0;i<rest.length;i++){
@@ -105,7 +162,7 @@ export function prepareSpirits(assets){
     f.legs.push(cv);
   }
   f.core.getContext("2d").clearRect(0,feet+8,w,h);
-  f.closed=closedHead(f,i);
+  cutEar(f,i);f.closed=closedHead(f,i);
   figures[i]=f;
   const m=air[i];
   // Exclude the adjacent tail in the gap between the two bird cels.
@@ -126,7 +183,7 @@ function oval(c,x,y,w,h,color,stroke=0){
  if(stroke){c.lineWidth=stroke;c.strokeStyle=color;c.stroke();}
  else{c.fillStyle=color;c.fill();}
 }
-export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture="",age=-1,shadow=true){
+export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture="",age=-1,shadow=true,gear=0,turn=0){
  const i=id*3+tier,f=figures[i];
  if(!f)return;
  const r=f.r,flap=id===2,hover=id===0||flap;
@@ -139,7 +196,7 @@ export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture
  const lift=lite?0:(hover&&!sleep?.071+.025*sin(t*4):0)+pace*(.014+.041*max(0,cos(u*2)))+(attack?.062:0);
  c.save();c.translate(x,y);
  if(shadow)oval(c,0,0,width*(.29-lift*.53),width*.052,"#2118434f");
- c.scale(dir*width/r[2],width/r[2]);c.translate(0,-lift*r[2]);
+ c.scale(dir*width/r[2]*(lite?1:1-.23*sin(PI*turn)),width/r[2]);c.translate(0,-lift*r[2]);
  if(leap){
    const a=leaps[i],w=r[2]*1.12,h=w*a.height/a.width;
    c.rotate(attack?-.17+min(.34,(age-.15)*.8):.055*sin(u));
@@ -163,7 +220,14 @@ export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture
    c.drawImage(f.core,0,0);
    const nod=lite?0:stretch?sin(t*8)*.087:wake?-.067+.019*sin(t*10):sleep?.095:.029*sin(t*2.8)+.026*sin(u)*pace;
    const blink=sleep || !lite && !wake && age<0 && (stretch?sin(t*8)>.15:(t+1.12+id*.79)%(4.41+.21*id)<.14);
-   joint(c,blink?f.closed:f.head,r[4],r[5],nod,0,-breath*1.7);
+   if(gear)ornaments(c,i,gear,t,pace,u,lite);
+   c.save();c.translate(r[4],r[5]-breath*1.7);c.rotate(nod);c.translate(-r[4],-r[5]);
+   c.drawImage(blink?f.closed:f.head,0,0);
+   if(f.ear){
+     const twitch=lite?0:.043*sin(t*4)+.13*max(0,sin(t*3.5+i))**13+.06*pace*sin(u)+.08*turn;
+     joint(c,f.ear,sockets[i][4],sockets[i][5],twitch);
+   }
+   c.restore();
  }
  c.restore();
 }
@@ -254,7 +318,7 @@ export function spiritEffects(c,o,p,lite){
 export function drawSpirit(c,o,s,p,t,lite,scale=1){
  if(!o||s.spirits.active!==o.id)return;
  const v=s.spirits.pack[o.id],tier=stageArt(v),w=scale*(tier===0?67:tier===1?82:96),d=o.face;
- drawAnimal(c,o.id,tier,o.x,o.y-o.air,w,d,t,lite,o.pace,o.phase,o.kind,o.cast?.age);
+ drawAnimal(c,o.id,tier,o.x,o.y-o.air,w,d,t,lite,o.pace,o.phase,o.kind,o.cast?.age,true,v.gear,o.turn);
  if(o.kind==="nap"){
    c.save();c.fillStyle="#f7f5ff";c.font="bold "+Math.round(14*scale)+"px serif";
    c.fillText("z ᶻ",o.x+w*.24,o.y-w*.78+(lite?0:sin(t*3)*4));c.restore();

@@ -28,6 +28,8 @@ export function chart211(assets,layer){
   c.moveTo(855,315);c.bezierCurveTo(945,346,971,398,1015,389);
   c.moveTo(1010,503);c.bezierCurveTo(1033,522,1048,570,1031,623);
   c.quadraticCurveTo(1033,646,1070,678);
+  c.moveTo(795,320);c.lineTo(758,292);c.lineTo(750,265);c.lineTo(790,243);
+  c.lineTo(806,219);c.lineTo(781,182);
   c.lineCap="round";
   for(const [line,col] of [[16,"#78703877"],[13,"#d1a75f"],[11,"#fed98f"],[6,"#ffebacaa"]]){
    c.lineWidth=line;c.strokeStyle=col;c.stroke();
@@ -48,6 +50,8 @@ export function chart211(assets,layer){
    }
   }
   c.restore();
+  // The hollow of the great tree sits right on the new road's northern tip.
+  if(assets.vistas2)c.drawImage(assets.vistas2,514,514,508,508,707,45,148,148);
   way211(c,assets.ways211,0,544,479,89);
   way211(c,assets.ways211,1,1102,650,108);
   way211(c,assets.ways211,2,709,835,95);

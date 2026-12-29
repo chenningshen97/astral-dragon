@@ -38,8 +38,8 @@ export function skyState(raw){
   awards:array(a.awards,150,1),title:count(a.title,149,-1),visits:array(a.visits,4),catch:count(a.catch),hud:hudMode(a.hud),hudScale:hudScale(a.hudScale),keymap:cleanMap(a.keymap),
   journal:count(a.journal),spins:count(a.spins),cash:count(a.cash),drills:count(a.drills),rescue:count(a.rescue)};
 }
-export const controls={F8:"灵兽庭",Backquote:"灵技",BracketLeft:"太刀",BracketRight:"巨剑",KeyW:"向上",KeyS:"向下",KeyA:"向左",KeyD:"向右",KeyJ:"普攻",Space:"闪避",KeyK:"武技",KeyL:"龙刃蓄力",KeyR:"断夜",KeyY:"处决",KeyU:"星辉护盾",KeyI:"寒霜新星",KeyO:"龙影突袭",KeyH:"药水",KeyV:"飞行",KeyG:"龙息",KeyX:"化身",KeyN:"伙伴合击",Digit0:"时之回响",Digit1:"抱抱",Digit2:"骑乘",Digit3:"铃火同心",Digit4:"星剑",Digit5:"双刀",Digit6:"长枪",Digit7:"法杖",Digit8:"追逐",Digit9:"绣球",KeyF:"互动",KeyQ:"寻路",KeyP:"回家",KeyM:"地图",KeyC:"养成",KeyE:"装备",KeyB:"行囊",KeyT:"试剑",KeyZ:"拍照",Tab:"云上手记",F2:"夜航",F3:"年集",F4:"小年兽"};
-export const displayKey=k=>k==="Backquote"?"`":k==="BracketLeft"?"[":k==="BracketRight"?"]":k==="Space"?"空格":k.replace(/^(Key|Digit)/,"");
+export const controls={Equal:"抱灵兽",Minus:"灵契共鸣",F8:"灵兽庭",Backquote:"灵技",BracketLeft:"太刀",BracketRight:"巨剑",KeyW:"向上",KeyS:"向下",KeyA:"向左",KeyD:"向右",KeyJ:"普攻",Space:"闪避",KeyK:"武技",KeyL:"龙刃蓄力",KeyR:"断夜",KeyY:"处决",KeyU:"星辉护盾",KeyI:"寒霜新星",KeyO:"龙影突袭",KeyH:"药水",KeyV:"飞行",KeyG:"龙息",KeyX:"化身",KeyN:"伙伴合击",Digit0:"时之回响",Digit1:"抱抱",Digit2:"骑乘",Digit3:"铃火同心",Digit4:"星剑",Digit5:"双刀",Digit6:"长枪",Digit7:"法杖",Digit8:"追逐",Digit9:"绣球",KeyF:"互动",KeyQ:"寻路",KeyP:"回家",KeyM:"地图",KeyC:"养成",KeyE:"装备",KeyB:"行囊",KeyT:"试剑",KeyZ:"拍照",Tab:"云上手记",F2:"夜航",F3:"年集",F4:"小年兽"};
+export const displayKey=k=>k==="Equal"?"=":k==="Minus"?"−":k==="Backquote"?"`":k==="BracketLeft"?"[":k==="BracketRight"?"]":k==="Space"?"空格":k.replace(/^(Key|Digit)/,"");
 function cleanMap(obj){
  const out={};
  for(const k of Object.keys(controls))if(Object.hasOwn(controls,obj?.[k])&&obj[k]!==k)out[k]=obj[k];

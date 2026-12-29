@@ -1,3 +1,4 @@
+import {refreshPark} from "./homePark218.js";
 import {paintSite,paintRoom2,paintSky} from "./skyArt2.js";
 
 import {backdropReady} from "./homeArt2.js";
@@ -21,12 +22,12 @@ import { drawFriend } from "./actors.js";
 
 export const frames = [[1620,1080],[1080,1350],[1280,1280]];
 const labels = {
-  scene:["旅途","小屋","花园","鱼缸","农场","厨房","卧室","书房","露台","收藏室","温泉","乐园","花房","钓台","展厅"],
+  scene:["旅途","小屋","花园","鱼缸","农场","厨房","卧室","书房","露台","收藏室","温泉","牧场","花房","钓台","展厅","庭院","灵兽乐园"],
   pose:["静立","拔剑","展翼","施法","凯旋","风景"],
   filter:["原色","暖阳","海盐","绯樱","银幕"],
   format:["横幅","竖照","方形"]
 };
-const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard","vault","springhouse","pasture","glass","pier","gallery","yard"];
+const tabs = ["","room","flowers","tank","farm","pantry","bedroom","study","orchard","vault","springhouse","pasture","glass","pier","gallery","yard","park"];
 function row(key,title) {
   return `<div class="cam-row"><b>${title}</b><div>${labels[key].map((name,i)=>
     `<button data-option="${key}" data-value="${i}" data-action="photo:${key}:${i}">${name}</button>`).join("")}</div></div>`;
@@ -186,7 +187,21 @@ export class PhotoStudio {
         !prepareLife(scene===2?"meadow":scene===3?"lagoon":"farm").naturalWidth);
       this.dirty ||= !backdropReady(r.tab,s);
       if (scene===2 || scene===4) this.dirty ||= !prepareHarvest().naturalWidth;
-      if (scene===3) r.paint(c,true);
+      if(r.tab==="park"){
+        // Stage the household for a still family portrait. No simulation ticks,
+        // timers, earned bond or visitor claims can escape photo mode.
+        if(!this.parkStill){
+          const park={assets:this.assets,s,p:{y:601},drawLumi(){}};
+          refreshPark(park);
+          for(const a of park.pack218){
+            a.nap=weatherAt(s).night;
+            a.turn=a.x>450?-1:1;
+          }
+          this.parkStill=park;
+        }
+        landscape(c,r.tab,s,r.t,r.opts.lite,this.now,weatherAt(s),this.parkStill);
+      }
+      else if (scene===3) r.paint(c,true);
       else landscape(c,r.tab,s,r.t,r.opts.lite,this.now,weatherAt(s));
     }
     if(this.pose!==5) {

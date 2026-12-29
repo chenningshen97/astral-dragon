@@ -12,6 +12,7 @@ export const residents=["璃音","洛笙","霜翎","阿绒"];
 export const lodgings=["study","orchard","bedroom","pantry"];
 const wing=title=>({title,bounds:[48,239,852,563],spawn:[458,465]});
 export const locations = {
+  park:{title:"灵兽乐园",bounds:[62,152,838,555],spawn:[450,458]},
   yard:{title:"星照庭院",bounds:[48,194,852,566],spawn:[450,466]},
   vault:wing("地下收藏室"),
   springhouse:wing("露天温泉"),
@@ -52,6 +53,7 @@ for(let i=0;i<3;i++) {
 }
 export const spotsAtNest=site("rest:nest","年兽小窝",508,345,83,65,508,386,true);
 const indoor=[
+  site("refuge","灵兽乐园",68,462,77,75,89,465,true),
   site("stairs","楼梯",856,432,58,65,852,437,true),
   site("to:field","铃谷原野",450,588,126,36,450,553,true),
   site("closet","衣橱",226,239,80,112,226,271,true),
@@ -124,8 +126,13 @@ function placedSites(list,area,s){
   return list;
 }
 export function makeSites(area,s) {
+  if(area==="park") return [
+    site("pavilion","灵兽小筑",493,159,158,70,493,175,true),
+    site("returnPark","返回小屋",450,562,98,78,450,538,true)
+  ];
   if(area==="yard"){
     const list=[
+      site("refuge","灵兽乐园",190,174,89,83,190,194,true),
       site("gate:room","龙娘的小屋",450,184,174,149,450,214,true),
       site("to:field","铃谷原野",449,586,112,54,450,554,true)
     ];

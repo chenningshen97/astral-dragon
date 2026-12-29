@@ -1,6 +1,7 @@
 import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
 import {fitBrocade,trainLayer,dressLayer,hatLayer,embroidery,hasWingTrain} from "./brocade21.js";
+import {impulse218} from "./field218.js";
 import { costumeSheet, prepareDrops, drawDrops,coutureFit,sockets } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
@@ -1197,6 +1198,7 @@ function drawStageFront(c, stg, s, t, preview, fx, flip) {
 
 export class LumiRig {
   constructor() {
+    this.lagX=this.lagY=this.dragX=this.dragY=0;
     this.state = "Idle";
     this.prevState = "Idle";
     this.stateTime = 0;
@@ -1298,6 +1300,7 @@ export class LumiRig {
     this.manualGestureTimer = 0;
     this.dead = false;
     this.turnBank=0;
+    this.lagX=this.lagY=this.dragX=this.dragY=0;
     this.acting.reset();
     this.wings.reset();
     this.silkLeft.reset();
@@ -1731,10 +1734,11 @@ export class LumiRig {
     // The shoulders decelerate first. Loose hair, hems and the heavier
     // tail lag behind different points of the step even in a straight run.
     const weave = Math.sin((g.phase || 0)*Math.PI-.46)*speedNorm;
-    const inertial = this.acting.pivot*face;
+    impulse218(this,p,h);
+    const inertial = this.acting.pivot*face+.94*this.dragX+.31*this.dragY;
     this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze + .10*weave + .09*inertial, h);
     this.springs.tail.step(P.tailWag - vxNorm * 0.25 - .16*weave + .11*inertial, h);
-    this.springs.wing.step(P.wingFlap - speedNorm * 0.14, h);
+    this.springs.wing.step(P.wingFlap - speedNorm * 0.14 + this.dragY*.11 + this.dragX*.036, h);
     this.wings.shelter = this.shelter;
     this.wings.gesture = this.acting.kind;
     this.wings.effort = this.acting.effort;
@@ -1747,7 +1751,7 @@ export class LumiRig {
     const slash = sp.motion >= 0 ? Math.sin(sp.frame*.55)*.42 : 0;
     const step = Math.sin((g.phase || 0)*Math.PI)*speedNorm;
     const pinFlick = gesture === "fixHair" || gesture === "touchHorn" ? .28*Math.sin(actionProgress*Math.PI*4)*Math.sin(actionProgress*Math.PI) : 0;
-    const wind = vxNorm*.5 + slash - sp.tilt*face*.76 + pinFlick;
+    const wind = vxNorm*.5 - this.dragX*.24 + slash - sp.tilt*face*.76 + pinFlick;
     this.springs.ribbon.step(wind + Math.sin(t*3.8)*.15 + step*.14, h);
     this.springs.charm.step(wind*.81 + Math.sin(t*4.5)*.20 - step*.11, h);
   }
@@ -1853,9 +1857,11 @@ export class LumiRig {
     this.acting.wind = !!(lowHp && !preview && !lite);
     const pendant=fit?.ornament>=5?0:opts.outfit?.hair;
     // Decorated wing mantles replace the articulated wing pair, never stack.
-    const extended=usesWingRig(sp.sheet,sp.index)&&!hasWingTrain(fit);
-    if(fit?.cape>=6 && (fit.cape===6||!hasWingTrain(fit)||usesWingRig(sp.sheet,sp.index)))trainLayer(c,this,fit,lite);
-    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, fit?.mirror ? 5 : opts.outfit?.wings);
+    const eclipse=fit?.battle?.eclipse?.worn;
+    const wingStyle=eclipse ? 6 : fit?.mirror ? 5 : opts.outfit?.wings;
+    const extended=usesWingRig(sp.sheet,sp.index)&&(!hasWingTrain(fit)||eclipse);
+    if(!eclipse && fit?.cape>=6 && (fit.cape===6||!hasWingTrain(fit)||usesWingRig(sp.sheet,sp.index)))trainLayer(c,this,fit,lite);
+    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, wingStyle);
     if (!lite && !this.dead && wingsReady(stg) && !(fit?.cape>=6)) {
       this.silkLeft.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
       this.silkRight.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
@@ -1916,7 +1922,7 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, fit?.mirror ? 5 : opts.outfit?.wings);
+    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, wingStyle);
     if(!lite && !this.dead)embroidery(c,sp,fit,t);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, flip);
