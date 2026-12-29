@@ -138,10 +138,10 @@ export function starHit220(g,m,d,source,meta,crit,blocked){
   const st=a.vital220;
   let mult=1;
   if(source==="execute"&&!p.riposte219&&giant(m)&&m.parts){
-    const pieces=Number(m.parts.horn===0)+Number(m.parts.mail===0);
+    const pieces=Number(m.parts.horn===0)+Number(m.parts.mail===0)+Number(m.wing221===0);
     if(pieces){
       mult+=.12*pieces;
-      depthEvent(g,"link220",m,5,.47,pieces===2?"贯星 · 双破":"贯星",1.4);
+      depthEvent(g,"link220",m,5,.47,pieces===3?"贯星 · 三破":pieces===2?"贯星 · 双破":"贯星",1.4);
     }
   }
   if(crit)mult+=.05*blade;

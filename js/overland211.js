@@ -1,5 +1,7 @@
+import {Eden} from "./eden221.js";
+import {WyrmHunt} from "./wyrm221.js";
 import {hiddenGate} from "./cloudVault220.js";
-import {mount219,stepRide219,rideSpeed219,routeRide219,moveRide219,cycle219,rideName219,leap219,advanceLeap219,clearTrial219} from "./ride219.js";
+import {bondRide221,mount219,stepRide219,rideSpeed219,routeRide219,moveRide219,cycle219,rideName219,leap219,advanceLeap219,clearTrial219} from "./ride219.js";
 import {IsleWalk} from "./isleWalk220.js";
 import {SeaWalk} from "./seaWalk219.js";
 import {AncientWalk} from "./ancientPlay218.js";
@@ -103,7 +105,7 @@ export class Overland211{
   const gate=mode==="ancient"||mode==="abyss"||mode==="walk"&&this.s.ancient?.inside&&start.layer===0&&dist211(start,ports.ancient)<1;
   const heaven=mode==="isles"||mode==="throne"||mode==="walk"&&this.s.isles.inside&&start.layer===0&&dist211(start,ports.heaven)<1;
   if(!sea&&!heaven)clearTrial219(this.s);
-  stepRide219(this.mount,this.p,0,this.s.sea?.ride??-1);
+  stepRide219(this.mount,this.p,0,this.s.sea?.ride??-1);bondRide221(this.mount,this.s);
   this.view(!gate&&!sea&&!heaven&&mode!=="walk");
   if(heaven)this.enterSky(mode);
   if(sea)this.enterSea(mode);
@@ -112,7 +114,7 @@ export class Overland211{
   this.tick(0);
  }
  paintWander217(c,mini){this.wander.paint(c,mini);}
- blur(){this.keys={};this.drag=null;this.ancient?.blur();this.sea?.blur();this.heaven?.blur();}
+ blur(){this.keys={};this.drag=null;this.ancient?.blur();this.sea?.blur();this.heaven?.blur();this.extra?.blur();}
  toast(v){
   const el=this.el("msg211");el.textContent=v;el.hidden=false;this.until=this.t+2.45;
  }
@@ -246,13 +248,30 @@ export class Overland211{
   this.p.x=o.x;this.p.y=o.y;this.layer=this.p.layer=o.layer;
   this.s.trail.visited|=1<<o.index;
   this.heaven=new IsleWalk(this,mode);
+  if(mode==="walk"&&this.s.garden221.inside)this.skyExtra("home");
+  else this.s.garden221.inside=false;
   this.save();
  }
  enterVault(i){
   this.blur();this.stop();this.oldMount=this.s.sea.ride;
   this.heaven=new IsleWalk(this,"vault"+i);this.save();
  }
+ skyExtra(id){
+  if(!this.heaven||this.heaven.vault||this.extra||!["home","hunt"].includes(id))return;
+  this.blur();this.root.dataset.mode=id;
+  this.extra=id==="home"?new Eden(this):new WyrmHunt(this);
+  this.save();this.extra.tick(0);
+ }
+ leaveExtra(){
+  if(!this.extra)return;
+  this.blur();this.extra.root.remove();this.extra=null;
+  this.s.garden221.inside=false;this.root.dataset.mode="air";
+  const w=this.heaven;w.mount.id=-2;
+  stepRide219(w.mount,w.p,0,this.s.sea.ride);w.bond();w.lastHUD="";w.hud();
+  this.save();this.env.sound("bellStep");
+ }
  leaveSky(){
+  this.s.garden221.inside=false;
   if(this.heaven?.vault){
    this.blur();this.heaven.root.remove();this.heaven=null;this.s.sea.ride=this.oldMount;
    if(this.sea){this.root.dataset.mode="sea";this.sea.hud();}
@@ -262,7 +281,7 @@ export class Overland211{
   this.blur();this.heaven.root.remove();this.heaven=null;
   this.sel=ports.heaven;this.s.isles.inside=false;
   this.s.sea.ride=this.s.isles.oldRide;clearTrial219(this.s);
-  stepRide219(this.mount,this.p,0,this.s.sea.ride);
+  stepRide219(this.mount,this.p,0,this.s.sea.ride);bondRide221(this.mount,this.s);
   this.view(false);this.camera(0);this.save();this.env.sound("bellStep");
  }
  enterSea(mode){
@@ -276,7 +295,7 @@ export class Overland211{
   const bay=this.s.sea.bay;
   this.blur();this.sea?.root.remove();this.sea=null;
   clearTrial219(this.s);
-  stepRide219(this.mount,this.p,0,this.s.sea.ride);
+  stepRide219(this.mount,this.p,0,this.s.sea.ride);bondRide221(this.mount,this.s);
   this.sel=ports.coast;this.s.sea.inside=this.s.sea.bay=false;
   this.env.sound("bellStep");
   if(bay)return this.env.back(false);
@@ -309,6 +328,7 @@ export class Overland211{
   this.env.enter(o);
  }
  click(key){
+  if(this.extra)return key.startsWith("extra:")&&this.extra.click(key.slice(6));
   if(this.heaven)return key.startsWith("air:")&&this.heaven.click(key.slice(4));
   if(key==="skyChart")return this.s.isles.visited?this.enterSky("chart"):this.navigate(ports.heaven);
   if(this.sea)return key.startsWith("sea:")&&this.sea.click(key.slice(4));
@@ -322,7 +342,7 @@ export class Overland211{
     if(this.map)this.view(false);
     const m=this.mount;
     this.toast(cycle219(this.s));this.env.sound("bellStep");
-    stepRide219(m,this.p,0,this.s.sea.ride);
+    stepRide219(m,this.p,0,this.s.sea.ride);bondRide221(m,this.s);
     if(m.id!==0&&m.id!==2)leap219(m,this.p,0,0,this.scratch,true);
     if(this.trip)this.navigate(this.trip.target);
     this.hudKey="";this.placed=false;this.save();return;
@@ -365,6 +385,7 @@ export class Overland211{
   }
  }
  key(k,repeat){
+  if(this.extra)return this.extra.key(k,repeat);
   if(this.heaven)return this.heaven.key(k,repeat);
   if(this.sea)return this.sea.key(k,repeat);
   if(this.ancient)return this.ancient.key(k,repeat);
@@ -472,7 +493,7 @@ export class Overland211{
   const y=+(!!(k.KeyS||k.ArrowDown))-(!!(k.KeyW||k.ArrowUp));
   const run=k.ShiftLeft||k.ShiftRight,ox=p.x,oy=p.y,layer=p.layer;
   const m=this.mount,id=this.s.sea?.ride??-1,speed=rideSpeed219(id,m);
-  if(m.id!==id)stepRide219(m,p,0,id);
+  if(m.id!==id){stepRide219(m,p,0,id);bondRide221(m,this.s);}
   if(m.flight>0){
    advanceLeap219(m,p,h);
   }else if(x||y){
@@ -513,6 +534,7 @@ export class Overland211{
   this.s.cottage.offset+=h;
  }
  tick(dt){
+  if(this.extra)return this.extra.tick(dt);
   if(this.heaven)return this.heaven.tick(dt);
   if(this.sea)return this.sea.tick(dt);
   if(this.ancient)return this.ancient.tick(dt);

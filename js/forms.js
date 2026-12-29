@@ -365,6 +365,16 @@ export function crownHit(g,m,d,source,meta){
   const facing=m.wind>0&&m.aim?(p.x-m.x)*m.aim.x+(p.y-m.y)*m.aim.y>=0:(p.x-m.x)*m.face<=0;
   const horn=source==="parry"||heavy&&facing;
   const charge=source==="parry"||source==="execute"?3:heavy?2:1;
+  // Cut the exposed outer wing with a side/rear heavy. Keep the new
+  // part separate so old horn/mail encounters stay compatible.
+  if(m.type===3&&heavy&&m.wing221!==0&&(!facing||abs(p.y-m.y)>abs(p.x-m.x))){
+    m.wing221=max(0,(m.wing221??6)-charge);
+    if(!m.wing221){
+      bloom(p,8,m.x+.24*m.face*m.size,m.y-.66*m.size,.59,-1.25,1.4,2);
+      g.emit("fx","shieldBreak",m);
+      g.note("裂翼 · 星龙冲刺减速，处决增伤");
+    }
+  }
   const key=horn?"horn":"mail";
   if(b[key]>0){
     b[key]=max(0,b[key]-charge);

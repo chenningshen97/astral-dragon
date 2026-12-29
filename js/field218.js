@@ -56,7 +56,7 @@ export class Field218{
  }
  reset(){
   this.z=-1;this.pollen.fill(0);this.rings.fill(0);this.slot=0;this.stride=0;this.x=this.y=0;
-  for(const a of this.ferns)for(const f of a)f.v=f.angle=0;
+  for(const a of this.ferns)for(const f of a)f.v=f.angle=f.rest=0;
  }
  step(z,p,wet,h){
   if(z!==this.z){this.reset();this.z=z;this.x=p.x;this.y=p.y;}
@@ -81,6 +81,21 @@ export class Field218{
   this.step(z,p,wet,h);this.sky=sky;
   c.save();
   if(!lite&&(z===1||z===4||z===0||z===8)&&!rain){
+    // Each group casts a broken leaf shadow beside its sun flecks.
+    c.save();c.fillStyle="#27304f";c.globalAlpha=sky.night?.042:.073;
+    for(let j=0;j<8;j++){
+      const x=180+(j*373%1149),y=182+(j*311%653);
+      if(x<v.x-107||x>v.x+v.w+107||y<v.y-65||y>v.y+v.h+65)continue;
+      const wind=gust219(t,x,y,sky.weather);
+      c.beginPath();
+      for(let k=0;k<14;k++){
+        const f=k+j*7,angle=.6*wind+.37*sin(t*1.71+f)-.55;
+        const cx=x+77*sin(f*2.23)+17*wind,cy=y+39*cos(f*3.7)+4*sin(t+f);
+        c.moveTo(cx,cy);c.ellipse(cx,cy,12+roll(f)*13,7+roll(f+1)*5,angle,0,tau);
+      }
+      c.fill();
+    }
+    c.restore();
     // Canopy openings drift together in small clusters. Use existing glow stamps.
     c.globalCompositeOperation="lighter";
     const tint=z===1?"#71f5dc":sky.night?"#b7bbff":"#ffec9f";
@@ -125,6 +140,16 @@ export class Field218{
     if(u>=1)continue;
     c.globalAlpha=(lite?.33:.78)*sin(u*PI);
     c.beginPath();c.ellipse(a[i],a[i+1],6+32*u,2+9*u,0,.4+u,6.1+u);c.stroke();
+    if(!lite&&u<.46){
+      const q=u/.46;
+      c.fillStyle="#dcfcff";c.beginPath();
+      for(let j=0;j<5;j++){
+        const dx=(j-2)*12*q,dy=sin(q*PI)*(7+8*roll(j+i));
+        c.moveTo(a[i]+dx,a[i+1]-dy);
+        c.ellipse(a[i]+dx,a[i+1]-dy,1.1,2.6-dy*.048,dx*.036,0,tau);
+      }
+      c.fill();
+    }
     if(!lite&&u>.29){
       c.beginPath();c.ellipse(a[i],a[i+1],25*u,7*u,0,2.8-u,7.6-u);c.stroke();
     }
@@ -141,7 +166,12 @@ export class Field218{
     if(f.x<v.x-25||f.x>v.x+v.w+25||f.y<v.y-5||f.y>v.y+v.h+30)continue;
     let dx=f.x-p.x,dy=f.y-p.y;
     if(o&&abs(f.x-o.x)+abs(f.y-o.y)<abs(dx)+abs(dy)){dx=f.x-o.x;dy=f.y-o.y;}
-    const force=unit(1-(dx*dx+dy*dy*2)/1050)*(dx<0?-1:1);
+    const step=p.mounted?1.6:p.dash>0?1.36:1;
+    const force=unit(1-(dx*dx+dy*dy*2)/(1050*step))*(dx<0?-1:1);
+    if(abs(force)>.32&&abs(f.angle)<.21&&!(f.rest>t)){
+      f.rest=t+1.08;
+      if(!p.flying)v.vfx?.scatter(f.x,f.y-8,3,sky?.night?"#a8fadc":"#ffc870",-1.51,74,"bell",.09);
+    }
     f.v=(f.v+(force*1.33-f.angle)*240*h)*exp(-13*h);
     f.angle+=f.v*h;
     const lean=.32*gust219(t,f.x,f.y,sky?.weather)+.062*sin(t*3.7+f.phase)+f.angle;

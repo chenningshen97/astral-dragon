@@ -1,9 +1,11 @@
 // 胎光 · the hilt and every swipe share one light palette. All material stamps
 // are constructed in the loading pass. Rendering only reads the simulation.
+import {drawAnimal,spiritGlow} from "./spiritArt217.js";
 import {TINT,TEMPER} from "./depth219.js";
 const {PI,sin,cos,min,max,floor}=Math,tau=PI*2;
 let vignette=null,whale=null,sword=null,glint=null;
 const crescents=[],waves=[];
+let lance221,blade221;
 function canvas(w,h){
   const el=document.createElement("canvas");
   el.width=w;el.height=h;
@@ -63,6 +65,37 @@ function crest(frame){
   }
   return c.canvas;
 }
+// Forged crystal silhouettes. Widen the shoulders of the greatblade,
+// keep the lance's openwork socket narrow and its leading tip long.
+function forge221(heavy){
+ const c=canvas(544,184),low=heavy?"#f66b36":"#159489",tint=heavy?"#ffbf48":"#83f4cf";
+ c.scale(2,2);c.translate(30,46);c.lineJoin="round";
+ const crystal=c.createLinearGradient(0,-21,0,18);
+ crystal.addColorStop(0,"#fff9b7");crystal.addColorStop(.26,tint);crystal.addColorStop(.49,"#fffaff");
+ crystal.addColorStop(.53,low);crystal.addColorStop(.87,tint);crystal.addColorStop(1,"#fff8e2");
+ function facet(path,fill,color="#fffce3",width=1.1){
+  const shape=new Path2D(path);
+  if(fill){c.fillStyle=fill;c.fill(shape);}
+  c.lineWidth=width;c.strokeStyle=color;c.stroke(shape);
+ }
+ c.save();
+ if(!heavy)c.scale(1,.76);
+ const edge=heavy?"M-18 0L19 -22L39 -17L158 -11L239 0L158 11L39 17L19 22Z":"M-25 0L20 -12L97 -5L70 -17L190 -6L239 0L190 6L70 17L97 5L20 12Z";
+ facet(edge,crystal,low,3);
+ facet(edge,null);
+ facet(heavy?"M19 -14L47 -9L203 0L47 9L19 14L1 0Z":"M-19 0L126 -7L203 0L126 7Z",low);
+ facet(heavy?"M0 0L31 -7L223 0L31 7Z":"M-13 0L117 -4L226 0L117 4Z",crystal);
+ for(let i=0;i<2;i++){
+  c.scale(1,-1);
+  if(heavy)facet("M18 0L-10 -41L24 -24L58 -33L41 -16L73 -13L20 -8Z",crystal);
+  else facet("M125 0L70 -28L99 -13L168 -9Z",crystal);
+ }
+ c.translate(heavy?19:111,0);
+ facet("M-22 0L0 -17L22 0L0 17Z",heavy?"#a9492d":"#036e81","#fff19e",2.6);
+ facet("M-13 0L0 -10L13 0L0 10Z",crystal);
+ c.fillStyle="#fffbe7";sparkle(c,0,0,12);c.restore();
+ return c.canvas;
+}
 export function bakeDepth219(assets){
   if(glint)return;
   const v=canvas(512,288),c=canvas(96,96);
@@ -71,6 +104,7 @@ export function bakeDepth219(assets){
   const grad=v.createRadialGradient(256,256,161,256,256,349);
   grad.addColorStop(0,"#731b3d00");grad.addColorStop(.51,"#ba122326");grad.addColorStop(1,"#be2843ef");
   v.fillStyle=grad;v.fillRect(0,0,512,512);vignette=v.canvas;
+  lance221=forge221(false);blade221=forge221(true);
   for(const hue of TINT)crescents.push(swipe(hue));
   for(let i=0;i<24;i++)waves.push(crest(i));
   if(assets.tideblade219){
@@ -287,6 +321,142 @@ function slash220(c,e,u,lite){
   }
   c.restore();
 }
+// Bind finishing passes to the confirmed hit, never the wind-up. Each pass
+// keeps a separate outline at low detail, even with bloom and shards removed.
+function finish221(c,e,u,lite){
+  const w=e.id,col=TINT[w],q=1-(1-u)**4,f=1-u*u;
+  const size=e.power*(lite?.81:1);
+  c.save();c.scale(size*e.dir,size);
+  if(!lite){
+    c.save();c.globalAlpha*=.57*f;c.globalCompositeOperation="lighter";
+    const r=28+98*f;
+    c.drawImage(glint,-r,-r,r*2,r*2);c.restore();
+  }
+  if(w===0){
+    // Frost facets radiate through the crescent, then drift slowly down.
+    c.rotate(.36*q-.62);c.drawImage(crescents[0],-140,-91,294,138);
+    for(let i=0;i<6;i++){
+      c.rotate(PI/3);
+      c.save();c.translate(q*54,0);
+      needle220(c,(i%2?42:66)*f,8*f,col);
+      if(!lite){
+        for(let j=-1;j<2;j+=2){
+          c.save();c.translate(7,0);c.rotate(.64*j);
+          needle220(c,22*f,3*f,col);c.restore();
+        }
+      }
+      c.restore();
+    }
+  }else if(w===1){
+    // Blades scissor in opposite directions. Four translucent wings fan out.
+    for(let j=-1;j<2;j+=2){
+      c.save();c.scale(j,1);c.rotate(.61-.34*q);
+      c.drawImage(crescents[j===1?1:5],-136+q*29,-84,262,128);
+      c.scale(1-.27*sin(u*PI*2),1);
+      for(let k=0;k<2;k++){
+        c.save();if(k)c.scale(.69,-.67);c.scale(.51+.49*q,.49+.51*q);
+        c.fillStyle=k?"#ff964570":"#ff5e997a";c.strokeStyle="#ffdfb4";c.lineWidth=1.6;
+        c.beginPath();c.moveTo(2,2);c.bezierCurveTo(7,-50,56,-83,79,-81);
+        c.bezierCurveTo(65,-35,94,-12,2,2);c.fill();c.stroke();
+        c.fillStyle="#fff6d4";sparkle(c,51,-40,7+4*f);c.restore();
+      }
+      c.restore();
+    }
+  }else if(w===2){
+    c.rotate(-.24);
+    for(let i=0;i<(lite?1:3);i++){
+      c.save();c.translate(-64+i*52+q*59,0);c.scale(.35,1);
+      dial220(c,0,0,.61*i+u*2,col,(53-i*8)*q+10,false);c.restore();
+    }
+    c.translate(-156+q*51,0);c.drawImage(lance221,-33,-41*f,326,82*f);
+    if(!lite){
+      c.lineWidth=2;c.strokeStyle="#b1ffea";c.beginPath();
+      for(let i=0;i<=10;i++)c.lineTo(23*i,18*sin(4*i+6*u)*f);
+      c.stroke();
+    }
+  }else if(w===3){
+    const r=70+q*33;
+    c.rotate(.92*u);dial220(c,0,0,-u*2,col,r,!lite);
+    for(let i=0;i<6;i++){
+      c.rotate(PI/3);c.save();c.translate(r*(1.32-.36*q),0);c.rotate(PI);
+      needle220(c,r*.8*f,7*f,col);c.restore();
+      c.strokeStyle="#fff4d6df";c.lineWidth=1.4;
+      c.beginPath();c.moveTo(r*.86,0);c.lineTo(-r*.43,r*.745);c.stroke();
+    }
+    c.drawImage(glint,-37,-37,74,74);
+  }else if(w===4){
+    // One super-fine line splits the reflected moon. No second cut.
+    c.rotate(-.34);
+    for(let j=0;j<2;j++){
+      c.rotate(PI);c.save();c.translate(-q*16,q*11);
+      c.lineWidth=2;c.strokeStyle=col;c.fillStyle="#a0dbff57";
+      c.beginPath();c.arc(0,0,64,.04,PI-.04);c.quadraticCurveTo(4,79,64,3);
+      c.fill();c.stroke();c.restore();
+    }
+    c.scale(1,.75);
+    for(let j=0;j<2;j++){c.rotate(PI);needle220(c,118+q*94,4*f,"#dfd4ff");}
+    if(!lite)c.drawImage(glint,-29+154*q,-35,57,70);
+  }else{
+    c.save();c.translate(0,47);c.scale(1,.31);dial220(c,0,0,u,col,38+q*100,!lite);c.restore();
+    c.save();c.translate(15,-144-28*(1-q));c.rotate(1.66);
+    c.drawImage(blade221,-24,-44*f,218,88*f);c.restore();
+    for(let i=-3;i<=3;i++){
+      const x=i*31*q,y=48-(71+23*sin(i*4.1))*sin(PI*u);
+      c.save();c.translate(x,y);c.rotate(-1.57+i*.24);
+      needle220(c,(22+21*cos(2*i))*f,8*f,i%2?"#ff7943":col);c.restore();
+    }
+  }
+  if(!lite){
+    for(let i=0;i<13;i++){
+      const a=i*2.4,r=(57+9*(i%8))*q,x=cos(a)*r,y=sin(a)*r+25*u*u;
+      c.fillStyle=i%2?"#fff9de":col;
+      sparkle(c,x,y,(4+3*(i%3))*f);
+    }
+  }
+  c.restore();
+}
+function accent221(c,e,u,lite){
+  const col=TINT[e.id],q=1-(1-u)**3;
+  c.save();
+  if(e.kind==="guard221"){
+    c.scale(e.dir,1);c.lineWidth=3;c.strokeStyle="#ffe4a6";c.fillStyle="#ffd07c40";
+    c.beginPath();c.arc(0,0,44,2.19,4.09);c.stroke();c.fill();
+  }else if(e.kind==="flash221"||e.kind==="vault221"){
+    c.rotate(e.angle);c.scale(1,e.kind==="flash221"?1:.73);
+    c.drawImage(crescents[e.id],-144+q*52,-60,227,109);
+    c.translate(-93+q*40,-4);
+    needle220(c,179,5*(1-u),col);
+  }else{
+    const r=(16+q*44)*e.power;
+    c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(0,0,r,0,tau);c.stroke();
+    for(let i=0;i<4;i++){
+      c.rotate(PI/2);c.fillStyle="#fff3b5";sparkle(c,0,r,8);
+    }
+  }
+  if(!lite&&e.kind!=="guard221")c.drawImage(glint,-32,-32,64,64);
+  c.restore();
+}
+function familiar221(c,g,lite){
+  const a=g.p.assist221;
+  if(!a?.target)return;
+  const t=g.time-a.start;
+  if(t<0||t>=.82)return;
+  const u=min(1,t/.30),q=u*u*(3-2*u),out=max(0,t-.38)/.44;
+  const x=a.x+q*(a.tx-a.dir*31-a.x)+out*21*a.dir;
+  const y=a.y+q*(a.ty+24-a.y)-sin(PI*u)*11+out*28;
+  const size=(a.parent.stage===3?92:78)*(lite?.86:1)*(.8+.2*q);
+  c.save();c.globalAlpha*=min(1,t*9,1-out*out);
+  if(!lite){
+    spiritGlow(c,a.id,x,y-33,size*.62);
+    c.fillStyle=a.shiny?"#ffe599":"#dbffff";
+    for(let i=0;i<(a.shiny?9:5);i++){
+      const k=(t*2+i*.21)%1;
+      sparkle(c,x-a.dir*(k*51+sin(i*1.8)*22),y-16-36*k-13*cos(i*2.5),sin(PI*k)*6);
+    }
+  }
+  drawAnimal(c,a.id,a.parent.stage===3?2:1,x,y,size,a.dir,g.time,lite,0,0,"",t,false);
+  c.restore();
+}
 function battleTicks220(c,g,lite){
   const p=g.p,a=p.ars,t=g.time;
   if(a?.evade220>t){
@@ -312,9 +482,13 @@ export function paintDepthWorld(c,g,lite){
   if(!r||!glint)return;
   c.save();
   battleTicks220(c,g,lite);
+  familiar221(c,g,lite);
   for(const m of g.mobs)if(m.hp>0&&(m.isElite||m.elementEnd219>t))marker(c,m,t,lite);
   if(p.mirror219?.hp>0&&p.reflection219>t&&!p.mirror219.coreShield&&!p.mirror219.phaseInv&&Math.hypot(p.x-p.mirror219.x,p.y-p.mirror219.y)<=190)
     script(c,p.x,p.y-145,"Y · 镜返","#ffeba3");
+  else if(p.perfect>0&&!p.counterSwing&&!p.follow)script(c,p.x,p.y-145,"J · 踏影","#fff1bf");
+  else if(p.follow==="air"&&!p.airDive&&!p.vault221&&p.airExtra<2&&p.energy>=15)
+    script(c,p.x,p.y-129-p.airLift,"K · 踏空","#bcfff3");
   else if(p.launchTarget?.hp>0&&p.launchTarget?.launch>0&&!p.follow&&p.combo===1&&p.riseSerial219===g.swingSerial)
     script(c,p.x,p.y-145,"J · 追击","#c1f2ff");
   for(const e of r.events){
@@ -326,6 +500,10 @@ export function paintDepthWorld(c,g,lite){
       c.scale(power,power);wake(c,u,lite,e.dir);
     }else if(e.kind==="step220"||e.kind==="charge220"||e.kind==="link220"){
       slash220(c,e,u,lite);
+    }else if(e.kind==="execute221"){
+      finish221(c,e,u,lite);
+    }else if(e.kind==="flash221"||e.kind==="assist221"||e.kind==="guard221"||e.kind==="vault221"){
+      accent221(c,e,u,lite);
     }else if(e.kind==="stroke"||e.kind==="cross"){
       c.save();c.scale(e.dir*power,power);
       c.rotate(e.dir*(e.angle-(e.dir<0?PI:0))-.97+u*.42);
@@ -345,7 +523,11 @@ export function paintDepthWorld(c,g,lite){
         sparkle(c,x,y,(1-u)*(j%2?8:5));
       }
     }
-    if(e.label)script(c,0,(e.kind==="chip"?3:-40)-u*33,e.label,TINT[e.id]);
+    if(e.label){
+      if(e.kind==="execute221")script(c,48*e.dir,-135-u*15,e.label,TINT[e.id]);
+      else if(e.kind==="assist221")script(c,0,89-u*18,e.label,TINT[e.id]);
+      else script(c,0,(e.kind==="chip"?3:-40)-u*33,e.label,TINT[e.id]);
+    }
     c.restore();
   }
   c.restore();

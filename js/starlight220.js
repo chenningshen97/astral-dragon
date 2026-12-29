@@ -63,9 +63,10 @@ export function groundLight220(v,g,o,img,sky,t){
   if(!player&&!(o.sprite>=0&&o.sprite<9&&o.size>0))return;
   const wet=shore218(z,o.x,o.y),k=player?119:o.size;
   c.save();
-  if(wet&&!player&&img&&v.preset.id!=="medium"&&!o.duel){
+  const rain=sky.weather==="rain"||sky.weather==="storm";
+  if((wet||rain)&&!player&&img&&v.preset.id!=="medium"&&!o.duel){
     c.save();c.translate(o.x,o.y+1+(o.lift||0)*.44);
-    c.scale(o.face||1,-.44);c.globalAlpha=.215;
+    c.scale(o.face||1,wet?-.44:-.26);c.globalAlpha=wet?.215:.105;
     reflectedPose(c,img,o.sprite,3,k,t+o.x*.016);
     c.restore();
   }

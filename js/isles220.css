@@ -67,3 +67,33 @@
 #road211>header nav button{padding:0 clamp(8px,1.12vw,23px)}
 #road211>header nav button:last-child{color:#ffe3a7}
 #road211>header nav button:last-child:hover{background:#3b4868}
+#sky220 .drifts{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.6em;align-items:center;
+ padding:.86em 0 0;border-top:1px solid #ffe1a744
+}
+#sky220 .drifts strong{color:var(--gold);font-size:1.15em;letter-spacing:.08em}
+#sky220 .drifts small{display:block;color:#bcd9e8;font:500 .78em/1.6 system-ui}
+#sky220 .drifts button{border-radius:.9em;line-height:1.6;padding:.42em .7em;background:#203b56}
+#sky220 .drifts button:hover:not(:disabled){background:#33597e}
+#sky220 section.drift{max-width:42em;align-self:end;margin-bottom:7vh}
+#sky220 section.drift .amber{margin-left:auto}
+#sky220 .airAlt{
+ position:absolute;top:calc(var(--gap) + 10.3em);left:calc(var(--gap) + 1em);
+ overflow:hidden;padding:.4em 1em;width:14em;border:var(--edge);border-radius:1.9em;
+ display:flex;align-items:center;justify-content:space-between;gap:.5em;
+ background:var(--bg);font:500 1em/1.3 var(--serif)
+}
+#sky220 .airAlt i{position:absolute;left:0;right:0;bottom:0;height:3px;transform-origin:left;background:linear-gradient(to right,#84eff0,#ffdf9a)}
+#sky220 .airAlt strong{font:600 .94em system-ui;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+#sky220 .airAlt span{font-size:.88em}
+#sky220 .floatUI nav button.extra{color:#ffe3ad}
+@media(max-width:1160px){
+ #sky220 .floatUI nav{gap:.38em}
+ #sky220 .floatUI nav button{padding:.56em .66em}
+}
+@media(max-width:960px){
+ #sky220 .floatUI nav{flex-wrap:wrap;justify-content:end;max-width:52vw}
+ #sky220 .drifts{grid-template-columns:1fr 1fr}
+ #sky220 .drifts strong{grid-column:span 2}
+ #sky220 .skyUse{bottom:6.9em}
+}

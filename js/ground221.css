@@ -1,0 +1,18 @@
+/* Leave hit targets in place, soften secondary chrome until the player uses it. */
+@media (hover:hover) and (pointer:fine) and (min-width:920px){
+ #hud #top #hp,#hud #top #level,#hud #pad strong,#hud #kin-cd{font-variant-numeric:tabular-nums}
+ #hud #top #health{background:linear-gradient(180deg,#a7ffe4,#4bceb0 46%,#259283)}
+ #hud #top #hero:is(:focus-visible,:hover) #status .bar:first-of-type{box-shadow:0 0 0 1px #7af8e3,0 0 8px #32e9b45e}
+ #hud #top ~ #armed [aria-pressed="true"] kbd{
+  color:#132238;background:var(--hue);border-color:#ffefd1;text-shadow:none
+ }
+ #hud #top ~ #armed [aria-pressed="true"]{box-shadow:0 0 7px color-mix(in srgb,var(--hue) 34%,transparent),inset 0 -3px 0 var(--hue)}
+ #hud #top ~ #pad #execute:not([hidden]) kbd{background:#fff0b6;color:#311c41;text-shadow:none}
+ #hud #top ~ #pad .action:focus-visible,#hud #top ~ #armed button:focus-visible,#hud #top button:focus-visible{
+  outline:2px solid #ffeeb3;outline-offset:3px
+ }
+ body:not(.in-lesson) #hud:has(#king:not([hidden])) #top :is(#money,#trailBar,#cloudKey,#echoKey,#task):not(:hover,:focus-within){opacity:.74}
+ @media (prefers-reduced-motion:no-preference){
+  body:not(.reduced) #hud #top :is(#money,#trailBar,#cloudKey,#echoKey,#task){transition:opacity .2s ease}
+ }
+}

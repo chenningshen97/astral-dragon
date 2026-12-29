@@ -109,6 +109,13 @@ function dragonRig(folk, cell) {
   const plate = rig[5].getContext("2d");
   plate.globalCompositeOperation = "source-atop";
   const crack = new Path2D("M57 221L70 240L81 238L74 253L86 269L83 285 M81 238L104 230L107 219 M74 253L54 253");
+  rig[6]=layer(rig[0],418,-1,"M0 0H418V418H0Z");
+  const torn=rig[6].getContext("2d");
+  torn.globalCompositeOperation="destination-out";
+  torn.fill(new Path2D("M324 0H418V112L374 116L360 103L350 109L354 94L330 104L342 64L327 67L338 44L323 45Z"));
+  torn.globalCompositeOperation="source-atop";
+  torn.lineWidth=3;torn.strokeStyle="#ffb6dc";
+  torn.stroke(new Path2D("M375 116L360 103L350 109L354 94L330 104L342 64L327 67L338 44L323 45M330 104L306 110L315 119L289 144"));
   plate.lineJoin = "bevel";
   plate.strokeStyle = "#200e40";
   plate.lineWidth = 8;
@@ -205,8 +212,9 @@ function drawDragon(c, o, t) {
   c.drawImage(rig[1], 0, 0);
   c.restore();
   c.save();
-  at(c, 207, 205, a.wing, a.fold);
-  c.drawImage(rig[0], 0, 0);
+  const torn=o.wing221===0;
+  at(c,207,205,a.wing+(torn?.21:0),a.fold*(torn?.86:1));
+  c.drawImage(rig[torn?6:0],0,0);
   glint(c, 272, 78, a.heat * 26, -0.8, 0.38);
   c.restore();
   c.drawImage(rig[o.parts?.mail===0 ? 5 : 2], 0, 0);

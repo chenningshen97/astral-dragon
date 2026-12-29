@@ -1,3 +1,6 @@
+import {bakeAurora,highSky,drawWind,crown,sail,barrier} from "./flightArt221.js";
+import {drawAnimal} from "./spiritArt217.js";
+import {canVisit} from "./flight221.js";
 import {islands} from "./isles220.js";
 import {drawRide219} from "./ride219.js";
 import {drawDawn} from "./sunBoss220Art.js";
@@ -26,7 +29,7 @@ function rig(src,outline,x,y){
 // Every matte, limb and light stamp is built once, before the first simulation tick.
 export function prepareAir(assets){
  if(source===assets.clouds220)return;
- source=assets.clouds220;
+ source=assets.clouds220;bakeAurora();
  atoll=tile(1536,1024);
  const air=atoll.getContext("2d");
  air.drawImage(assets.atoll220,0,0,1536,1024);
@@ -86,7 +89,7 @@ function actor(c,obj,x,y,size,heading,tilt,flap){
  c.translate(obj.x,obj.y);c.rotate(flap);c.drawImage(obj.part,-obj.x,-obj.y);
  c.restore();
 }
-function pod(c,x,y,w,t,face){
+export function pod(c,x,y,w,t,face){
  c.save();c.globalAlpha*=.82;
  for(let i=0;i<3;i++){
   const u=t*.91+i,xx=x-i*w*.58*face,yy=y+w*(i*.118+sin(u)*.048);
@@ -110,19 +113,60 @@ function label(c,x,y,msg,active=false){
  if(active){gem(c,0,26,8,gold);gem(c,0,26,4,snow);}
  c.restore();
 }
+function rare(c,w,o){
+ const {t,d,p}=w,x=o.x,y=o.y,i=o.index;
+ const active=o===w.target,h=hypot(x-p.x,y-p.y),open=canVisit(d,i);
+ if(h>1470)return;
+ c.save();c.translate(x,y);
+ c.globalAlpha=.55+.45*(open?1:h<290?.51:0);
+ if(i===0){
+  c.drawImage(atlas[5],-145,-242,290,279);
+  c.globalAlpha=open?.2:.86;
+  c.drawImage(atlas[1],-172,-152+17*sin(t),344,180);
+ }else if(i===1){
+  c.save();c.translate(-32,-55);
+  c.rotate(-.28+.074*sin(t*.76));
+  c.drawImage(atlas[2],-116,-173,232,178);
+  for(let j=0;j<8;j++){
+   const y=((t*47+j*24)%190);
+   c.globalAlpha=.57*sin(y/190*PI);c.drawImage(atlas[1],59+.4*y+sin(j*13)*15,-74-y,47+.14*y,29+.12*y);
+  }
+  c.restore();
+ }else if(i===2){
+  c.drawImage(atoll,512,497,512,527,-150,-203,300,291);
+  c.globalAlpha=open?.22:.88;
+  c.drawImage(atlas[1],-158,-126+6*sin(t),341,148);
+ }else pod(c,77,-135,257,t,1);
+ c.globalAlpha=1;
+ if(!o.hidden){
+  c.globalCompositeOperation="lighter";
+  const r=84+sin(t*3)*9;
+  c.globalAlpha=.38;light(c,0,-38,r*.78,open?5:1);c.globalAlpha=1;
+  c.lineWidth=2.5;c.strokeStyle=open?"#fff9ba":"#a9efff";
+  for(let j=0;j<3;j++){
+   const a=j*TAU/3+t*.64;
+   c.beginPath();c.ellipse(0,-24,r,r*.4,0,a,a+1.6);c.stroke();
+  }
+ }
+ c.restore();
+ if(!o.hidden&&!w.clean&&(active||open||h<425))label(c,x,y-(i===2?214:268),o.title,active);
+}
 function chartArt(c,w){
  const {t,cx,cy,lite}=w;
  const vx=-w.ox/w.scale,vy=-w.oy/w.scale;
- c.drawImage(w.assets.air220,vx*.81-67,vy*.81-68,2014,1134);
+ const width=w.view.width/w.scale,height=w.view.height/w.scale;
+ const k=max(width/1536,height/864)*1.25;
+ c.drawImage(w.assets.air220,vx-(1536*k-width)*(.1+.8*cx/w.wide),vy-(864*k-height)*(.12+.76*cy/w.high),1536*k,864*k);
+ highSky(c,w,vx,vy,width,height);
  for(let i=0;i<(lite?5:16);i++){
   const z=i%3,scale=530+122*z;
   const x=((i*791+11*t)%3940)-420+(cx-1536)*.11*z,y=132+i*947%1590+(cy-820)*.15;
   c.globalAlpha=.4;c.drawImage(atlas[1],x-scale/2,y-scale*.25,scale,scale*.53);
  }
  c.globalAlpha=1;
- pod(c,(t*32+1350)%4030-480,460,440,t,1);
- const balloon=atlas[2];c.drawImage(balloon,2100+79*sin(t*.48),810+15*sin(t),237,190);
+ drawWind(c,w,atlas[1],label);
  for(const o of w.all){
+  if(o.kind==="drift"){rare(c,w,o);continue;}
   const x=o.x,y=o.y+sin(t*1.12+o.index)*6;
   c.save();c.globalAlpha=o.index<=w.a.open?1:.56;
   if(o.index===4){
@@ -187,10 +231,28 @@ function arena(c,w){
   const x=o.x,y=o.y-64;
   if(!w.air)c.drawImage(shade,x-80,o.y-18,160,36);
   if(o.mark>0){
-   c.save();c.translate(x,y);c.rotate(o.angle);c.fillStyle="#ec306b43";c.fillRect(0,-13,702,26);
-   c.fillStyle="#ff9295";c.fillRect(0,-1,702,2);c.restore();
+   const spread=o.job==="thunder"?1:0;
+   c.save();c.translate(x,y);
+   for(let j=-spread;j<=spread;j++){
+    c.save();c.rotate(o.angle+j*.31);c.fillStyle="#ec306b43";c.fillRect(0,-11,745,22);
+    c.fillStyle="#ff9295";c.fillRect(0,-1,745,2);c.restore();
+   }
+   c.restore();
   }
   actor(c,bird,x,y-9+4*sin(t*4+o.n),156*(o.hit>0?1.1:1),w.p.x>x?1:-1,.04*cos(t*4),.19*sin(t*6+o.n));
+  if(o.ward){
+   const near=hypot(o.x-w.p.x,o.y-w.p.y)<=245;
+   c.save();c.strokeStyle=near?"#ffedaa":"#c5bdff";
+   c.lineWidth=3;c.fillStyle=near?"#ffe9880e":"#6d59b92b";
+   c.beginPath();c.arc(x,y,79,0,TAU);c.fill();
+   for(let i=0;i<3;i++){
+    const a=t*1.7+i*TAU/3;
+    c.beginPath();c.arc(x,y,79,a,a+1.67);c.stroke();
+    gem(c,x+cos(a)*79,y+sin(a)*79,10,near?gold:"#e2e6ff");
+   }
+   if(o.gleam>0)light(c,x,y,84,3);
+   c.restore();
+  }
   if(o.hit>0||o.freeze>0)light(c,x,y,85,o.freeze>0?1:7);
   if(!w.clean){
    c.fillStyle=navy;c.fillRect(x-50,y-102,100,9);c.fillStyle="#ff967d";c.fillRect(x-48,y-100,96*o.hp/o.maxHp,5);
@@ -220,7 +282,7 @@ function magic(c,w){
   if(!w.lite)light(c,a.x,a.y,a.r*4,a.id);
  }
  c.globalAlpha=1;
- if(f.shield>0){circle(c,p.x,p.y-83,114,122,"#83c7ff35");circle(c,p.x,p.y-83,114,122,"#84cdffcc",3);}
+ if(f.shield>0)barrier(c,w);
  if(w.a.wing){
   const m=w.mount;
   for(let j=0;j<m.samples;j++){
@@ -230,6 +292,36 @@ function magic(c,w){
   }
  }
  c.restore();
+}
+function rider(c,w){
+ const {p,mount:m,d,lite,t}=w;
+ const transfer=d&&!lite?d.shift/.52:0;
+ const shift=sin(transfer*PI);
+ // On dismount the unladen beast makes a short diving pass beneath the
+ // glider. Keep its heading from launch even if she turns in mid-air.
+ if(transfer>0&&d.glide){
+  const z=1-transfer,x=p.x+151*z*d.launch,y=p.y+23*z+43*z*z;
+  c.save();c.globalAlpha=.84*transfer;
+  drawAnimal(c,m.id,2,x,y,178-78*z,d.launch,t,false,.75,m.phase,"",.27,false);
+  c.globalCompositeOperation="lighter";c.globalAlpha=.28*shift;
+  light(c,x,y-45,73,m.id);c.restore();
+ }
+ const air=!!d;
+ c.save();
+ if(air){
+  const y=d.glide?-18:-62;
+  const barrel=lite?0:d.barrel/.56;
+  c.translate(p.x,p.y+y);
+  c.rotate((lite?0:d.tilt*m.face*.38)+barrel*TAU*m.face);
+  c.translate(-p.x,-p.y-y-(d.glide?shift*45+transfer*38:shift*34));
+ }
+ if(d?.glide){
+  w.rig.draw(c,p.x,p.y,w.look);
+ }else if(!drawRide219(c,m,p.x,p.y,1.02,lite,false,air)){
+  w.rig.draw(c,p.x,p.y,w.look);
+ }else if(!lite)crown(c,m,p.x,p.y,0);
+ c.restore();
+ if(air)sail(c,w);
 }
 function route(c,w){
  const {t,p}=w,g=w.auto||w.target;
@@ -279,16 +371,17 @@ export function paintIsles(w){
  c.setTransform(w.scale,0,0,w.scale,w.ox+sin(t*145)*shake,w.oy+cos(t*130)*shake);
  world(c,w);
  route(c,w);arena(c,w);
- if(!drawRide219(c,w.mount,p.x,p.y,1.02,lite,false,w.air))w.rig.draw(c,p.x,p.y,w.look);
+ rider(c,w);
  if(!w.air)for(const o of w.all)if(o.y>=p.y)prop(c,w,o);
  magic(c,w);
  if(!lite){
   c.save();
   if(w.air){
-   c.globalAlpha=.29;
+   c.globalAlpha=.17+.23*max(0,1-abs(115-w.d.alt)/84);
    for(let j=0;j<6;j++){
     const x=((t*15+j*757)%3900)-395-w.cx*.17;
-    c.drawImage(atlas[1],x,j*321-123-w.cy*.13,688,345);
+    const y=j*321-123-w.cy*.13+(w.d.alt-180)*.71;
+    c.drawImage(atlas[1],x,y,688,345);
    }
   }
   c.globalAlpha=.8;

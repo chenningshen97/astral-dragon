@@ -32,12 +32,12 @@ const bones=[
  ],
  // FIREBIRD: lower plumes travel opposite the primary wing.
  [
-  ["tail",292,355,90,59,"M0 247L83 264L126 288L176 337L216 344L242 373L275 369L311 356L358 376L338 463L281 604H0Z"],
+  ["tail",292,355,90,59,"M0 245L82 264L131 286L182 334L216 344L242 373L275 369L311 356L358 376L338 463L281 604H0Z"],
   ["paw",454,372,70,30,"M380 386L420 362L502 354L607 394L597 486L377 493Z"],
   ["head",519,212,84,63,"M403 0H627V196L571 227L526 227L480 206L481 179L434 143Z"],
-  ["hair",290,137,63,74,"M182 10L263 10L289 75L305 129L288 153L263 167L250 189L212 199L190 160Z"],
+  ["hair",290,137,63,74,"M208 10L263 10L289 75L305 129L291 162L279 193L250 177L217 147L208 123Z"],
   ["rider",334,166,81,44,"M234 12H427L401 144L370 182L299 160L258 88Z"],
-  ["wing",334,280,124,101,"M0 0H198L215 127L240 172L261 194L305 233L356 263L382 305L352 338L282 372L235 374L168 337L113 305L62 262H0Z"]
+  ["wing",334,280,124,101,"M0 0H199L212 150L240 175L266 194L289 211L317 244L366 262L378 293L359 338L290 355L265 353L282 342L248 346L251 338L227 339L235 331L196 333L214 305L173 318L139 288L123 280L71 260H0Z"]
  ],
  // TORTOISE: serpent, four shoulders and head.
  [
@@ -161,10 +161,53 @@ function bone(base,spec,x,y){
  block.width=block.height=0;
  return {key,ox,oy,dx:x1-ox,dy:y1-oy,cv:crop};
 }
+// Only the textile on the far hip lifts behind the rider. Keep the knee,
+// saddle and reins on the original body so contact remains continuous.
+const robes=[
+ ["hem",265,260,43,40,"M165 249L196 221L263 214L287 256L264 271L234 296L197 311L162 308Z"],
+ ["hem",254,250,40,41,"M144 263L212 231L239 220L278 245L248 285L196 310L156 296Z"],
+ ["hem",301,214,47,37,"M211 185L277 163L329 197L295 222L244 236L217 216Z"],
+ ["hem",253,241,42,36,"M170 254L223 227L272 218L287 240L257 270L208 280L174 280Z"]
+];
+// Alternate palettes are prepared on the complete cel before cutting joints.
+// Preserve the gold harness, rider, luminance detail and alpha boundaries.
+function rareCoat(c,w,h,n){
+ const side=n<4,id=side?n:(n-4)>>1;
+ const data=c.getImageData(0,0,w,h),px=data.data;
+ for(let j=0;j<px.length;j+=4){
+  if(px[j+3]<4)continue;
+  const x=j/4%w,y=(j/4/w)|0;
+  const r=px[j],g=px[j+1],b=px[j+2],v=r*.25+g*.55+b*.2;
+  // Smoothly protect the face and reins. In particular the phoenix's
+  // primaries cross directly behind the rider, including the near wing.
+  const dx=side?(x-273)/115:(x-248)/116,dy=side?(y-139)/158:(y-69)/82;
+  const mask=id===0||id===2?1:min(1,max(0,(dx*dx+dy*dy-.85)*1.2));
+  let a=0,R,G,B;
+  if(id===0&&g>r&&g>=b-12){
+   a=min(1,(g-r)/19,(g-b+12)/12);
+   R=v*1.26+21;G=v*1.09+18;B=v*.75+13;
+  }else if(id===1&&b>r&&b>g){
+   a=mask*min(1,(b-r)/15,(b-g)/6);
+   R=v*.73;G=v*1.04+15;B=v*1.26+28;
+  }else if(id===2&&r-b>38&&r-g>15){
+   const X=side?(x-357)/73:(x-255)/91,Y=side?(y-111)/63:(y-67)/74;
+   const keep=side?min(1,max(0,((x-387)**2+(y-250)**2-1170)/795)):1;
+   a=keep*min(1,(r-b-38)/22,(r-g-15)/20,max(0,X*X+Y*Y-.95),max(0,(r-g-.59*(g-b)+8)/22));
+   R=v*.72+5+max(0,v-114)*.49;G=v*.64;B=v*1.18+41;
+  }else if(id===3&&b>g&&b>r){
+   a=mask*min(1,(b-g)/12,(b-r)/12);
+   R=v*.54+7;G=v*1.17+22;B=v*1.29+29;
+  }
+  if(a>0){
+   px[j]=r+(R-r)*a;px[j+1]=g+(G-g)*a;px[j+2]=b+(B-b)*a;
+  }
+ }
+ c.putImageData(data,0,0);
+}
 export function prepareRigs(assets){
  if(!assets.ride219||!assets.stride219)return;
- for(let i=0;i<12;i++){
-  const side=i<4,n=i-4;
+ for(let row=0;row<24;row++){
+  const i=row%12,side=i<4,n=i-4;
   const img=side?assets.ride219:assets.stride219;
   const w=side?627:512,h=side?627:i<6?387:i>=10?392:384;
   const u=side?0:n%2*w,v=side?0:i>=10?1144:(n>>1)*384;
@@ -174,8 +217,10 @@ export function prepareRigs(assets){
   if(i===6||i===7)c.clearRect(0,0,w,3);
   if(i===8||i===9)c.clearRect(0,h-8,w,8);
   if(i===11)c.clearRect(260,0,w,12);
+  if(row>=12)rareCoat(c,w,h,i);
   const rig={cv};
   for(const spec of bones[i])rig[spec[0]]=bone(cv,spec,u,v);
+  if(side)rig.hem=bone(cv,robes[i],0,0);
   if(i===1){
    // The tiger folds each wrist on the return stroke. Keep the shoulder
    // joint in the original saddle frame so neither hand leaves the reins.
@@ -194,7 +239,7 @@ export function prepareRigs(assets){
    const parent=rig[spec[0]];
    parent.tip=bone(parent.cv,spec,parent.dx+parent.ox+u,parent.dy+parent.oy+v);
   }
-  rigs[i]=rig;
+  rigs[row]=rig;
  }
 }
 function part(c,b,rad=0,dx=0,dy=0,sx=1,sy=1,fold=0){
@@ -223,8 +268,8 @@ const sides=[525,548,554,531],approach=[382,378,377,381,374,378,378,379];
 // In flight the feet extend and the back stops cycling.
 function canter(c,g,m,u,pace,jump,sway){
  const a=m.saddle;
- const run=pace*(1-jump);
- const extend=.75*jump+.62*a.thrust+.52*a.dash;
+ const run=pace*(1-jump)*(1-.43*a.recovery);
+ const extend=.78*jump+.59*a.thrust+.38*a.dash-.16*a.recovery;
  const gather=1-run;
  const low=sin(u),high=cos(u);
  const front=sin(u+.97),rear=sin(u+.97+PI);
@@ -277,7 +322,7 @@ export function drawRider(c,m,lite){
  const prior=!lite&&!aim&&m.turn>.5;
  const facing=aim?s.facing:prior?m.oldFacing:m.facing;
  const id=m.id,vertical=facing!==0,n=vertical?4+id*2+(facing<0?1:0):id;
- const g=rigs[n];
+ const g=rigs[m.variant?12+n:n];
  if(!g)return false;
  const t=m.time,pace=m.pace,u=m.phase*2*PI;
  const gain=lite?.37:1;
@@ -309,18 +354,21 @@ export function drawRider(c,m,lite){
  const z=vertical?.434:id===1?.322:.34;
  c.scale(z,z);c.translate(vertical?-256:-313,vertical?-approach[n-4]:-sides[id]);
  const arc=sin(s.tailBeat-.66)*gain;
- const tail=(id===2?.086:id===1?.17:id===3?.074:.106)*sway+.055*stride+.24*trail*dir;
+ const silk=gain*s.silk,flutter=gain*sin(s.flutter-.7),weight=gain*s.weight;
+ const paddle=gain*pace*sin(u*1.1+.6);
+ const fan=gain*sin(s.flightBeat-.76);
+ const tail=(id===2?.104:id===1?.18:id===3?.104:.137)*sway+.055*stride+.24*trail*dir;
  const tip=(id===2?.067:id===1?.19:id===3?.136:.18)*arc+.14*trail*dir;
- const flare=id===2?.092*cos(s.flightBeat-.62)*gain-.092*dive:0;
+ const flare=id===2?.14*fan-.092*dive-.082*m.wind*gain:0;
  if(vertical){
   const beat=id===1?.17:id===3?.087:.078;
   if(id!==2){
-   part(c,g.far,-stride*beat,0,-max(0,-reach)*19,1,1+.048*stride);
-   part(c,g.paw,stride*beat,0,-max(0,reach)*19,1,1-.048*stride);
+   part(c,g.far,-stride*beat-(id===3?.154*paddle:0),0,-max(0,-reach)*19,1,1+.048*stride);
+   part(c,g.paw,stride*beat+(id===3?.154*paddle:0),0,-max(0,reach)*19,1,1-.048*stride);
    part(c,g.hind,-stride*.15);
   }
   part(c,g.tail,id===3?tail*.56:tail*.76,0,0,1,1,tip*.68);
-  const flap=id===2?.255*wing-.085*dive-.081*dash:.136*wing;
+  const flap=id===2?.286*wing-.085*dive-.081*dash:.136*wing;
   const fold=1-.085*dash-.115*dive;
   part(c,g.wing,flap+.036*roll,0,0,fold,1+.067*wing,flare);
   part(c,g.right,-flap+.036*roll,0,0,fold,1+.067*wing,-flare);
@@ -328,7 +376,7 @@ export function drawRider(c,m,lite){
   if(id===0){
    // The dorsal fin and legs share the last vertebra. Its delayed
    // bend adds to two more joints as the wave reaches the tail tuft.
-   c.save();c.translate(245,398);c.rotate(.058*sin(s.tailBeat+.36)*gain+.09*s.lag*dir);
+   c.save();c.translate(245,398);c.rotate(.085*sin(s.tailBeat+1.3)*gain+.11*s.lag*dir);
    c.translate(-245,-398);
    part(c,g.tail,tail,0,0,1,1,tip);
    part(c,g.hind,-.14*stride+.07*arc,0,-8*reach);
@@ -337,9 +385,16 @@ export function drawRider(c,m,lite){
    c.restore();
   }else{
    part(c,g.tail,tail,0,0,1,1,tip);
-   if(id===2)part(c,g.wing,.216*wing-.118*dash-.128*dive,0,0,1-.07*dive,1+.064*wing,flare);
+   if(id===2)part(c,g.wing,.264*wing-.118*dash-.128*dive,0,0,1-.09*dive+.055*fan,1+.079*wing,flare);
   }
   if(id===1)canter(c,g,m,u,pace,jump,sway);
+  else if(id===3){
+   // Front flippers reach, catch and recover in opposition to the hind pair.
+   part(c,g.far,.23*stride,0,-6*reach,1+.078*reach,1-.046*stride);
+   part(c,g.back,-.17*paddle,0,4*reach);
+   part(c,g.hind,.17*paddle,0,-4*reach);
+   part(c,g.paw,-.28*stride-.12*push,0,6*reach,1-.086*reach,1+.056*stride);
+  }
   else{
     part(c,g.far,.076*stride-.039*sway,0,3*reach);
     part(c,g.back,.104*stride,0,4*reach);
@@ -348,10 +403,21 @@ export function drawRider(c,m,lite){
   }
  }
  c.drawImage(g.cv,0,0);
- const lean=gain*(.061*s.reins+.018*push-.026*charge);
- part(c,g.head,.014*sway+.018*stride+.036*push-.032*charge);
- part(c,g.hair,-.047*sway-.021*stride-.48*lean-.026*roll,0,.47*rock,1+.026*pace,1,-.052*arc-.35*lean);
- part(c,g.rider,.016*sway+.016*stride+(vertical?.042*roll*dir:lean),0,.33*rock);
+ const lean=gain*(.059*s.reins+.035*s.body+.018*push-.026*charge);
+ part(c,g.hem,.086*silk+.016*flutter-.027*weight,0,1.8*weight,1+.036*silk,1+.024*flutter);
+ const nod=.014*sway+.018*stride+.036*push-.032*charge+.008*weight;
+ part(c,g.head,nod);
+ if(id===0&&!vertical&&!lite){
+  // Flexible paired whiskers, following the muzzle, bend with the airflow.
+  c.save();c.translate(453,256);c.rotate(nod);c.translate(139,-46);
+  const bow=17*sin(s.flutter*.64)+16*trail,drag=22*s.speed;
+  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(68,6,32,76+bow,-14,72+bow);
+  c.bezierCurveTo(-56,66+bow,-65-drag,28+bow,-96-drag,52+bow);
+  c.lineWidth=5;c.strokeStyle="#235760";c.stroke();c.lineWidth=2.2;c.strokeStyle="#fff3ba";c.stroke();
+  c.restore();
+ }
+ part(c,g.hair,-.039*sway-.021*stride-.39*lean-.022*roll+.026*silk,0,.46*rock+weight*3,1+.026*pace,1,-.062*arc+.052*silk-.33*lean);
+ part(c,g.rider,.016*sway+.016*stride+(vertical?.042*roll*dir:lean),0,.33*rock+weight*3.7);
  if(!lite){
   if(id===3)armour(c,n,t,pace);
   if(id===2)fireTips(c,n,m,wing);

@@ -1,7 +1,9 @@
+import {grantEgg} from "./nursery221.js";
+import {flightState,flightDeck,drifts,canVisit,discoverDrift,toggleGlide,findDrift,heightTarget,skyTrail,currentName} from "./flight221.js";
 import {runVault,claimVault,passages} from "./cloudVault220.js";
 import {islands,skyNames,rites,relics,badges,marks,stories,shop,events,discover,seen,advance,windRing,scoreNote,treasure,search,progress,toggleMark,puzzle,relicStep,buySky,dailySky,finishEvent,weatherAnimal,captureSky} from "./isles220.js";
 import {airFrame,cloudFoe,nearest220,combat220,command220,burst220} from "./skyFight220.js";
-import {mount219,rideSpeed219,stepRide219} from "./ride219.js";
+import {bondRide221,mount219,rideSpeed219,stepRide219} from "./ride219.js";
 import {weatherAt} from "./weather.js";
 import {day21,hour21} from "./calendar21.js";
 import {FIXED_DT,MAX_FRAME_DT} from "./perf.js";
@@ -13,8 +15,8 @@ const {max,min,sin,cos,exp,abs,hypot,PI}=Math,clamp=(x,l,h)=>max(l,min(x,h));
 const b=(a,title,cl="",off=false)=>'<button type="button" data-action="road:air:'+a+'" class="'+cl+'"'+(off?' disabled':'')+'>'+title+'</button>';
 const skin='<canvas aria-label="天空之约"></canvas><div class="floatUI">'+
  '<header><i></i><div><small>浮 空 群 岛</small><strong></strong><span></span></div></header>'+
- '<nav>'+b("map","航图　<kbd>M</kbd>")+b("saddle","骑乘","steed")+b("out","回原野")+'</nav>'+
- '<div class="flight"><i></i><b></b></div><footer>'+b("guide","","isleQuest")+b("use","","skyUse")+'<div class="lessons"></div></footer>'+
+ '<nav>'+b("map","航图　<kbd>M</kbd>")+b("saddle","骑乘","steed")+b("home","浮空家园 <kbd>H</kbd>","extra")+b("hunt","天龙猎场 <kbd>T</kbd>","extra")+b("out","回原野")+'</nav>'+
+ '<div class="flight"><i></i><b></b></div><div class="airAlt" hidden><strong></strong><i></i><span></span></div><footer>'+b("guide","","isleQuest")+b("use","","skyUse")+'<div class="lessons"></div></footer>'+
  '<div class="note" hidden></div><div class="banner"></div></div><div class="globe" hidden></div>';
 const tracks=["起风之前","风商的罗盘","花与风车","穿越雷暴","鲸背小调","日落的次序","最后一封信"];
 const calls=["低音","中音","高音"],wilds=["雨绒狐","雾尾狐","闪电狐"];
@@ -31,6 +33,7 @@ function places(w){
   for(let i=0;i<7;i++){
    const [name,,x,y]=islands[i];all.push(pin("land",name,x,y,i,15,180));
   }
+  all.push(...w.d.drifts);
   for(let i=0;i<4;i++)cloudFoe(w.f,610+551*i,i%2?995:682,i);
   return all;
  }
@@ -78,13 +81,23 @@ function next(w){
  }
  const a=w.a,r=a.room;
  let key="launch",i=0,title="飞往"+islands[a.open][0];
+ if(w.air&&w.d.guide>=0){
+  const j=w.d.guide;w.target=w.d.drifts[j];
+  w.hint=w.closeTo(w.target)?canVisit(w.d,j)?"按 F 调查"+drifts[j].name:drifts[j].clue:"靠近"+drifts[j].name;
+  return;
+ }
+ if(w.air&&w.dest<0){
+  // Free flight is unpinned. Q is still a way home, even when every
+  // discovery is complete and the player is above a locked island.
+  w.target=null;w.hint="自由航行　·　领航至最近浮岛";return;
+ }
  if(w.air){key="land";i=w.dest;title="靠近"+islands[i][0]+"降落";}
  else if(r===a.open){
   switch(r){
    case 0:key="post";title="接过岚音的信";break;
    case 1:key="vendor";title="寻找会修罗盘的猫";break;
    case 2:key="ring";i=a.rings;title="骑乘穿过风环　"+i+" / 3";break;
-   case 3:w.target=nearest220(w,2000);w.hint="击落雷鸦　"+a.birds+" / 3";return;
+   case 3:w.target=nearest220(w,2000);w.hint="近身破盾　·　雷鸦 "+a.birds+" / 3";return;
    case 4:
     if(!a.heard){key="pilot";title="询问老舵手";}
     else{key="note";i=[0,2,1,0][a.song];title="低 高 中 低　"+a.song+" / 4";}break;
@@ -106,7 +119,9 @@ function chart(w){
     (p===100?b("tie"+i,(a.wing===i+1?"卸下":"佩戴")+badges[i],"seal"):"")+'</div></article>';
  }
  return html+'<article class="navDiary"><strong>天空手记</strong><p>云羽　'+a.tokens+'　·　遗迹　'+a.ruins+' 次<br>奇遇　'+a.total+' 次　·　羽兽　'+a.rare.toString(2).replace(/0/g,"").length+' / 3<br>藏宝图　'+(a.chapter===4?"已寻回":marks[a.chapter-1]||"集市西侧")+'</p>'+b("free","自由飞行","amber")+'</article></div>'+
- '<p>抵达、完成岛上故事、开启云匣、收集航印，各占 25%。集齐一岛即可佩戴专属流光。领航可随时用方向键打断。</p>';
+ '<p>抵达、完成故事、开启云匣、收集航印各占 25%。集齐可佩戴流光，方向键可打断领航。</p>'+
+ '<div class="drifts"><strong>云上寻蛋<small>选择一处追踪</small></strong>'+
+ drifts.map((q,i)=>b("drift"+i,(s.flight221.found&1<<i?"✓ ":"✧ ")+q.name+"<small>"+(i===1?"G 离鞍滑翔":q.lo+" – "+q.hi+" 米")+"</small>","",!!(s.flight221.found&1<<i))).join("")+'</div>';
 }
 export class IsleWalk{
  constructor(world,mode){
@@ -123,10 +138,13 @@ export class IsleWalk{
   this.subtitle=el("header span");this.steed=el(".steed");this.quest=el(".isleQuest");
   this.use=el(".skyUse");this.help=el(".lessons");this.gauge=el(".flight");this.hp=el(".flight i");this.status=el(".flight b");
   this.zoom=this.lens=1;
+  this.s.flight221??=flightState();this.alt=el(".airAlt");this.meter=el(".airAlt i");
+  this.airText=el(".airAlt strong");this.airBand=el(".airAlt span");
   prepareAir(this.assets);
   const a=this.a;
   if(mode.startsWith("vault")){
    this.vault=runVault(this.s,Number(mode.slice(-1)));
+   for(const q of this.root.querySelectorAll(".extra"))q.hidden=true;
    el("nav button").hidden=true;el("nav button:last-child").textContent="原路返回";
    el("header small").textContent="风 藏 回 廊";
    this.enter(a.room);this.install();return;
@@ -141,16 +159,17 @@ export class IsleWalk{
  enter(r,air=false,dest){
   const {a,s,p}=this;
   if(!this.vault&&!discover(s,r))return;
-  this.blur();this.air=air;this.dest=dest??a.open;this.sky=weatherAt(s);
+  this.blur();this.air=air;this.dest=dest??a.open;this.sky=weatherAt(s);this.lastHeight=-1;
   if(!this.vault)dailySky(a,day21(s),Math.random());
   if(!this.vault&&(air||r===2||r===3)&&s.sea.ride<0)s.sea.ride=0;
-  this.f=airFrame();this.jump=0;this.run=null;this.rift=0;this.fade=.58;
+  this.d=air?flightDeck():null;p.flying=false;this.look.drawShadow=!air;this.alt.hidden=!air;
+  this.f=airFrame();if(!this.vault&&!air&&r===3&&a.birds<3)this.f.danger=2.7;this.jump=0;this.run=null;this.rift=0;this.fade=.58;
   this.all=places(this);
   p.x=air?islands[r][2]+120:720;p.y=air?islands[r][3]+96:674;
   if(r===2&&!air)p.x=535;
   this.cx=p.x;this.cy=p.y-80;this.wide=air?3040:1536;this.high=air?1640:864;
   resetTravel(p);this.mount.id=-2;
-  stepRide219(this.mount,p,0,s.sea.ride);
+  stepRide219(this.mount,p,0,s.sea.ride);this.bond();
   this.streak.textContent=this.vault?"风藏回廊":air?"穿 云　·　自由航行":islands[r][0];
   this.streak.hidden=this.lite;
   this.streak.style.animation="none";void this.streak.offsetWidth;this.streak.style.animation="";
@@ -210,11 +229,14 @@ export class IsleWalk{
   if(k==="KeyM")return this.mode?this.hide():this.openMap();
   if(k==="KeyF"||k==="KeyE"||k==="Enter"||this.mode&&k==="Space"){
    if(this.mode==="story")return this.read();
+   if(this.mode==="drift")return this.click("keep");
    if(!this.mode)return this.click("use");
    return;
   }
   if(this.mode)return;
   this.world.keys[k]=true;
+  if(k==="KeyH"||k==="KeyT")return this.click(k==="KeyH"?"home":"hunt");
+  if(k==="KeyG"&&this.air)return this.glide();
   if(k==="KeyB")this.click("saddle");
   if(k==="KeyQ")this.click("guide");
   if(k==="KeyJ")this.attack("slash");
@@ -222,18 +244,49 @@ export class IsleWalk{
   if(k==="KeyL")this.attack("dive");
   if(k==="Space")this.attack("boost");
  }
+ bond(){
+  bondRide221(this.mount,this.s);
+ }
+ glide(){
+  if(!this.air||this.f.pending||this.f.run>0||this.d.shift>0)return;
+  this.p.flying=toggleGlide(this.d,this.mount.face);
+  this.f.immune=max(this.f.immune,.33);
+  this.sound(this.p.flying?"bellBloom":"bellStep");
+  burst220(this.f,this.p.x,this.p.y-80,5,12);this.hud();
+ }
+ drift(i){
+  const {s,d}=this;
+  if(!this.air||!drifts[i]||!this.closeTo(d.drifts[i]))return;
+  if(s.flight221.found&1<<i)return this.say("这里的蛋已经送回家园了");
+  d.guide=i;
+  if(!canVisit(d,i))return this.say(drifts[i].clue);
+  this.modal("drift",drifts[i].name,'<p>'+drifts[i].story+'</p>'+b("keep",drifts[i].action+'　 F',"amber"));
+ }
  attack(kind){
+  if(this.d?.glide){if(kind!=="slash")this.say("按 G 重新骑乘后可使用骑战技能");return;}
   if(this.s.sea.ride===-1){this.say("按 B 召唤神兽后即可骑战");return;}
-  if(command220(this,kind)&&kind==="boost")this.auto=null;
+  if(command220(this,kind)){
+   if(this.air)skyTrail(this.d,this.mount,kind);
+   if(kind==="boost"){this.auto=null;if(this.mount.id===1)this.jump=.47;}
+  }
  }
  depart(i,auto=true){
   if(!this.air)this.enter(this.a.room,true,i);
-  this.dest=i;next(this);this.auto=auto?this.target:null;
+  this.d.guide=-1;this.dest=auto?i:-1;next(this);this.auto=auto?this.target:null;
  }
  click(id){
   const {s,a}=this;
   if(this.mode){
    if(id==="close")return this.hide();
+   if(id==="keep"&&this.mode==="drift"){
+    const j=this.d.guide,q=drifts[j];
+    if(discoverDrift(s,this.d,j)){
+     this.d.guide=-1;this.hide();
+     this.say(grantEgg(s,q.id,q.quality));this.sound("bellBloom");
+     burst220(this.f,this.p.x,this.p.y-78,q.id,25);this.save();
+    }
+    return;
+   }
    if(id==="next"&&this.mode==="story")return this.read();
    const i=Number(id.slice(-1));
    if(this.mode==="shop"&&id.startsWith("buy")){
@@ -242,6 +295,10 @@ export class IsleWalk{
    if(this.mode!=="chart")return;
    this.hide();
    if(id==="free")return this.depart(a.open,false);
+   if(id.startsWith("drift")&&drifts[i]&&!(s.flight221.found&1<<i)){
+    this.depart(a.open,false);this.d.guide=i;next(this);this.auto=this.target;this.hud();
+    this.say(drifts[i].name+"　·　"+drifts[i].clue);return;
+   }
    if(id.startsWith("go")&&seen(a,i))return this.enter(i);
    if(id.startsWith("fly")&&i<=a.open)return this.depart(i);
    if(id.startsWith("tie")&&toggleMark(a,i)){this.save();this.say(a.wing?"装备流光 · "+badges[i]:"已取下流光");}
@@ -249,17 +306,27 @@ export class IsleWalk{
   }
   switch(id){
    case "out":return this.world.leaveSky();
+   case "home":case "hunt":if(!this.vault)return this.world.skyExtra(id);break;
    case "map":return this.openMap();
    case "saddle":{
     if(this.f.pending||this.f.run||this.f.lock)return;
+    if(this.d?.glide)return this.glide();
     const id=s.sea.ride=s.sea.ride===3?(this.air?0:-1):s.sea.ride+1;
-    this.mount.id=-2;this.jump=0;stepRide219(this.mount,this.p,0,id);
+    this.mount.id=-2;this.jump=0;stepRide219(this.mount,this.p,0,id);this.bond();
     this.say(id<0?"已下骑":skyNames[id]+"　·　"+rites[id]);
     this.sound("bellStep");this.hud();this.save();return;
    }
    case "guide":
     next(this);
     if(this.auto)return this.blur();
+    if(!this.target&&this.air&&this.dest<0){
+     let range=Infinity;
+     for(const o of this.all)if(o.kind==="land"&&o.index<=a.open){
+      const dist=hypot(o.x-this.p.x,o.y-this.p.y);
+      if(dist<range){this.dest=o.index;range=dist;}
+     }
+     next(this);
+    }
     if(!this.target)return;
     if(this.target.kind&&this.closeTo(this.target))return this.interact(this.target);
     this.auto=this.target;return;
@@ -274,13 +341,14 @@ export class IsleWalk{
   }
  }
  closeTo(o){
-  return hypot(o.x-this.p.x,o.y-this.p.y)<(o.kind==="land"?166:103);
+  return hypot(o.x-this.p.x,o.y-this.p.y)<(o.kind==="land"?166:o.kind==="drift"?151:103);
  }
  interact(o){
   if(!o||o.hidden||!this.closeTo(o))return;
   this.auto=null;
   const {s,a,f}=this,i=o.index;
   switch(o.kind){
+   case "drift":return this.drift(i);
    case "crystal":return this.touch(o);
    case "land":
     if(i>a.open)return this.say("风墙挡住了去路。先去"+islands[a.open][0]);
@@ -359,6 +427,7 @@ export class IsleWalk{
   let nearest=null,d=1e9;
   for(const o of this.all){
    const k=o.kind;
+   if(k==="drift")o.hidden=!!(s.flight221.found&1<<o.index);
    if(k==="chart")o.hidden=o.index!==a.chapter;
    if(k==="loot"||k==="seals")o.hidden=!!(a[k]&1<<a.room);
    if(k==="ring")o.hidden=o.index<a.rings;
@@ -374,47 +443,60 @@ export class IsleWalk{
   const {a,s,p,f}=this,id=s.sea.ride;
   this.find();next(this);
   const n=this.near,hr=hour21(s),count=Math.ceil(this.rift),skill=Math.ceil(f.skill);
-  const stamp=[a.room,a.open,id,this.hint,n?.title,f.hp,skill,hr,!!this.auto,a.tokens,count,this.run?.done,this.run?.at,!!this.air,this.sky.weather].join("|");
+  if(this.air){
+   const d=this.d,v=Math.round(d.alt);
+   if(v!==this.lastHeight){this.airText.textContent=v+" 米";this.meter.style.transform="scaleX("+(v/420)+")";this.lastHeight=v;}
+   const band=currentName(d);if(this.airBand.textContent!==band)this.airBand.textContent=band;
+  }
+  const stamp=[this.d?.glide,this.d?.guide,a.room,a.open,id,this.hint,n?.title,f.hp,skill,hr,!!this.auto,a.tokens,count,this.run?.done,this.run?.at,!!this.air,this.sky.weather].join("|");
   if(stamp===this.lastHUD)return;
   this.lastHUD=stamp;
   this.title.textContent=this.vault?passages[this.vault.id].name:this.air?"鲸歌航道":islands[a.room][0];
   this.subtitle.textContent=hr+" 时　·　"+(this.vault?"风藏回廊":this.air?"凌空":a.room===3?"雷暴":this.sky.weatherName)+"　·　云羽 "+a.tokens;
-  this.steed.innerHTML=(id<0?"召唤神兽":skyNames[id])+"　<kbd>B</kbd>";
-  this.quest.innerHTML="<small>✧　"+(this.auto?"领航中　·　方向键取消":this.vault?"风藏回廊　·　第一响开始计时":tracks[a.open])+"</small><strong>"+(count?"奇遇　"+count+" 秒":this.hint)+"</strong><kbd>Q</kbd>";
+  this.steed.innerHTML=(this.d?.glide?"召回坐骑":id<0?"召唤神兽":skyNames[id])+"　<kbd>B</kbd>";
+  this.quest.innerHTML="<small>✧　"+(this.auto?"领航中　·　方向键取消":this.vault?"风藏回廊　·　第一响开始计时":this.air&&this.d.guide>=0?"云上寻蛋":tracks[a.open])+"</small><strong>"+(count?"奇遇　"+count+" 秒":this.hint)+"</strong><kbd>Q</kbd>";
   this.root.classList.toggle("sailing",!!this.auto&&!this.near);
   this.gauge.hidden=!this.air&&!f.foes.length;
   this.hp.style.width=f.hp+"%";this.status.textContent="御风　"+f.hp+" / 100";
   this.use.hidden=!n;
   if(n)this.use.innerHTML="<kbd>F</kbd>　"+(n.kind==="land"?(n.index>a.open?"未解锁":"降落 · ")+n.title:n.kind==="stone"&&this.run.done?"重排遗迹":n.title);
   this.help.innerHTML=id<0?"WASD 移动　·　滚轮缩放　·　B 骑乘":
-    "<kbd>空格</kbd> 冲刺　<kbd>J</kbd> 攻击　<kbd>L</kbd> 俯冲<br><kbd>K</kbd> "+rites[id]+(skill?" "+skill+" 秒":"　·　已就绪");
+    "<kbd>空格</kbd> 冲刺　<kbd>J</kbd> 攻击　<kbd>L</kbd> 俯冲斩<br><kbd>K</kbd> "+rites[id]+(skill?" "+skill+" 秒":"　·　已就绪");
+  if(this.air){
+   if(this.d.glide)this.help.innerHTML="展翼滑翔　<kbd>G</kbd> 回到鞍上";
+   this.help.innerHTML+="<br><kbd>Z</kbd> 上升　<kbd>X</kbd> 降低"+(this.d.glide?"":"　<kbd>G</kbd> 滑翔");
+  }
  }
  step(h){
   const {p,a,s,world,f,mount:m}=this,k=world.keys,id=s.sea.ride,ox=p.x,oy=p.y;
-  if(m.id!==id)stepRide219(m,p,0,id);
+  if(m.id!==id){stepRide219(m,p,0,id);this.bond();}
   let x=+(!!(k.KeyD||k.ArrowRight))-(!!(k.KeyA||k.ArrowLeft));
   let y=+(!!(k.KeyS||k.ArrowDown))-(!!(k.KeyW||k.ArrowUp));
   if(x||y)this.auto=null;
   this.ax=x;this.ay=y;
   const fast=k.ShiftLeft||k.ShiftRight;
-  const speed=(this.air?232:157)*rideSpeed219(id,m)*(fast?1.44:1);
+  const d=this.d;
+  const rate=d?heightTarget(d,p,k,h,!!this.auto):1;
+  if(d)findDrift(d,this.t);
+  const speed=(this.air?232:157)*rideSpeed219(id,m)*(fast?1.44:1)*rate;
   if(this.auto){
    x=this.auto.x-p.x;y=this.auto.y-p.y;
-   if(hypot(x,y)<(this.auto.kind==="land"?85:this.auto.hp?237:this.auto.kind==="ring"?25:this.auto.kind?49:5)||this.auto.hidden||this.auto.hp===0){this.auto=null;x=y=0;}
+   if(hypot(x,y)<(this.auto.kind==="land"?85:this.auto.hp?142:this.auto.kind==="ring"?25:this.auto.kind?49:5)||this.auto.hidden||this.auto.hp===0){this.auto=null;x=y=0;}
   }
   const n=hypot(x,y);
   if(n){x*=speed/n;y*=speed/n;}
+  if(d){x+=d.fx;y+=d.fy;}
   if(f.run){x=f.dx*880;y=f.dy*880;}
-  if(id===1&&f.run)this.jump=max(.26,this.jump);
+
   this.jump=max(0,this.jump-h);
   p.x=clamp(p.x+x*h,88,this.wide-88);
   p.y=clamp(p.y+y*h,this.air?170:322,this.high-122);
   this.look.scale=.88+(p.y-504)*(this.air?0:.00034);
   stepTravel(p,p.x-ox,p.y-oy,h,250,this.look.scale);this.look.face=p.face;
   stepRide219(m,p,h,id,fast);m.jump=sin(this.jump/.47*PI);
-  if(id<0)this.rig.update(p,h,this.look.appearance,true,false,false,this.sky);
+  if(id<0||d?.glide)this.rig.update(p,h,this.look.appearance,true,-1,false,this.sky);
   else advanceTravel(s,h,hypot(p.x-ox,p.y-oy),null,id);
-  if(k.KeyJ)this.attack("slash");
+  if(k.KeyJ&&id>=0&&!d?.glide)this.attack("slash");
   combat220(this,h);
   if(f!==this.f)return;
   if(this.vault){
@@ -461,7 +543,8 @@ export class IsleWalk{
   }
   const rate=1-exp(-h*12),x=this.p.x,y=this.p.y-74;
   this.cx+=(x-this.cx)*rate;this.cy+=(y-this.cy)*rate;this.zoom+=(this.lens-this.zoom)*rate;
-  this.scale=min(max(c.width/1536,c.height/864),min(c.width/1060,c.height/620))*this.zoom;
+  const altZoom=this.air?1+(180-this.d.alt)*(this.lite?.00017:.00064):1;
+  this.scale=altZoom*min(max(c.width/1536,c.height/864),min(c.width/1060,c.height/620))*this.zoom;
   this.ox=clamp(c.width/2-this.cx*this.scale,min(0,c.width-this.wide*this.scale),max(0,(c.width-this.wide*this.scale)/2));
   this.oy=clamp(c.height/2-this.cy*this.scale,min(0,c.height-this.high*this.scale),max(0,(c.height-this.high*this.scale)/2));
   paintIsles(this);

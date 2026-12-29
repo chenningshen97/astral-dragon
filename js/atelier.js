@@ -321,6 +321,17 @@ export class Acting {
         this.nod=7.8*reach;
         this.left+=.05*reach;
       }
+      if(gesture==="chaseStar"){
+        const reach=envelope(ap,.11,.41,.67,.94);
+        const wave=sin(ap*PI*5)*reach;
+        this.right-=1.12*reach+.09*wave;
+        this.bendR=-.23*reach+.1*wave;
+        this.head+=.19*reach-.072*wave;
+        this.nod=reach*(-5-3*sin(ap*PI*2));
+        this.gaze=.88*reach;
+        this.left-=.17*reach;
+        this.blink=envelope(ap,.62,.67,.71,.78);
+      }
       if(gesture==="catchDrop"){
         const reach=envelope(ap,.03,.41,.68,.94);
         this.right-=1.12*reach;
@@ -486,6 +497,19 @@ export function drawAtelier(c,image,rig,sp,drops,style,t,fit,socket){
   sleeve(c,p,-1,a.left,a.kind==="stretch"?1+.24*a.effort:1,up,a.bendL);
   sleeve(c,p,1,a.right,1+.30*a.effort,up,a.bendR);
   weatherProp(c,a,t);
+  if(a.kind==="chaseStar"){
+    const u=rig._sampleOpts.actionProgress;
+    c.save();c.globalCompositeOperation="lighter";
+    const alpha=c.globalAlpha;
+    for(let j=4;j>=0;j--){
+      const q=max(0,u-j*.024),orbit=envelope(q,0,.34,.64,1);
+      const x=230+43*(1-orbit)+17*sin(PI*q*3),y=59+55*orbit-11*cos(PI*q*5);
+      c.globalAlpha=alpha*envelope(q,.01,.17,.79,.97)*(1-j*.18);
+      c.fillStyle=j?"#ffed95":"#fffaac";const r=j?3:9+1.65*sin(PI*q*11);
+      c.beginPath();c.ellipse(x,y,r,r*.3,-.23,0,2*PI);c.ellipse(x,y,r*.33,r,-.23,0,2*PI);c.fill();
+    }
+    c.restore();
+  }
   if(a.rise>.66){
     const u=rig._sampleOpts.actionProgress;
     c.save();c.translate(231,125-62*max(0,1-u/.59));

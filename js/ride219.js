@@ -1,3 +1,4 @@
+import {activeBeast} from "./nursery221.js";
 // The saddle belongs to a journey, not the combat party. Borrowing a mount
 // never recruits its spirit or changes who receives companion bond progress.
 import {saddle220,resetSaddle220,stepSaddle220} from "./rideMotion220.js";
@@ -12,7 +13,7 @@ const speed=[1.54,1.8,1.44,1.28];
 const names=["青龙","白虎","朱雀","玄武"];
 const action=["腾云 · 同层导航可直飞","疾驰 · 空格飞跃","滑翔 · 长按移动借风加速","踏浪 · 可漫游海岸"];
 const ink=["#69f6cf","#c3e7ff","#ffaf52","#66ddff"];
-export const rideSpeed219=(id,m)=>id===2&&m?speed[2]*(1+.38*m.wind):speed[id]||1;
+export const rideSpeed219=(id,m)=>(id===2&&m?speed[2]*(1+.38*m.wind):speed[id]||1)*(1+(m?.swiftness||0));
 // A dragon can fly a straight route within either world, never around a
 // crossing's unlock checks. Switching mounts recalculates any active route.
 export function routeRide219(id,from,to){
@@ -21,11 +22,11 @@ export function routeRide219(id,from,to){
 }
 export function rideName219(s){
  const id=s.sea?.ride;
- return names[id]?(s.spirits?.pack[id]?.owned?"":"试骑 · ")+names[id]:"召唤神兽";
+ return names[id]?((activeBeast(s,id)||s.spirits?.pack[id]?.owned)?"":"试骑 · ")+names[id]:"召唤神兽";
 }
 export function clearTrial219(s){
  const id=s.sea?.ride;
- if(s.sea&&(!names[id]||!s.spirits?.pack[id]?.owned))s.sea.ride=-1;
+ if(s.sea&&(!names[id]||(!s.spirits?.pack[id]?.owned&&!activeBeast(s,id))))s.sea.ride=-1;
 }
 export function cycle219(s,sea=false){
  const old=s.sea.ride;
@@ -34,9 +35,16 @@ export function cycle219(s,sea=false){
  return rideName219(s)+"　"+(sea?"潜游 · Shift 加速":action[id]);
 }
 export function mount219(){
- return {saddle:saddle220(),id:-1,face:1,facing:0,oldFace:1,oldFacing:0,time:0,wind:0,pace:0,phase:0,turn:0,bank:0,jump:0,
+ return {saddle:saddle220(),variant:0,bright:0,swiftness:0,strength:0,id:-1,face:1,facing:0,oldFace:1,oldFacing:0,time:0,wind:0,pace:0,phase:0,turn:0,bank:0,jump:0,
   x:NaN,y:NaN,flight:0,cd:0,settling:false,fx:0,fy:0,tx:0,ty:0,
   trail:new Float32Array(N*3),heading:new Float32Array(N),paw:new Int8Array(N),stride:0,side:1,index:0,samples:0,last:0};
+}
+export function bondRide221(m,s){
+ const beast=m.id>=0?activeBeast(s,m.id):null;
+ m.variant=beast?.shiny?1:0;
+ m.bright=beast?.stage===3?1:0;
+ m.swiftness=beast?(beast.talent===0?.08:.034)+.012*beast.quality:0;
+ m.strength=beast?(beast.talent===3?.12:.06)+.018*beast.quality:0;
 }
 export function bakeRide219(assets){prepareRigs(assets);}
 export function moveRide219(m,p,x,y,id,out){
@@ -77,6 +85,7 @@ export function advanceLeap219(m,p,h){
 export function stepRide219(m,p,h,id,run=false){
  const dx=p.x-m.x,dy=p.y-m.y,d=hypot(dx,dy);
  if(m.id!==id||!Number.isFinite(d)||d>88){
+  if(m.id!==id)m.variant=m.bright=m.strength=m.swiftness=0;
   m.id=id;m.x=p.x;m.y=p.y;m.samples=m.index=m.last=m.pace=m.bank=m.phase=0;
   m.face=p.face||1;m.facing=0;m.time=0;m.turn=0;
   m.stride=m.jump=m.flight=m.cd=m.wind=0;resetSaddle220(m.saddle,m.face);return;
@@ -157,7 +166,21 @@ export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false,sky=fals
   }
  }
  c.scale(scale,scale);
- if(!lite)seal(c,id,t);
+ if(!lite){
+  seal(c,id,t);
+  if(m.variant||m.bright){
+   c.save();c.globalCompositeOperation="lighter";
+   for(let i=0;i<10;i++){
+    const a=t*.97+i*TAU*.1;
+    const tx=cos(a)*69,ty=sin(a)*13-13;
+    c.globalAlpha=.31+.21*sin(t*2.7+i*1.9);
+    spiritGlow(c,m.variant?(id+1)%4:id,tx,ty,18);
+    c.fillStyle=m.variant?"#fff7bb":"#daffff";
+    c.beginPath();c.ellipse(tx,ty,1.7,2.8,-a,0,TAU);c.fill();
+   }
+   c.restore();
+  }
+ }
  // The contact shadow follows elevation and foot compression. Sky mounts
  // trail a faint penumbra instead of a solid opaque ground stamp.
  const flatten=(1-.33*m.jump)*(1-.28*m.saddle.dive);

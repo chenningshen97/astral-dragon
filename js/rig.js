@@ -243,8 +243,8 @@ export const IDLE_INTERACTIONS = Object.freeze([
 ]);
 
 const FEATURED_GESTURES = ["fixHair","stretch","touchHorn"];
-const QUIET_GESTURES = ["rubEyes","catchDrop","sit"];
-const idleDuration=name=>name==="blink"?.35:name==="sit"?5.3:1.7;
+const QUIET_GESTURES = ["rubEyes","catchDrop","sit","chaseStar"];
+const idleDuration=name=>name==="blink"?.35:name==="sit"?5.3:name==="chaseStar"?2.55:1.7;
 const SOLO_GESTURES = IDLE_INTERACTIONS.filter(name => name !== "lookPet");
 
 // Five-stage appearance looks. These only affect presentation (palette/effects/
@@ -1432,6 +1432,7 @@ export class LumiRig {
       // sleepy, then sit down for a moment after the last full cycle.
       this.idleAction = p.drawn!==0 ? pick :
         precip && beat%3===0 ? "catchDrop" :
+        !precip&&climate?.night&&beat%4===0 ? "chaseStar" :
         beat%8===1 ? "yawn" : beat%8===3 ? "rubEyes" : beat%8===5&&!precip ? "sit" :
         beat%2===0 ? FEATURED_GESTURES[beat/2%3] : pick;
       this.lastIdleAction = this.idleAction;

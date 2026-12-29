@@ -1,3 +1,4 @@
+import {vault221,lockCounter221,flashStrike221,connect221,step221,brace221,tactics221,read221} from "./ground221.js";
 import {advance220,blood220,branch220,perfect220,relay220,release220,returnTick220,sendBack220,starHit220} from "./starBattle220.js";
 import {earnStar220} from "./stars220.js";
 import {setupDepth,syncDepth,tickDepth,depthHit,dreamWake219,mirrorReady,dragonLoot219,eliteLoot219} from "./depth219.js";
@@ -2709,6 +2710,7 @@ export class Game {
       if(accepted&&name==="pair")evolveCub(this);
       return accepted;
     }
+    if(name==="skill"&&p.follow==="air")return vault221(this,dir);
     if(name?.startsWith("weapon")&&name.length===7)return equipForm(this,+name[6]);
     if(name==="fly"&&p.mounted){
       if(p.buddy.air>0){p.buddy.air=0;this.emit("fx","flyLand",p);return true;}
@@ -3362,6 +3364,11 @@ export class Game {
       }
     }
 
+    if(d>0&&brace221(this,o,source,hitMeta,heavySource)){
+      blockedFront=true;crit=false;d=Math.max(1,Math.round(d*.35));
+      this.emit("fx","block",o);
+    }
+    if(!blockedFront)d=flashStrike221(this,o,d,source,hitMeta);
     if(!o.nian&&!(o.duel?.sun&&o.phase===3))
       d=starHit220(this,o,d,source,hitMeta,crit,blockedFront);
     d=depthHit(this,o,d,source,hitMeta,blockedFront);
@@ -3405,6 +3412,7 @@ export class Game {
     const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
+    if(realDmg&&!blockedFront)connect221(this,o,source,hitMeta);
     if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
     creditStrike(this,realDmg,source,hitMeta);
     if(realDmg)gainBond(this,source,crit);
@@ -4092,6 +4100,7 @@ export class Game {
     p.style = weaponStyle(weapon);
     p.tier = weaponTier(weapon?.rarity);
     this.swingSerial++;
+    lockCounter221(this,marked);
     const offset = p.dodgeComboTimer > 0 && !p.buff;
     const dashSlash = p.dashSlashTimer > 0 && !p.buff;
     p.combo = offset ? p.dodgeCombo + 1 : p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
@@ -4463,7 +4472,8 @@ export class Game {
     // Active dash/rush/pounce/retreat states
     if (o.rush > 0) {
       o.rush -= dt;
-      move(z, o, o.aim.x * 860 * dt, o.aim.y * 860 * dt);
+      const stride=(o.wing221===0?615:860)*dt;
+      move(z,o,o.aim.x*stride,o.aim.y*stride);
       if (d < 73) this.hurt(o.dmg, o);
       if (o.rush <= 0 && o.hp > 0 && !o.phaseInv && !o.stun) {
         // Phase 2+ consecutive 2nd rush (keeps Phase 1 single rush -> echoRing intact)
@@ -4781,6 +4791,8 @@ export class Game {
     o.face = u.x > 0 ? -1 : 1;
     const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1) * (affixFrenzy ? 1.35 : 1);
 
+    if(!boss&&tactics221(this,o,dt,u,d,step))return;
+
     // Type 4: 月影狼 (flanking + charged 2-stage pounce + group slot awareness)
     if (o.type === 4) {
       if (o.cool <= 0 && d < 250 && this.canStartMeleeAttack(o)) {
@@ -4866,6 +4878,7 @@ export class Game {
           const seq = ["breath", "ringBarrage", "claw", "fanBreath", "rush"];
           mode = seq[o.cycle++ % seq.length];
         }
+        mode=read221(this,o,mode,d);
         o.mode = mode;
         o.clawSeq = 0;
         o.rushChain = 0;
@@ -5092,6 +5105,7 @@ export class Game {
     tickDepth(this,dt,stTick);
     advance220(this,dt,stTick);
     tickForms(this,dt,stTick);
+    step221(this,stTick);
     const dAbTick = stTick.dragon || dragonAbilities(s);
 
     // Stage 2: Double-dash independent charge recovery (keeps p.cool synced for 1-charge Stage 1 compat)

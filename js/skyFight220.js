@@ -8,8 +8,8 @@ export function airFrame(){
   pending:"",dx:0,dy:0,warning:0,x:0,y:0,circle:0,hurt:0,race:0,run:0,lock:0};
 }
 export function cloudFoe(f,x,y,id,job="patrol"){
- const maxHp=job==="thunder"?142:94;
- f.foes.push({x,y,bx:x,by:y,n:id,job,hp:maxHp,maxHp,hit:0,clock:1+id*.33,mark:0,angle:0,freeze:0});
+ const maxHp=job==="thunder"?185:94;
+ f.foes.push({x,y,bx:x,by:y,n:id,job,ward:job==="thunder"?1:0,bare:0,gleam:0,hp:maxHp,maxHp,hit:0,clock:1+id*.33,mark:0,angle:0,freeze:0});
 }
 export function burst220(f,x,y,id,n=8){
  for(let i=0;i<n;i++){
@@ -55,10 +55,20 @@ function fire(f,x,y,theta,speed,id,damage,lifetime,bad=false){
  b.x=x;b.y=y;b.vx=speed*cos(theta);b.vy=speed*sin(theta);b.angle=theta;
  b.life=lifetime;b.id=id;b.damage=damage;b.bad=bad;b.age=0;
 }
-function hit(w,o,value,id){
+function hit(w,o,value,id,dive=false){
  if(o.hp<=0)return;
  const {f,a,s}=w;
- o.hp=max(0,o.hp-Math.round(value*(1+rank220(s,3)*.04)));
+ if(o.ward){
+  if(!dive&&hypot(o.x-w.p.x,o.y-w.p.y)>245){
+   o.gleam=.22;
+   if(!f.explain){w.say("雷羽挡住远射，靠近金圈或用 L 俯冲破盾");f.explain=true;}
+   return;
+  }
+  o.ward=0;o.bare=5.2;o.freeze=max(o.freeze,.44);o.mark=0;o.clock=1;
+  burst220(f,o.x,o.y-63,0,15);w.sound("bellStep");
+ }
+ const power=1+rank220(s,3)*.04+(w.mount?.strength||0);
+ o.hp=max(0,o.hp-Math.round(value*power));
  o.hit=.14;burst220(f,o.x,o.y-68,id,o.hp?6:14);
  f.shake=.09;
  if(o.hp)return;
@@ -82,7 +92,7 @@ function release(w){
  if(id===3&&!drop){f.shield=2.8;f.hp=min(100,f.hp+22);}
  for(const o of f.foes){
   if(!o.hp||hypot(o.x-p.x,o.y-p.y)>f.radius)continue;
-  hit(w,o,drop?68:[51,100,50,65][id],id);
+  hit(w,o,drop?68:[51,100,50,65][id],id,drop);
   if(id===1&&!drop)o.freeze=1.35;
  }
  if(drop||id===3)return;
@@ -109,6 +119,9 @@ export function combat220(w,h){
  for(const s of f.spark)if(s.life>0){
   s.life-=h;s.x+=s.vx*h;s.y+=s.vy*h;s.vy+=120*h;
  }
+ if(w.air&&w.d?.struck){
+  damage(w,16);if(w.f!==f)return;
+ }
  if(!w.vault&&!w.air&&a.room===3&&a.open===3){
   if((f.danger-=h)<=0){
    f.danger=2.45;f.warning=1.02;f.x=p.x;f.y=p.y;
@@ -122,11 +135,16 @@ export function combat220(w,h){
  for(const o of f.foes){
   if(o.hp<=0)continue;
   if(o.hit>0)o.hit-=h;
+  if(o.gleam>0)o.gleam-=h;
+  if(o.bare>0&&(o.bare-=h)<=0)o.ward=1;
   if(o.freeze>0){o.freeze-=h;continue;}
   const d=hypot(o.x-p.x,o.y-p.y);
   if(o.mark>0){
    if((o.mark-=h)<=0){
-    fire(f,o.x,o.y,o.angle,295,4,13,2.45,true);o.clock=2.3;
+    if(o.job==="thunder"){
+     for(let j=-1;j<=1;j++)fire(f,o.x,o.y,o.angle+.31*j,320,4,12,2.36,true);
+    }else fire(f,o.x,o.y,o.angle,295,4,13,2.45,true);
+    o.clock=2.3;
    }
   }else{
    o.x=o.bx+cos(t*.94+o.n)*85;o.y=o.by+sin(t*1.47+o.n)*58;

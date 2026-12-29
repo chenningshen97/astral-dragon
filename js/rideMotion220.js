@@ -16,6 +16,7 @@ export function resetSaddle220(a,face){
  a.turn=a.lag=a.tail=a.tailV=a.reins=a.reinsV=a.roll=a.rollV=a.brake=0;
  a.jump=a.impact=a.speed=a.flightBeat=a.tailBeat=a.turnKick=a.groundSpeed=0;
  a.face=face;a.facing=0;
+ a.heave=a.heaveV=a.silk=a.silkV=a.body=a.bodyV=a.flutter=a.weight=a.weightV=a.recovery=0;
 }
 export function rideAction220(m,kind,dx=0,dy=0){
  if(!m||m.id<0||!Object.hasOwn(strokes,kind))return false;
@@ -65,7 +66,8 @@ export function stepSaddle220(m,dx,dy,d,h){
  a.turnKick*=exp(-12*h);
  a.brake*=exp(-6*h);
  a.impact*=exp(-9*h);
- if(a.jump>0&&m.jump===0)a.impact=1;
+ if(a.jump>0&&m.jump===0){a.impact=1;a.recovery=1;}
+ a.recovery*=exp(-5.3*h);
  a.jump=m.jump;
  if(d>.012){
   const u=dx/d,v=dy/d;
@@ -90,6 +92,16 @@ export function stepSaddle220(m,dx,dy,d,h){
  const push=a.speed*.56+m.bank*.75-.5*a.brake+.23*m.jump;
  chase(a,"reins","reinsV",push+a.thrust+.92*a.dash+.63*a.dive-.45*a.charge,h,27);
  chase(a,"roll","rollV",a.turn+.21*a.lastY*a.speed,h,20);
+ // Separate seat compression, weight transfer and cloth inertia. The seat
+ // settles first on landing. Robe and mane change heading a little later.
+ const wave=m.phase*TAU;
+ const foot=m.id===1?.56*sin(wave*2-.9)*m.pace*(1-m.jump):0;
+ const pull=a.speed*.58+a.roll*.17+.46*a.dash+.39*a.dive-.45*a.brake;
+ chase(a,"body","bodyV",pull,h,20);
+ chase(a,"silk","silkV",a.body+min(.4,pull*.33)-.18*a.tail,h,13);
+ a.flutter=(a.flutter+h*(5.6+6*a.speed+2.4*m.wind))%TAU;
+ chase(a,"heave","heaveV",foot+.61*a.impact-.28*m.jump+.37*a.brake,h,30);
+ chase(a,"weight","weightV",a.heave-.29*foot,h,17);
 }
 export function wingBeat220(m){
  const s=m.saddle;

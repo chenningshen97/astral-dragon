@@ -7,7 +7,7 @@ import {LumiRig} from "./rig.js";
 import {resetTravel,stepTravel} from "./motion.js";
 import {visitSpirit} from "./spiritAI217.js";
 import {advanceTravel} from "./spirits217.js";
-import {mount219,cycle219,rideSpeed219,rideName219,stepRide219} from "./ride219.js";
+import {bondRide221,mount219,cycle219,rideSpeed219,rideName219,stepRide219} from "./ride219.js";
 import {paintSea219} from "./seaArt219.js";
 
 const {max,min,hypot,sin,cos,abs,exp}=Math;
@@ -112,7 +112,7 @@ export class SeaWalk{
   if(dir===0){p.x=r===0?329:1160;p.y=r===0?359:392;}p.face=dir<0?-1:1;
   this.cx=p.x;this.cy=p.y-82;this.ally.x=p.x-116;this.ally.y=p.y;
   this.wake.fill(0);this.jumping=this.drift=this.swim=0;
-  this.mount.x=NaN;stepRide219(this.mount,p,0,r===5?-1:a.ride);
+  this.mount.x=NaN;stepRide219(this.mount,p,0,r===5?-1:a.ride);bondRide221(this.mount,this.s);
   this.spirit=null;this.rig.reset();resetTravel(p);
   this.label.textContent=coasts[r][0];this.arrival=this.t;this.stamp=null;
   this.saddle.hidden=r===5;
@@ -178,7 +178,7 @@ export class SeaWalk{
   }
   if(id==="ride"&&a.room!==5){
    this.tell(cycle219(s,this.wet));this.sound("bellPet");
-   this.jumping=0;stepRide219(this.mount,this.p,0,a.ride);this.save();return;
+   this.jumping=0;stepRide219(this.mount,this.p,0,a.ride);bondRide221(this.mount,this.s);this.save();return;
   }
   if(id==="exit")return this.leave();
   if(id==="seek"){this.auto=this.target=target219(a,this.all);return;}

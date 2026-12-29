@@ -487,21 +487,21 @@ export function drawArms(c,p,lite,back=false){
 }
 export function drawParts(v,m){
   if(!m.parts)return;
-  const c=v.c,y=m.y+21;
+  const c=v.c,y=m.y+21,three=m.type===3,w=three?210:142;
   const x=m.x;
   c.save();
   c.fillStyle="#27172de8";
   c.beginPath();
-  if(c.roundRect)c.roundRect(x-71,y-10,142,22,8);
-  else c.rect(x-71,y-10,142,22);
+  if(c.roundRect)c.roundRect(x-w*.5,y-10,w,22,8);
+  else c.rect(x-w*.5,y-10,w,22);
   c.fill();
   c.textAlign="center";c.textBaseline="middle";c.font="bold 12px system-ui";
-  for(let i=0;i<2;i++){
-    const key=i?"mail":"horn",labels=i?"甲":"角";
-    const n=m.parts[key],span=i?9:6;
-    const sx=x+(i?4:-64);
+  for(let i=0;i<(three?3:2);i++){
+    const labels=i===2?"翼":i?"甲":"角";
+    const n=i===2?m.wing221??6:i?m.parts.mail:m.parts.horn,span=i===1?9:6;
+    const sx=x-w*.5+7+i*68;
     c.fillStyle=n?i?"#ffc28e":"#dfbbff":"#b5ffe4";
-    if(!n)c.fillText(i?"甲碎":"断角",sx+32,y+1);
+    if(!n)c.fillText(i===2?"裂翼":i?"甲碎":"断角",sx+32,y+1);
     else{
       c.fillText(labels,sx+7,y+1);
       for(let j=0;j<span;j++){

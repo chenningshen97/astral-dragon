@@ -195,6 +195,7 @@ export function actionable(g) {
   return pursueTarget(g);
 }
 export function cancelFollow(p) {
+  p.vault221=false;
   p.airExtra = p.airHold = 0;
   p.airDive = false;
   p.bossDive = false;
@@ -332,7 +333,7 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
       p.airLift = 109 * (1 - (1 - up) ** 3) * Math.max(0, 1 - down * down);
     }
   }
-  if (m.hp > 0 && p.followStep === 0) chase(g, m, dt);
+  if (m.hp > 0 && (p.followStep === 0 || (p.vault221&&!p.airDive))) chase(g, m, dt);
   if (!execute) {
     // Keep displacement bounded even at the maximum hang time.
     if (p.followStep && t < AIR_BEATS[3] + delay && (x || y)) {
@@ -341,7 +342,7 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
     }
     // Rise on the wing beat, suspend for two crossing cuts and dive on beat four.
     p.airLift =
-      64 *
+      (p.vault221 ? 64 + 13*Math.min(1,(t-p.vaultAt221)/.11) : 64) *
       Math.min(1, Math.sin((Math.min(t / 0.23, 1) * Math.PI) / 2)) *
       (1 - Math.min(1, Math.max(0, (t - DESCENT - delay) / 0.17)) ** 2);
   }
@@ -374,7 +375,7 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
       if(p.riposte219)o.executionReserved=false;
       else {clearBreak(o);o.stun=0.3;}
     } else if (!end && o !== m) continue;
-    const power = p.riposte219?2.85:execute ? 3.6 : end ? 2.05 : 0.75;
+    const power = p.riposte219?2.85:execute ? 3.6 : end ? p.vault221 ? 2.36 : 2.05 : 0.75;
     if (end && o.lift > 0) {
       o.lift = 0;
       o.liftV = 0;

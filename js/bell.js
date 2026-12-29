@@ -1445,7 +1445,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "天空之约　2.2.0",
+      "星鲸归航　2.2.1",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1883,6 +1883,11 @@ function panel(id, key, fromRoad=false) {
         "农场有九块田。按 Q 打开种子袋，用 1 到 9 或滚轮换种。靠近后按 E 播种、浇水、采收。庄稼离线也会长大。收成可以拿到摊位卖，或在厨房做料理、喂给雾铃。",
         "在花园种花、制花签，到信箱取信，望远镜能追踪流星雨与动物。进小屋找衣橱、鱼缸和龙窝。按 Z 拍照、滚轮缩放、空格拍摄。",
         "地名下方显示时段与天气。到小屋翻开蓝色手记追踪当地传闻，完成四地故事，带回纪念物。休息能改变天色，不推进作物、龙蛋和委托倒计时。",
+        "【2.2.1 星鲸归航】",
+        "✦ 在浮空群岛按 H 回家，按 T 前往天龙猎场。空中按 Z 上升、X 俯冲、G 离鞍滑翔和回鞍。M 查看四处寻蛋线索，到了按 F 调查。",
+        "✦ 在庭院按 N 进入孵化室，按 F 开始孵化、暖蛋和破壳。数字 1 至 5 对应抱抱、喂食、洗澡、训练、抚摸，成长到 68 可备鞍、援护与繁育。V 布置，C 邀约伙伴。",
+        "✦ 噬星天龙的战前准备可按 B 换骑。靠近翼心、龙脊结晶或胸口星核，按住 J 连击，K 强击，空格冲刺，第三幕破核后靠近按 R 收招。P 暂停，Esc 退回群岛。",
+        "✦ 地面完美闪避后点按 J 可触发返刃。空中追击时按 K 消耗 15 龙息踏空续斩，配合方向键可转向另一只普通怪。破韧后按 Y 体验六种武器的不同处决。",
         "【1.5.9 月下演武】",
         "在养成 → 角色总览点击「星穹斩 · 演武」，可暂停、重播。实战中对破韧首领发动星穹斩时会触发短特写。低画质或减弱特效会隐藏实战特写，减弱特效下演武只展示原画。",
         "【星辉觉醒 · 核心战斗机制】",
@@ -2102,6 +2107,9 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(ready&&(id==="nest:start"||id==="hunt:start")&&active==="opening2"){
+    close();openRoad(ports.heaven,"isles");return roam?.skyExtra(id==="hunt:start"?"hunt":"home");
+  }
   if(ready&&id==="isles:start"&&active==="opening2"){close();return openRoad(ports.heaven,"isles");}
   if(ready&&id==="sea:altar")return openRoad(ports.coast,"altar");
   if(ready&&id==="sea:start"&&active==="opening2"){close();return openRoad(ports.coast,"sea");}
@@ -2128,7 +2136,7 @@ function act(id) {
     }
     if(a==="open"){
       if(active==="roads211"&&roam){
-        if(roam.wander.mode)return;
+        if(roam.wander.mode||roam.extra)return;
         roam.blur();roam.save();spiritRoad=roam;
       }else if(inChallenge()||game.inCombat()||game.parade||game.p.attack)return note("先回到安全地带，再拜访灵兽庭");
       game.stop();
@@ -4091,10 +4099,12 @@ function frame(now) {
 function openShowcaseLink() {
   const link = location.hash;
   if(ready&&(game.fusion218||game.care218||game.duel||game.p.attack||game.p.cast||game.nian))return;
-  if(link==="#isles"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
+  if(["#isles","#nest","#wyrm"].includes(link)&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
     if(active)close();
     history.replaceState(history.state,"",location.pathname+location.search);
-    return openRoad(ports.heaven,"isles");
+    openRoad(ports.heaven,"isles");
+    if(link!=="#isles")roam?.skyExtra(link==="#nest"?"home":"hunt");
+    return;
   }
   if(link==="#sea"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
     if(active==="opening2")close();

@@ -391,6 +391,7 @@ export class StageFX {
       typeof window !== "undefined" &&
       !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     this.particleScale = 1.0;
+    this.adaptive221=false;this.pressure221=0;
     this.shakeScale = 1.0;
     this.stops = new Float64Array(32 * 3);
     this.nightfall = new Nightfall();
@@ -398,6 +399,7 @@ export class StageFX {
   }
 
   reset() {
+    this.adaptive221=false;this.pressure221=0;
     while (this.items.length) this.free.push(this.items.pop());
     this.kick = 0;
     this.kickDir = { x: 1, y: 0 };
@@ -585,7 +587,7 @@ export class StageFX {
   }
 
   get detail() {
-    return this.lite ? 0.26 : this.particleScale;
+    return this.lite ? 0.26 : this.particleScale * (this.adaptive221 ? .70 : 1);
   }
 
   add(kind, x, y, life, data) {
@@ -662,7 +664,7 @@ export class StageFX {
   }
 
   scatter(x, y, n, hue, angle = null, force = 430, shape = "", linger = 0) {
-    let count = Math.round(n * this.particleScale * (this.lite ? 0.5 : 1));
+    let count = Math.round(n * this.particleScale * (this.lite ? 0.5 : 1) * (this.adaptive221?.63:1));
     if (count < 1 && n > 0) count = 1;
     for (let i = 0; i < count; i++) {
       const p = this.pool[this.cursor++ % this.pool.length],
@@ -797,6 +799,7 @@ export class StageFX {
       case "reverse":
       case "followCut": {
         if (o.bossDive) break;
+        if(type==="followCut"&&o.follow==="execute"&&o.ars?.weapon)break;
         if (type === "followCut" && o.follow === "air" && d === 3) {
           this.add("foot", x, o.y, .31, {zone:0, size:1.55});
           this.add("ring", x, o.y, .26, {r:128, hue:"#f3dca5"});
@@ -1004,7 +1007,11 @@ export class StageFX {
           this.scatter(x, y, 16, "#fff0b2", (o.angle || 0) + Math.PI, 440, "armor");
           this.scatter(x, y, 8, "#ff9f43", (o.angle || 0) + Math.PI, 360, "");
         }
-        if (isExec) {
+        if(isExec&&meta.form){
+          const hue=WEAPONS[meta.form]?.color||"#ffe39b";
+          this.scatter(x,y,meta.form===5?17:11,hue,o.angle||0,420,"shard",.09);
+          if(meta.form===5)this.add("crack",x,o.y,.48,{a:o.angle||0,hue,vertical:true});
+        }else if (isExec) {
           const line = this.add("iaido", x, y, 0.22);
           line.a = Math.cos(o.angle || 0) < 0 ? 0.43 : -0.43;
           line.d = d;
@@ -1083,7 +1090,12 @@ export class StageFX {
           this.add("foot", o.x, o.y - 2, 0.34, { zone: 0, size: 1.3 });
           this.scatter(o.x, o.y - 6, 8, "#e6d2ad", -1.57, 220, "dust");
         }
-        if (isExec) break; // The pooled slash becomes its damage popup at release.
+        if(isExec){
+          // Frost recycles its slash into a popup at release. The other
+          // five forms already have a silhouette from the depth pass.
+          if(meta.form)this.addNumber(o.x,y,d,{crit:true});
+          break;
+        }
         this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
         if (!weaponHit && !dot && !meta.blocked) {
           this.scatter(
@@ -1513,6 +1525,14 @@ export class StageFX {
   }
 
   update(dt) {
+    // The quality pacer handles sustained load. On a sudden FX burst
+    // spare headroom for hit cues before the fixed pools can overflow.
+    if(dt>0&&dt<.12){
+      const busy=this.items.length>=72||(this.items.length>=35&&dt>.019);
+      this.pressure221=clamp(this.pressure221+dt*(busy?5:-1),0,1);
+      if(this.pressure221>=.65)this.adaptive221=true;
+      else if(this.pressure221<.08)this.adaptive221=false;
+    }
     this.focus220 = Math.max(0,(this.focus220||0)-dt);
     for (const k of ["zoom", "kick", "light", "dark", "frost", "refract", "breakVignette"])
       this[k] *= Math.exp(-dt * (k === "dark" ? 5 : k === "breakVignette" ? 4.2 : 12));
@@ -1835,16 +1855,16 @@ export class StageFX {
         const len = (finish ? 310 : 166) * Math.min(1, (1 - t) * 4.5);
         if (finish && focalMask && !this.lite) {
           c.save();
-          c.globalAlpha *= 0.7;
+          c.globalAlpha *= 0.25;
           c.drawImage(focalMask, -163, -128, 326, 256);
           for (let i = 0; i < 14; i++) {
             c.rotate(tau / 14);
             beam(c, 87 - 30 * t, 0, 35 + 12 * (i % 3), 1.05, 0, "#eafcff");
           }
           c.restore();
-          beam(c, 0, 0, len, 8.2 * (1 - t), e.a, "#9983ff");
+          beam(c, 0, 0, len, 8.2 * (1 - t), e.a, "#5f9aec");
         }
-        beam(c, 0, 0, len, 4, e.a, "#ffc54c");
+        beam(c, 0, 0, len, 4, e.a, finish ? "#8eeafe" : "#ffc54c");
         beam(c, 0, -1.6, len * 0.88, 1.4, e.a, "#eafcff");
       } else if (e.kind === "glint") {
         c.rotate(e.a);

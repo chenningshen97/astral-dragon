@@ -548,7 +548,11 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     tag = "followCut";
     minGap = 0.035;
     if (o?.follow === "execute") {
-      layers.push({ cat: "fx_execute", gain: 0.9, delay: 0, pitchScale: 1.0, priority: 3 });
+      // The hit supplies the transient. Avoid layering the same sample twice.
+      const form=o.ars?.weapon||0;
+      const cat=["fx_air","slash_mid","thrust","fx_void","fx_sheathe","whoosh_heavy"][form];
+      layers.push({cat,gain:.51,delay:0,pitchScale:[1.12,1.25,.93,1.04,1.19,.76][form],priority:2});
+      if(form===1)layers.push({cat:"whoosh_light",gain:.29,delay:.062,pitchScale:1.18,priority:1});
       duck = { depth: 0.32, hold: 0.26, recover: 0.5 };
     } else if (d === 3) {
       layers.push({ cat: "whoosh_heavy", gain: 0.78, delay: 0, pitchScale: 0.94, priority: 2 });
@@ -642,7 +646,7 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 
     // 2) Impact force / crit / slam / execute punch layer
     if (src === "execute") {
-      layers.push({ cat: "fx_execute", gain: 0.92, delay: 0.004, pitchScale: 1.0, priority: 3 });
+      layers.push({ cat: "fx_execute", gain: .77, delay: 0.004, pitchScale: [1,1.16,1.04,.93,1.22,.78][meta.form]||1, priority: 3 });
       duck = { depth: 0.34, hold: 0.26, recover: 0.52 };
     } else if (src === "plunge" || meta.finisher || meta.chargeTier >= 2) {
       layers.push({ cat: "fx_slam", gain: 0.84, delay: 0.005, pitchScale: 1.0, priority: 3 });

@@ -1,0 +1,75 @@
+#load,#popup.opening2,.start2{background:#123653 url(../art/cover221.webp) center/cover no-repeat}
+#load::before,.start2::before{background:linear-gradient(90deg,#08283dee,#17375dae 24%,transparent 57%),linear-gradient(0deg,#04173b96,transparent 23%)}
+.start2>div>button.btn{margin:clamp(5px,1.25vh,13px) 0;min-height:clamp(39px,5.7vh,52px)}
+.start2>div>p{margin:2.4vh 0}
+#road211[data-mode=home]>:not(#eden221){display:none!important}
+#eden221{
+ --navy:linear-gradient(123deg,#122d40f7,#163a4df2);--gold:#ffde99;--sea:#9ff0dc;--faint:#f3d69966;
+ --gap:clamp(14px,2.4vh,32px);--edge:1px solid var(--faint);
+ position:absolute;inset:0;isolation:isolate;font-size:clamp(13px,1.11vw,18px);
+}
+#eden221 .lawn,#eden221 .homeBoard{position:absolute;inset:0;width:100%;height:100%}
+#eden221 .lawn{cursor:pointer;touch-action:none}
+#eden221 .homeBoard,#eden221 .homeNote{pointer-events:none}
+#eden221 :is(button,.nestBox,.visit,.dock,.shade){pointer-events:auto}
+#eden221 :is(h2,h3,p,header){margin:0}
+#eden221 :is(h2,header){font:700 1.48em/1.4 var(--serif);letter-spacing:.05em;color:#ffe4ac}
+#eden221 :is(em,small){font:500 .9em/1.5 system-ui;color:var(--sea);letter-spacing:.03em;display:block}
+#eden221 em{font-size:.63em;display:inline}
+#eden221 p{font-size:.95em;line-height:1.72;color:#deedf2}
+#eden221 button{height:auto;font:600 .96em/1.35 system-ui;min-height:2.5em;padding:.52em 1.1em;white-space:nowrap;border-color:#f8dc9a57;border-radius:22px;background:#142e42ed}
+#eden221 button:not(:disabled):is(:hover,:focus-visible){background:#346473;color:#fff8ce;border-color:#f2cf83;outline:none}
+#eden221 button:is(.go,.on){background:linear-gradient(138deg,#ffedc2,#edbe70);color:#352738;box-shadow:inset 0 0 0 2px #4c413019,0 3px 10px #04182935}
+#eden221 button.go:hover{background:#fff2bb;color:#2c2a31}
+#eden221 button:disabled{opacity:.58;cursor:default;filter:saturate(.65)}
+#eden221 button.minor{background:transparent;border:none;font-size:.86em;color:#bed3da;padding:3px}
+#eden221 button.wide{width:100%;border-radius:10px}
+#eden221 :is(.badge,.nestBox,.dock,.story,.visit,.homeNote,.tips){
+ position:absolute;background:var(--navy);border:var(--edge);box-shadow:0 5px 18px #09263642,inset 0 0 0 3px #22324e3b;border-radius:18px;
+}
+#eden221 .badge{top:var(--gap);left:var(--gap);padding:.7em 2.5em .7em 1.4em;border-radius:15px 48px 48px 15px}
+#eden221 .badge h2:before{content:"✦";color:var(--gold);margin-right:.5em}
+#eden221 .strip{position:absolute;right:var(--gap);top:var(--gap);display:flex;gap:.6em}
+#eden221 .strip button{box-shadow:0 3px 14px #0d224d50}
+#eden221 .tips{left:var(--gap);bottom:var(--gap);font-size:.88em;padding:.55em 1.3em;opacity:.88}
+#eden221 :is(.use,.gift){position:absolute;box-shadow:0 4px 10px #10152c3d}
+#eden221 .use{left:50%;bottom:9%;transform:translateX(-50%);font-size:1.1em;padding:.6em 1.9em}
+#eden221 .gift{right:var(--gap);bottom:var(--gap);color:#fff1b8}
+#eden221 .homeNote{left:50%;top:17%;transform:translate(-50%,-50%);padding:.68em 1.7em;text-align:center;border-radius:36px;color:#fff1bd;z-index:6}
+#eden221 .nestBox{right:2.3vw;top:50%;transform:translateY(-50%);width:clamp(342px,34vw,560px);height:min(88vh,46em);padding:1.25em 1.5em;display:flex;flex-direction:column;gap:1em;border-radius:26px 11px 26px 11px;background:linear-gradient(140deg,#0d2339f7,#0f414bf5 83%,#1a4657f5);outline:1px solid #d4efc839;outline-offset:-6px}
+#eden221 header{display:flex;justify-content:space-between;align-items:center}
+#eden221 header button{font-size:.58em}
+#eden221 .tabs{display:flex;border:1px solid #edd7af36;border-radius:40px;background:#08162e63;padding:3px}
+#eden221 .tabs button{flex:1;padding:.48em;min-height:2.2em;box-shadow:none;border:none}
+#eden221 .tabs button:not(.on){background:transparent}
+#eden221 .pane{display:flex;flex-direction:column;gap:.78em;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+#eden221 .pane>*{flex-shrink:0}
+#eden221 .pane h3{font-size:1em;border-top:1px solid #9bcecd4a;padding-top:.7em;color:#ffe8b3}
+#eden221 .pair,#eden221 .care,#eden221 .tray{display:grid;grid-template-columns:repeat(2,1fr);gap:.5em}
+#eden221 .care{grid-template-columns:repeat(3,1fr);margin:.4em 0}
+#eden221 .care button{border-radius:12px;padding:.52em .3em}
+#eden221 :is(.tray,.dock) button{flex-direction:column;gap:.26em;padding:.58em .22em;border-radius:12px;background-color:#0426447a;font-size:.93em}
+#eden221 :is(.tray,.dock) canvas{width:auto;height:clamp(43px,7.2vh,90px);pointer-events:none}
+#eden221 .tray.market{grid-template-columns:repeat(4,1fr)}
+#eden221 .tray button.on small{color:#2e424c}
+#eden221 .metric{display:grid;grid-template-columns:3em auto 4.7em;gap:.6em;align-items:center}
+#eden221 .metric small{text-align:right}
+#eden221 progress{width:100%;height:.56em;border:none;border-radius:2em;overflow:hidden;background:#081b2d}
+#eden221 progress::-webkit-progress-bar{background:#081b2d}
+#eden221 progress::-webkit-progress-value{background:linear-gradient(95deg,#58c7d9,#bcf3da);border-radius:2em}
+#eden221 .metric:first-of-type progress::-webkit-progress-value{background:linear-gradient(95deg,#fea382,#ffe593)}
+#eden221 .dock{display:flex;left:1.2vw;right:1.2vw;bottom:1em;padding:.55em;gap:.38em;overflow-x:auto;scrollbar-width:thin}
+#eden221 .dock button{min-width:72px;flex:1;font-size:clamp(12px,.86vw,17px)}
+#eden221 .dock button canvas{max-width:64px;object-fit:contain}
+#eden221 .shade{position:absolute;inset:0;background:#05162875;display:grid;place-items:center}
+#eden221 .visit{position:relative;padding:1.8em;width:min(380px,89vw);display:flex;flex-direction:column;gap:1em;text-align:center}
+#eden221 .visit footer{border-top:var(--edge);padding-top:.85em}
+#eden221 .story{bottom:3%;left:50%;transform:translateX(-50%);width:min(850px,80vw);padding:1.2em 1.9em;border-radius:26px 8px;display:grid;grid-template-columns:1fr auto;gap:.45em 1em}
+#eden221 .story h2{font-size:1.25em;grid-column:1/-1}
+#eden221 .story p{font-size:1.16em}
+body.hudHidden217 #eden221 :is(.homeBoard,.homeNote){display:none}
+@media(max-height:680px){
+ #eden221 .nestBox{height:95vh;gap:.7em}
+ #eden221 .pane{gap:.5em}
+ #eden221 .story{padding:.6em 1.3em}
+}
