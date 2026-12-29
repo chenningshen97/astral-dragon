@@ -599,7 +599,7 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 
     tag = type;
     minGap = 0.03;
-    const isHeavy = !!(crit || type === "hurt" || meta.finisher || meta.chargeTier >= 2 || src === "plunge" || src === "execute");
+    const isHeavy = !!(crit || type === "hurt" || meta.finisher || meta.edgeCue===3 || meta.crestBreak || meta.chargeTier >= 2 || src === "plunge" || src === "execute");
 
     if (type === "hurt") {
       layers.push({ cat: "hit_normal", gain: 0.72, delay: 0, pitchScale: 0.88, priority: 2 });
@@ -615,7 +615,8 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
     else if (o?.type === 3 || o?.type === 8) matCat = "hit_scale";
     else if (o?.type === 7) matCat = "fx_ice";
     // Keep a distinct transient for each material while preserving blocked hits.
-    const matter = o?.coreShield ? "ward" : meta.blocked ? null : o?.matter2;
+    const matter = o?.coreShield ? "ward" : meta.blocked ? null :
+      o?.frozen>0||meta.crestBreak?"ice":o?.matter2;
     let tone = 1;
     if (matter === "ward") {
       matCat = "fx_void"; tone = .93;
@@ -638,7 +639,21 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
       priority: 3,
     });
 
-    if (meta.counter && !meta.blocked && src === "sword") {
+    // Distinct tails after the short contact transient. Reuse the normal
+    // voice limits and mixer, including on a cleave hitting several targets.
+    if(!meta.blocked&&(isHeavy||meta.edgeCue||meta.weight===4)){
+      if(matCat==="fx_ice")
+        layers.push({cat:"fx_ice",gain:.27,pitchScale:1.43,delay:.061,priority:1,duration:.14});
+      else if(matCat==="hit_armor")
+        layers.push({cat:"fx_sheathe",gain:.24,pitchScale:1.18,delay:.033,priority:1,duration:.115});
+      else if(matCat==="hit_scale")
+        layers.push({cat:"hit_scale",gain:.32,pitchScale:.69,delay:.046,priority:1,duration:.18});
+      else if(meta.weight===4)
+        layers.push({cat:"fx_slam",gain:.32,pitchScale:.78,delay:.027,priority:1,duration:.135});
+    }
+    if (meta.edgeCue===3 && !meta.blocked && src==="sword") {
+      layers.push({cat:"fx_sheathe",gain:.39,delay:.009,pitchScale:1.31,priority:2,duration:.16});
+    } else if (meta.counter && !meta.blocked && src === "sword") {
       layers.push({ cat: "fx_parry", gain: 0.32, delay: 0.018, pitchScale: 1.18, priority: 2, duration: 0.16 });
     } else if (meta.precise && !meta.blocked && src === "sword") {
       layers.push({ cat: "fx_sheathe", gain: 0.28, delay: 0.006, pitchScale: 1.34, priority: 2, duration: 0.095 });
@@ -659,7 +674,7 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 
     // 3) Weapon elemental impact texture (non-intrusive)
     if (!meta.blocked && o?.blade) {
-      if (wId === "frost") layers.push({ cat: "fx_ice", gain: isHeavy ? 0.44 : 0.24, delay: 0.008, pitchScale: 1.08, priority: 1 });
+      if (wId === "frost"&&matCat!=="fx_ice") layers.push({ cat: "fx_ice", gain: isHeavy ? 0.44 : 0.24, delay: 0.008, pitchScale: 1.08, priority: 1 });
       else if (wId === "bell") layers.push({ cat: "fx_bell", gain: 0.26, delay: 0.01, pitchScale: 1.04, priority: 1 });
       else if (wId === "flame") layers.push({ cat: "fx_flame", gain: isHeavy ? 0.5 : 0.26, delay: 0.006, pitchScale: 0.94, priority: 1 });
       else if (wId === "night") layers.push({ cat: "fx_void", gain: isHeavy ? 0.44 : 0.24, delay: 0.008, pitchScale: 1.0, priority: 1 });

@@ -23,20 +23,20 @@ export function nurseryState(raw){
  if(Array.isArray(raw?.pack))for(const p of raw.pack){
   if(!p||int(p.id,3,-1)<0||pack.length>=maxCubs)continue;
   const xp=int(p.xp,142),id=p.id;
-  pack.push({id,quality:int(p.quality,3),mood:int(p.mood,3),talent:int(p.talent,3),shiny:p.shiny===true,
+  pack.push({id,quality:int(p.quality,3),mood:int(p.mood,3),trait:int(p.trait,4,int(p.mood,3)),frost:id===0&&p.frost===true,talent:int(p.talent,3),shiny:p.shiny===true,
    xp,stage:stage(xp),love:int(p.love,100),serial:int(p.serial,1e9,pack.length+1),
    hunger:int(p.hunger,100,55),clean:int(p.clean,100,75),last:int(p.last,4,-1),care:int(p.care,9999)});
  }
  const able=k=>pack[k]?.stage>=2?k:-1;
- const incubating=int(raw?.incubating,15,-1);
+ const incubating=int(raw?.incubating,16,-1);
  return {pack,eggs,incubating,heat:incubating<0?0:int(raw?.heat,100),warm:int(raw?.warm,180),
   next:int(raw?.next,1e9,pack.length+1)||1,rest:int(raw?.rest,7200),picked:int(raw?.picked,pack.length-1,pack.length?0:-1),
   ride:able(int(raw?.ride,pack.length-1,-1)),battle:able(int(raw?.battle,pack.length-1,-1)),
   lineage:incubating<0?-1:int(raw?.lineage,3,-1),
   timer:int(raw?.timer,239),loveDay:int(raw?.loveDay,1e8),raised:int(raw?.raised,1e9),births:int(raw?.births,1e9)};
 }
-export const nickname=p=>calls[p.id][p.mood]+(p.serial>4?" · "+p.serial:"");
-export const cubName=p=>p.shiny?rare[p.id]:species[p.id];
+export const nickname=p=>(p.fox?"雪团":p.frost?"霜糖":calls[p.id][p.mood])+(!p.fox&&p.serial>4?" · "+p.serial:"");
+export const cubName=p=>p.frost?"月冰龙":p.shiny?rare[p.id]:species[p.id];
 export function grantEgg(s,id,quality=0){
  if(int(id,3,-1)<0||int(quality,3,-1)<0)return "";
  const a=s.nursery221??=nurseryState();
@@ -61,8 +61,8 @@ export function assign(s,index,slot){
 }
 export function incubate(s,i){
  const a=s.nursery221;
- if(a.incubating!==-1||!Number.isInteger(i)||!a.eggs[i]||a.pack.length>=maxCubs)return false;
- a.incubating=i;a.eggs[i]--;a.heat=a.timer=a.warm=0;a.lineage=-1;return true;
+ if(a.incubating!==-1||!Number.isInteger(i)||(i===16?!(s.frost222?.eggs>0):!a.eggs[i])||a.pack.length>=maxCubs)return false;
+ a.incubating=i;if(i===16)s.frost222.eggs--;else a.eggs[i]--;a.heat=a.timer=a.warm=0;a.lineage=-1;return true;
 }
 export function warmEgg(a){
  if(a.incubating<0||a.heat===100||a.warm)return false;
@@ -76,9 +76,9 @@ export function nurseryStep(a){
 }
 export function hatch(a,rng=Math.random){
  if(a.incubating<0||a.heat<100||a.pack.length>=maxCubs)return null;
- const i=a.incubating,id=i>>2,quality=i%4;
+ const i=a.incubating,frost=i===16,id=frost?0:i>>2,quality=frost?3:i%4;
  const p={id,quality,mood:floor(rng()*4),talent:a.lineage>=0?a.lineage:floor(rng()*4),
-  shiny:rng()<(1+quality*2)/400,serial:a.next++,xp:0,stage:0,love:0,hunger:52,clean:78,last:-1,care:0};
+  shiny:frost||rng()<(1+quality*2)/400,frost,trait:floor(rng()*5),serial:a.next++,xp:0,stage:0,love:0,hunger:52,clean:78,last:-1,care:0};
  a.picked=a.pack.length;a.pack.push(p);a.births++;a.incubating=-1;a.lineage=-1;a.heat=a.warm=a.timer=0;
  return p;
 }

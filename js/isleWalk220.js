@@ -15,7 +15,7 @@ const {max,min,sin,cos,exp,abs,hypot,PI}=Math,clamp=(x,l,h)=>max(l,min(x,h));
 const b=(a,title,cl="",off=false)=>'<button type="button" data-action="road:air:'+a+'" class="'+cl+'"'+(off?' disabled':'')+'>'+title+'</button>';
 const skin='<canvas aria-label="天空之约"></canvas><div class="floatUI">'+
  '<header><i></i><div><small>浮 空 群 岛</small><strong></strong><span></span></div></header>'+
- '<nav>'+b("map","航图　<kbd>M</kbd>")+b("saddle","骑乘","steed")+b("home","浮空家园 <kbd>H</kbd>","extra")+b("hunt","天龙猎场 <kbd>T</kbd>","extra")+b("out","回原野")+'</nav>'+
+ '<nav>'+b("map","航图　<kbd>M</kbd>")+b("saddle","骑乘","steed")+b("snow","雪域 <kbd>Y</kbd>","extra")+b("home","浮空家园 <kbd>H</kbd>","extra")+b("hunt","天龙猎场 <kbd>T</kbd>","extra")+b("out","回原野")+'</nav>'+
  '<div class="flight"><i></i><b></b></div><div class="airAlt" hidden><strong></strong><i></i><span></span></div><footer>'+b("guide","","isleQuest")+b("use","","skyUse")+'<div class="lessons"></div></footer>'+
  '<div class="note" hidden></div><div class="banner"></div></div><div class="globe" hidden></div>';
 const tracks=["起风之前","风商的罗盘","花与风车","穿越雷暴","鲸背小调","日落的次序","最后一封信"];
@@ -235,6 +235,7 @@ export class IsleWalk{
   }
   if(this.mode)return;
   this.world.keys[k]=true;
+  if(k==="KeyY")return this.click("snow");
   if(k==="KeyH"||k==="KeyT")return this.click(k==="KeyH"?"home":"hunt");
   if(k==="KeyG"&&this.air)return this.glide();
   if(k==="KeyB")this.click("saddle");
@@ -306,7 +307,7 @@ export class IsleWalk{
   }
   switch(id){
    case "out":return this.world.leaveSky();
-   case "home":case "hunt":if(!this.vault)return this.world.skyExtra(id);break;
+   case "snow":case "home":case "hunt":if(!this.vault)return this.world.skyExtra(id);break;
    case "map":return this.openMap();
    case "saddle":{
     if(this.f.pending||this.f.run||this.f.lock)return;

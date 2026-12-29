@@ -1,3 +1,4 @@
+import {iceTack222} from "./rideDawn222.js";
 import {wingBeat220} from "./rideMotion220.js";
 import {spiritGlow} from "./spiritArt217.js";
 // Hand registered sockets in side, approaching and receding poses. Each
@@ -339,14 +340,15 @@ export function drawRider(c,m,lite){
  const trail=gain*s.tail,roll=gain*s.roll;
  const dive=s.dive*gain,dash=s.dash*gain;
  const lunge=gain*(8*push+6*dash-3*charge);
- const angle=.07*roll*dir+.053*m.bank-.032*s.brake;
+ const settle=(m.dawn?.settle||0)*gain;
+ const angle=.092*roll*dir+.062*m.bank-.035*s.brake-.046*settle;
  c.save();
  if(!lite)c.imageSmoothingQuality="medium";
  // Bank around the saddle instead of the contact shadow. The rider
  // follows the rein spring; the slower hair and skirt follow the turn.
- const y=bob-lift-jump*42-dive*31;
+ const y=bob-lift-jump*42-dive*31+3*settle;
  c.translate(vertical?roll*9:dir*lunge,y+(vertical?facing*lunge:0)-69);
- c.scale(dir*(1-turn*.21),1-turn*.045-gain*(impact*.044+.011*s.brake));
+ c.scale(dir*(1-turn*.31),1-turn*.03-gain*(impact*.044+.018*s.brake)-settle*.025);
  const pitch=vertical?.069*roll*dir+.018*stride:
    angle+(air?.026*wing:id===1?-.031*stride-.074*jump:.017*stride)+
    .15*dive+.048*dash+.042*push-.055*charge;
@@ -357,7 +359,7 @@ export function drawRider(c,m,lite){
  const silk=gain*s.silk,flutter=gain*sin(s.flutter-.7),weight=gain*s.weight;
  const paddle=gain*pace*sin(u*1.1+.6);
  const fan=gain*sin(s.flightBeat-.76);
- const tail=(id===2?.104:id===1?.18:id===3?.104:.137)*sway+.055*stride+.24*trail*dir;
+ const tail=.038*turn*s.turnKick*dir+(id===2?.104:id===1?.18:id===3?.104:.137)*sway+.055*stride+.24*trail*dir;
  const tip=(id===2?.067:id===1?.19:id===3?.136:.18)*arc+.14*trail*dir;
  const flare=id===2?.14*fan-.092*dive-.082*m.wind*gain:0;
  if(vertical){
@@ -403,10 +405,12 @@ export function drawRider(c,m,lite){
   }
  }
  c.drawImage(g.cv,0,0);
- const lean=gain*(.059*s.reins+.035*s.body+.018*push-.026*charge);
- part(c,g.hem,.086*silk+.016*flutter-.027*weight,0,1.8*weight,1+.036*silk,1+.024*flutter);
- const nod=.014*sway+.018*stride+.036*push-.032*charge+.008*weight;
- part(c,g.head,nod);
+ const gaze=(vertical?0:gain)*(m.dawn?.gaze||0);
+ const lean=gain*(.075*s.reins+.048*s.body+.039*roll*dir+.018*push-.026*charge);
+ part(c,g.hem,.099*silk+.019*flutter-.027*weight,0,1.8*weight,1+.036*silk,1+.024*flutter);
+ const nod=.014*sway-.12*gaze+.06*settle+.018*stride+.036*push-.032*charge+.008*weight;
+ part(c,g.head,nod,-4*gaze,0,1-.13*gaze);
+ if(m.frost)iceTack222(c,m,n,lite);
  if(id===0&&!vertical&&!lite){
   // Flexible paired whiskers, following the muzzle, bend with the airflow.
   c.save();c.translate(453,256);c.rotate(nod);c.translate(139,-46);
@@ -416,8 +420,8 @@ export function drawRider(c,m,lite){
   c.lineWidth=5;c.strokeStyle="#235760";c.stroke();c.lineWidth=2.2;c.strokeStyle="#fff3ba";c.stroke();
   c.restore();
  }
- part(c,g.hair,-.039*sway-.021*stride-.39*lean-.022*roll+.026*silk,0,.46*rock+weight*3,1+.026*pace,1,-.062*arc+.052*silk-.33*lean);
- part(c,g.rider,.016*sway+.016*stride+(vertical?.042*roll*dir:lean),0,.33*rock+weight*3.7);
+ part(c,g.hair,-.039*sway-.021*stride-.46*lean-.027*roll+.032*silk,0,.46*rock+weight*3,1+.026*pace,1,-.062*arc+.052*silk-.33*lean);
+ part(c,g.rider,.016*sway+.016*stride+(vertical?.060*roll*dir:lean+.043*gaze),0,.33*rock+weight*3.7);
  if(!lite){
   if(id===3)armour(c,n,t,pace);
   if(id===2)fireTips(c,n,m,wing);

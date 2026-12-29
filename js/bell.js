@@ -1445,7 +1445,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "星鲸归航　2.2.1",
+      "雪境传说　2.2.2",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1883,6 +1883,8 @@ function panel(id, key, fromRoad=false) {
         "农场有九块田。按 Q 打开种子袋，用 1 到 9 或滚轮换种。靠近后按 E 播种、浇水、采收。庄稼离线也会长大。收成可以拿到摊位卖，或在厨房做料理、喂给雾铃。",
         "在花园种花、制花签，到信箱取信，望远镜能追踪流星雨与动物。进小屋找衣橱、鱼缸和龙窝。按 Z 拍照、滚轮缩放、空格拍摄。",
         "地名下方显示时段与天气。到小屋翻开蓝色手记追踪当地传闻，完成四地故事，带回纪念物。休息能改变天色，不推进作物、龙蛋和委托倒计时。",
+        "【2.2.2 雪境传说 · 神兽同行】",
+        "浮空群岛按 Y 前往永冬雪域。WASD 移动，Shift 疾跑，F 互动，Q 追踪主线，M 换区，N 雪境手记。B 换骑，1 至 4 直接召唤四神兽。林中按 J 攻击、K 霜域、L 飞扑、空格闪避，满共鸣 R 合击。",
         "【2.2.1 星鲸归航】",
         "✦ 在浮空群岛按 H 回家，按 T 前往天龙猎场。空中按 Z 上升、X 俯冲、G 离鞍滑翔和回鞍。M 查看四处寻蛋线索，到了按 F 调查。",
         "✦ 在庭院按 N 进入孵化室，按 F 开始孵化、暖蛋和破壳。数字 1 至 5 对应抱抱、喂食、洗澡、训练、抚摸，成长到 68 可备鞍、援护与繁育。V 布置，C 邀约伙伴。",
@@ -2106,6 +2108,12 @@ function act(id) {
   if(festivalGame && id!=="audio"){
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
+  }
+  if(ready&&id==="sky:resume"&&active==="opening2"&&s.isles?.inside){
+    close();return openRoad(ports.heaven,"walk");
+  }
+  if(ready&&["snow:start","frost:start","den:start"].includes(id)&&active==="opening2"){
+    close();openRoad(ports.heaven,"isles");return roam?.skyExtra(id.slice(0,-6));
   }
   if(ready&&(id==="nest:start"||id==="hunt:start")&&active==="opening2"){
     close();openRoad(ports.heaven,"isles");return roam?.skyExtra(id==="hunt:start"?"hunt":"home");
@@ -4099,11 +4107,11 @@ function frame(now) {
 function openShowcaseLink() {
   const link = location.hash;
   if(ready&&(game.fusion218||game.care218||game.duel||game.p.attack||game.p.cast||game.nian))return;
-  if(["#isles","#nest","#wyrm"].includes(link)&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
+  if(["#isles","#nest","#wyrm","#snow","#frost","#den"].includes(link)&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
     if(active)close();
     history.replaceState(history.state,"",location.pathname+location.search);
     openRoad(ports.heaven,"isles");
-    if(link!=="#isles")roam?.skyExtra(link==="#nest"?"home":"hunt");
+    if(link!=="#isles")roam?.skyExtra(link==="#nest"?"home":link==="#wyrm"?"hunt":link.slice(1));
     return;
   }
   if(link==="#sea"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){

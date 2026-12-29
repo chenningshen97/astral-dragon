@@ -580,7 +580,11 @@ export class StageFX {
       return this.nightfall.duration / IMPACT;
     if (this.bossKillSlow > 0) return 0.25;
     if (this.breakSlow > 0) return 0.34;
-    if (this.dodgeSlow > 0) return 0.36;
+    if (this.dodgeSlow > 0) {
+      // 210 ms of focus followed by a continuous return to normal time.
+      const t=Math.max(0,1-this.dodgeSlow/.115);
+      return .36+.64*t*t*(3-2*t);
+    }
     if (this.ascendSlow > 0) return 0.36;
     if (this._manualSlow > 0) return this.bossFinishCam > 0 ? 0.25 : 0.36;
     return this.nightfall.running ? 0.42 : 1;
@@ -964,7 +968,8 @@ export class StageFX {
             });
             this.applyHitStop(
               view,
-              stopSec,
+              meta.blocked?stopSec:Math.max(stopSec,meta.edgeCue===3?.063:
+                meta.crestBreak?.069:o.source==="sword"&&meta.form===5?.049:meta.edgeCue===1?.034:0),
               meta.swingSerial != null
                 ? meta.swingSerial + (o.source === "return" ? 0.5 : 0)
                 : -1,
@@ -1190,7 +1195,7 @@ export class StageFX {
         });
         this.kick = (full ? 15 : 9) * this.shakeScale;
         this.zoom = 0.082;
-        this.light = this.lite ? 0.04 : full ? 0.135 : 0.1;
+        this.light = this.lite ? 0 : full ? .085 : .045;
         view.freeze = full ? 0.064 : 0.032;
         this.scatter(x, y, form ? 38 : full ? 76 : 17, form ? WEAPONS[form].color : "#ffd883", null, 880);
         break;
@@ -1202,9 +1207,9 @@ export class StageFX {
         if (type === "heal" && d > 0) this.addNumber(x, y, d, { heal: true });
         break;
       case "perfect": {
-        this.dodgeSlow = Math.max(this.dodgeSlow, 0.26+(o.timeBonus220||0));
-        this.zoom = this.lite ? 0 : 0.048;
-        this.dark = this.lite ? 0 : 0.1;
+        this.dodgeSlow = Math.max(this.dodgeSlow, .325+(o.timeBonus220||0));
+        this.zoom = this.lite ? 0 : .033;
+        this.dark = this.lite ? 0 : .053;
         this.refract = 0;
         // Brief purple residual silhouette left at Lumi's graze origin
         this.add("ghost", o.x, o.y, 0.32, {
@@ -1321,7 +1326,7 @@ export class StageFX {
         break;
       case "coreBreak":
         this.add("ring", x, o.y, 0.5, { r: 230, hue: "#ffe27a" });
-        this.light = Math.max(this.light, this.lite ? 0.04 : 0.11);
+        this.light = Math.max(this.light, this.lite ? 0 : .046);
         this.kick = Math.max(this.kick, 9 * this.shakeScale);
         this.scatter(x, y, 38, "#ffe47c", null, 580);
         break;
@@ -1443,7 +1448,7 @@ export class StageFX {
         this.evolutionBanner = { title: d || "龙魂觉醒", timer: 2.6, max: 2.6 };
         this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.11);
         this.dark = Math.max(this.dark, 0.55);
-        this.light = Math.max(this.light, this.lite ? 0.05 : 0.16);
+        this.light = Math.max(this.light, this.lite ? 0 : .088);
         this.add("seal", x, o.y, 1.4, { size: 460 });
         this.add("ring", x, o.y, 0.72, { r: 320, hue: "#e09cff" });
         this.scatter(x, y, 60, "#ffe48f", -1.57, 540);
@@ -1477,7 +1482,7 @@ export class StageFX {
       case "avatarTransform":
         this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.095);
         this.dark = Math.max(this.dark, 0.5);
-        this.light = Math.max(this.light, this.lite ? 0.04 : 0.14);
+        this.light = Math.max(this.light, this.lite ? 0 : .08);
         this.add("seal", x, o.y, 0.9, { size: 380 });
         this.add("ring", x, o.y, 0.56, { r: 290, hue: "#c688ff" });
         this.scatter(x, y, 52, "#e8baff", null, 620);

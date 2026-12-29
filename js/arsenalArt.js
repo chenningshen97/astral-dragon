@@ -1,3 +1,4 @@
+import {grip222} from "./meleeArt222.js";
 import {INLAYS} from "./forge217.js";
 import {bakeForge217,paintForging} from "./forgeArt217.js";
 import { bakeSilk } from "./silk212.js";
@@ -297,18 +298,19 @@ export function drawForm(c,pose,p,lite,sheet,index){
   const model=cache[w].skins[p.forge217?.skins?.[indexOfForm]||0]||cache[w].blade;
   const pulse=lite?0:sin(p.starAngle||0);
   const progress=p.attack?1-p.attack/p.total:0;
+  const wrist=grip222(p,indexOfForm,sheet,index,lite);
   if(w===1){
     const point=offGrips[sheet]?.[index];
     if(point){
       c.save();
       c.translate(point[0],point[1]);
-      c.rotate(point[2]+(lite?0:.13*sin(turn*progress)));c.scale(.82,-.85);
+      c.rotate(point[2]-wrist*.86+(lite?0:.13*sin(turn*progress)));c.scale(.82,-.85);
       c.drawImage(model,-54,-65,276,130);
       paintForging(c,p,indexOfForm,lite);
       c.restore();
     }
   }
-  c.save();c.translate(pose.x,pose.y);c.rotate(pose.angle);
+  c.save();c.translate(pose.x,pose.y);c.rotate(pose.angle+wrist);
   const k=(pose.short?.87:1)*(w===5?1.08:w===6?1.05:1);
   c.scale(k,k);
   c.drawImage(model,-54,-65,276,130);

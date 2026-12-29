@@ -4,6 +4,7 @@ import {activeBeast} from "./nursery221.js";
 import {saddle220,resetSaddle220,stepSaddle220} from "./rideMotion220.js";
 export {rideAction220} from "./rideMotion220.js";
 import {wake220,strike220} from "./rideAura220.js";
+import {ridingPose222,change222,travel222,bakeDawn222,frostWake222,separated222} from "./rideDawn222.js";
 import {prepareRigs,drawRider} from "./rideRig219.js";
 import {spiritGlow} from "./spiritArt217.js";
 import {ground211,path211} from "./roads211.js";
@@ -35,18 +36,19 @@ export function cycle219(s,sea=false){
  return rideName219(s)+"　"+(sea?"潜游 · Shift 加速":action[id]);
 }
 export function mount219(){
- return {saddle:saddle220(),variant:0,bright:0,swiftness:0,strength:0,id:-1,face:1,facing:0,oldFace:1,oldFacing:0,time:0,wind:0,pace:0,phase:0,turn:0,bank:0,jump:0,
+ return {dawn:ridingPose222(),frost:false,saddle:saddle220(),variant:0,bright:0,swiftness:0,strength:0,id:-1,face:1,facing:0,oldFace:1,oldFacing:0,time:0,wind:0,pace:0,phase:0,turn:0,bank:0,jump:0,
   x:NaN,y:NaN,flight:0,cd:0,settling:false,fx:0,fy:0,tx:0,ty:0,
   trail:new Float32Array(N*3),heading:new Float32Array(N),paw:new Int8Array(N),stride:0,side:1,index:0,samples:0,last:0};
 }
 export function bondRide221(m,s){
+ m.frost=!!(s.frost222?.wins&&s.frost222.saddle);
  const beast=m.id>=0?activeBeast(s,m.id):null;
  m.variant=beast?.shiny?1:0;
  m.bright=beast?.stage===3?1:0;
  m.swiftness=beast?(beast.talent===0?.08:.034)+.012*beast.quality:0;
  m.strength=beast?(beast.talent===3?.12:.06)+.018*beast.quality:0;
 }
-export function bakeRide219(assets){prepareRigs(assets);}
+export function bakeRide219(assets){bakeDawn222(assets);prepareRigs(assets);}
 export function moveRide219(m,p,x,y,id,out){
  if(id===0||id===2){
    out.x=clamp(x,64,1472);out.y=clamp(y,127,972);return out;
@@ -85,6 +87,7 @@ export function advanceLeap219(m,p,h){
 export function stepRide219(m,p,h,id,run=false){
  const dx=p.x-m.x,dy=p.y-m.y,d=hypot(dx,dy);
  if(m.id!==id||!Number.isFinite(d)||d>88){
+  change222(m,id,d);
   if(m.id!==id)m.variant=m.bright=m.strength=m.swiftness=0;
   m.id=id;m.x=p.x;m.y=p.y;m.samples=m.index=m.last=m.pace=m.bank=m.phase=0;
   m.face=p.face||1;m.facing=0;m.time=0;m.turn=0;
@@ -92,6 +95,7 @@ export function stepRide219(m,p,h,id,run=false){
  }
  m.x=p.x;m.y=p.y;
  m.time+=h;m.cd=max(0,m.cd-h);m.turn=max(0,m.turn-h*8.7);
+ travel222(m,h,d);
  if(id<0)return;
  if(d>.012){
   const vertical=abs(dy)>abs(dx)*(m.facing?.96:1.22);
@@ -148,7 +152,14 @@ function print(c,dx,dy,m,i,z){
  c.restore();
 }
 export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false,sky=false){
- if(!m||m.id<0)return false;
+ if(!m)return false;
+ if(m.dawn?.swap||m.saddle?.kind==="dive"){
+  c.save();c.translate(x,y);
+  const detached=separated222(c,m,scale,lite);
+  c.restore();
+  if(detached)return true;
+ }
+ if(m.id<0)return false;
  const id=m.id,t=m.time,air=sky||id===0||id===2,wet=underwater||(!sky&&id===3);
  c.save();c.translate(x,y);
  if(!lite){
@@ -168,6 +179,7 @@ export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false,sky=fals
  c.scale(scale,scale);
  if(!lite){
   seal(c,id,t);
+  if(m.frost){c.save();frostWake222(c,m);c.restore();}
   if(m.variant||m.bright){
    c.save();c.globalCompositeOperation="lighter";
    for(let i=0;i<10;i++){

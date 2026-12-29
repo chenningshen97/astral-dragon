@@ -1,6 +1,8 @@
 // 胎光 · the hilt and every swipe share one light palette. All material stamps
 // are constructed in the loading pass. Rendering only reads the simulation.
 import {drawAnimal,spiritGlow} from "./spiritArt217.js";
+import {drawEdge222,bakeEdge222} from "./meleeArt222.js";
+import {behind222} from "./melee222.js";
 import {TINT,TEMPER} from "./depth219.js";
 const {PI,sin,cos,min,max,floor}=Math,tau=PI*2;
 let vignette=null,whale=null,sword=null,glint=null;
@@ -97,6 +99,7 @@ function forge221(heavy){
  return c.canvas;
 }
 export function bakeDepth219(assets){
+  bakeEdge222();
   if(glint)return;
   const v=canvas(512,288),c=canvas(96,96);
   lens(c,48,48,47,"#95f8ff");c.fillStyle="#fafaff";sparkle(c,48,48,46);glint=c.canvas;
@@ -486,6 +489,7 @@ export function paintDepthWorld(c,g,lite){
   for(const m of g.mobs)if(m.hp>0&&(m.isElite||m.elementEnd219>t))marker(c,m,t,lite);
   if(p.mirror219?.hp>0&&p.reflection219>t&&!p.mirror219.coreShield&&!p.mirror219.phaseInv&&Math.hypot(p.x-p.mirror219.x,p.y-p.mirror219.y)<=190)
     script(c,p.x,p.y-145,"Y · 镜返","#ffeba3");
+  else if(p.dashSlashTimer>0&&behind222(g))script(c,p.x,p.y-145,"J · 背袭","#ffe6a1");
   else if(p.perfect>0&&!p.counterSwing&&!p.follow)script(c,p.x,p.y-145,"J · 踏影","#fff1bf");
   else if(p.follow==="air"&&!p.airDive&&!p.vault221&&p.airExtra<2&&p.energy>=15)
     script(c,p.x,p.y-129-p.airLift,"K · 踏空","#bcfff3");
@@ -500,6 +504,8 @@ export function paintDepthWorld(c,g,lite){
       c.scale(power,power);wake(c,u,lite,e.dir);
     }else if(e.kind==="step220"||e.kind==="charge220"||e.kind==="link220"){
       slash220(c,e,u,lite);
+    }else if(e.kind==="edge222"||e.kind==="prism222"){
+      drawEdge222(c,e,u,lite,glint);
     }else if(e.kind==="execute221"){
       finish221(c,e,u,lite);
     }else if(e.kind==="flash221"||e.kind==="assist221"||e.kind==="guard221"||e.kind==="vault221"){
@@ -525,6 +531,7 @@ export function paintDepthWorld(c,g,lite){
     }
     if(e.label){
       if(e.kind==="execute221")script(c,48*e.dir,-135-u*15,e.label,TINT[e.id]);
+      else if(e.kind==="edge222"||e.kind==="prism222")script(c,0,60+u*14,e.label,e.kind==="edge222"?TINT[e.id]:"#ffe88a");
       else if(e.kind==="assist221")script(c,0,89-u*18,e.label,TINT[e.id]);
       else script(c,0,(e.kind==="chip"?3:-40)-u*33,e.label,TINT[e.id]);
     }

@@ -112,6 +112,13 @@ export function applyPoise(g, m, blocked) {
   let n = breakForce(m.source, m.hitMeta);
   if (!n) return;
   if (blocked) n *= 0.45;
+  else if(m.hitMeta?.edgeCue===3)n+=11;
+  else if(m.hitMeta?.crestBreak)n+=12;
+  // The severing hit itself transfers a single sharp impulse to the stance.
+  if(!blocked&&m.parts&&Number.isFinite(g.time)&&m.shaken222!==g.time&&
+     (g.time===m.shedHorn222||g.time===m.shedWing222||g.time===m.shedMail222)){
+    m.shaken222=g.time;n+=18;
+  }
   m.poise = Math.max(0, m.poise - n);
   if (m.poise) return;
   m.executionReserved = false;

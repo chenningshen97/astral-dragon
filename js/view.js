@@ -1,3 +1,4 @@
+import {canEve,paintEve222} from "./iceAlly222.js";
 import {returnLight220,paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
 import {harbor220,groundLight220,lens220} from "./starlight220.js";
 import {Field218} from "./field218.js";
@@ -22,6 +23,7 @@ import {paintGlassActor,paintGlassFloor} from "./mirror217Art.js";
 import {drawDuel,drawLord} from "./duel2.js";
 import {paintSite,paintSky,paintEntourage,paintFinery,paintDuet2,paintRoute2,paintRoom2} from "./skyArt2.js";
 import { ringGapHalf } from "./arsenal.js";
+import {impactPose222,plate222} from "./meleeArt222.js";
 import { drawParts, drawArms, drawResonance } from "./arsenalArt.js";
 import {paintRoad,paintTravel,paintTraverse} from "./scenery.js";
 import {drawDuet,drawRide,paintPair} from "./bondArt.js";
@@ -87,7 +89,9 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps,"wyrm221","wyrmBack221","island221","hatchery221","brood221","villas221","pals221","care221",
+      ...maps,"foxvale222","icewell222","pass222","boreal222","chancel222","fir222","snowkit222","stories222","eve222",
+      "frost222","frostBack222","denGifts222","denRoom222","denAnnex222","denItems222","denCare222",
+      "wyrm221","wyrmBack221","island221","hatchery221","brood221","villas221","pals221","care221",
       "hollow220","atoll220","gate220","market220","flower220","storm220","whale220","ruins220","throne220","air220","clouds220","vendors220","ride219","stride219","tideBoss219","sunBoss220","tideblade219","shoal219","reef219","wreck219","city219","altar219","cabin219","seaFolk219","tideItems219","shore219","grotto219",
       "tender218","ascend218","grove218","crystal218","skyway218","sanctum218","spirits217","leap217","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
@@ -891,6 +895,8 @@ export class View {
     if(tideMate)people.push(tideMate);
     const sunMate=game.sunAlly&&sunAllowed(game)&&!p.dragonForm&&!game.visit2?.pose&&!game.care218?game.sunAlly:null;
     if(sunMate)people.push(sunMate);
+    const eveMate=game.eveMate&&canEve(game)&&!p.dragonForm&&!game.visit2?.pose&&!game.care218?game.eveMate:null;
+    if(eveMate)people.push(eveMate);
     if(game.spirit&&!p.dragonForm&&!game.visit2?.pose)people.push(game.spirit);
     if(game.cub && !p.dragonForm&&!game.visit2?.pose){
       // During a fast reversal draw the cub behind Lumi until it has cleared her boots.
@@ -937,6 +943,7 @@ export class View {
         );
         c.restore();
       }
+      if(o===eveMate){paintEve222(c,o,assets,fx.lite||lowQuality);continue;}
       if(o===sunMate){paintSunAlly(c,o,assets,fx.lite||lowQuality);continue;}
       if(o===tideMate){paintTideAlly(c,o,assets,fx.lite||lowQuality);continue;}
       if(o===game.spirit){if(!game.care218)drawSpirit(c,o,s,p,t,fx.lite||lowQuality);continue;}
@@ -1308,7 +1315,8 @@ export class View {
             ? 0.34 * (1 - o.wind / (o.duration || 0.58))
             : 0;
         const rebound = o.rebound > 0 ? Math.sin(Math.PI * Math.min(1, o.rebound / .22)) : 0;
-        const kneel = isGiant && o.broken > 0 ? Math.min(1, o.broken * 5, (2 - o.broken) * 7) : 0;
+        const kneel = isGiant && o.broken > 0 ? Math.max(0,Math.min(1, o.broken * 4.2, ((o.brokenMax||2)-o.broken) * 6)) : 0;
+        const slump = kneel * (fx.lite ? .03 : .102 + (o.parts?.mail===0?.033:0));
         const press = Math.min(
           0.42,
           recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly + slimeWindSquash - rebound * .085 + kneel * .15,
@@ -1340,6 +1348,11 @@ export class View {
         const toss = (o.type === 1 || o.type === 4) && liftY > 0
           ? Math.min(1, liftY / 42) * (o.rollSide || 1) * (fx.lite ? .09 : .25) : 0;
         c.translate(x + tremorX + toss * 14, y - liftY + tremorY - rebound * 6);
+        impactPose222(c,o,game.time,fx.lite,isGiant);
+        if(slump){
+          c.translate((o.face||1)*slump*o.size*.46,0);
+          c.rotate((o.face||1)*-slump);c.scale(1+slump*.4,1-slump);
+        }
         c.rotate(toss + (isGiant ? recoil * (o.pushX || 0) * .62 : 0));
         if (o.hitJitter > 0) translateImpact(c, o, isGiant, fx.lite);
         c.scale(1 + press * 0.62, 1 - press + recoil * (o.pushY || 0) * 0.32);
@@ -1362,7 +1375,7 @@ export class View {
         const articulated = (o.duel?.mirror&&paintGlassActor(this,o,x,y-liftY,t,assets)) || drawLord(this,o,x,y-liftY,t,assets) || (o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && (o.lord || !fx.lite && !lowQuality) &&
           drawBoss(c, o, x, y-liftY+(o.type === 8 ? 1.4 : 1)*bob,
             o.type === 8 ? 192 : o.size*(1+.064*wind), t,
-            o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009)));
+            o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009),fx.lite?NaN:game.time));
         if (!articulated && o.type === 8 && assets.boss_mirror) {
           // Awakening boss 480×480 illustration: feet stay on the ground anchor at y and
           // the figure is centred on x, flipped by face, with lift/bob preserved. 192px
@@ -1385,6 +1398,7 @@ export class View {
                 : -0.091 * wind * o.face + bob * 0.009,
           );
         }
+        if(o.crest222)plate222(c,o,x,y-liftY,game.time,fx.lite);
         c.restore();
         if (o.flash && this.preset.id !== "ultra") {
           c.save();

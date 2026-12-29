@@ -2,7 +2,7 @@ import {familyPage220,homeAction220} from "./homeLife220.js";
 import {dishes218} from "./homeNest218.js";
 import {FOUR} from "./spirits217.js";
 import {lifeIcon} from "./lifeArt.js";
-import { OUTFITS, SUITS, prepareOutfit } from "./wardrobe.js";
+import { OUTFITS, SUITS, prepareOutfit, toggleFrostLook } from "./wardrobe.js";
 import { trySuit, wearing } from "./spring.js";
 import { renderWild } from "./wild.js";
 import { terracePage, terraceAction, tickTerrace, terraceDeadline } from "./terrace.js";
@@ -28,7 +28,7 @@ const actions = {
   dragon:["warm","hatch","feed"],
   kitchen:["cook","feast"],
   market:["sell","sellall"],
-  closet:["wear","suit","turn"],
+  closet:["wear","suit","turn","frost"],
 };
 const roomGestures = ["poke","pet","visit","use"];
 const scenic = new Set(["tank","closet","market"]);
@@ -264,14 +264,18 @@ function costumeIcon(slot,i) {
     <g fill="url(#${key})" stroke="${shade}" stroke-linejoin="round" stroke-width="1.4">${ink}</g></svg>`;
 }
 
-function closetPage(outfit) {
+function closetPage(outfit,ice) {
+  const iceWings=ice?.wins&&ice.wings;
+  const trophies=ice?.wins?'<div class="fit-row frost-look"><b>霜月</b>'+
+    button("frost:wings","冰晶龙翼",iceWings?"current":"")+
+    button("frost:saddle","霜龙鞍饰",ice.saddle?"current":"")+'</div>':"";
   const picks=SUITS.map((label,i)=>button("suit:"+i,label,
-    Object.keys(parts).every(key=>outfit[key]===i)?"current":"")).join("");
+    !iceWings && Object.keys(parts).every(key=>outfit[key]===i)?"current":"")).join("");
   const rows=Object.entries(parts).map(([key,label])=>`<div class="fit-row"><b>${label}</b>${
     OUTFITS[key].map((item,i)=>button("wear:"+key+":"+i,costumeIcon(key,i)+item.name,
-      outfit[key]===i?"current":"")).join("")}</div>`).join("");
+      !(key==="wings" && iceWings) && outfit[key]===i?"current":"")).join("")}</div>`).join("");
   return `<h3>星纱衣橱<small>外观搭配 · 不影响战力</small></h3>
-    <div class="suits">${picks}</div>${rows}
+    <div class="suits">${picks}</div>${rows}${trophies}
     <p>点选即穿戴并保存。收剑后会隐藏剑装。</p>
     <button type="button" class="honey nest-main" data-action="photo">穿这身去拍照</button>`;
 }
@@ -345,6 +349,10 @@ export class Hearth {
       this.say(line);this.room.animate("lookPet");this.commit();this.refresh();return;
     }
     if (this.tab==="closet") {
+      if (verb==="frost") {
+        if(!toggleFrostLook(this.s,key))return;
+        this.room.dirty=true;this.commit();this.refresh();return;
+      }
       if (id==="turn") {
         this.room.turn();
         return;
@@ -353,6 +361,7 @@ export class Hearth {
       // combination even if the last missing item was picked by hand.
       const next={...this.s.life.outfit};
       if (styleChoice(next,id)) {
+        if(this.s.frost222 && (verb==="suit" || key==="wings"))this.s.frost222.wings=false;
         const suit=wearing(next);
         if (suit && this.s.spring) trySuit(this.s,suit);
         else Object.assign(this.s.life.outfit,next);
@@ -447,7 +456,7 @@ export class Hearth {
     }
     let content;
     if (this.tab==="wild") content=renderWild(this.s);
-    if (this.tab==="closet") content=closetPage(this.s.life.outfit);
+    if (this.tab==="closet") content=closetPage(this.s.life.outfit,this.s.frost222);
     if (this.tab==="tank" || this.tab==="mail") content=terracePage(this.s,this.tab,now);
     if (this.tab==="room") content=living(this.s);
     if (this.tab==="decor") content=studio(this.s,this.selected);

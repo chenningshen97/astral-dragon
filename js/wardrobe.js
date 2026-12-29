@@ -47,10 +47,25 @@ export function normalizeOutfit(raw) {
 const sheets = ["lumi", "combat", "follow"];
 const costumes = new Map();
 const worn=new WeakMap();
-const mirrorOutfits=new WeakMap();
+const mirrorOutfits=new WeakMap(),frostLooks=new WeakMap();
+export function bindFrostLook(s){
+  if(s.life?.outfit&&s.frost222)frostLooks.set(s.life.outfit,s.frost222);
+}
+export function toggleFrostLook(s,key){
+  const ice=s.frost222;
+  if(!ice?.wins||(key!=="wings"&&key!=="saddle"))return false;
+  ice[key]=!ice[key];
+  bindFrostLook(s);
+  return true;
+}
+export function frostLook(o){
+  const f=frostLooks.get(o);
+  return !!(f?.wins&&f.wings);
+}
 const tideFit=Object.freeze({suit:-1,ornament:2,cape:0,tide:true});
 const glassFit=Object.freeze({suit:-1,ornament:0,cape:0,mirror:true});
 export function setMirrorLook(assets,s){
+  bindFrostLook(s);
   const o=s.life.outfit;
   prepareOutfit(assets,o,s.sky,s.soundscape?.mirror);
 }

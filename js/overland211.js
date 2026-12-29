@@ -1,3 +1,5 @@
+import {SnowWalk} from "./snow222.js";
+import {FrostHunt} from "./frost222.js";
 import {Eden} from "./eden221.js";
 import {WyrmHunt} from "./wyrm221.js";
 import {hiddenGate} from "./cloudVault220.js";
@@ -248,8 +250,9 @@ export class Overland211{
   this.p.x=o.x;this.p.y=o.y;this.layer=this.p.layer=o.layer;
   this.s.trail.visited|=1<<o.index;
   this.heaven=new IsleWalk(this,mode);
-  if(mode==="walk"&&this.s.garden221.inside)this.skyExtra("home");
-  else this.s.garden221.inside=false;
+  if(mode==="walk"&&this.s.snow222.inside)this.skyExtra("snow");
+  else if(mode==="walk"&&this.s.garden221.inside)this.skyExtra("home");
+  else this.s.snow222.inside=this.s.garden221.inside=this.s.den222.inside=false;
   this.save();
  }
  enterVault(i){
@@ -257,21 +260,34 @@ export class Overland211{
   this.heaven=new IsleWalk(this,"vault"+i);this.save();
  }
  skyExtra(id){
-  if(!this.heaven||this.heaven.vault||this.extra||!["home","hunt"].includes(id))return;
-  this.blur();this.root.dataset.mode=id;
-  this.extra=id==="home"?new Eden(this):new WyrmHunt(this);
+  if(!this.heaven||this.heaven.vault||this.extra||!["home","hunt","snow","den","frost"].includes(id))return;
+  this.blur();
+  if(id==="den"){this.s.den222.inside=true;id="home";}
+  this.root.dataset.mode=id==="frost"?"snow":id;
+  this.extra=id==="home"?new Eden(this):id==="hunt"?new WyrmHunt(this):new SnowWalk(this);
+  if(id==="frost")return this.frostGate();
+  this.save();this.extra.tick(0);
+ }
+ frostGate(){
+  if(!(this.extra instanceof SnowWalk))return;
+  this.blur();this.winter=this.extra;this.root.dataset.mode="frost";
+  this.extra=new FrostHunt(this);
   this.save();this.extra.tick(0);
  }
  leaveExtra(){
   if(!this.extra)return;
   this.blur();this.extra.root.remove();this.extra=null;
-  this.s.garden221.inside=false;this.root.dataset.mode="air";
+  if(this.winter){
+   this.extra=this.winter;this.winter=null;this.root.dataset.mode="snow";
+   this.extra.returnHunt();this.extra.tick(0);this.save();return;
+  }
+  this.s.snow222.inside=this.s.garden221.inside=this.s.den222.inside=false;this.root.dataset.mode="air";
   const w=this.heaven;w.mount.id=-2;
   stepRide219(w.mount,w.p,0,this.s.sea.ride);w.bond();w.lastHUD="";w.hud();
   this.save();this.env.sound("bellStep");
  }
  leaveSky(){
-  this.s.garden221.inside=false;
+  this.s.snow222.inside=this.s.garden221.inside=this.s.den222.inside=false;
   if(this.heaven?.vault){
    this.blur();this.heaven.root.remove();this.heaven=null;this.s.sea.ride=this.oldMount;
    if(this.sea){this.root.dataset.mode="sea";this.sea.hud();}

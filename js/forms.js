@@ -370,6 +370,7 @@ export function crownHit(g,m,d,source,meta){
   if(m.type===3&&heavy&&m.wing221!==0&&(!facing||abs(p.y-m.y)>abs(p.x-m.x))){
     m.wing221=max(0,(m.wing221??6)-charge);
     if(!m.wing221){
+      m.shedWing222=g.time;
       bloom(p,8,m.x+.24*m.face*m.size,m.y-.66*m.size,.59,-1.25,1.4,2);
       g.emit("fx","shieldBreak",m);
       g.note("裂翼 · 星龙冲刺减速，处决增伤");
@@ -379,6 +380,7 @@ export function crownHit(g,m,d,source,meta){
   if(b[key]>0){
     b[key]=max(0,b[key]-charge);
     if(!b[key]){
+      if(horn)m.shedHorn222=g.time;else m.shedMail222=g.time;
       bloom(p,8,m.x+(horn?-1:0)*m.size*.21*m.face,m.y-m.size*(horn?.77:.34),.54,-1.16,1.3,2);
       g.emit("fx","shieldBreak",m);
       g.note(horn?"断角 · 星弹缺口扩大，弹速减缓":"碎甲 · 正面减伤崩解，伤害 +18%");

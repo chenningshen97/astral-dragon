@@ -16,7 +16,8 @@ const card=(title,body,tools="",pic="")=>'<article class="cloudCard">'+pic+'<h3>
 const grid=html=>'<div class="cloudGrid">'+html+'</div>';
 const cmd=(id,txt,main=false,disabled=false)=>'<button class="btn '+(main?"primary":"")+'" data-action="sky:'+id+'" '+(disabled?"disabled":"")+'>'+txt+'</button>';
 const intro=(kicker,head,p,actions="")=>'<section class="prologue"><small>'+kicker+'</small><h2>'+head+'</h2><p>'+p+'</p>'+actions+'</section>';
-const locationText=s=>s.zone>=7?SKY_NAMES[s.zone-7]:"铃谷";
+const locationText=s=>s.isles?.inside?
+ (s.snow222?.inside?"永冬雪域":s.garden221?.inside?(s.den222?.inside?"云栖小屋":"浮空家园"):"浮空群岛"):s.zone>=7?SKY_NAMES[s.zone-7]:"铃谷";
 const physical=new WeakMap();
 export function label(s,k){
  const map=s.sky.keymap;
@@ -66,8 +67,8 @@ function journal(s,key,btn,waiting){
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>天穹篇　　 ✦　　 2.2.1</small><h1>铃谷纪行</h1><h2>星 鲸 归 航</h2><p>穿过鲸群洒下的星尘，回到云上的小屋。<br>「露弥，你可曾听见蛋壳里的心跳？」</p>'+
- '<button data-action="nest:start" class="btn primary">浮空家园　 ·　孵化室　 ›</button><button data-action="isles:start" class="btn">飞往浮空群岛</button><button data-action="hunt:start" class="btn">挑战噬星天龙</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer><button data-action="world" class="btn">世界地图 M</button><button class="btn" data-action="sp:open">灵兽庭 F8</button><button data-action="sea:start" class="btn">月光浅滩</button><button data-action="overland" class="btn">踏上原野</button><button data-action="ancient:start" class="btn">龙眠古境</button>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
+ return '<div class="start2"><div><small>永冬篇　　 ✦　　 2.2.2</small><h1>铃谷纪行</h1><h2>雪 境 传 说</h2><p>雪狐村的钟，已经停了十三年。<br>「露弥，陪我去找走丢的春天吧。」</p>'+
+ '<button data-action="snow:start" class="btn primary">踏入永冬雪域　　 ›</button><button data-action="den:start" class="btn">云栖小屋</button><button data-action="frost:start" class="btn">挑战极寒霜龙</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer><button data-action="nest:start" class="btn">浮空家园</button><button data-action="isles:start" class="btn">浮空群岛</button><button data-action="hunt:start" class="btn">噬星天龙</button><button data-action="world" class="btn">世界地图 M</button><button class="btn" data-action="sp:open">灵兽庭 F8</button><button data-action="sea:start" class="btn">月光浅滩</button><button data-action="overland" class="btn">踏上原野</button><button data-action="ancient:start" class="btn">龙眠古境</button>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){
  return '<section class="dialog cloud2" role="dialog"><header><h2>云上铃都</h2><small>'+ (title2(s)||"第十三声钟响") +'　 /　 '+s.coins+' 星币</small><button data-action="close" aria-label="关闭">×</button></header><nav>'+

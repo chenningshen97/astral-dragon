@@ -1,0 +1,70 @@
+#load,#popup.opening2,.start2{background:#122a48 url(../art/cover222.webp) center/cover no-repeat}
+#load::before,.start2::before{background:linear-gradient(90deg,#041331e8,#10245799 26%,transparent 55%),linear-gradient(0deg,#08092e88,transparent 24%)}
+#sky220 .floatUI nav{max-width:63vw;flex-wrap:wrap;justify-content:flex-end}
+#road211[data-mode=snow]>:not(#snow222){display:none!important}
+#snow222{position:absolute;inset:0;overflow:hidden;isolation:isolate;--blue:linear-gradient(128deg,#102647f7,#233462e8);--pearl:#ffdf99;--edge:1px solid #f9e0b17d;--pad:clamp(11px,2.6vh,34px);font:550 clamp(13px,1.16vw,20px)/1.48 var(--serif);color:#fff6df;background:#162551}
+#snow222 .winter,#snow222 .flurry,#snow222 .page{position:absolute;inset:0;width:100%;height:100%}
+#snow222 .flurry{pointer-events:none;background:linear-gradient(180deg,#10265666,transparent 19%,transparent 83%,#17235f66)}
+#snow222 button{pointer-events:auto;display:inline-flex;position:relative;align-items:center;justify-content:center;font:600 1em/1.51 var(--serif);letter-spacing:.04em;width:auto;height:auto;min-height:0;border:var(--edge);border-radius:1.65em;padding:.55em 1.2em;background:var(--blue);color:#fff0cc;box-shadow:0 3px 9px #111d4336;transition:filter .17s,border-color .17s,transform .17s}
+#snow222 button:is(:hover,:focus-visible):not(:disabled){filter:brightness(1.18);border-color:#fff3b8;transform:translateY(-2px)}
+#snow222 button:disabled{opacity:.68;cursor:default}
+#snow222 button:is(.hot,.on){background:linear-gradient(#ffefbe,#f8c883);border:1px solid #fff5ce;color:#38213a;text-shadow:none}
+#snow222 :is(.place,nav,.path,.near,.notice,.status,.speak){position:absolute}
+#snow222 .place,#snow222 .path,#snow222 .status,#snow222 .speak,#snow222 .folio{background:var(--blue);border:var(--edge);box-shadow:0 5px 24px #0a163a4d,inset 0 0 0 4px #abcfff0f}
+#snow222 .place{top:var(--pad);left:var(--pad);padding:.68em 2em .63em 1.3em;border-radius:.65em 2.5em .65em 1.6em}
+#snow222 strong,#snow222 small{display:block;line-height:1.58}
+#snow222 small{color:#b9e8ff;font-size:.86em}
+#snow222 .place strong{font-size:1.45em;letter-spacing:.12em;color:var(--pearl)}
+#snow222 .place span{font-size:.84em;color:#fff1df}
+#snow222 nav{top:var(--pad);right:var(--pad);display:flex;gap:.61em;flex-wrap:wrap;max-width:69vw;justify-content:end}
+#snow222 .busy nav{display:none}
+#snow222 .path{bottom:var(--pad);left:var(--pad);border-radius:.54em 1.65em .54em .54em;padding:.66em 1.25em;border-left:3px solid var(--pearl)}
+#snow222 .quest{flex-flow:column;align-items:start;background:none;border:none;box-shadow:none;padding:0;min-width:13em}
+#snow222 .near,#snow222 .notice,#snow222 .status{left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#snow222 .near{bottom:calc(1.2 * var(--pad))}
+#snow222 .near span,#snow222 .near strong,#snow222 .notice{color:#fff8e2;background:#102343db;border-radius:2em;padding:.54em 1.23em;font-size:.87em}
+#snow222 .notice{top:17%;font-size:.96em;pointer-events:none}
+#snow222 .near button{font-size:1.18em;min-width:10em}
+#snow222 .near strong{font-size:1.4em}
+#snow222 .status{top:var(--pad);padding:.8em 1.7em;border-radius:1.5em}
+#snow222 .page{display:grid;place-items:center;pointer-events:none}
+#snow222 .page:has(.folio){pointer-events:auto;background:#0b173978;backdrop-filter:blur(5px)}
+#snow222 .folio{pointer-events:auto;border-radius:1.65em;padding:1.5em 2em;max-height:90vh;overflow:auto;width:min(80vw,68em);background:radial-gradient(ellipse at top right,#314972,#12203dfc 74%);scrollbar-color:#7288a7 transparent}
+#snow222 .head,#snow222 .speak,#snow222 .leaves{display:flex;align-items:center;justify-content:space-between;gap:.65em}
+#snow222 .head{border-bottom:1px solid #ffeec740;padding-bottom:.9em;margin-bottom:1em}
+#snow222 .speak{pointer-events:auto;bottom:4%;width:min(80vw,69em);padding:1.4em 2.2em;border-radius:.8em 2.6em .8em .8em}
+#snow222 .speak>div:last-child{flex-shrink:0}
+#snow222 .speak button{margin-left:1em}
+#snow222 .speak small{font-size:.97em;color:var(--pearl);letter-spacing:.1em}
+#snow222 p{font-size:1em;line-height:1.8;margin:.67em 0}
+#snow222 .speak p{font-size:1.14em;margin:.52em 0 0}
+#snow222 .folio h2{font:700 1.65em/1.4 var(--serif);color:var(--pearl);margin:0;letter-spacing:.08em}
+#snow222 .exit{font-size:1.32em;width:2.15em;height:2.15em;padding:0}
+#snow222 .places,#snow222 .events{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.88em}
+#snow222 .places button{height:min(13em,23vh);padding:0;border-radius:1em;overflow:hidden;justify-content:start;text-align:left}
+#snow222 .places button.active{box-shadow:0 0 15px #ffde896e;border-color:var(--pearl)}
+#snow222 .places img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#snow222 .places button:disabled img{filter:grayscale(.9) brightness(.48)}
+#snow222 .places span{position:absolute;bottom:0;left:0;right:0;padding:2em 1em .8em;background:linear-gradient(transparent,#0b1739ed 65%)}
+#snow222 .places strong{font-size:1.28em}
+#snow222 .events{grid-template-columns:1fr 1fr;gap:.63em}
+#snow222 .events button{border-radius:.8em;text-align:left;align-items:start;flex-direction:column;gap:.19em;padding:.73em 1.1em}
+#snow222 .events button em{font-size:.84em;color:#ffdc95;font-style:normal}
+#snow222 .leaves{margin:1em 0}
+#snow222 .leaves button{flex:1}
+#snow222 .mate{display:flex;gap:2.2em;align-items:center;padding:1.5em 0}
+#snow222 .mate i{display:block;width:26%;flex:none;aspect-ratio:1;background:url(../art/eve222.webp) 0 0/300% auto no-repeat}
+#snow222 .mate .merchant{background-image:url(../art/snowkit222.webp);background-size:400%}
+#snow222 .mate button,#snow222 .chime button{margin-right:.45em}
+#snow222 .chime{text-align:center;font-size:1.32em;line-height:3}
+#snow222 .row{display:grid;grid-template-columns:5em 1fr;padding:.63em;border-bottom:1px solid #afd2ff2e}
+#snow222 .row span{display:inline-block;color:#91a4c0;font-size:.94em;margin-right:1em}
+#snow222 .row .lit{color:var(--pearl)}
+@media(max-height:705px){
+ .start2>div>p{margin:1.6vh 0;font-size:15px;line-height:1.5}
+ .start2>div>h1{font-size:9vh}
+ .start2>div>button.btn{margin:.9vh 0;min-height:36px}
+ #snow222 .folio{width:90vw;padding:1em 1.3em}
+ #snow222 .near span{display:none}
+}
+@media(prefers-reduced-motion:reduce){#snow222 button{transition:none}}

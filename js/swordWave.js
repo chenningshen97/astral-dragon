@@ -240,10 +240,15 @@ export function drawSwordWave(v, b) {
   const rank = b.waveRank ?? 0,
     beat = b.waveBeat ?? 2;
   const open = 1 - Math.pow(1 - Math.min(1, age / 0.14), 3);
-  const fade = Math.min(1, b.life / 0.115);
+  // Let the silk peel away first, then let the point collapse into sparks.
+  // Distances come from simulation age, never frame history.
+  const tail = Math.min(1,b.life/.176);
+  const edge = Math.min(1,b.life/.115);
+  const fade = edge*edge*(3-2*edge);
   const stretch = Math.min(1, (age * SWORD_WAVE_SPEED) / 143);
   const alpha = c.globalAlpha * fade * (0.46 + 0.54 * open);
-  const phase = age * 15 + beat * 1.7;
+  const phase = age * 13 + beat * 1.7;
+  const shed = 1-tail;
   const size = (0.78 + 0.17 * open + 0.03 * rank) * (0.85 + 0.15 * fade);
   const angle = b.waveAngle ?? Math.atan2(b.vy, b.vx);
   // Alternate the cutting plane on backstrokes, but never turn the
@@ -255,16 +260,29 @@ export function drawSwordWave(v, b) {
   c.scale(size, (flip ? -1 : 1) * size * (0.56 + 0.44 * open));
   if (stretch > 0) {
     c.save();
-    c.scale(stretch, 1);
-    c.globalAlpha = alpha * (lite ? 0.45 : 0.85);
+    c.scale(stretch*(1+.19*open+.18*shed),1+.16*shed);
+    if(!lite){
+      c.globalAlpha=alpha*(.19+.084*Math.cos(phase))*tail;
+      ribbon(c,art.silk,21,-2,-27,Math.sin(phase*.73)*46,-34,151);
+      ribbon(c,art.fringe,18,2,22,Math.cos(phase*.8)*35,24,158);
+      c.globalAlpha=alpha*.64*tail;
+      ribbon(c,art.thread,1.45,2,-23,Math.cos(phase-.9)*20,-21,160);
+    }
+    c.globalAlpha = alpha * tail * (lite ? .42 : .75);
     wake(c, art, phase, lite, detail);
     c.restore();
   }
+  if(!lite){
+    // A narrow rim crosses the back edge rather than bleaching the face.
+    c.globalAlpha=alpha*.22*stretch*tail;
+    const rim=6+3*Math.sin(phase*.73)+shed*12;
+    c.drawImage(art.canvas,-96-rim,-62,135,124);
+  }
   c.globalAlpha = alpha;
-  c.drawImage(art.canvas, -96, -64, 136, 128);
+  c.drawImage(art.canvas, -96, -64 + shed*7, 136, 128 - shed*14);
   if (!lite) {
     c.globalCompositeOperation = "lighter";
-    c.globalAlpha = alpha * 0.46;
+    c.globalAlpha = alpha * .31;
     v.localGlow(3, -2, 32, WEAPON_VISUAL_SPECS[art.id].glow);
     c.globalAlpha = alpha * 0.78;
     shimmer(c, art, phase);
@@ -274,10 +292,10 @@ export function drawSwordWave(v, b) {
     for (let i = 0; i < count; i++) {
       const u = (age * 2.65 + i * 0.618034) % 1;
       const side = i % 2 === 0 ? 1 : -1;
-      const x = -(23 + u * 117) * stretch;
-      const py = side * (9 + ((i * 23) % 32) + u * 7) + 5 * Math.sin(phase + i);
+      const x = -(23 + u * 143) * stretch+12*shed;
+      const py = side * (9 + ((i * 23) % 32) + u * 7 + shed * 22) + 5 * Math.sin(phase + i);
       const strength = Math.sin(Math.PI * u) * stretch;
-      c.globalAlpha = alpha * strength;
+      c.globalAlpha = Math.min(1,alpha + shed * edge * .6) * strength;
       if (i % 2 === 0) {
         c.save();
         c.translate(x, py);

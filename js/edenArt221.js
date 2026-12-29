@@ -1,5 +1,6 @@
 // Everything luminous, and each sprite with its own animation pivot, is
 // prepared once per asset bundle. Coordinates below are in master atlas pixels.
+import {prepareDen,drawDen,showCub,drawEmbrace} from "./denArt222.js";
 import {props,allowed} from "./garden221.js";
 import {drawAnimal,portrait217} from "./spiritArt217.js";
 import {pod} from "./isleArt220.js";
@@ -80,6 +81,8 @@ export function prepareEden(a){
    limbs[k]=part(pets[k][0],j);
   }
  }
+ const den=prepareDen(a,cut,{still,gl,animal,shadow});
+ egg[4]=den.care[9];pets[8]=[den.care[8],den.care[10],den.care[11],den.care[11]];nap[8]=den.exhibits[13];
  const twinkle=colors.map(shine);
  const masks={dawn:skyMask("#ffad8d47","#ff989112","#a368702b"),day:skyMask("#fff0b50a","#ffe69900","#49496518"),
    dusk:skyMask("#643957b0","#fa782346","#4629496e"),night:skyMask("#051237e7","#17255daa","#071643c1")};
@@ -104,9 +107,9 @@ function still(c,im,x,y,h,r=0,flip=1){
  c.drawImage(im,-im.width*.5,-im.height);c.restore();
 }
 function animal(c,p,x,y,h,t,face,run,sleep=false,pose=0,lite=false){
- const k=p.id+(p.shiny?4:0),stage=p.stage,im=sleep?baked.nap[k]:baked.pets[k][stage];
+ const k=p.frost?8:p.id+(p.shiny?4:0),stage=p.stage,im=sleep?baked.nap[k]:baked.pets[k][stage];
  const w=im.width*h/im.height;
- if(!sleep&&!p.shiny&&(stage===1||stage===2)){
+ if(!sleep&&!p.shiny&&!p.frost&&(stage===1||stage===2)){
   c.save();c.translate(x,y);c.rotate(pose);
   drawAnimal(c,p.id,stage,0,0,w,face,t,lite,run?.85:0,run?t*1.64:0,pose<-.07?"stroke":"",-1,true,0,0,t);
   c.restore();return;
@@ -118,7 +121,7 @@ function animal(c,p,x,y,h,t,face,run,sleep=false,pose=0,lite=false){
  const breathe=sin(t*(sleep?2.3:3.3))*.019;
  c.scale(h/im.height*(1-breathe*.35),h/im.height*(1+breathe));
  c.translate(-im.width*.5,-im.height);
- if(!sleep&&!stage){
+ if(!sleep&&!stage&&!p.frost){
   const u=baked.limbs[k];
   c.save();c.translate(u.x,u.y);c.rotate(sin(t*(p.id===2?10:4.2))*(p.id===1?.22:.105));
   c.drawImage(u.canvas,-u.x,-u.y);c.restore();
@@ -228,7 +231,7 @@ function birth(c,p,q,lite){
  c.save();c.globalAlpha=1-h*h;
  for(let j=0;j<2;j++){
   const d=j===1?1:-1;
-  still(c,baked.shells[p.id][j],580+d*145*v,657+23*v-(j?75:153)*light,267-v*63,.52*d*v);
+  still(c,baked.shells[p.frost?4:p.id][j],580+d*145*v,657+23*v-(j?75:153)*light,267-v*63,.52*d*v);
  }
  c.globalCompositeOperation="lighter";
  c.globalAlpha=light*(lite?.18:.79);gl(c,580,532,257,1+p.id);
@@ -246,12 +249,13 @@ function pup(c,w){
  const t=w.t,a=w.s.nursery221,p=a.pack[a.picked],egg=w.tab==="eggs";
  const step=w.perform,q=1-w.motion/1.85,s=sin(max(0,q)*PI);
  const shake=a.warm>0?sin(w.t*31)*a.warm/1410:0;
- const showing=!p||egg&&(a.incubating>=0||a.eggs[w.selectedEgg]>0);
+ if(p&&!egg&&w.perform===7&&w.motion>0)return drawEmbrace(c,w,p);
+ const showing=!p||egg&&(a.incubating>=0||a.eggs[w.selectedEgg]>0||w.selectedEgg===16&&w.s.frost222?.eggs);
  if(showing){
   const id=a.incubating>=0?a.incubating:w.selectedEgg,tx=580,ty=657;
   const img=baked.egg[id>>2];
   shadow(c,tx,ty,310);
-  c.save();c.globalCompositeOperation="lighter";c.globalAlpha=.5;gl(c,tx,ty-128,268,1+(id>>2));c.restore();
+  c.save();c.globalCompositeOperation="lighter";c.globalAlpha=.5;gl(c,tx,ty-128,268,id===16?2:1+(id>>2));c.restore();
   still(c,img,tx,ty,267+4*sin(t*3),shake+.032*sin(t*1.7));
   c.save();c.translate(tx,ty);c.scale(1,.28);c.rotate(t*.6);c.setLineDash(trail);
   c.lineWidth=4;c.strokeStyle="#fff9cc";c.beginPath();c.arc(0,0,196,0,T);c.stroke();c.restore();
@@ -314,9 +318,7 @@ function grounded(c,w){
   for(const o of w.friends){
    shadow(c,o.x,o.y,111);still(c,baked.pals[o.id+1],o.x,o.y,126+sin(t*2+o.id)*2+abs(sin(o.stride))*6,.027*sin(o.stride),o.face);
   }
-  for(const o of w.cubs){
-   animal(c,o.p,o.x,o.y,60+o.p.stage*11,t+o.p.serial,o.face,o.run,o.sleep,0,w.lite);
-  }
+  for(const o of w.cubs)showCub(c,w,o);
   w.rig.draw(c,w.p.x,w.p.y,w.look);
   for(const o of list)if(o[0]!==12&&o[2]>w.p.y){
    if(abs(w.p.x-o[1])<props[o[0]][1]*.51&&o[2]-w.p.y<props[o[0]][1])c.globalAlpha=.42;
@@ -326,7 +328,7 @@ function grounded(c,w){
  night(c,w,phase);
  for(const o of list)animateProp(c,o,t,w.lite);
  if(!edit&&!w.clean){
-  for(const o of list)if(o[0]===1||o[0]===13||o===w.near?.o){
+  for(const o of list)if(o[0]===0||o[0]===1||o[0]===13||o===w.near?.o){
    sign(c,o[1],o[2]-props[o[0]][1]*baked.decor[o[0]].height/baked.decor[o[0]].width-12,props[o[0]][0],o===w.near?.o);
   }
   if(w.target){c.strokeStyle="#fff9ad";c.beginPath();c.ellipse(w.target.x,w.target.y,21,9,0,0,T);c.stroke();}
@@ -406,7 +408,8 @@ export function paintEden(w){
  c.setTransform(1,0,0,1,0,0);
  c.fillStyle="#0a2033";c.fillRect(0,0,v.width,v.height);
  c.setTransform(w.scale,0,0,w.scale,w.ox,w.oy);
- if(w.mode==="nest"){
+ if(w.mode==="interior")drawDen(c,w);
+ else if(w.mode==="nest"){
   c.drawImage(w.assets.hatchery221,0,0,1536,864);pup(c,w);
  }else if(w.mode==="sea")voyage(c,w);
  else if(w.mode==="moment")moment(c,w);

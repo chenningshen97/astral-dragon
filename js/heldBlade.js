@@ -1,3 +1,4 @@
+import {grip222} from "./meleeArt222.js";
 import {dreamBlade,awakenedEdge} from "./depthArt219.js";
 import {INLAYS} from "./forge217.js";
 import {paintForging} from "./forgeArt217.js";
@@ -327,7 +328,7 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 
   const scale = pose.length / 132;
   c.save();
   c.translate(pose.x, pose.y);
-  c.rotate(pose.angle);
+  c.rotate(pose.angle+(p?.drawn===1?grip222(p,0,sheet,index,lite):0));
   c.imageSmoothingQuality = "medium";
   if(!pose.curved&&dreamBlade(c,p,pose.length,lite)){c.restore();return;}
   c.drawImage(image, -4 * scale, -26, 144 * scale, 72);

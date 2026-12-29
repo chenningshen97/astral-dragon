@@ -1,3 +1,5 @@
+import {stepEve222} from "./iceAlly222.js";
+import {dash222,behind222,crest222,contact222,edge222,lock222} from "./melee222.js";
 import {vault221,lockCounter221,flashStrike221,connect221,step221,brace221,tactics221,read221} from "./ground221.js";
 import {advance220,blood220,branch220,perfect220,relay220,release220,returnTick220,sendBack220,starHit220} from "./starBattle220.js";
 import {earnStar220} from "./stars220.js";
@@ -648,6 +650,7 @@ export class Game {
       m.parts={horn:6,mail:9};
       this.startBossReport(m);
     }
+    crest222(this,m);
     this.mobs.push(m);
     return m;
   }
@@ -1954,6 +1957,7 @@ export class Game {
       const foe = this.spawn(1, this.p.x < d.x ? 1125 : 938, this.p.x < d.x ? 422 : 451, { noMutate: true });
       foe.nightEcho = true;
       foe.isElite = true;
+      crest222(this,foe);
       foe.displayName = "雾影 · 守灯人";
       foe.size = 103;
       // An opening sword + stardrop combo should still leave time to see
@@ -3016,6 +3020,7 @@ export class Game {
       p.timed = false;
       p.hit = false;
       p.leap = { ...p.dir };
+      dash222(this);
       this.emit("fx", "dash", p);
     }
     if(name==="skill"&&p.ars.weapon&&p.energy<100)
@@ -3368,7 +3373,10 @@ export class Game {
       blockedFront=true;crit=false;d=Math.max(1,Math.round(d*.35));
       this.emit("fx","block",o);
     }
-    if(!blockedFront)d=flashStrike221(this,o,d,source,hitMeta);
+    if(!blockedFront){
+      d=flashStrike221(this,o,d,source,hitMeta);
+      d=edge222(this,o,d,source,hitMeta);
+    }
     if(!o.nian&&!(o.duel?.sun&&o.phase===3))
       d=starHit220(this,o,d,source,hitMeta,crit,blockedFront);
     d=depthHit(this,o,d,source,hitMeta,blockedFront);
@@ -3412,7 +3420,11 @@ export class Game {
     const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
-    if(realDmg&&!blockedFront)connect221(this,o,source,hitMeta);
+    let shatteredCrest=false;
+    if(realDmg&&!blockedFront){
+      connect221(this,o,source,hitMeta);
+      shatteredCrest=contact222(this,o,source,hitMeta);
+    }
     if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
     creditStrike(this,realDmg,source,hitMeta);
     if(realDmg)gainBond(this,source,crit);
@@ -3486,6 +3498,8 @@ export class Game {
       heavyBlade,
       spiritForce:hitMeta?.spiritForce||0,
       form: hitMeta?.form ?? this.p.ars.weapon,
+      edgeCue: hitMeta?.edgeCue || 0,
+      crestBreak: !!shatteredCrest,
       blocked: blockedFront || !!o.coreShield,
       beat: hitMeta?.beat ?? -1,
       counter: !!hitMeta?.counter,
@@ -4078,7 +4092,8 @@ export class Game {
     p.attackAimDir = null;
     if (manualVec) p.dir = manualVec;
     const marked = counterMark(this);
-    const m = marked || selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
+    const rear = !manualVec && p.dashSlashTimer > 0 && !p.buff && behind222(this) && p.cross222;
+    const m = marked || rear || selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
     this.buf = 0;
     this.stop();
     cancelFollow(p);
@@ -4103,6 +4118,7 @@ export class Game {
     lockCounter221(this,marked);
     const offset = p.dodgeComboTimer > 0 && !p.buff;
     const dashSlash = p.dashSlashTimer > 0 && !p.buff;
+    lock222(this,dashSlash,marked);
     p.combo = offset ? p.dodgeCombo + 1 : p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
     clearDodge(p);
     const r = strikes[p.combo];
@@ -5106,6 +5122,7 @@ export class Game {
     advance220(this,dt,stTick);
     tickForms(this,dt,stTick);
     step221(this,stTick);
+    stepEve222(this,stTick,dt);
     const dAbTick = stTick.dragon || dragonAbilities(s);
 
     // Stage 2: Double-dash independent charge recovery (keeps p.cool synced for 1-charge Stage 1 compat)

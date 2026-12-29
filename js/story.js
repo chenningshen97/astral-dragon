@@ -1,3 +1,6 @@
+import {snowState} from "./winter222.js";
+import {denState} from "./den222.js";
+import {frostState} from "./frostBattle222.js";
 import {nurseryState} from "./nursery221.js";
 import {gardenState} from "./garden221.js";
 import {flightState} from "./flight221.js";
@@ -254,6 +257,7 @@ export function fresh() {
     festival: festivalState(),
     spring: springState(),
     nian: nianState(), spirits:spiritState(), ancient:ancientState(), sea:seaState(), isles:islandState(),stars220:starState220(),
+    snow222:snowState(),den222:denState(),frost222:frostState(),
     nursery221:nurseryState(),garden221:gardenState(),flight221:flightState(),wyrm221:wyrmState(),
     forge217: forgeState(),
     trail: trailState(), summer: summerState(), sky: skyState(), odyssey: odysseyState(), arsenal: arsenalState(), moments: momentsState(), decor: decorState(),
@@ -427,6 +431,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if(!old.sea) suffix=".pre219";
   else if(!old.isles||!old.stars220) suffix=".pre220";
   else if(!old.garden221||!old.flight221||!old.wyrm221||!old.nursery221) suffix=".pre221";
+  else if(!old.den222||!old.frost222||!old.snow222) suffix=".pre222";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -462,7 +467,7 @@ export function needsMigration(raw) {
         !x.swordTrials ||
         !x.forge217 ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.isles || !x.stars220 || !x.wyrm221 || !x.flight221 || !x.garden221 || !x.nursery221 || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.isles || !x.stars220 || !x.wyrm221 || !x.flight221 || !x.garden221 || !x.nursery221 || !x.den222 || !x.frost222 || !x.snow222 || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
     );
   } catch {
     return false;
@@ -562,6 +567,7 @@ export function parseSave(raw) {
   x.spring=springState(x.spring);
   x.nian=nianState(x.nian);
   x.spirits=spiritState(x.spirits);x.ancient=ancientState(x.ancient);x.sea=seaState(x.sea);
+  x.den222=denState(x.den222);x.snow222=snowState(x.snow222);x.frost222=frostState(x.frost222);
   x.nursery221=nurseryState(x.nursery221);x.garden221=gardenState(x.garden221);
   x.flight221=flightState(x.flight221);x.wyrm221=wyrmState(x.wyrm221);
   x.isles=islandState(x.isles);x.stars220=starState220(x.stars220,x.level);

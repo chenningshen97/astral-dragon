@@ -198,6 +198,17 @@ const salute = [
   [27, 1, 0, 2], [26, 2, 0, 1], [18, 1, 0, 0], [17, 0, 1, -1],
   [23, 0, 1, 0], [3, 0, 0, -2], [31, 0, 0, 0],
 ];
+// Six seven-exposure closes end on the same planted rest frame. Blades
+// cross in opposition, lance reels in, staff descends from a hover, iaido
+// pauses at the saya, and the heavy blade takes two beats to settle.
+const closes222 = [
+  salute,
+  [[10,6,0,4,94],[1,4,1,2],[17,1,2,-4],[16,-2,2,-7],[18,-2,0,1,98],[4,-1,0,0],[31,0,0,0]],
+  [[2,7,0,6,97],[2,6,0,5],[1,3,0,3],[17,-1,0,-4],[17,-2,0,-5],[4,-1,0,-1],[31,0,0,0]],
+  [[6,0,9,-4],[5,-1,10,-3],[5,0,9,-2],[1,2,6,1],[1,2,3,2],[4,1,0,1,96],[31,0,0,0]],
+  [[2,5,0,4],[1,4,0,3],[4,1,0,1],[18,-1,0,3,95],[18,-1,0,3,95],[4,0,0,1],[31,0,0,0]],
+  [[11,5,0,8,90],[11,5,0,8,91],[11,4,0,6,94],[4,2,0,4,97],[4,0,0,1],[4,-1,0,-2],[31,0,0,0]]
+];
 export const frameCounts = tracks.map((t) => t.length);
 const contacts = [2, 3, 3, 4, 8];
 
@@ -451,7 +462,7 @@ export function sampleSword(sp, p, state) {
   const diving = id === 7 && p.bossDive;
   const mastered = id===4 && strike && p.forge217?.hits?.[p.ars?.weapon]>=FINISH_AT && mastery217[p.ars.weapon];
   const variant = !mastered && id<5 && formTracks[p.ars?.weapon]?.[id];
-  const t = ultimate ? nightDescent : id===5&&p.ars?.weapon===4 ? moonCharge : form || mastered || variant || (diving ? dive : finishing ? salute : tracks[id]);
+  const t = ultimate ? nightDescent : id===5&&p.ars?.weapon===4 ? moonCharge : form || mastered || variant || (diving ? dive : finishing ? (closes222[p.ars?.weapon]||salute) : tracks[id]);
   const age = p.followAge;
   const f = ultimate ? segment(.84-p.cast,0,.84,0,t.length-1)
     : form ? segment(p.ars.skill.age,0,p.ars.weapon===1?.5:p.ars.weapon===4?.53:p.ars.weapon===5?.66:.39,0,t.length-1)

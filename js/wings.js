@@ -314,6 +314,32 @@ function eclipseVane(c,n){
  return c.canvas;
 }
 
+// Eleven individually projected ice blades. Bake their bevels, metal
+// sockets and star inlay once, then let the existing shoulder rig bank them.
+cuts.push({
+  colors:["#183468","#489ad7","#a5ffff","#fff0bf"],
+  fan:[[110,.90,22,1],[91,.63,37,.99],[102,.41,34,.94],[82,.11,32,.87],
+    [80,-.12,24,.8],[74,-.37,30,.72],[66,-.79,19,.54],
+    [65,.68,24,.52],[62,.4,30,.41],[54,.03,33,.35],[48,-.31,21,.28]],
+});
+function frostVane(c,n){
+  const path=new Path2D("M0 0L37 -7L61 -12L58 -7L100 -17L76 1L51 11L47 8L22 12Z");
+  const g=c.createLinearGradient(0,4,96,-17);
+  g.addColorStop(0,"#284486");g.addColorStop(.34,n%2?"#668dd9":"#427ccb");
+  g.addColorStop(.65,"#83e4ff");g.addColorStop(1,"#fffcf7");
+  c.lineJoin="round";c.strokeStyle="#122d60";c.lineWidth=3.1;c.stroke(path);c.fillStyle=g;c.fill(path);
+  c.strokeStyle="#c6faff";c.lineWidth=1.2;c.stroke(path);
+  c.fillStyle="#e4ffff";c.fill(new Path2D("M38 1L100 -17L70 -5L56 0L55 -3Z"));
+  c.fillStyle="#306ec573";c.fill(new Path2D("M16 8L68 -4L76 1L36 9Z"));
+  c.fillStyle="#effaff";c.fill(new Path2D("M0 0L35 -5L61 -12L48 -5L27 0L37 4L22 12Z"));
+  c.strokeStyle="#f5c982";c.lineWidth=1.2;
+  c.stroke(new Path2D("M2 1Q23 -9 32 -3Q43 3 57 -3M8 6Q36 6 61 1"));
+  c.fillStyle="#fffbe6";
+  c.fill(new Path2D("M39 -7L41 -2L46 -1L41 0L39 7L37 0L32 -1L37 -2Z"));
+  c.fillStyle="#4a70b3";c.fill(new Path2D("M12 1L23 -3L19 4L11 4Z"));
+  return c.canvas;
+}
+
 function costumeVane(skin, n) {
   const cv=document.createElement("canvas");
   cv.width=320;
@@ -321,6 +347,7 @@ function costumeVane(skin, n) {
   const c=cv.getContext("2d");
   c.setTransform(3,0,0,3,9,60);
   const [dark,mid,light,rim]=cuts[skin].colors;
+  if(skin===7)return frostVane(c,n);
   if(skin===6)return eclipseVane(c,n);
   if(skin===5)return mirrorVane(c,n);
   if(skin>=3) return festivalVane(c,skin,n);

@@ -1,0 +1,35 @@
+#eden221[data-screen=interior]{
+ --navy:linear-gradient(124deg,#211c37f5,#3b2b43ee);
+ --faint:#f6d4978f;--sea:#c4f1e8
+}
+#eden221[data-screen=interior] button:not(.go,.on){background:linear-gradient(120deg,#292039f7,#492f43f0);color:#ffeac2}
+#eden221[data-screen=interior] button:not(.go,.on,:disabled):is(:hover,:focus-visible){background:#76506b;color:#fff}
+#eden221 :is(.denNav,.denActions,.denExit){
+ position:absolute;display:flex;align-items:center;gap:.25em;padding:.3em;
+ box-shadow:0 5px 18px #21143159,inset 0 0 0 2px #37273f;border:var(--edge);
+ border-radius:34px;background:var(--navy);
+}
+#eden221 .denNav{top:var(--gap);left:var(--gap)}
+#eden221 .denNav button:not(.on){border:0;background:transparent}
+#eden221 .denNav button{padding:.45em 1em}
+#eden221 .denActions{bottom:7%;left:50%;transform:translateX(-50%)}
+#eden221 .denExit{bottom:2%;left:50%;transform:translateX(-50%);color:#ffe4ac;padding:.33em 1.3em;font-size:.91em}
+#eden221 .visit.denSheet{position:absolute;top:50%;right:3%;transform:translateY(-50%);width:min(28em,38vw);padding:1.4em;gap:.6em;max-height:92%;overflow:auto}
+#eden221 .visit.denSheet.left{right:auto;left:3%}
+#eden221 .fishRow svg{width:3.6em;height:2.7em;margin-right:1.1em}
+#eden221[data-screen=interior] .dock button{min-width:4em}
+#eden221[data-screen=interior] .dock button canvas{max-width:4em}
+@media(max-width:940px){
+ #eden221 .denNav{gap:0}
+ #eden221[data-screen=interior] :is(.strip,.denNav) button {padding:.32em .52em}
+}
+@media(max-width:695px){
+ #eden221[data-screen=interior] .strip{top:5.2em}
+}
+#eden221 .denRelics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3em}
+#eden221 .denRelics button{padding:.27em .42em;justify-content:flex-start;border-radius:.65em;font-size:.88em;text-align:left;gap:.55em}
+#eden221 .denRelics canvas{width:2.65em;height:2.65em}
+#eden221 .denRelics button.on small{color:#573327}
+#eden221 .denRelics small{font-size:.84em}
+#eden221 .denSheet:has(.denRelics){gap:.45em}
+#eden221 .denSheet>*{flex-shrink:0}

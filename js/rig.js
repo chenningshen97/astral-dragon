@@ -2,8 +2,9 @@ import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
 import {fitBrocade,trainLayer,dressLayer,hatLayer,embroidery,hasWingTrain} from "./brocade21.js";
 import {impulse218,gust219} from "./field218.js";
-import { costumeSheet, prepareDrops, drawDrops,coutureFit,sockets } from "./wardrobe.js";
+import { costumeSheet, prepareDrops, drawDrops,coutureFit,frostLook,sockets } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
+import {stance222} from "./meleeArt222.js";
 import {sampleSword} from "./swordMotion.js";
 import { Streamer, drawExpression } from "./silk.js";
 import { prepareExpression, blinkEnvelope } from "./expression.js";
@@ -1483,6 +1484,7 @@ export class LumiRig {
     } else this.headingTime = 0;
     this.acting.weather=climate?.weather||"clear";
     this.acting.sun=climate?.phase==="day"&&this.acting.weather==="clear";
+    stance222(p,sp,this.time,quiet,!!climate?.lite);
     this.acting.update(p,sp,h,this.time,this.state,isQuietIdle && sp.motion<0,gesture,actionProgress);
     const stepShadow = travel ? clamp(p.gait?.shadow ?? 1,.79,1.07) : 1;
     this.contact += (stepShadow-this.contact) * (1-Math.exp(-h*46));
@@ -1860,9 +1862,10 @@ export class LumiRig {
     const pendant=fit?.ornament>=5?0:opts.outfit?.hair;
     // Decorated wing mantles replace the articulated wing pair, never stack.
     const eclipse=fit?.battle?.eclipse?.worn;
-    const wingStyle=eclipse ? 6 : fit?.mirror ? 5 : opts.outfit?.wings;
-    const extended=usesWingRig(sp.sheet,sp.index)&&(!hasWingTrain(fit)||eclipse);
-    if(!eclipse && fit?.cape>=6 && (fit.cape===6||!hasWingTrain(fit)||usesWingRig(sp.sheet,sp.index)))trainLayer(c,this,fit,lite);
+    const iceMantle=frostLook(opts.outfit);
+    const wingStyle=iceMantle ? 7 : eclipse ? 6 : fit?.mirror ? 5 : opts.outfit?.wings;
+    const extended=usesWingRig(sp.sheet,sp.index)&&(!hasWingTrain(fit)||eclipse||iceMantle);
+    if(!iceMantle && !eclipse && fit?.cape>=6 && (fit.cape===6||!hasWingTrain(fit)||usesWingRig(sp.sheet,sp.index)))trainLayer(c,this,fit,lite);
     if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, wingStyle);
     if (!lite && !this.dead && wingsReady(stg) && !(fit?.cape>=6)) {
       this.silkLeft.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);

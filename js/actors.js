@@ -100,7 +100,8 @@ function dragonRig(folk, cell) {
   rig[4] = layer(rig[3],418,-1,"M0 0H418V418H0Z");
   const head = rig[4].getContext("2d");
   head.globalCompositeOperation = "destination-out";
-  head.fill(new Path2D("M163 0H242V30L194 34L187 23L182 27L180 17L175 21L169 12Z"));
+  rig.hornMask=new Path2D("M163 0H242V30L194 34L187 23L182 27L180 17L175 21L169 12Z");
+  head.fill(rig.hornMask);
   head.globalCompositeOperation = "source-atop";
   head.strokeStyle = "#ffbaea";
   head.lineWidth = 3;
@@ -112,7 +113,8 @@ function dragonRig(folk, cell) {
   rig[6]=layer(rig[0],418,-1,"M0 0H418V418H0Z");
   const torn=rig[6].getContext("2d");
   torn.globalCompositeOperation="destination-out";
-  torn.fill(new Path2D("M324 0H418V112L374 116L360 103L350 109L354 94L330 104L342 64L327 67L338 44L323 45Z"));
+  rig.wingMask=new Path2D("M324 0H418V112L374 116L360 103L350 109L354 94L330 104L342 64L327 67L338 44L323 45Z");
+  torn.fill(rig.wingMask);
   torn.globalCompositeOperation="source-atop";
   torn.lineWidth=3;torn.strokeStyle="#ffb6dc";
   torn.stroke(new Path2D("M375 116L360 103L350 109L354 94L330 104L342 64L327 67L338 44L323 45M330 104L306 110L315 119L289 144"));
@@ -204,7 +206,17 @@ function at(c, x, y, angle, scale) {
   c.scale(scale, 1);
   c.translate(-x, -y);
 }
-function drawDragon(c, o, t) {
+// Detach the exact painted fragments removed by the break masks above.
+function shed222(c,art,mask,x,y,age,side){
+  if(!(age>=0&&age<.61))return;
+  const u=age/.61;
+  c.save();
+  c.translate(x+side*154*u,y-126*Math.sin(Math.PI*u)+274*u*u);
+  c.rotate(side*u*3.72);c.translate(-x,-y);
+  c.globalAlpha*=1-u*u;
+  c.clip(mask);c.drawImage(art,0,0);c.restore();
+}
+function drawDragon(c, o, t, now) {
   const a = sampleBossBones(pose, o, t);
   const rig = o.lord>=1 && o.lord<=3 ? lords[o.lord] || dragon : dragon;
   c.save();
@@ -215,14 +227,17 @@ function drawDragon(c, o, t) {
   const torn=o.wing221===0;
   at(c,207,205,a.wing+(torn?.21:0),a.fold*(torn?.86:1));
   c.drawImage(rig[torn?6:0],0,0);
+  if(torn)shed222(c,rig[0],rig.wingMask,354,58,now-o.shedWing222,1);
   glint(c, 272, 78, a.heat * 26, -0.8, 0.38);
   c.restore();
   c.drawImage(rig[o.parts?.mail===0 ? 5 : 2], 0, 0);
+  if(now>=o.shedMail222&&now-o.shedMail222<.61)glint(c,78,248,(1-(now-o.shedMail222)/.61)*86,-.65,.82);
   glint(c, 83, 242, 4 + 12 * a.heat, 1.82, 0.4);
   c.save();
   c.translate(0, -a.lift);
   at(c, 123, 148, a.head, 1);
   c.drawImage(rig[o.parts?.horn===0 ? 4 : 3], 0, 0);
+  if(o.parts?.horn===0)shed222(c,rig[3],rig.hornMask,190,24,now-o.shedHorn222,-1);
   glint(c, 95, 109, a.heat * 38, -0.28, 0.92);
   glint(c, 92, 43, a.heat * 19, 1.33, 0.22);
   c.restore();
@@ -250,7 +265,7 @@ function drawMirror(c, o, t) {
 }
 
 // Caller supplies the same footprint, facing and recoil as the atlas fallback.
-export function drawBoss(c, o, x, y, size, t, angle = 0) {
+export function drawBoss(c, o, x, y, size, t, angle = 0, now=NaN) {
   const isMirror = o.type === 8;
   if (!(isMirror ? mirror : dragon)) return false;
   const n = isMirror ? 480 : 418;
@@ -260,7 +275,7 @@ export function drawBoss(c, o, x, y, size, t, angle = 0) {
   c.scale(((o.face || 1) * size) / n, size / n);
   c.translate(-n * 0.5, -n);
   if (isMirror) drawMirror(c, o, t);
-  else drawDragon(c, o, t);
+  else drawDragon(c, o, t, now);
   c.restore();
   return true;
 }
