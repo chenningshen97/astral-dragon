@@ -231,7 +231,8 @@ test("1.5.3 • 5-hit hit-stop tuning, sheathe cue, weapon & 6-rarity visual pro
   assert.ok(WEAPON_VISUAL_SPECS.bell.widthMult < WEAPON_VISUAL_SPECS.frost.widthMult);
   assert.ok(WEAPON_VISUAL_SPECS.frost.widthMult < WEAPON_VISUAL_SPECS.night.widthMult);
   assert.ok(WEAPON_VISUAL_SPECS.night.widthMult < WEAPON_VISUAL_SPECS.flame.widthMult);
-  assert.equal(RARITY_VISUAL_SPECS.length, 6);
+  assert.equal(RARITY_VISUAL_SPECS.length, 7);
+  assert.ok(getBladeVisualConfig("frost",6).rarity.coreBoost>getBladeVisualConfig("frost",5).rarity.coreBoost);
   const common = getBladeVisualConfig("frost", 0);
   const mythic = getBladeVisualConfig("flame", 5);
   assert.equal(common.rarity.dualRibbon, false);

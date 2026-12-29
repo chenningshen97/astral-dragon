@@ -66,8 +66,8 @@ function journal(s,key,btn,waiting){
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>灵契篇　　 ✦　　 2.1.8</small><h1>铃谷纪行</h1><h2>四象秘境　·　龙眠之地</h2><p>古树的根须间，三盏萤灯次第亮起。<br>你的伙伴听见了深渊里的心跳。</p>'+
- '<button data-action="overland" class="btn primary">踏上原野　 ›</button><button class="btn" data-action="sp:open">灵兽庭　 ·　F8</button><button data-action="world" class="btn">世界地图　 ·　M</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer><button data-action="ancient:start" class="btn">龙眠古境</button>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
+ return '<div class="start2"><div><small>海潮篇　　 ✦　　 2.1.9</small><h1>铃谷纪行</h1><h2>沧海遗梦　·　月下潮声</h2><p>有一封信，在海底等了你十六年。<br>今夜退潮时，和神兽一起出发吧。</p>'+
+ '<button data-action="sea:start" class="btn primary">月光浅滩　 ›</button><button class="btn" data-action="sp:open">灵兽庭　 ·　F8</button><button data-action="world" class="btn">世界地图　 ·　M</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer><button data-action="overland" class="btn">踏上原野</button><button data-action="ancient:start" class="btn">龙眠古境</button>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){
  return '<section class="dialog cloud2" role="dialog"><header><h2>云上铃都</h2><small>'+ (title2(s)||"第十三声钟响") +'　 /　 '+s.coins+' 星币</small><button data-action="close" aria-label="关闭">×</button></header><nav>'+

@@ -88,13 +88,44 @@ function follow(o,p,dt,sky,info,scale,cub,mood){
   const crowded=cub&&side*(cub.x-p.x)>0;
   const dx=scale*((crowded?145:108)+(mood===2?28:mood===3?-28:0));
   let tx=p.x+side*dx,ty=p.y-16*scale;
+  const before=o.kind;
   o.kind="follow";
+  // One lap and rest, then approach the traveller. All positions are targets
+  // for seek(), including after the player interrupts a trick with movement.
+  const moment=(o.idle-5.2)%15;
+  o.skittish=max(0,(o.skittish||0)-dt);
+  if(o.id===3&&info?.danger&&!o.threat)o.skittish=.88;
+  o.threat=!!info?.danger;
   if(info){
     const dx=info.x-p.x,dy=info.y-p.y,f=min(.8,130*scale/(hypot(dx,dy)||1));
     tx=p.x+dx*f;ty=p.y+dy*f;
     o.kind=info.danger?"alert":"find";
     if(mood===1&&info.danger){tx=p.x-sign(dx)*80*scale;ty=p.y+(11+sin(o.t*6)*6)*scale;}
     if(mood===0&&!info.danger){tx+=cos(o.t*3)*12*scale;ty+=sin(o.t*3)*14*scale;}
+    if(o.skittish>0)o.kind=o.skittish>.36?"retreat":"peek";
+  }else if(o.idle>5.2&&!sky.night&&moment<12){
+    if(moment>=9){
+      tx=p.x+side*scale*62;ty=p.y+scale*3;o.kind="stroke";
+    }else if(o.id===0){
+      if(moment<5.25){
+        const a=moment*2*Math.PI/5.25;
+        tx=p.x+side*scale*125*cos(a);ty=p.y+scale*(64*sin(a)-22);o.kind="orbit";
+      }else{
+        tx=p.x+side*scale*51;ty=p.y-scale*78;o.kind="shoulder";
+      }
+    }else if(o.id===1){
+      if(moment<2.24)o.kind="stretch";
+      else if(moment<5.15)o.kind="lick";
+      else{
+        const a=(moment-5.15)*2.24;
+        tx+=side*scale*54*cos(a);ty+=33*scale*sin(a*1.6);o.kind="chase";
+      }
+    }else if(o.id===2){
+      tx=p.x+side*scale*130;ty=p.y-scale*75;o.kind=moment<2.5?"perch":"preen";
+    }else{
+      tx=p.x+side*scale*(85+8*cos(moment));ty=p.y+scale*4;
+      o.kind=moment<2.18?"retreat":moment<4.26?"peek":"watch";
+    }
   }else if(rain&&!moving){
     tx=p.x+side*scale*(crowded?114:68);ty=p.y-15*scale;o.kind="shelter";
   }else if(mood===3&&o.idle>1&&o.idle<5){
@@ -107,13 +138,15 @@ function follow(o,p,dt,sky,info,scale,cub,mood){
     tx=p.x+side*(dx+scale*(13+39*cos(o.t*2.4)));ty=p.y+scale*(sin(o.t*3)*33-16);
     o.kind="chase";
   }else if(o.idle>6&&sky.night)o.kind="nap";
-  if(!info&&abs(tx-o.x)>100*scale&&(tx-p.x)*(o.x-p.x)<0)ty=p.y+scale*56;
+  if(!info&&o.kind!=="orbit"&&abs(tx-o.x)>100*scale&&(tx-p.x)*(o.x-p.x)<0)ty=p.y+scale*56;
   if(cub&&hypot(tx-cub.x,ty-cub.y)<62*scale)ty=cub.y-scale*71;
   const prev=o.face;
   seek(o,tx,ty,dt,scale*(mood===0?508:mood===1?409:465),info?sign(info.x-o.x):o.kind==="watch"?side:sign(p.x-o.x),scale);
   if(o.face!==prev)o.turn=1;
   o.turn=max(0,(o.turn||0)-dt*6.6);
-  o.air=mood===0?scale*o.pace*max(0,sin(o.t*12))*10:0;
+  o.motionTime=before===o.kind?(o.motionTime||0)+dt:0;
+  o.air=o.kind==="orbit"?scale*(18+12*sin(o.idle*4)):mood===0?scale*o.pace*max(0,sin(o.t*12))*10:0;
+  if(o.kind==="shoulder"||o.kind==="perch"||o.kind==="preen")o.depth=p.y+2;
   if(abs(o.x-p.x)<46*scale&&abs(o.y-p.y)<53*scale)o.depth=p.y-1;
   o.px=p.x;o.py=p.y;
 }
@@ -163,7 +196,7 @@ export function spiritStep(g,dt,sky,st){
 }
 export function onRoad(w,h,dist){
   const q=w.s.spirits;if(!q)return;
-  advanceTravel(w.s,h,dist*2);
+  advanceTravel(w.s,h,dist*2,null,w.mount?.id);
   const p=w.p;
   if(q.active<0){w.spirit=null;return;}
   if(!w.spirit||w.spirit.id!==q.active||hypot(w.spirit.x-p.x,w.spirit.y-p.y)>220)w.spirit=actor(p,q.active);
@@ -174,7 +207,7 @@ export function visitSpirit(w,h,scale,inside=false){
   const q=w.s.spirits,p=w.p;
   if(!q)return;
   const o=w.spirit,d=o?hypot(o.px-p.x,o.py-p.y):0;
-  advanceTravel(w.s,h,d);
+  advanceTravel(w.s,h,d,null,w.mount?.id);
   if(q.active<0){w.spirit=null;return;}
   if(!o||o.id!==q.active||d>100)w.spirit=actor(p,q.active);
   follow(w.spirit,p,h,inside?clearSky:w.sky||clearSky,w.treasure218,scale,w.cub,q.pack[q.active].mood);

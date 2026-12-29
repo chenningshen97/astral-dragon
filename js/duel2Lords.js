@@ -1,3 +1,4 @@
+import {tideStep,stopTide} from "./tideBoss219.js";
 import {huntStep,huntDodge} from "./eclipse218.js";
 import {glassStep,glassCast,shatter,MOONSTRIKE} from "./mirror217.js";
 // The hit regions below also drive the telegraph renderer. All points are in
@@ -216,6 +217,7 @@ export function duelAI(g,m,dt){
     return false;
   }
   if(!g.duel||g.ko)return true;
+  if(d.tide)return tideStep(g,m,dt,ring,line,spawnKin);
   if(d.eclipse)return huntStep(g,m,dt,ring,line);
   if(d.world)advance21(g,m,dt);
   if(d.mirror)glassStep(g,m,dt);
@@ -252,6 +254,7 @@ export function cancelCasts(g,m){
   for(const q of g.echo2.casts)if(q.owner===m){q.life=0;q.owner=null;}
   if(m.duel.boss){
     m.duel.cast=m.duel.echo=m.duel.clock=m.duel.root=0;
+    if(m.duel.tide)stopTide(m.duel);
     if(m.duel.eclipse)m.duel.aftershock=m.duel.ride=0;
     if(m.duel.world){
       const a=m.duel;a.charm=a.dream=a.read=a.high=a.glide=a.foresight=0;a.expose=1.25;
@@ -282,7 +285,15 @@ export function tickCasts(g,dt){
       if(m.duel.mirror&&!walk(g.s.zone,spot.x,spot.y))spot=q;
       m.x=spot.x;m.y=spot.y;m.duel.clap=.24;
     }
-    if(!insideCast(q,p))continue;
+    if(!insideCast(q,p)){
+      if(q.fx===98&&m.duel.tide&&hypot(p.x-q.x,p.y-q.y)<q.inner){
+        m.finisherWindow=1.55;
+        m.duel.timer=max(m.duel.timer,1.55);
+        p.energy=min(100,p.energy+16);
+        g.emit("fx","parry",p);g.note("逆流 · 星力 +16，龙鳞松动");
+      }
+      continue;
+    }
     const old=g.s.hp;
     const counter=(q.fx===MOONSTRIKE||m.duel.eclipse)&&p.inv>0&&p.dash>0&&p.buff<=0;
     const power=m.duel.eclipse? (q.fx===85?1.38:!m.duel.wounds[0]&&(q.fx===81||q.fx===84)?.7:1):q.fx===4?1.14:1;
@@ -290,6 +301,7 @@ export function tickCasts(g,dt){
     if(counter&&!g.ko){if(m.duel.eclipse)huntDodge(g,m);else shatter(g,m);}
     if(g.ko)return;
     if(old<=g.s.hp)continue;
+    if(q.fx===95)p.slow=max(p.slow||0,1.5);
     if(q.fx===1||q.fx===2||q.fx===3)p.slow=max(p.slow||0,q.fx===1?2.75:1.56);
     if(q.fx===3){
       m.hp=min(m.max,m.hp+round(m.max*.024));flare(g,m,"汲取",3);

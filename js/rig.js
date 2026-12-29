@@ -1,7 +1,7 @@
 import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
 import {fitBrocade,trainLayer,dressLayer,hatLayer,embroidery,hasWingTrain} from "./brocade21.js";
-import {impulse218} from "./field218.js";
+import {impulse218,gust219} from "./field218.js";
 import { costumeSheet, prepareDrops, drawDrops,coutureFit,sockets } from "./wardrobe.js";
 import { bakeHeldBlades, bladePose, bladeGlint, drawHeldBlade } from "./heldBlade.js";
 import {sampleSword} from "./swordMotion.js";
@@ -1730,7 +1730,8 @@ export class LumiRig {
     // Secondary physics springs driven by actual velocity and stride.
     const vxNorm = clamp((p.vx || 0) / 260, -1.4, 1.4) * face;
     const speedNorm = clamp(g.speed || 0, 0, 1.3);
-    const breeze = Math.sin(t * 2.3) * 0.08;
+    const gust=gust219(t,p.x||0,p.y||0,climate?.weather)*face;
+    const breeze = Math.sin(t * 2.3) * 0.05 + gust*.123;
     // The shoulders decelerate first. Loose hair, hems and the heavier
     // tail lag behind different points of the step even in a straight run.
     const weave = Math.sin((g.phase || 0)*Math.PI-.46)*speedNorm;
@@ -1738,7 +1739,7 @@ export class LumiRig {
     const inertial = this.acting.pivot*face+.94*this.dragX+.31*this.dragY;
     this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze + .10*weave + .09*inertial, h);
     this.springs.tail.step(P.tailWag - vxNorm * 0.25 - .16*weave + .11*inertial, h);
-    this.springs.wing.step(P.wingFlap - speedNorm * 0.14 + this.dragY*.11 + this.dragX*.036, h);
+    this.springs.wing.step(P.wingFlap - speedNorm * 0.14 + this.dragY*.11 + this.dragX*.036+gust*.046, h);
     this.wings.shelter = this.shelter;
     this.wings.gesture = this.acting.kind;
     this.wings.effort = this.acting.effort;
@@ -1751,7 +1752,7 @@ export class LumiRig {
     const slash = sp.motion >= 0 ? Math.sin(sp.frame*.55)*.42 : 0;
     const step = Math.sin((g.phase || 0)*Math.PI)*speedNorm;
     const pinFlick = gesture === "fixHair" || gesture === "touchHorn" ? .28*Math.sin(actionProgress*Math.PI*4)*Math.sin(actionProgress*Math.PI) : 0;
-    const wind = vxNorm*.5 - this.dragX*.24 + slash - sp.tilt*face*.76 + pinFlick;
+    const wind = gust*.18+vxNorm*.5 - this.dragX*.24 + slash - sp.tilt*face*.76 + pinFlick;
     this.springs.ribbon.step(wind + Math.sin(t*3.8)*.15 + step*.14, h);
     this.springs.charm.step(wind*.81 + Math.sin(t*4.5)*.20 - step*.11, h);
   }

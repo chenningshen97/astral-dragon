@@ -526,6 +526,7 @@ export function places(s, now = Date.now()) {
   } else if (z === 3) {
     add("town", 131, 450, "铃兰小镇", -1);
     add("fish0", 600, 677, "浅滩", -3);
+    add("tidegate",690,591,"月光浅滩",-1);
     add("fish1", 861, 461, "长堤", -3);
     add("fish2", 1287, 390, "深湾", -3);
   } else {

@@ -90,7 +90,7 @@ export function careTime(q,dt){
     v.pet=Math.max(0,v.pet-dt);v.food=Math.max(0,v.food-dt);
   }
 }
-export function advanceTravel(s,dt,d,g=null){
+export function advanceTravel(s,dt,d,g=null,mount=-1){
   const q=s.spirits;
   q.ward=Math.max(0,q.ward-dt);q.cd=Math.max(0,q.cd-dt);q.nurse=Math.max(0,q.nurse-dt);
   careTime(q,dt);
@@ -101,9 +101,12 @@ export function advanceTravel(s,dt,d,g=null){
       q.found-=1800;s.ore++;g?.note("寻宝金兽叼来星矿 ×1");
     }
   }
-  if(q.active<0)return;
-  const v=q.pack[q.active];
-  if((v.travel+=d)>=270){v.travel-=270;earn(s,q.active,1,g);}
+  // The traveller in the saddle gets the walk credit. A borrowed ride
+  // cannot earn a bond, nor can one journey be counted twice.
+  const id=q.pack[mount]?.owned?mount:q.active;
+  if(id<0)return;
+  const v=q.pack[id];
+  if((v.travel+=d)>=270){v.travel-=270;earn(s,id,1,g);}
 }
 export function soothe(g,max){
   const s=g.s,q=s.spirits;

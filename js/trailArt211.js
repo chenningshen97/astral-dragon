@@ -1,4 +1,6 @@
+import {drawRide219} from "./ride219.js";
 import {cubSkin} from "./spirits217.js";
+import {paintTideAlly} from "./tideAlly219.js";
 import {drawSpirit} from "./spiritArt217.js";
 import {paintCub} from "./nianArt.js";
 import {behindLumi} from "./motion.js";
@@ -208,11 +210,12 @@ function person(c,w,t){
  }
  const cub=w.cub;
  const behind=behindLumi(cub,p,w.look.scale);
+ if(w.tideAlly)paintTideAlly(c,w.tideAlly,w.assets,w.lite,.61);
  if(behind)drawCub(c,w,t);
  w.look.face=p.face;
- w.rig.draw(c,p.x,p.y,w.look);
+ if(!drawRide219(c,w.mount,p.x,p.y,.61,w.lite))w.rig.draw(c,p.x,p.y,w.look);
  if(!behind)drawCub(c,w,t);
- drawSpirit(c,w.spirit,w.s,p,t,w.lite,.60);
+ if(!w.spirit||w.spirit.id!==w.mount?.id)drawSpirit(c,w.spirit,w.s,p,t,w.lite,.60);
  c.restore();
 }
 function drawCub(c,w,t){

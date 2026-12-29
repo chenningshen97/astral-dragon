@@ -144,6 +144,9 @@ export function executable(g) {
   let chosen = null,
     best = 155;
   const preferred = p.focus;
+  const rebuttal=p.mirror219;
+  if(rebuttal&&p.reflection219>g.time&&g.mobs.includes(rebuttal)&&
+    !rebuttal.executionReserved&&!sealed(rebuttal)&&dist(p,rebuttal)<=190&&visible(g.s.zone,p,rebuttal))return rebuttal;
   for (const m of g.mobs) {
     if (m.broken > 0 && !m.executionReserved && !sealed(m)) {
       const d = dist(p, m);
@@ -195,6 +198,8 @@ export function cancelFollow(p) {
   p.airExtra = p.airHold = 0;
   p.airDive = false;
   p.bossDive = false;
+  if(p.riposte219&&p.followTarget)p.followTarget.executionReserved=false;
+  p.riposte219=false;
   p.follow = p.launchTarget = p.followTarget = null;
   p.followStep = p.followAge = p.airPeak = p.airLift = 0;
   p.returnPending = false;
@@ -203,13 +208,14 @@ export function startFollow(g, m, forceExecute = null) {
   const p = g.p;
   if (!m) return false;
   const execute = forceExecute !== null ? !!forceExecute : m.broken > 0;
+  const riposte=execute&&m===p.mirror219&&p.reflection219>g.time;
   if (execute) {
     if (
-      !(m.broken > 0) ||
+      (!riposte&&!(m.broken > 0)) ||
       m.executionReserved ||
       sealed(m) ||
       !g.mobs.includes(m) ||
-      dist(p, m) > 155 ||
+      dist(p, m) > (riposte?190:155) ||
       !visible(g.s.zone, p, m)
     )
       return false;
@@ -217,7 +223,9 @@ export function startFollow(g, m, forceExecute = null) {
     return false;
   }
   cancelFollow(p);
-  p.bossDive = execute && giant(m);
+  p.riposte219=riposte;
+  if(riposte){p.mirror219=null;p.reflection219=0;p.ars.guard=0;}
+  p.bossDive = execute && giant(m) && !riposte;
   p.follow = execute ? "execute" : "air";
   p.followTarget = m;
   p.aim = { x: p.face || 1, y: 0 };
@@ -243,9 +251,11 @@ export function startFollow(g, m, forceExecute = null) {
     if (p.bossDive) {
       p.shield = 0;
     }
-    m.broken = Math.max(m.broken, (p.bossDive ? BOSS_IMPACT : EXECUTE_TIME) + 0.02);
-    m.brokenMax = Math.max(m.brokenMax || 0, m.broken);
-    m.stun = Math.max(m.stun, m.broken);
+    if(!riposte){
+      m.broken = Math.max(m.broken, (p.bossDive ? BOSS_IMPACT : EXECUTE_TIME) + 0.02);
+      m.brokenMax = Math.max(m.brokenMax || 0, m.broken);
+      m.stun = Math.max(m.stun, m.broken);
+    }
   } else {
     m.lift = Math.max(m.lift, 19);
     m.liftV = 245;
@@ -305,9 +315,9 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
     // Never carry any execution into a phase change, shield, dead or escaped target.
     if (
       sealed(m) ||
-      !m.broken ||
+      (!m.broken&&!p.riposte219) ||
       !g.mobs.includes(m) ||
-      dist(p, m) > 165 ||
+      dist(p, m) > (p.riposte219?210:165) ||
       !visible(g.s.zone, p, m)
     ) {
       if (m) m.executionReserved = false;
@@ -357,14 +367,14 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
   const src = execute ? "execute" : end ? "plunge" : "aircut";
   g.emit("fx", "followCut", p, beat);
   for (const o of g.mobs) {
-    if (o.hp <= 0 || dist(p, o) > (end ? 164 : 136) || !visible(g.s.zone, p, o))
+    if (o.hp <= 0 || dist(p, o) > (p.riposte219?210:end ? 164 : 136) || !visible(g.s.zone, p, o))
       continue;
     if (execute) {
-      if (o !== m || !o.broken || sealed(o)) continue;
-      clearBreak(o);
-      o.stun = 0.3;
+      if (o !== m || (!o.broken&&!p.riposte219) || sealed(o)) continue;
+      if(p.riposte219)o.executionReserved=false;
+      else {clearBreak(o);o.stun=0.3;}
     } else if (!end && o !== m) continue;
-    const power = execute ? 3.6 : end ? 2.05 : 0.75;
+    const power = p.riposte219?2.85:execute ? 3.6 : end ? 2.05 : 0.75;
     if (end && o.lift > 0) {
       o.lift = 0;
       o.liftV = 0;

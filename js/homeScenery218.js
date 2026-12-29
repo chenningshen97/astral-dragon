@@ -50,7 +50,7 @@ function resident(c,o,t,lite){
   const leap=lite?0:sin(o.land*PI/.45)*12;
   const h=o.y-leap;
   drawAnimal(c,o.i,stageArt(o.v),o.x,h,o.w,o.turn,t,lite,o.pace,o.phase,
-    o.nap?"nap":o.action?"stroke":"",-1,!o.nap,o.v.gear);
+    o.nap?"nap":o.action?"stroke":o.gesture219||"",-1,!o.nap,o.v.gear);
   if(!o.nap&&!o.heart)return;
   c.save();
   if(o.nap){

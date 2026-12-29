@@ -1,4 +1,6 @@
+import {setupDepth,syncDepth,tickDepth,depthHit,dreamWake219,liftRelay,mirrorReady,dragonLoot219,eliteLoot219} from "./depth219.js";
 import {gainBond,protect,defend,advanceFusion} from "./pact218.js";
+import {tideFollow} from "./tideAlly219.js";
 import {spiritStep,guardSpirit} from "./spiritAI217.js";
 import {spiritKill,soothe} from "./spirits217.js";
 import {recordMirror} from "./mirror217.js";
@@ -330,6 +332,7 @@ export class Game {
     };
     initFighter(this.p);
     this.p.ars=initArms(s);
+    setupDepth(this);this.tideAlly=null;
     this.strides217=null;this.spirit=null;
     this.fusion218=this.care218=null;this.gain218=this.shield218=this.guard218=0;
     this.p.buddy=buddyState();this.p.mounted=false;this.cub=null;
@@ -400,7 +403,9 @@ export class Game {
   onWeaponChange() {
     if (!this.p) return;
     resetWeaponState(this.p);
+    syncDepth(this);
     const w = this.activeWeapon();
+    this.p.relic219=w?.name==="沧海遗梦"&&w?.vfxStyle==="frost";this.p.wake219=!!w?.wake;
     this.p.tempering=forgeStage(w?.enhance);
     this.p.style = weaponStyle(w);
     this.p.tier = weaponTier(w?.rarity);
@@ -414,6 +419,7 @@ export class Game {
 
   syncWeaponStyle() {
     const w = this.activeWeapon();
+    this.p.relic219=w?.name==="沧海遗梦"&&w?.vfxStyle==="frost";this.p.wake219=!!w?.wake;
     this.p.tempering = forgeStage(w?.enhance);
     const style = weaponStyle(w);
     if (this.p.weaponId !== style.id) {
@@ -873,7 +879,7 @@ export class Game {
     const equipped = this.activeWeapon();
     this.arena = {
       mode: validMode,
-      preview: { vfxStyle: weaponStyle(equipped).id, rarity: equipped?.rarity ?? 3 },
+      preview: { vfxStyle: weaponStyle(equipped).id, rarity: equipped?.rarity ?? 3, ...(equipped?.wake?{name:equipped.name,wake:true}:{}) },
       wave: 0,
       count: 0,
       elapsed: 0,
@@ -1057,6 +1063,8 @@ export class Game {
   resetArenaPosition() {
     const p = this.p;
     p.ars=initArms({arsenal:p.ars});
+    p.rise219=p.reflection219=0;p.mirror219=null;
+    setupDepth(this);
     p.finishPose = false;
     p.salute = 0;
     p.x = 760;
@@ -1993,6 +2001,7 @@ export class Game {
       }
     }
     if (dist(this.p, o) > 110) return this.go(o);
+    if(id==="tidegate"&&s.zone===3){this.stop();return this.emit("tidegate");}
     const follow = this.guiding;
     this.stop();
     if (
@@ -2911,6 +2920,16 @@ export class Game {
       return this.beginArt(name, dir);
     }
     if (name === "skill" && p.art) return;
+    if(name==="rise"){
+      if(p.mounted||p.flying||p.dragonForm||p.attack||p.art||p.cast||p.dash||p.charging||p.follow||p.buff||p.hitTimer>0)return false;
+      if(p.rise219>this.time){this.note("挑飞冷却 · "+(p.rise219-this.time).toFixed(1)+" 秒");return false;}
+      clearDodge(p);
+      // Enter beat 2 through the regular anticipation, range and hurtbox checks.
+      p.chain=.15;p.combo=0;p.rise219=this.time+2.4;
+      this.swing(dir);
+      p.riseSerial219=this.swingSerial;
+      return true;
+    }
     if (name === "execute") {
       if (p.charging) return false;
       const target = executable(this);
@@ -3337,6 +3356,8 @@ export class Game {
       }
     }
 
+    d=depthHit(this,o,d,source,hitMeta,blockedFront);
+
     // Sunder Blade talent debuff amplification
     if (o.sunder > 0 && o.sunderAmp > 0 && !passiveDot) {
       d = Math.round(d * (1 + o.sunderAmp));
@@ -3372,6 +3393,7 @@ export class Game {
 
     // The tutor keeps a live hurtbox without any kills, loot or phase skips.
     if(o.duel?.boss && o.phase<3)d=Math.min(d,Math.max(1,o.hp-Math.floor(o.max*(o.phase===1?.65:.3))));
+    if(o.duel?.tide&&o.phase===3)d=Math.min(d,Math.max(0,o.hp-Math.floor(o.max*.12)));
     const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
@@ -3488,7 +3510,10 @@ export class Game {
       }
     }
     if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
-      o.launch = 0.46;
+      const rising=this.p.riseSerial219===o.hitMeta.swingSerial;
+      o.launch = rising?.64:.46;
+      if(rising){o.liftV=Math.max(o.liftV||0,320);o.stun=Math.max(.35,o.stun||0);}
+      liftRelay(this,o);
       o.rollAge = 0;
       o.rollSide = Math.abs(o.pushX) > .2 ? Math.sign(o.pushX) : this.p.face;
       o.rollDuration = o.type === 5 ? .25 : .42;
@@ -3672,6 +3697,7 @@ export class Game {
         grantMaterial(s, "starlight", 1);
         const xpPaid = rewardStyle(this, o, 220);
         this.reward(xpPaid, 280);
+        const bonus219=dragonLoot219(this,o);
         const dropped = this.grantGear({ minRarity: 4, tierBonus: 0.3, forceSet: true }, o);
         this.note("击败镜渊星影 · 龙魂核心 +2  月华龙鳞 +1");
         const rep = this.finalizeBossReport([
@@ -3680,7 +3706,7 @@ export class Game {
           "龙魂核心 +2",
           "月华龙鳞 +1",
           "星辉结晶 +1",
-          dropped ? `装备「${dropped.name}」` : null,
+          dropped ? `装备「${dropped.name}」` : null, bonus219,
         ]);
         if (rep) this.emit("panel", "bossSummary", rep);
       }
@@ -3711,6 +3737,7 @@ export class Game {
       this.refresh();
       const xpPaid = rewardStyle(this, o, 130);
       this.reward(xpPaid, 180);
+      const bonus219=dragonLoot219(this,o);
       const dropped = this.grantGear({ minRarity: 3, tierBonus: 0.25, forceSet: true }, o);
       const rep = this.finalizeBossReport([
         `经验 +${xpPaid}`,
@@ -3718,12 +3745,13 @@ export class Game {
         "星矿 +5",
         wasTrial ? "月华龙鳞 +1" : "星辉结晶 +2",
         wasTrial ? "龙魂核心 +1" : null,
-        dropped ? `装备「${dropped.name}」` : null,
+        dropped ? `装备「${dropped.name}」` : null, bonus219,
       ]);
       if (rep) this.emit("panel", "bossSummary", rep);
     } else {
       if (o.isSplitChild) return;
-      if (!o.isMirrorClone) {
+      eliteLoot219(this,o);
+      if (!o.isMirrorClone&&!o.world219) {
         this.queue.push({ at: this.time + 14, type: o.type, ...o.home });
       }
       s.ore++;
@@ -3857,6 +3885,7 @@ export class Game {
         this.checkRatingHints();
         p.starGuard = .42;
         rewardGuard(p);
+        mirrorReady(this,attacker);
         reflect21(this,attacker,a.range + (st.dragon?.dragonCounter ? 70 : 0) + (st.talents?.parryRangeBonus || 0));
         this.emit("fx", "parry", p);
         const parryRange =
@@ -4240,7 +4269,7 @@ export class Game {
           const angP = Math.atan2(p.y - o.y, p.x - o.x);
           const diff = Math.abs(Math.atan2(Math.sin(angP - o.fanSweepAng), Math.cos(angP - o.fanSweepAng)));
           if (d <= (o.fanSweepRadius || 255) && diff <= 0.28) {
-            this.hurt(Math.round(o.dmg * 1.12));
+            this.hurt(Math.round(o.dmg * 1.12), o);
           }
         }
         if (o.fanSweep <= 0) {
@@ -4251,7 +4280,7 @@ export class Game {
       if (o.rush > 0) {
         o.rush -= dt;
         move(z, o, o.aim.x * 780 * dt, o.aim.y * 780 * dt);
-        if (d < 78) this.hurt(o.dmg);
+        if (d < 78) this.hurt(o.dmg, o);
         if (o.rush <= 0) {
           this.hazards.push({
             kind: "sigil",
@@ -4276,7 +4305,7 @@ export class Game {
           } else if (o.mode === "claw") {
             const toP = toward(o, p);
             const dot = toP.x * o.aim.x + toP.y * o.aim.y;
-            if (d < o.radius + 12 && dot > 0.1) this.hurt(Math.round(o.dmg * (o.clawSeq > 0 ? 1.12 : 1)));
+            if (d < o.radius + 12 && dot > 0.1) this.hurt(Math.round(o.dmg * (o.clawSeq > 0 ? 1.12 : 1)), o);
             this.emit("fx", "strike", { x: o.x + o.aim.x * 85, y: o.y + o.aim.y * 85 });
             if (o.clawSeq === 0 && d < 220) {
               o.clawSeq = 1;
@@ -4303,7 +4332,7 @@ export class Game {
             o.ringWave2 = 0.36;
             this.emit("fx", "rush", o);
           } else if (o.mode === "abyssFinisher") {
-            if (d < (o.radius || 340)) this.hurt(Math.round(o.dmg * 2.65));
+            if (d < (o.radius || 340)) this.hurt(Math.round(o.dmg * 2.65), o);
             this.emit("fx", "abyssFinisher", o);
             o.finisherCool = 11.5;
           } else if (o.mode === "bolt") {
@@ -4324,7 +4353,7 @@ export class Game {
             }
             this.emit("fx", "strike", o);
           } else if (o.mode === "tail") {
-            if (d < o.radius + 10) this.hurt(Math.round(o.dmg * 1.15));
+            if (d < o.radius + 10) this.hurt(Math.round(o.dmg * 1.15), o);
             this.emit("fx", "sigilHit", { x: o.x, y: o.y, r: o.radius });
           }
           o.cool = (o.phase >= 2 ? 0.85 : 1.05) * fMult * (o.cadence || 1);
@@ -4410,7 +4439,7 @@ export class Game {
         const angP = Math.atan2(p.y - o.y, p.x - o.x);
         const diff = Math.abs(Math.atan2(Math.sin(angP - o.fanSweepAng), Math.cos(angP - o.fanSweepAng)));
         if (d <= (o.fanSweepRadius || 290) && diff <= 0.28) {
-          this.hurt(Math.round(o.dmg * 1.18));
+          this.hurt(Math.round(o.dmg * 1.18), o);
         }
       }
       if (o.fanSweep <= 0) {
@@ -4423,7 +4452,7 @@ export class Game {
     if (o.rush > 0) {
       o.rush -= dt;
       move(z, o, o.aim.x * 860 * dt, o.aim.y * 860 * dt);
-      if (d < 73) this.hurt(o.dmg);
+      if (d < 73) this.hurt(o.dmg, o);
       if (o.rush <= 0 && o.hp > 0 && !o.phaseInv && !o.stun) {
         // Phase 2+ consecutive 2nd rush (keeps Phase 1 single rush -> echoRing intact)
         if (
@@ -4586,7 +4615,7 @@ export class Game {
           const dot = u.x * o.aim.x + u.y * o.aim.y;
           const clawMult = o.delayedStrike ? 1.72 : o.clawSeq > 0 ? 1.12 : 1;
           if (o.remoteClaw ? dist(o.mark, p) < o.radius : d < o.radius && dot > Math.cos(1.05))
-            this.hurt(Math.round(o.dmg * clawMult));
+            this.hurt(Math.round(o.dmg * clawMult), o);
           this.emit("fx", "strike", o.remoteClaw ? o.mark : {
             x: o.x + o.aim.x * 90,
             y: o.y + o.aim.y * 90,
@@ -4618,11 +4647,11 @@ export class Game {
           o.ringWave2 = 0.36;
           this.emit("fx", "rush", o);
         } else if (o.mode === "abyssFinisher") {
-          if (d < (o.radius || 360)) this.hurt(Math.round(o.dmg * 2.75));
+          if (d < (o.radius || 360)) this.hurt(Math.round(o.dmg * 2.75), o);
           this.emit("fx", "abyssFinisher", o);
           o.finisherCool = 11.5;
         } else if (o.mode === "tail") {
-          if (d < o.radius) this.hurt(o.dmg);
+          if (d < o.radius) this.hurt(o.dmg, o);
           this.emit("fx", "strike", o);
         } else if (o.mode === "breath") {
           o.nightSeal = false;
@@ -4640,6 +4669,7 @@ export class Game {
               this.syncBossStats();
               this.checkRatingHints();
               p.starGuard = .42;
+              mirrorReady(this,o);
               this.emit("fx", "parry", p);
             }
             o.stun = Math.max(o.stun || 0, 1.9);
@@ -4647,7 +4677,7 @@ export class Game {
             this.emit("fx", "bossPunish", o);
             this.note("看破吐息 · 抓住反击破绽！");
           } else if (d < o.radius) {
-            this.hurt(Math.round(o.dmg * (o.challenge ? 1.8 : 1.25)));
+            this.hurt(Math.round(o.dmg * (o.challenge ? 1.8 : 1.25)), o);
           }
           o.safeZone = null;
         } else if (o.mode === "nova") {
@@ -5045,6 +5075,7 @@ export class Game {
       p.dashEligible = false;
     }
     const stTick = stats(s);
+    tickDepth(this,dt,stTick);
     tickForms(this,dt,stTick);
     const dAbTick = stTick.dragon || dragonAbilities(s);
 
@@ -5484,6 +5515,7 @@ export class Game {
         this.summonMyriadSwords(st);
       }
       if (connected) p.buff = 0;
+      else if(p.relic219)dreamWake219(this,null,strike.finisher);
       }
     }
 
@@ -5537,6 +5569,7 @@ export class Game {
 
     tickResidents(this, sky, dt);
     spiritStep(this,dt,sky,st);
+    tideFollow(this,dt,st);
 
     const pet = this.pet;
     if (pet.shieldCool > 0) pet.shieldCool = Math.max(0, pet.shieldCool - dt);

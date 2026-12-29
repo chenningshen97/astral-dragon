@@ -33,6 +33,7 @@ function light(c,id,x,y,r){
  c.save();c.globalCompositeOperation="lighter";
  c.drawImage(motes[id],x-r,y-r,r*2,r*2);c.restore();
 }
+export {light as spiritGlow};
 function piece(a,rect,path,extra){
  const [x,y,w,h]=rect,el=document.createElement("canvas");el.width=w;el.height=h;
  const c=el.getContext("2d");
@@ -183,19 +184,39 @@ function oval(c,x,y,w,h,color,stroke=0){
  if(stroke){c.lineWidth=stroke;c.strokeStyle=color;c.stroke();}
  else{c.fillStyle=color;c.fill();}
 }
-export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture="",age=-1,shadow=true,gear=0,turn=0){
+export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture="",age=-1,shadow=true,gear=0,turn=0,elapsed=0){
  const i=id*3+tier,f=figures[i];
  if(!f)return;
  const r=f.r,flap=id===2,hover=id===0||flap;
  const u=cycle*TAU,walk=pace>.14,attack=age>=.15&&age<.62;
  const wake=gesture==="alert"||gesture==="find";
+ const perch=gesture==="perch"||gesture==="preen";
+ const eased=lite?0:min(1,max(0,elapsed)*3.4);
+ const yawn=gesture==="stretch"?eased*(.56+.44*sin(t*2.7)):0;
+ const lick=gesture==="lick"?eased*(.68+.32*sin(t*8)):0;
+ const preen=gesture==="preen"?eased*(.7+.3*cos(t*6)):0;
+ const shy=gesture==="retreat"?eased:gesture==="peek"&&!lite?1-eased:0;
+ const nest=gesture==="shoulder"||gesture==="stroke";
  const sleep=gesture==="nap",fly=flap&&walk,stretch=gesture==="stroke";
  // Keep stride poses grounded. The painted leap is reserved for the strike.
  const leap=attack||fly;
  const push=age>=0&&age<.15?sin(age*PI/.15):0;
- const lift=lite?0:(hover&&!sleep?.071+.025*sin(t*4):0)+pace*(.014+.041*max(0,cos(u*2)))+(attack?.062:0);
+ const lift=lite?0:(hover&&!sleep&&!nest&&!perch?.071+.025*sin(t*4):0)+pace*(.014+.041*max(0,cos(u*2)))+(attack?.062:0);
  c.save();c.translate(x,y);
- if(shadow)oval(c,0,0,width*(.29-lift*.53),width*.052,"#2118434f");
+ if(shadow&&!perch&&gesture!=="shoulder")oval(c,0,0,width*(.29-lift*.53),width*.052,"#2118434f");
+ if(perch){
+   // A little magic branch, with weight on its narrow end as the bird lands.
+   c.save();c.scale(dir*width/100,width/100);
+   c.globalAlpha=lite?1:min(1,.2+elapsed*4);
+   c.lineCap="round";c.lineWidth=4;c.strokeStyle="#725047";
+   c.beginPath();c.moveTo(-55,6);c.quadraticCurveTo(-20,-3,46,0);c.stroke();
+   c.lineWidth=1.3;c.strokeStyle="#ffca85";c.stroke();
+   for(let k=0;k<3;k++){
+     c.save();c.translate(k===2?37:-41-k*9,k===2?-2:5);c.rotate((k-1)*.77);
+     oval(c,0,-4,3.4,8,k===1?"#80d8b1":"#509f87");c.restore();
+   }
+   c.restore();
+ }
  c.scale(dir*width/r[2]*(lite?1:1-.23*sin(PI*turn)),width/r[2]);c.translate(0,-lift*r[2]);
  if(leap){
    const a=leaps[i],w=r[2]*1.12,h=w*a.height/a.width;
@@ -211,17 +232,21 @@ export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture
  }else{
    c.translate(-r[2]/2,0);
    const breath=lite?0:sin(t*(sleep?2.1:3.3));
-   c.scale(1,1+breath*.012-push*.09-(sleep?.06:0));c.translate(0,-r[3]);
+   c.scale(1+.06*yawn,1+breath*.012-push*.09-(sleep?.06:0)-.07*yawn-.08*shy);
+   c.translate(0,-r[3]+shy*(r[3]-r[8])*.55);
    const tail=lite?0:sin(t*3+.9)*.047+(flap?.12*sin(t*7):.012)+pace*.06*sin(u);
-   joint(c,f.tail,r[6],r[7],tail);
+   joint(c,f.tail,r[6],r[7],tail+yawn*.15-preen*.075);
    const a=lite?0:sin(u)*pace;
-   joint(c,f.legs[0],r[2]*.37,r[8],a*.23,0,-max(0,a)*11);
-   joint(c,f.legs[1],r[2]*.77,r[8],-a*.24,0,min(0,a)*11);
+   joint(c,f.legs[0],r[2]*.37,r[8],a*.23+yawn*.11,shy*8,-max(0,a)*11-shy*28);
+   joint(c,f.legs[1],r[2]*.77,r[8],-a*.24-.31*lick-.18*yawn,9*yawn-7*shy,min(0,a)*11-21*lick-shy*29);
    c.drawImage(f.core,0,0);
    const nod=lite?0:stretch?sin(t*8)*.087:wake?-.067+.019*sin(t*10):sleep?.095:.029*sin(t*2.8)+.026*sin(u)*pace;
-   const blink=sleep || !lite && !wake && age<0 && (stretch?sin(t*8)>.15:(t+1.12+id*.79)%(4.41+.21*id)<.14);
+   const blink=sleep || lick>.58 || preen>.51 || shy>.7 || !lite && !wake && age<0 && (stretch?sin(t*8)>.15:(t+1.12+id*.79)%(4.41+.21*id)<.14);
    if(gear)ornaments(c,i,gear,t,pace,u,lite);
-   c.save();c.translate(r[4],r[5]-breath*1.7);c.rotate(nod);c.translate(-r[4],-r[5]);
+   c.save();c.translate(r[4]-shy*r[2]*.095,r[5]-breath*1.7+shy*r[3]*.063+6*lick);
+   c.rotate(nod+.128*yawn+.13*lick+.157*preen+.05*shy);
+   if(shy)c.scale(1-.35*shy,1-.26*shy);
+   c.translate(-r[4],-r[5]);
    c.drawImage(blink?f.closed:f.head,0,0);
    if(f.ear){
      const twitch=lite?0:.043*sin(t*4)+.13*max(0,sin(t*3.5+i))**13+.06*pace*sin(u)+.08*turn;
@@ -318,7 +343,7 @@ export function spiritEffects(c,o,p,lite){
 export function drawSpirit(c,o,s,p,t,lite,scale=1){
  if(!o||s.spirits.active!==o.id)return;
  const v=s.spirits.pack[o.id],tier=stageArt(v),w=scale*(tier===0?67:tier===1?82:96),d=o.face;
- drawAnimal(c,o.id,tier,o.x,o.y-o.air,w,d,t,lite,o.pace,o.phase,o.kind,o.cast?.age,true,v.gear,o.turn);
+ drawAnimal(c,o.id,tier,o.x,o.y-o.air,w,d,t,lite,o.pace,o.phase,o.kind,o.cast?.age,true,v.gear,o.turn,o.motionTime);
  if(o.kind==="nap"){
    c.save();c.fillStyle="#f7f5ff";c.font="bold "+Math.round(14*scale)+"px serif";
    c.fillText("z ᶻ",o.x+w*.24,o.y-w*.78+(lite?0:sin(t*3)*4));c.restore();
@@ -328,6 +353,11 @@ export function drawSpirit(c,o,s,p,t,lite,scale=1){
    c.fillStyle=o.kind==="alert"?"#ff987b":"#ffda75";
    if(o.kind==="alert"){c.fillRect(o.x-1.4*scale,y-5*scale,2.8*scale,6*scale);star(c,o.x,y+4*scale,2*scale);}
    else star(c,o.x,y,8*scale);
+ }else if(o.kind==="stroke"||o.kind==="shoulder"){
+   const v=lite?.42:(o.motionTime||0)%1.44/1.44;
+   c.save();c.translate(o.x+w*.23,o.y-w*(.91+.39*v));c.scale(scale,scale);
+   c.globalAlpha=sin(v*PI);c.lineWidth=1.6;c.strokeStyle="#fff5db";c.fillStyle="#fc7794";
+   c.beginPath();c.moveTo(0,6);c.bezierCurveTo(-13,-2,-6,-10,0,-4);c.bezierCurveTo(6,-10,13,-2,0,6);c.stroke();c.fill();c.restore();
  }else if(o.kind==="chase"){
    c.save();c.translate(o.x+d*w*.55,o.y-w*(.91+.13*sin(t*7)));
    c.rotate(sin(t*8)*.5);c.scale(.44+.54*abs(sin(13*t)),1);

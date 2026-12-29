@@ -130,3 +130,9 @@
  #portrait211{min-height:0}
  #legend211{font-size:12px}
 }
+#road211 #walk211 .rRide{
+ position:absolute;left:24px;bottom:76px;height:42px;min-width:145px;
+ border-radius:10px;border:1px solid #ebdca1;background:linear-gradient(125deg,#184352f5,#132d4af7);
+ color:#ffe9ad;box-shadow:0 4px 14px #08142852,inset 0 0 0 3px #a9e9f31b;font:650 16px var(--serif)
+}
+#road211 #walk211 .rRide:hover{background:#235676}

@@ -88,14 +88,14 @@ export function bakeEffects() {
     colorSet.add(w.hue);
     colorSet.add(w.edge);
     const variants = [];
-    for (let rank = 0; rank <= 5; rank++) {
+    for (let rank = 0; rank < RARITIES.length; rank++) {
       const g = surface(272, 460),
         tier = weaponTier(rank);
       g.translate(35, 230);
       const grad = g.createLinearGradient(0, -213, 0, 206);
       grad.addColorStop(0, w.hue + (rank ? "00" : "77"));
       grad.addColorStop(0.45, w.hue + "dc");
-      grad.addColorStop(0.84, rank === 5 ? w.edge : w.hue);
+      grad.addColorStop(0.84, rank >= 5 ? w.edge : w.hue);
       grad.addColorStop(1, "#fffde8");
       const width = tier.width * (w.id === "bell" ? 1.15 : 2.55);
       g.beginPath();
@@ -1126,7 +1126,7 @@ export class StageFX {
         this.spawnOrbs(o, d, o.type === 3 ? 12 : 5);
         break;
       case "drop": {
-        const rar = Math.min(5, Math.max(0, d || 0));
+        const rar = Math.min(6, Math.max(0, d || 0));
         const col = RARITIES[rar]?.color || "#ffd86b";
         if (rar >= 2) {
           this.add("pillar", o.x, o.y, rar >= 4 ? 1.8 : 1.15, {

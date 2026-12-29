@@ -763,6 +763,27 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
 
+  if(type==="heart219"){
+    if(canPlay(type,.52,1)){
+      sound(76,.11,.047,.49);sound(67,.14,.031,.62,.143);
+      sweep(670,190,.42,.037,.19,.86);
+    }
+    return;
+  }
+  if(type==="steel219"||type==="ring219"||type==="break219"||type==="surf219"){
+    if(!canPlay(type,.107,2))return;
+    if(type==="steel219"){
+      sweep(5800,1450,.048,.073,0,.64);
+      sound(1568,.08,.012,.72,.016);sound(790,.055,.014,.84);
+    }else if(type==="ring219"){
+      sweep(320,2600,.135,.054,.02,.76);sound(1210,.106,.02,1.1);
+    }else if(type==="surf219"){
+      sweep(3000,160,.47,.133,.02,.9);sound(160,.38,.041,1.8,.08);
+    }else{
+      sweep(5260,205,.17,.164);sound(130,.27,.085,.32);
+    }
+    return;
+  }
   if(type==="union218"){
     const id=o,beat=d;
     if(beat<0){

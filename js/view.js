@@ -1,9 +1,16 @@
+import {paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
 import {Field218} from "./field218.js";
 import {bakeUnions,showUnion,fusionWorld} from "./unionArt218.js";
 import {drawCare,bakeTender} from "./tender218.js";
 import {cubSkin,stageArt} from "./spirits217.js";
+import {bakeRide219} from "./ride219.js";
+import {bakeDepth219} from "./depthArt219.js";
+import {bakeSea219} from "./seaArt219.js";
 import {prepareSpirits,drawSpirit,spiritEffects} from "./spiritArt217.js";
 import {RainKit,prepareCanopy} from "./rain217.js";
+import {paintTideAlly,paintTideEcho,allyAllowed} from "./tideAlly219.js";
+import {bakeTide,paintTideFloor,paintPillar} from "./tideBossArt219.js";
+import {tideZone} from "./tideBoss219.js";
 import {paintHuntFloor,paintHuntFinish} from "./eclipseArt218.js";
 import {huntZone} from "./eclipse218.js";
 import {mirrorZone} from "./mirror217.js";
@@ -76,7 +83,8 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps,"tender218","ascend218","grove218","crystal218","skyway218","sanctum218","spirits217","leap217","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
+      ...maps,"ride219","stride219","tideBoss219","tideblade219","shoal219","reef219","wreck219","city219","altar219","cabin219","seaFolk219","tideItems219","shore219","grotto219",
+      "tender218","ascend218","grove218","crystal218","skyway218","sanctum218","spirits217","leap217","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
@@ -105,6 +113,7 @@ export async function preload() {
     }),
   );
   prepareSpirits(assets);bakeTender(assets);bakeUnions(assets);
+  bakeRide219(assets);bakeDepth219(assets);bakeSea219(assets);bakeTide(assets);
   // Load ready 1.5.0 art assets cleanly via manifest (never requests non-existent files).
   await Promise.allSettled(
     readyCanvasAssetEntries().map(async (entry) => {
@@ -640,7 +649,7 @@ export class View {
     const dive = p.bossDive && !fx.lite
       ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
     // Include the charge lane, its two end points and the floor markers.
-    const framing = huntZone(game)?Math.max(innerWidth/W,innerHeight/H,Math.min(this.baseScale,innerWidth/1220,innerHeight/739)):game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
+    const framing = (tideZone(game)||huntZone(game))?Math.max(innerWidth/W,innerHeight/H,Math.min(this.baseScale,innerWidth/1220,innerHeight/739)):game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
     const closeUp=game.care218?.38:p.buddy?.pose==="hug"?.37:p.buddy?.pose==="cover"?.17:0;
     this.friendZoom=fx.lite?0:(this.friendZoom||0)+(closeUp-(this.friendZoom||0))*(1-Math.exp(-6*dt));
     this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055 + this.friendZoom));
@@ -703,7 +712,8 @@ export class View {
     const dy1 = clamp(Math.ceil(this.y + this.h + pad), 0, H);
     const dw = dx1 - dx0;
     const dh = dy1 - dy0;
-    if(huntZone(game))paintHuntFloor(this,game,t,assets);
+    if(tideZone(game))paintTideFloor(this,game,t,assets);
+    else if(huntZone(game))paintHuntFloor(this,game,t,assets);
     else if(mirrorZone(game))paintGlassFloor(this,game,t,assets);
     else if (dw > 0 && dh > 0) {
       const rooms=game.room2?2:1,at=game.room2?.i||0;
@@ -712,7 +722,7 @@ export class View {
       c.drawImage(mapImg, (dx0+(at%2)*W) * rx, (dy0+(at>>1)*H) * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
     }
 
-    const climate = huntZone(game) || mirrorZone(game) || game.arena || game.nian || game.room2 ? null : weatherAt(s);
+    const climate = tideZone(game) || huntZone(game) || mirrorZone(game) || game.arena || game.nian || game.room2 ? null : weatherAt(s);
     if(game.room2)paintRoom2(this,game,t,assets);
     if (climate) {
       paintWeather(this, s, t);
@@ -720,7 +730,7 @@ export class View {
       if(z<7)paintTravel(this,game,t,assets);
       else paintSky(this,game,t,assets);
     }
-    if (!game.nian && !game.room2 && z<7 && !huntZone(game) && !mirrorZone(game)) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (!game.nian && !game.room2 && z<7 && !tideZone(game) && !huntZone(game) && !mirrorZone(game)) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     const living=climate&&!game.duel&&!game.parade&&!game.trial&&!game.evoTrial;
     if(living)this.field218.under(this,game,assets,t,bladeDt,climate,fx.lite||lowQuality);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
@@ -728,7 +738,7 @@ export class View {
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
 
-    const goal = game.nian || game.parade || huntZone(game) || mirrorZone(game) ? null : game.goal(),
+    const goal = game.nian || game.parade || tideZone(game) || huntZone(game) || mirrorZone(game) ? null : game.goal(),
       path = game.path,
       sz = Math.max(16, 13 / this.scale);
     if (path.length) {
@@ -819,6 +829,7 @@ export class View {
         this.circle(h.x, h.y, h.r * prog, col + "5a", "#fff3dc", 2);
       }
     }
+    paintDepthBack219(c,game,fx.lite||lowQuality);
     drawDuel(this,game,t,assets);
     for (const o of game.mobs) {
       if ((o.type === 3 || o.type === 8) && o.abyssCracks && this.inView(o.x, o.y, 260)) {
@@ -868,6 +879,8 @@ export class View {
     people.length = 0;
     for (const o of game.objects) people.push(o);
     for (const o of game.mobs) people.push(o);
+    const tideMate=game.tideAlly&&allyAllowed(game)&&!p.dragonForm&&!game.visit2?.pose&&!game.care218?game.tideAlly:null;
+    if(tideMate)people.push(tideMate);
     if(game.spirit&&!p.dragonForm&&!game.visit2?.pose)people.push(game.spirit);
     if(game.cub && !p.dragonForm&&!game.visit2?.pose){
       // During a fast reversal draw the cub behind Lumi until it has cleared her boots.
@@ -913,6 +926,7 @@ export class View {
         );
         c.restore();
       }
+      if(o===tideMate){paintTideAlly(c,o,assets,fx.lite||lowQuality);continue;}
       if(o===game.spirit){if(!game.care218)drawSpirit(c,o,s,p,t,fx.lite||lowQuality);continue;}
       if(o===game.cub){
         const tier=stageOf(s.nian);
@@ -1170,6 +1184,7 @@ export class View {
           this.text("∞ 星庭木桩", x, y - o.size - 16 - dLift, 13.5, "#ffe894");
           continue;
         }
+        if(o.duel?.seal219){paintPillar(this,o,x,y,t,game);continue;}
         if (o.type === 7) {
           const bossRef = o.bossRef;
           if (bossRef && bossRef.hp > 0) {
@@ -1530,7 +1545,7 @@ export class View {
           // The HUD carries the phase during the dive. Leave the blade silhouette clear.
         } else if (o.type === 8) {
           this.text(
-            o.duel ? (o.broken?"破韧 · Y":o.duel.world||o.duel.mirror||o.duel.eclipse?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
+            o.duel ? (o.broken?"破韧 · Y":o.duel.world||o.duel.tide||o.duel.mirror||o.duel.eclipse?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
             x,
             y - o.size - 12,
             18,
@@ -1681,6 +1696,7 @@ export class View {
     // Companions sort by foot position. Their strikes must stay visible over the target.
     if(living)this.field218.front(this,game,t,bladeDt,fx.lite||lowQuality);
     if(huntZone(game))paintHuntFinish(this,game,t);
+    if(tideMate)paintTideEcho(c,tideMate,fx.lite||lowQuality);
     const companionFX=game.spirit;
     if(companionFX && s.spirits?.active===companionFX.id && (companionFX.cast||companionFX.brace>0))
       spiritEffects(c,companionFX,p,fx.lite||lowQuality);
@@ -1715,6 +1731,7 @@ export class View {
     }
 
     drawArms(c,p,fx.lite||lowQuality);
+    paintDepthWorld(c,game,fx.lite||lowQuality);
     fusionWorld(c,game,fx.lite||lowQuality);
     if(p.buddy?.burst)paintPair(this,assets,game,fx.lite||lowQuality);
     fx.paint(this, assets, bladeDt, game, false, dt);
@@ -1792,6 +1809,7 @@ export class View {
       this.text(eb.title, this.w * 0.5, this.h * 0.38 + 68, 28, "#ffffff");
       c.restore();
     }
+    paintDanger219(c,game,fx.lite||lowQuality);
     fx.overlay(this, assets);
     const phase = cutInPhase(p, lowQuality, fx.lite, fx.nightfall.running);
     this.inExecution = phase > 0 && !!assets.moonrise;

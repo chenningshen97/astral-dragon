@@ -1,3 +1,4 @@
+import {seaState} from "./sea219.js";
 import {ancientState} from "./ancient218.js";
 import {spiritState} from "./spirits217.js";
 import {forgeState} from "./forge217.js";
@@ -246,7 +247,7 @@ export function fresh() {
     echoes: createEchoes(),
     festival: festivalState(),
     spring: springState(),
-    nian: nianState(), spirits:spiritState(), ancient:ancientState(),
+    nian: nianState(), spirits:spiritState(), ancient:ancientState(), sea:seaState(),
     forge217: forgeState(),
     trail: trailState(), summer: summerState(), sky: skyState(), odyssey: odysseyState(), arsenal: arsenalState(), moments: momentsState(), decor: decorState(),
     life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
@@ -416,6 +417,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if (!old.trail) suffix = ".pre211";
   else if(!old.spirits) suffix=".pre217";
   else if(!old.ancient||!old.spirits.gear) suffix=".pre218";
+  else if(!old.sea) suffix=".pre219";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -451,7 +453,7 @@ export function needsMigration(raw) {
         !x.swordTrials ||
         !x.forge217 ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
     );
   } catch {
     return false;
@@ -550,10 +552,10 @@ export function parseSave(raw) {
   x.festival=festivalState(x.festival);
   x.spring=springState(x.spring);
   x.nian=nianState(x.nian);
-  x.spirits=spiritState(x.spirits);x.ancient=ancientState(x.ancient);
+  x.spirits=spiritState(x.spirits);x.ancient=ancientState(x.ancient);x.sea=seaState(x.sea);
   x.sky=skyState(x.sky);
   x.summer=summerState(x.summer);
-  x.trail=trailState(x.trail);
+  x.trail=trailState(x.trail,x.sea.ride);
   x.odyssey=odysseyState(x.odyssey);
   x.arsenal=arsenalState(x.arsenal);
   x.forge217=forgeState(x.forge217,x);

@@ -32,6 +32,7 @@ stop("dock","风帆驿站",1015,389,1084,291,"云舟","从东边码头乘云舟�
 stop("ship","云海渡口",764,811,759,910,"云舟","走下钟楼广场，搭乘航船回到铃谷。",1);
 // Append new destinations only. Visited bits in old slots must retain their index.
 stop("ancient","龙眠古境",781,182,776,65,"秘境","穿过神木林与水晶地城，踏上浮桥，寻找四象神殿失落的守印。");
+stop("coast","月光浅滩",113,663,96,542,"海底","骑神兽追逐潮汐，沿海螺的歌声潜入深海王城。");
 export const STOPS=stops;
 export const ports=Object.fromEntries(stops.map(o=>[o.id,o]));
 export const LIMIT=(1<<stops.length)-1;
@@ -84,6 +85,7 @@ road("glass","mill",474,486,415,502);
 road("mill","shoal",367,539);
 road("shoal","zone3",341,551);
 road("zone3","pier",304,560);
+road("pier","coast",192,599,151,626);
 road("shoal","green",353,591,360,604,389,623,403,648,441,666);
 road("green","cliff",404,717,365,753,371,770,405,795);
 road("cliff","pasture",360,853,347,826);
@@ -187,12 +189,17 @@ export function recorded(s,o){
  if(o.index<13)return !!(s.sky.visited&(1<<(o.index-7)));
  return Number.isInteger(o.index)&&!!(s.trail.visited&(1<<o.index));
 }
-export function trailState(a){
+export function trailState(a,ride=-1){
  const state={visited:Number.isSafeInteger(a?.visited)&&a.visited>=0?a.visited&LIMIT:0,mark:null,position:null};
  for(const k of ["mark","position"]){
   const v=a?.[k];
   if(v&&(v.layer===0||v.layer===1)&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=0&&v.y>=0&&v.x<=1536&&v.y<=1024){
    const p=snap211(v.layer,v.x,v.y);
+   // An airborne rider can save over the valley. Project such a save
+   // onto the nearest accessible path instead of dropping the whole trip.
+   if(k==="position"&&ride>=0&&ride<=3&&p.offset>(v.layer?15.01:24.01)){
+    state.position={x:p.x,y:p.y,layer:v.layer};continue;
+   }
    if(p.offset<=(k==="mark"?.1:v.layer?15.01:24.01))state[k]={x:v.x,y:v.y,layer:v.layer};
   }
  }

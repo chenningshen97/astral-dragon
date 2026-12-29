@@ -257,7 +257,7 @@ export const WEAPON_VISUAL_SPECS = Object.freeze({
   }),
 });
 
-// 6-rarity visual progression (adds craft & layered detail rather than inflating giant stickers)
+// 7-rarity visual progression (adds craft & layered detail rather than inflating giant stickers)
 export const RARITY_VISUAL_SPECS = Object.freeze([
   Object.freeze({ rank: 0, edgeHighlight: false, trailDebris: false, dualRibbon: false, legendBurst: false, mythicDualTone: false, debrisRate: 0, coreBoost: 1.0, ribbonBoost: 0.88 }),
   Object.freeze({ rank: 1, edgeHighlight: true, trailDebris: false, dualRibbon: false, legendBurst: false, mythicDualTone: false, debrisRate: 0, coreBoost: 1.06, ribbonBoost: 0.94 }),
@@ -265,14 +265,15 @@ export const RARITY_VISUAL_SPECS = Object.freeze([
   Object.freeze({ rank: 3, edgeHighlight: true, trailDebris: true, dualRibbon: true, legendBurst: false, mythicDualTone: false, debrisRate: 2, coreBoost: 1.15, ribbonBoost: 1.04 }),
   Object.freeze({ rank: 4, edgeHighlight: true, trailDebris: true, dualRibbon: true, legendBurst: true, mythicDualTone: false, debrisRate: 3, coreBoost: 1.2, ribbonBoost: 1.08 }),
   Object.freeze({ rank: 5, edgeHighlight: true, trailDebris: true, dualRibbon: true, legendBurst: true, mythicDualTone: true, debrisRate: 4, coreBoost: 1.26, ribbonBoost: 1.12 }),
+  Object.freeze({ rank: 6, edgeHighlight: true, trailDebris: true, dualRibbon: true, legendBurst: true, mythicDualTone: true, debrisRate: 5, coreBoost: 1.31, ribbonBoost: 1.17 }),
 ]);
 
+const visualConfigs = new Map(Object.entries(WEAPON_VISUAL_SPECS).map(([id,weapon])=>[id,
+  RARITY_VISUAL_SPECS.map(rarity=>Object.freeze({weapon,rarity}))]));
 export function getBladeVisualConfig(styleOrId, rank = 0) {
   const id = typeof styleOrId === "string" ? styleOrId : styleOrId?.id || "frost";
-  const weapon = WEAPON_VISUAL_SPECS[id] || WEAPON_VISUAL_SPECS.frost;
-  const r = Math.max(0, Math.min(5, Number(rank) || 0));
-  const rarity = RARITY_VISUAL_SPECS[r];
-  return { weapon, rarity };
+  const r = Math.max(0, Math.min(6, Math.floor(Number(rank) || 0)));
+  return (visualConfigs.get(id)||visualConfigs.get("frost"))[r];
 }
 
 function segment(t, start, end, a, b) {

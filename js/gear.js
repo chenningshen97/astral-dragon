@@ -1,4 +1,4 @@
-// 8-slot × 6-rarity equipment system, sets, loadouts (by entity ID), lock/salvage protection, and overflow mailbox.
+// 8-slot × 7-rarity equipment system, sets, loadouts (by entity ID), lock/salvage protection, and overflow mailbox.
 
 export const GEAR_SLOTS = [
   { id: "weapon", label: "武器", icon: 8, baseStat: "atk" },
@@ -14,7 +14,7 @@ export const GEAR_SLOTS = [
 export const SLOT_IDS = GEAR_SLOTS.map((s) => s.id);
 export const SLOT_MAP = Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, s]));
 
-// 6 rarities distinguished by color + geometric shape + Chinese text badge.
+// 7 rarities distinguished by color + geometric shape + Chinese text badge.
 export const RARITIES = [
   {
     id: 0,
@@ -70,6 +70,7 @@ export const RARITIES = [
     affixes: 4,
     dust: 90,
   },
+  { id:6, name:"太古", badge:"✧", color:"#79ffed", mult:3.95, affixes:4, dust:166 },
 ];
 
 export const SETS = {
@@ -93,7 +94,27 @@ export const SETS = {
   },
 };
 
+// The sunken set never enters the ordinary loot table.
+const normalSets = Object.keys(SETS);
+SETS.foam = {
+  id:"foam", name:"溯潮之誓", desc2:"2件 · 技伤 +12%", desc4:"4件 · 元素反应伤害提高 22%",
+};
 export const SET_IDS = Object.keys(SETS);
+export const SPECIALS = {
+  crest: "满潮 · 对生命超过 80% 的敌人造成 10% 额外伤害",
+  star: "摘星 · 空中追击与下劈伤害 +14%",
+  mirror: "照影 · 格挡与处决伤害 +16%",
+  heart: "海心 · 生命低于 30% 时直接攻击伤害 +16%",
+  tide: "潮歌 · 元素反应伤害提高 12%",
+};
+const specialIds = Object.keys(SPECIALS);
+export function depthState(raw) {
+  const out = {scales:0, dry:0, wins:0, elites:0, horns:0, shells:0};
+  for(const k of Object.keys(out)) if(Number.isSafeInteger(raw?.[k]) && raw[k]>0)
+    out[k]=Math.min(raw[k],k==="dry"?11:999999);
+  return out;
+}
+
 export const BAG_LIMIT = 200;
 export const LOADOUT_COUNT = 3;
 
@@ -147,6 +168,7 @@ export function createGearState() {
       { name: "配装三", slots: { ...equipped } },
     ],
     mailbox: [],
+    depth: depthState(),
     dust: 0,
     nextId: 1,
   };
@@ -162,12 +184,13 @@ export function sanitizeGearState(raw) {
     SLOT_IDS.includes(it.slot) &&
     Number.isInteger(it.rarity) &&
     it.rarity >= 0 &&
-    it.rarity <= 5 &&
+    it.rarity <= 6 &&
     typeof it.name === "string" &&
     it.base &&
     typeof it.base === "object" &&
     Array.isArray(it.affixes);
 
+  base.depth=depthState(raw.depth);
   const seen = new Set();
   const cleanItem = (it) => ({
     id: it.id,
@@ -175,6 +198,8 @@ export function sanitizeGearState(raw) {
     rarity: it.rarity,
     name: it.name.slice(0, 32),
     ...(it.slot === "weapon" ? { vfxStyle: weaponStyle(it).id } : {}),
+    ...(specialIds.includes(it.special) ? { special:it.special } : {}),
+    ...(it.slot==="weapon" && it.wake===true ? {wake:true}:{}),
     set: SET_IDS.includes(it.set) ? it.set : null,
     enhance: Number.isInteger(it.enhance)
       ? Math.min(15, Math.max(0, it.enhance))
@@ -345,6 +370,7 @@ export function rollGear(s, opts = {}) {
     rarity = Math.max(minR, Math.min(5, rarity));
   }
 
+  rarity=Math.min(6,Math.max(0,rarity));
   const rDef = RARITIES[rarity];
   const levelScale = 1 + Math.min(20, (s.level || 1) - 1) * 0.08;
   const names = SLOT_NAMES[slot];
@@ -379,7 +405,7 @@ export function rollGear(s, opts = {}) {
 
   let set = opts.set || null;
   if (!set && rarity >= 2 && (opts.forceSet || rand() < 0.55 + rarity * 0.08)) {
-    set = SET_IDS[Math.floor(rand() * SET_IDS.length)];
+    set = normalSets[Math.floor(rand() * normalSets.length)];
   }
 
   const id = "g_" + g.nextId++;
@@ -392,6 +418,8 @@ export function rollGear(s, opts = {}) {
       ? { vfxStyle: weaponStyle({ name, vfxStyle: opts.vfxStyle }).id }
       : {}),
     set,
+    ...(rarity>=3 ? {special:specialIds[Math.floor(rand()*specialIds.length)]}:{}),
+    ...(slot==="weapon" && opts.wake===true ? {wake:true}:{}),
     enhance: 0,
     refine: 0,
     locked: rarity >= 4,
@@ -576,7 +604,8 @@ export function salvageBatch(s, ids = []) {
       ok: false,
       count: 0,
       skipped,
-      dust: 0,
+      depth: depthState(),
+    dust: 0,
       coins: 0,
       ids: [],
       reason: skipped ? "所选装备均已受保护（已穿戴/锁定/配装引用）" : "没有可分解的装备",
@@ -720,6 +749,11 @@ export function gearBonuses(s) {
     out.skillPowerPct += st.power / 100;
     if (item.set) out.setCounts[item.set] = (out.setCounts[item.set] || 0) + 1;
   }
+  if(out.setCounts.foam>=2){
+    out.skillPowerPct+=.12;
+    out.activeSets.push("foam:2");
+    if(out.setCounts.foam>=4)out.activeSets.push("foam:4");
+  }
   if ((out.setCounts.starfrost || 0) >= 2) {
     out.atkPct += 0.12;
     out.activeSets.push("starfrost:2");
@@ -813,10 +847,10 @@ const tiers = RARITIES.map(({ id: r }) =>
     scale: 0.88 + 0.052 * r,
     sparks: 3 + 3 * r,
     layers: r < 2 ? 1 : r < 5 ? 2 : 3,
-    ghosts: r < 3 ? 0 : r === 5 ? 3 : 1,
+    ghosts: r < 3 ? 0 : r >= 5 ? 3 : 1,
     shock: r >= 3,
     sigil: r >= 4,
-    aurora: r === 5,
+    aurora: r >= 5,
   }),
 );
 export function weaponTier(rank) {
@@ -865,16 +899,17 @@ export function gearModelSvg(item, size = 44) {
   const px = artSize(size, 44);
   const slot = SLOT_MAP[item.slot] ? item.slot : "weapon";
   const rarity = Number.isInteger(item.rarity)
-    ? Math.min(5, Math.max(0, item.rarity))
+    ? Math.min(6, Math.max(0, item.rarity))
     : 0;
   const rDef = RARITIES[rarity] || RARITIES[0];
   const st = slot === "weapon" ? weaponStyle(item) : null;
   const styleKey = st ? st.id : `slot-${slot}`;
-  const ring = st ? st.hue : rDef.color;
+  const relic = item.name==="沧海遗梦" && slot==="weapon";
+  const ring = st&&!relic ? st.hue : rDef.color;
   const ringSoft = hexA(ring, 0.45);
   const gem = st ? `<i class="gear-style-gem" aria-hidden="true"></i>` : "";
   return `<span class="gear-art-wrap${st ? ` gear-style-${st.id}` : ""}" data-slot="${slot}" data-style="${styleKey}"${st ? ` data-style-label="${st.label}"` : ""} data-rarity="${rarity}" style="width:${px}px;height:${px}px;--gear-ring:${ring};--gear-ring-soft:${ringSoft}" aria-hidden="true">
-    <img class="gear-svg gear-art" src="${gearArtUrl(slot)}" width="${px}" height="${px}" alt="" draggable="false" data-slot="${slot}" />${gem ? `\n    ${gem}` : ""}
+    <img class="gear-svg gear-art" src="${relic?"art/tideblade219.webp":gearArtUrl(slot)}" ${relic?'style="transform:rotate(-45deg) scale(1.18) translateY(27%);clip-path: inset(8% 0 61% 0)"':""} width="${px}" height="${px}" alt="" draggable="false" data-slot="${slot}" />${gem ? `\n    ${gem}` : ""}
   </span>`;
 }
 

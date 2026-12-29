@@ -82,7 +82,15 @@ function chase(e,a,b,dt){
 export function tickPark(e,dt,distance=0){
   advanceTravel(e.s,dt,distance);
   const p=e.p;
-  for(const a of e.pack218){
+  // Alternate playmates after every lap. Chase, touch noses, then curl up
+  // together. A toy, a visitor, a click or bad weather takes priority.
+  const n=e.pack218.length;
+  const social=n>=2&&!e.reduced&&!e.ball218&&!e.sky.night&&e.sky.weather!=="storm";
+  e.playClock219=social?((e.playClock219||0)+dt)%(29*n):0;
+  const cycle=e.playClock219%29,offset=Math.floor(e.playClock219/29);
+  for(let j=0;j<n;j++){
+    const a=e.pack218[j];
+    a.gesture219="";a.partner219=-1;
     a.time+=dt;
     a.heart=max(0,a.heart-dt);a.treat=max(0,a.treat-dt);a.action=max(0,a.action-dt);a.land=max(0,a.land-dt);
     const i=a.i,bed=a.bed,t=a.time;
@@ -106,12 +114,39 @@ export function tickPark(e,dt,distance=0){
         x=bed.x+49*cos(t*.69);y=bed.y+25*sin(t*.97);
       }
     }
+    const slot=(j+offset)%n,peer=slot^1;
+    let together=false;
+    if(social&&cycle>=3.6&&cycle<22&&peer<n&&!goal&&!a.action){
+      const b=e.pack218[(peer+n-offset)%n];
+      if(!b.action&&e.target!==b&&e.target?.id!=="den:"+b.i){
+        a.partner219=b.i;
+        const side=slot%2?-1:1,base=slot<2?300:610,ground=slot<2?311:380;
+        if(cycle<12){
+          // Follow a single path one half-turn apart, with a playful hop
+          // at each crossing. Both footfall rates remain distance based.
+          const rot=(cycle-3.6)*(Math.PI*4/8.4);
+          x=base+side*102*cos(rot);y=ground+side*53*sin(rot);
+          pace=188;a.gesture219="play";
+          if(!a.land&&abs(cos(rot))<.009)a.land=.45;
+        }else{
+          together=true;
+          x=base+side*(a.w+b.w)*.173;y=ground+side*3;
+          pace=135;
+          if(hypot(a.x-b.x,a.y-b.y)<80){
+            if(cycle<17){
+              if(!a.heart&&side===1)a.heart=1.25;
+              a.gesture219="stroke";
+            }else a.gesture219="nap";
+          }
+        }
+      }
+    }
     if(e.reduced&&!ball){x=bed.x;y=bed.y-13;}
     let dx=x-a.x,dy=y-a.y;
     const d=hypot(dx,dy);
     if(d>2){const n=min(d*4,pace)/d;dx*=n;dy*=n;}else dx=dy=0;
     if(!sleep&&!ball){
-      for(const b of e.pack218)if(a!==b){
+      for(const b of e.pack218)if(a!==b&&(!together||a.partner219!==b.i)){
         const q=hypot(a.x-b.x,(a.y-b.y)*1.56);
         if(q<85&&q>0){dx+=(a.x-b.x)/q*(85-q)*3;dy+=(a.y-b.y)/q*(85-q)*3;}
       }
@@ -121,12 +156,13 @@ export function tickPark(e,dt,distance=0){
     a.vx+=(dx-a.vx)*blend;a.vy+=(dy-a.vy)*blend;
     if(goal){a.vx=a.vy=0;}
     a.x=clamp(a.x+dt*a.vx,62,838);a.y=clamp(a.y+dt*a.vy,143,542);
-    if(abs(a.vx)>10)a.turn=sign(a.vx);
+    if(together&&d<10)a.turn=slot%2?1:-1;
+    else if(abs(a.vx)>10)a.turn=sign(a.vx);
     else if(d<8||a.action)a.turn=a.x<p.x?1:-1;
     const v=hypot(a.vx,a.vy);
     a.pace=min(1,v/92);
     a.phase=(a.phase+v*dt/stride[i])%1;
-    a.nap=sleep&&d<6;
+    a.nap=(sleep||a.gesture219==="nap")&&d<6;
     a.ax=a.x;a.ay=max(155,a.y);
     a.depth=a.y+(a.nap?26:0);
   }

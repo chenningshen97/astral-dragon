@@ -196,13 +196,14 @@ test("perfect-dodge counter-warp validates walkability and falls back safely", (
   assert.equal(strikes[4].finisher, true);
 });
 
-test("8-slot 6-rarity gear: enhance, refine, sets, lock/loadout salvage protection, 80-bag overflow mailbox", () => {
+test("8-slot 7-rarity gear: enhance, refine, sets, lock/loadout salvage protection, 80-bag overflow mailbox", () => {
   const s = fresh();
   s.coins = 5000;
   s.ore = 50;
   s.gear.dust = 200;
   assert.equal(GEAR_SLOTS.length, 8);
-  assert.equal(RARITIES.length, 6);
+  assert.equal(RARITIES.length, 7);
+  assert.equal(RARITIES[6].name, "太古");
 
   // Create 4 starfrost items across distinct slots and equip them
   const slots = ["weapon", "head", "body", "boots"];

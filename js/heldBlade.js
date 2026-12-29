@@ -1,3 +1,4 @@
+import {dreamBlade,awakenedEdge} from "./depthArt219.js";
 import {INLAYS} from "./forge217.js";
 import {paintForging} from "./forgeArt217.js";
 import { bakeArsenal, drawForm } from "./arsenalArt.js";
@@ -328,7 +329,9 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 
   c.translate(pose.x, pose.y);
   c.rotate(pose.angle);
   c.imageSmoothingQuality = "medium";
+  if(!pose.curved&&dreamBlade(c,p,pose.length,lite)){c.restore();return;}
   c.drawImage(image, -4 * scale, -26, 144 * scale, 72);
+  if(!pose.curved&&p?.wake219){c.save();c.scale(scale,1);awakenedEdge(c,p,0,lite);c.restore();}
   if(!pose.curved&&(p?.tempering||p?.forge217?.skins?.[0])){
     c.save();c.scale(scale,1);
     paintForging(c,p,0,lite);

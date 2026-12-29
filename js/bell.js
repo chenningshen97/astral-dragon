@@ -1,3 +1,4 @@
+import {guide219,detail219,awaken219} from "./depth219.js";
 import {beginFusion,UNIONS} from "./pact218.js";
 import {SpiritPanel} from "./spiritPanel217.js";
 import {FOUR} from "./spirits217.js";
@@ -6,6 +7,9 @@ import {setInlay} from "./forge217.js";
 import {forgePanel217,paintStudio217,animateStudio217,leaveForge217,demo217,compareTip217} from "./forgePanel217.js";
 import {mirrorZone,mirrorReady,mirrorPanel} from "./mirror217.js";
 import {ancientReady} from "./ancient218.js";
+import {tideZone,tideLabel,tidePanel,tideAction} from "./tideBoss219.js";
+import {bakeTide} from "./tideBossArt219.js";
+import {startTide,retreatTide} from "./duel2.js";
 import {huntZone,huntHUD,huntLabel,huntPanel,aimHunt,scaleTreat} from "./eclipse218.js";
 import {bakeHunt} from "./eclipseArt218.js";
 import {startHunt,retreatHunt} from "./duel2.js";
@@ -792,13 +796,20 @@ function renderBossSummaryHtml(rep) {
 }
 
 function cloudEnv(){return {g:game,show,close,note,save,panel,assets,btn,active};}
-let huntResult=null;
+let tideResult=null,huntResult=null;
 function events(event, ...args) {
+  if(event==="tide219"){
+    view.reset();hud(true);tideResult=args[0];
+    return show("tidePage",tidePanel(s,tideResult));
+  }
+  if(event==="panel"&&args[0]==="ko"&&tideZone(game))return retreatTide(game);
   if(event==="eclipse218"){
     view.reset();hud(true);huntResult=args[0];
     return show("eclipsePage",huntPanel(s,huntResult));
   }
   if(event==="panel"&&args[0]==="ko"&&huntZone(game))return retreatHunt(game);
+  if(event==="tidegate")return openRoad(ports.coast,"bay219");
+  if(event==="depth219"){fxAudio(args[0]);return;}
   if(event==="duet218"){fxAudio("union218",args[0],args[1]);return;}
   if(event==="mirror217"){view.reset();hud(true);return show("seventh",mirrorPanel(s,3));}
   if(event==="sky2")return cloudEvent(cloudEnv(),"site",args[0]);
@@ -923,6 +934,9 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="tidePage"&&!tideZone(game)){
+    active="";close();return act("sea:altar");
+  }
   if(active==="eclipsePage"&&!huntZone(game)){
     active="";close();return act("ancient:abyss");
   }
@@ -1200,7 +1214,8 @@ function renderGearPanel() {
       .join("") +
     `</div>`;
 
-  const setHtml = Object.entries(SETS)
+  const visibleSets219=Object.entries(SETS).filter(([id])=>id!=="foam"||g.bag.some(it=>it.set===id)||g.mailbox.some(it=>it.set===id));
+  const setHtml = visibleSets219
     .map(([id, def]) => {
       const cnt = gb.setCounts[id] || 0;
       return `<small style="display:block;color:${cnt >= 2 ? "#ffe59c" : "#a8b8cf"}">${def.name}（${cnt}/4）：${def.desc2}｜${def.desc4}</small>`;
@@ -1237,7 +1252,7 @@ function renderGearPanel() {
         <span class="rbadge" style="color:${r.color}">${r.badge} ${r.name}</span>
         <b>${escapeHtml(sel.name)}${sel.enhance ? " +" + sel.enhance : ""}${sel.refine ? ` [精${sel.refine}]` : ""}</b> ${diffStr}
         <small>${sel.slot === "weapon" ? "剑光 · " + weaponStyle(sel).label + " ｜ " : ""}主属性：${baseDetails.map((b) => b.text).join(" · ") || fmtStats(st)}${sel.set ? " · 套装：" + SETS[sel.set].name : ""}</small>
-        <div class="affix-row">${affixTags}</div>
+        <div class="affix-row">${affixTags}</div>${detail219(s,sel)}
         ${sel.slot === "weapon" ? `<small style="display:block;margin-top:4px;color:#ffdca8"><b>${weaponStyle(sel).passiveTitle}</b>：${weaponStyle(sel).passiveDesc}</small><small style="display:block;color:#a8d4ff">操作：${weaponStyle(sel).controlHint}</small>` : ""}
         <div class="chip-row">
           ${eq ? btn("gunequip:" + sel.slot, "卸下", false, false, "sm") : btn("gequip:" + sel.id, "穿戴", true, false, "sm")}
@@ -1296,7 +1311,7 @@ function renderGearPanel() {
   const setOpts =
     `<option value="all"${gearFilter.set === "all" ? " selected" : ""}>全部套装</option>` +
     `<option value="any"${gearFilter.set === "any" ? " selected" : ""}>仅套装装备</option>` +
-    Object.entries(SETS)
+    visibleSets219
       .map(
         ([id, def]) =>
           `<option value="${id}"${gearFilter.set === id ? " selected" : ""}>${def.name}</option>`,
@@ -1367,6 +1382,7 @@ function renderGearPanel() {
   return (
     `<small>星霜剑锻造（+${s.sword - 1}，攻击 +${6 * (s.sword - 1)}）与装备栏独立叠加 · 星尘 ${g.dust} · 背包 ${g.bag.length}/${BAG_LIMIT}</small>` +
     `<button class="open217" data-action="forge217">六兵器工坊 <span>兵器幻化 · 熟练度　›</span></button>` +
+    guide219(s) +
     `<div class="gear-grid">${slotHtml}</div>` +
     `<div class="section-h">快捷配装（引用同实体，不复制）</div>` +
     loadoutHtml +
@@ -1417,7 +1433,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "四象秘境　2.1.8",
+      "沧海遗梦　2.1.9",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1552,6 +1568,7 @@ function openRoad(start,mode,dest){
   game.stop();
   clearModalNote();
   roam=new Overland211({
+    seaBoss(){act("tideboss:enter");},
     eclipse(){act("eclipse:enter");},
     ...cloudEnv(),lite:settings.reducedFx||view.vfx.lite,sound:fxAudio,
     back(local){
@@ -2072,6 +2089,8 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(ready&&id==="sea:altar")return openRoad(ports.coast,"altar");
+  if(ready&&id==="sea:start"&&active==="opening2"){close();return openRoad(ports.coast,"sea");}
   if(ready&&id==="ancient:start"&&active==="opening2"){
     close();return openRoad(ports.ancient,"ancient");
   }
@@ -2106,6 +2125,30 @@ function act(id) {
     }
     return;
   }
+  if(ready&&tideZone(game)&&id==="sky:quit"){
+    if(retreatTide(game)){close();view.reset();hud(true);act("sea:altar");}
+    return;
+  }
+  if(ready&&id.startsWith("tideboss:")){
+    const op=id.slice(9);
+    if(tideZone(game))return;
+    if(op==="enter"){
+      if(!(s.sea?.open>=4))return note("先让祭坛听见海螺的歌");
+      if(active!=="roads211"||game.homeBlocked())return;
+      roam?.blur();roam?.save();close();tideResult=null;
+    }else if(active!=="tidePage")return;
+    else if(op==="back")return close();
+    else if(op==="start"){
+      if(startTide(game)){
+        bakeTide(assets,s.zone);close();view.reset();hud(true);
+      }else note("请先回应海螺，或回到地面");
+      return;
+    }else if(tideAction(s,op)){
+      if(op==="wear")setMirrorLook(assets,s);
+      save();fxAudio("bellPet");
+    }
+    return show("tidePage",tidePanel(s,tideResult));
+  }
   if(ready&&huntZone(game)&&id==="sky:quit"){
     if(retreatHunt(game)){close();view.reset();hud(true);act("ancient:abyss");}
     return;
@@ -2135,7 +2178,7 @@ function act(id) {
     }else if(op==="treat"&&scaleTreat(s)){save();fxAudio("bellPet");}
     return show("eclipsePage",huntPanel(s,huntResult));
   }
-  if(ready&&(huntZone(game)||mirrorZone(game))&&(id==="spar"||id==="guide"))return;
+  if(ready&&(tideZone(game)||huntZone(game)||mirrorZone(game))&&(id==="spar"||id==="guide"))return;
   if(ready&&id.startsWith("mirror:")){
     if(game.arena||game.duel||scene.running||game.ko)return note("先结束当前挑战");
     const action=id.slice(7),m=s.soundscape.mirror;
@@ -2613,6 +2656,10 @@ function act(id) {
   }
 
   // Gear panel actions
+  if(active==="gear"&&id==="wake219"){
+    if(awaken219(s,selectedGearId)){game?.onWeaponChange?.(); save(); note("武器觉醒 · 潮痕流光");}
+    return panel("gear");
+  }
   if(active==="forge217"&&id==="demo217")return demo217();
   if(active==="forge217" && /^(fg|fit)217:[0-5](:[0-5])?$/.test(id)){
     const [op,w,d]=id.split(":");
@@ -3126,6 +3173,7 @@ window.onkeydown = (e) => {
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
   if(!scene.running&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    if(k==="KeyJ"&&e.shiftKey){e.preventDefault();game.command("rise",direction());return;}
     if(k==="Equal"){e.preventDefault();if(!e.repeat)act("sp:bond");return;}
     if(k==="Minus"){e.preventDefault();if(!e.repeat)act("sp:fusion");return;}
     if(k==="F8"||k==="Backquote"){e.preventDefault();return act(k==="F8"?"sp:open":"sp:cast");}
@@ -3516,6 +3564,7 @@ function hud(force = false) {
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
+    boss?.duel?.tide?tideLabel(boss):0,
     boss?.duel?.eclipse?boss.duel.aim+":"+!!boss.duel.cast+":"+(boss.duel.retaliate>0)+":"+Math.ceil(100*boss.duel.wounds[0])+":"+Math.ceil(100*boss.duel.wounds[1])+":"+Math.ceil(100*boss.duel.wounds[2]):0,
     sky.phase, sky.weather, stars,game.room2?.i,game.duel?.name,game.traverse2?.collected,
     sCur.sky.saga.party,sCur.sky.saga.chapter,sCur.sky.saga.step,sCur.sky.saga.track,sCur.sky.saga.mask,
@@ -3561,7 +3610,7 @@ function hud(force = false) {
     document.body.classList.toggle("duel2active",!!game.duel);
     const weapon = WEAPONS[player.ars?.weapon] || WEAPONS[0];
     el("skill").setAttribute("aria-label", full ? weapon.ultimate : weapon.skill);
-    el("spar").hidden = !!a1 || huntZone(game) || mirrorZone(game) || sCur.zone !== 0;
+    el("spar").hidden = !!a1 || tideZone(game) || huntZone(game) || mirrorZone(game) || sCur.zone !== 0;
     el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
@@ -3667,6 +3716,11 @@ function hud(force = false) {
       text("chapter",game.run199?.name||"山海行纪 · 探索 "+countRegion(sCur,sCur.zone)+" / 5");
       text("objective",game.crossing?"退出秘径":game.run199?"撤出挑战":next?"前往"+next.label:"自由探索");
     }
+    if(tideZone(game)){
+      text("town","潮声祭坛");text("sky-now","海底 · 王城");
+      text("chapter","沧海龙姬　·　"+["","水镜","海啸","化龙","断锁"][boss.phase]);
+      text("objective",["","横向避开水刃","穿过浪头","贴近龙身避浪","击破四座封印柱"][boss.phase]+"　·　Esc 撤退");
+    }
     if(huntZone(game)){
       text("town","龙眠深渊");text("sky-now","古境 · 月蚀");
       text("chapter","蚀月古龙　·　完美闪避后普攻");
@@ -3770,6 +3824,7 @@ function hud(force = false) {
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
+        boss.duel?.tide ? tideLabel(boss) :
         boss.duel?.eclipse ? huntLabel(boss) :
         boss.duel?.mirror ? "镜影露弥　·　"+boss.duel.line+"　/　"+["","壹","贰","叁"][boss.phase] :
         boss.duel? (game.duel?.name||boss.displayName)+"　·　第 "+boss.phase+" 阶" :
@@ -3803,13 +3858,13 @@ function hud(force = false) {
   const now = performance.now();
   if (!game.nian && !a1 && (force || now - lastMini > 100)) {
     lastMini = now;
-    const goal = (huntZone(game)||mirrorZone(game))?null:game.goal();
+    const goal = (tideZone(game)||huntZone(game)||mirrorZone(game))?null:game.goal();
     mini.fillStyle = "#172638";
     mini.fillRect(0, 0, 230, 230);
     if(game.room2){
       const img=assets.shops2,i=game.room2.i;
       mini.drawImage(img,(i%2)*img.width/2,(i>>1)*img.height/2,img.width/2,img.height/2,0,15,230,200);
-    }else mini.drawImage(huntZone(game)?assets.sanctum218:mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
+    }else mini.drawImage(tideZone(game)?assets.altar219:huntZone(game)?assets.sanctum218:mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
     mini.fillStyle = "#071b3438";
     mini.fillRect(0, 0, 230, 230);
     const dot = (obj, col, rad) => {
@@ -3991,6 +4046,11 @@ function frame(now) {
 function openShowcaseLink() {
   const link = location.hash;
   if(ready&&(game.fusion218||game.care218||game.duel||game.p.attack||game.p.cast||game.nian))return;
+  if(link==="#sea"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
+    if(active==="opening2")close();
+    history.replaceState(history.state,"",location.pathname+location.search);
+    return openRoad(ports.coast,"sea");
+  }
   if(link==="#ancient"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
     if(active==="opening2")close();
     history.replaceState(history.state,"",location.pathname+location.search);

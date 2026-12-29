@@ -1,3 +1,4 @@
+import {paintTideLord,paintTideCast} from "./tideBossArt219.js";
 import {paintDragon218,paintCast218} from "./eclipseArt218.js";
 import {paintCloudPet} from "./cloudCompanion217.js";
 // Every cast uses the same shape, width, delay and clock as the collision test.
@@ -125,6 +126,7 @@ export function drawLord(view,m,x,y,t,assets){
   const a=m.duel,c=view.c;
   if(!a)return false;
   const lite=view.vfx.lite||view.preset.id==="low";
+  if(a.tide||a.beast219)return paintTideLord(view,m,x,y,t,assets,lite);
   if(!a.boss){
     // Colour and crest are readable even when sprites overlap.
     if(!m.isElite)view.text(m.displayName,x,y-m.size-20,12,COLORS[a.id]);
@@ -254,7 +256,7 @@ export function drawDuel(v,g,t,assets){
   if(!r)return;
   const c=v.c,lite=v.vfx.lite||v.preset.id==="low",p=g.p;
   c.save();
-  for(const q of r.casts)if(q.life&&q.delay<=0){if(q.owner?.duel?.eclipse)paintCast218(c,q,t,lite);else cast(c,q,lite);}
+  for(const q of r.casts)if(q.life&&q.delay<=0){if(q.owner?.duel?.tide)paintTideCast(c,q,t,lite);else if(q.owner?.duel?.eclipse)paintCast218(c,q,t,lite);else cast(c,q,lite);}
   for(const m of g.mobs){
     const d=m.duel;
     if(d?.boss){

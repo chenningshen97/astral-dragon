@@ -40,6 +40,7 @@ function grip(c,hue,w){
 export function drawMuseumWeapon(c,item,w,id,t,lite=false,outfit=0) {
   holder.ars.weapon=w;holder.forge217.skins[w]=id;
   holder.rating.rank=item?.rarity||0;
+  holder.relic219=item?.name==="沧海遗梦";holder.wake219=!!item?.wake;
   holder.starAngle=t*1.4;
   holder.tempering=forgeStage(item?.enhance);
   const style=item?.vfxStyle||weaponStyle(item).id;
@@ -51,7 +52,7 @@ export function drawMuseumWeapon(c,item,w,id,t,lite=false,outfit=0) {
       if(i)c.scale(1,-1);
     }
     c.translate(-centers[w],w===4?13:0);
-    if(w<=3)grip(c,INLAYS[id].hue,w);
+    if(w<=3&&(w||!holder.relic219))grip(c,INLAYS[id].hue,w);
     c.rotate(-mount.angle);c.translate(-mount.x,-mount.y);
     drawHeldBlade(c,"lumi",8,style,holder,lite,outfit);
     c.restore();
@@ -80,7 +81,7 @@ export function forgePanel217(s,w,id,lite=false){
       <div class="dais217">
         <div class="orbit217"></div>
         <canvas width="900" height="528" data-weapon217="${w}" data-skin217="${id}"></canvas>
-        <div class="caption217"><b>${swatch.name} · ${WEAPONS[w].name}</b>
+        <div class="caption217"><b>${!w&&item?.name==="沧海遗梦"?"沧海遗梦":swatch.name} · ${WEAPONS[w].name}</b>
           <div>${item?"装备强化 +"+lv:"装备武器后可强化"}<span class="steps217">${stages}</span></div></div>
       </div>
       <div class="aside217">
@@ -143,6 +144,7 @@ export function demo217(){
     forge217:{skins:[0,0,0,0,0,0],hits:[24,24,24,24,24,24]},
     ars:{weapon:w,skill:{}},tempering:forgeStage(item?.enhance),rating:{rank:0}};
   p.forge217.skins[w]=id;
+  p.relic219=item?.name==="沧海遗梦";p.wake219=!!item?.wake;
   const opts={player:p,atlas:assets,face:1,scale:1,appearance:1,weaponStyle:weaponStyle(item),outfit:s.life?.outfit,lite,drawShadow:true};
   stage.demo={rig,trail,p,opts,tier:weaponTier(item?.rarity),last:0,t:0};
 }

@@ -1,0 +1,38 @@
+#popup .tidePage.dialog{
+ width:min(94vw,860px);padding:0;overflow:auto;isolation:isolate;
+ border:1px solid #f6d598;border-radius:18px;color:#effdff;
+ background:linear-gradient(155deg,#133351,#0f233f 65%,#161531);
+ box-shadow:0 15px 60px #0208188f,inset 0 0 30px #3792a629
+}
+.tidePage .tideHero{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+ padding:clamp(18px,4vw,40px);min-height:clamp(238px,34vh,360px);border-bottom:1px solid #b9f4e984;
+ background:linear-gradient(95deg,#06142ef7 3%,#0a2543db 43%,#0d36543c 74%),url(../art/altar219.webp) center/cover;
+}
+.tidePage .tideHero::before{
+ content:"";position:absolute;inset:0;z-index:-2;
+ background:radial-gradient(ellipse at 78% 79%,#9affffa6,transparent 41%)
+}
+.tidePage .tideHero::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;right:1%;top:1%;
+ width:46%;aspect-ratio:623/672;
+ background:url(../art/tideBoss219.webp) right bottom/201.29% auto no-repeat;
+ animation:tideSilk219 5.1s ease-in-out infinite;
+}
+@keyframes tideSilk219{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+@media(prefers-reduced-motion:reduce){.tidePage .tideHero::after{animation:none}}
+.tidePage .tideWords{width:56%;text-shadow:0 2px 5px #080c21}
+.tidePage .tideWords h2{font:700 clamp(23px,2.6vw,38px)/1.4 serif;color:#ffe7b5;margin:7px 0 18px}
+.tidePage .tideWords strong{font:700 18px/1.5 serif;color:#a7f6f2;letter-spacing:.12em}
+.tidePage small{font:500 14px/1.6 system-ui;color:#a1d8e2;letter-spacing:.04em}
+.tidePage p{line-height:1.78;color:#ecf9ff;margin:6px 0 9px}
+.tidePage .tideBody{padding:14px clamp(18px,3.5vw,38px) 24px}
+.tidePage .tideBody .tideLoot{color:#ffe29a}
+.tidePage .tideBody footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
+.tidePage .tideBody footer .btn:last-child{background:linear-gradient(#fff4d1,#e7b767);color:#192037}
+.tidePage .tideBody footer .btn:first-child{margin-right:auto}
+@media(max-width:655px){
+ .tidePage .tideHero{align-items:flex-end;min-height:300px;background-position:top}
+ .tidePage .tideWords{width:100%}
+ .tidePage .tideHero::after{width:230px;top:0;right:-40px;opacity:.7;mask-image:linear-gradient(#000 54%,transparent 96%)}
+}

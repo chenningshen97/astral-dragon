@@ -8,12 +8,21 @@ const glades=[
  [520,560,100,840,690,105,1080,480,95,320,360,122,1288,592,110,627,331,120,932,226,75,521,780,153],
  [],[127,550,95,325,193,114,636,187,78],
  [293,694,149,483,380,114,877,755,135,1042,380,130,1246,652,110],
- [],[],[],[414,715,149,833,539,123,1166,721,113]
+ [],[],[373,612,98,854,372,82,1173,611,116],[414,715,149,833,539,123,1166,721,113],
+ [292,730,84,636,342,79,1230,606,96],[],
+ [414,490,125,883,604,161,1098,436,116,1323,738,125,610,741,97]
 ];
 const blades=["#275242","#438057","#86ba61","#d0dc76","#f1ed9e"];
 const moss=["#19395a","#245964","#22868b","#73decc","#c0f7de"];
 const tau=2*PI;
 function roll(i){return .5+.5*sin(i*725.2+cos(i*3.6)*91.3);}
+// One wind field for grass tips, loose hair and ribbons. Waves travel
+// across world coordinates. Frame rate and camera zoom do not affect them.
+export function gust219(t,x,y,weather){
+ const a=t*1.76-x*.0087+y*.0026,b=t*.78-x*.004;
+ const pressure=weather==="storm"?1.5:weather==="rain"?1.18:weather==="mist"?.52:.85;
+ return (.55*sin(a)+.27*sin(1.61*a+.8)+.18*cos(b))*(.62+.38*sin(b))*pressure;
+}
 export function shore218(z,x,y){
  if(z===3){
    // The horizontal boardwalk and fishing jetty stay dry.
@@ -42,10 +51,11 @@ export class Field218{
     return out;
   });
   this.rings=new Float32Array(24);
+  this.pollen=new Float32Array(4*16);
   this.reset();
  }
  reset(){
-  this.z=-1;this.rings.fill(0);this.slot=0;this.stride=0;this.x=this.y=0;
+  this.z=-1;this.pollen.fill(0);this.rings.fill(0);this.slot=0;this.stride=0;this.x=this.y=0;
   for(const a of this.ferns)for(const f of a)f.v=f.angle=0;
  }
  step(z,p,wet,h){
@@ -68,7 +78,7 @@ export class Field218{
   const water=shore218(z,p.x,p.y),h=min(.04,max(0,dt));
   const rain=sky.weather==="storm"||sky.weather==="rain";
   const wet=(water||rain)&&!p.flying&&!p.mounted&&!p.dragonForm&&!g.care218;
-  this.step(z,p,wet,h);
+  this.step(z,p,wet,h);this.sky=sky;
   c.save();
   if(!lite&&(z===1||z===4||z===0||z===8)&&!rain){
     // Canopy openings drift together in small clusters. Use existing glow stamps.
@@ -86,6 +96,18 @@ export class Field218{
      }
      c.fill();
     }
+  }
+  if(!lite&&water&&(z===3||z===9)){
+   c.globalCompositeOperation="lighter";
+   c.save();
+   for(let i=0;i<31;i++){
+    const px=208+1296*roll(i+9)+9*sin(1.7*t+i),py=238+688*roll(i+2);
+    if(px<v.x-39||px>v.x+v.w+39||py<v.y||py>v.y+v.h||!shore218(z,px,py))continue;
+    c.globalAlpha=.1+.19*(.5+.5*sin(i+2.6*t));
+    c.fillStyle=sky.night?"#67e9ff":"#fff5bb";
+    c.beginPath();c.ellipse(px,py,9+6*sin(t+3.2*i),1.2,.025*sin(t+i),0,tau);c.fill();
+   }
+   c.restore();
   }
   if(wet&&!lite){
     const sp=v.rig.sprite,img=costumeSheet(sp.sheet,assets[sp.sheet],v.outfit);
@@ -112,7 +134,8 @@ export class Field218{
  front(v,g,t,dt,lite){
   const a=this.ferns[g.s.zone];if(!a?.length||lite)return;
   const h=min(.033,max(0,dt)),c=v.c,p=g.p,o=g.spirit;
-  const colors=g.s.zone===1?moss:blades;
+  const colors=g.s.zone===1||g.s.zone===9||g.s.zone===11?moss:blades;
+  const sky=this.sky;
   c.save();
   for(const f of a){
     if(f.x<v.x-25||f.x>v.x+v.w+25||f.y<v.y-5||f.y>v.y+v.h+30)continue;
@@ -121,7 +144,7 @@ export class Field218{
     const force=unit(1-(dx*dx+dy*dy*2)/1050)*(dx<0?-1:1);
     f.v=(f.v+(force*1.33-f.angle)*240*h)*exp(-13*h);
     f.angle+=f.v*h;
-    const lean=sin(t*2.3+f.x*.02)*.155+.077*sin(t*3.7+f.phase)+f.angle;
+    const lean=.32*gust219(t,f.x,f.y,sky?.weather)+.062*sin(t*3.7+f.phase)+f.angle;
     c.globalAlpha=.79;
     for(let j=0;j<5;j++){
       const b=lean+.39*(j-2),r=f.size*(.69+.28*sin(4*j+f.phase));
@@ -130,6 +153,24 @@ export class Field218{
       c.quadraticCurveTo(f.x-1,f.y-r*.51,x,y);
       c.quadraticCurveTo(f.x+3,f.y-r*.33,f.x+2,f.y);c.fill();
     }
+  }
+  // Small warm lights flee both travellers, then spring back to the glade.
+  if(sky?.night||g.s.zone===1||g.s.zone===11){
+   const pool=this.pollen;
+   c.globalCompositeOperation="lighter";
+   for(let j=0;j<16;j++){
+    const k=j*4,f=a[(j*11+3)%a.length],x=f.x+sin(t*1.41+j)*21,y=f.y-33+12*cos(2*j+t*1.65);
+    if(x<v.x-84||x>v.x+v.w+84||y<v.y-84||y>v.y+v.h+84)continue;
+    let dx=x-p.x,dy=y-p.y+28;
+    if(o&&abs(x-o.x)+abs(y-o.y)<abs(dx)+abs(dy)){dx=x-o.x;dy=y-o.y;}
+    const force=unit(1-(dx*dx+dy*dy)/11100);
+    pool[k+2]+=(force*dx*16-12*pool[k]-5*pool[k+2])*h;
+    pool[k+3]+=(force*(dy-29)*14-11*pool[k+1]-5*pool[k+3])*h;
+    pool[k]+=h*pool[k+2];pool[k+1]+=h*pool[k+3];
+    const cx=x+pool[k],cy=y+pool[k+1],light=.55+.38*sin(t*2.1+j*3.6);
+    c.globalAlpha=light*.47;v.glow(cx,cy,14,colors===moss?"#71f5dc":"#ffec9f");
+    c.globalAlpha=light;c.fillStyle="#fff9b8";c.beginPath();c.arc(cx,cy,1.95,0,tau);c.fill();
+   }
   }
   c.restore();
  }

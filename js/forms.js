@@ -43,6 +43,7 @@ export function equipForm(g,w){
     p.attack=0;p.hit=false;p.returnPending=false;p.chargeRelease=0;
     p.dodgeComboTimer=0;
   }
+  a.hammer219=w===5&&(air||p.launchTarget?.launch>0)?g.time+1.75:0;
   if(air||a.linkWindow>0){
     a.link=1.15;a.linkWindow=0;
     if(!air)p.chain=max(p.chain,.36);

@@ -1,3 +1,4 @@
+import {awakenedEdge} from "./depthArt219.js";
 import {INLAYS} from "./forge217.js";
 // Hand-engraved furniture at the grip, in weapon space. All stamps are baked
 // once at load. Active weapons, workshop previews and the house share them.
@@ -77,6 +78,7 @@ export function bakeForge217(){
   }
 }
 export function paintForging(c,p,w,lite){
+  if(w&&p?.wake219)awakenedEdge(c,p,w,lite);
   const id=p?.forge217?.skins?.[w]||0,level=p?.tempering||0;
   if(!(id||level)||!fittings[id])return;
   const f=fittings[id],hue=INLAYS[id].hue;
@@ -112,7 +114,7 @@ export function paintForging(c,p,w,lite){
 // timeouts, setLineDash allocation or per-frame gradient for rare loot.
 export function paintRelic217(c,e,t,lite){
   if(e.rar<4)return;
-  const u=Math.min(1,t*5),high=e.rar===5;
+  const u=Math.min(1,t*5),high=e.rar>=5;
   c.save();
   c.globalAlpha*=u;
   c.translate(0,-45-65*u-(lite?0:sin(t*PI*3)*5));
@@ -122,6 +124,18 @@ export function paintRelic217(c,e,t,lite){
     const a=k*PI*.5+(lite?0:t*1.4);
     c.beginPath();c.arc(0,0,r+3,a+.1,a+1.38);c.stroke();
     diamond(c,cos(a)*(r+3),sin(a)*(r+3),2.7,4.8,"#fff6ca");
+  }
+  if(e.rar>=6){
+    c.save();
+    c.strokeStyle=e.hue;c.lineWidth=1.2;
+    c.rotate(lite?0:-3*t);
+    for(let i=0;i<6;i++){
+      c.rotate(PI/3);
+      c.beginPath();c.moveTo(-15,-30);
+      c.quadraticCurveTo(-10,-44,0,-55);c.quadraticCurveTo(10,-44,15,-30);c.stroke();
+      diamond(c,0,-41,3.4,7,e.hue,"#fff6cc");
+    }
+    c.restore();
   }
   if(high){
     c.save();
