@@ -3,7 +3,7 @@ import {activeBeast} from "./nursery221.js";
 // never recruits its spirit or changes who receives companion bond progress.
 import {saddle220,resetSaddle220,stepSaddle220} from "./rideMotion220.js";
 export {rideAction220} from "./rideMotion220.js";
-import {wake220,strike220} from "./rideAura220.js";
+import {wake220,strike220,bakeWake231,contact231} from "./rideAura220.js";
 import {ridingPose222,change222,travel222,bakeDawn222,frostWake222,separated222} from "./rideDawn222.js";
 import {prepareRigs,drawRider} from "./rideRig219.js";
 import {spiritGlow} from "./spiritArt217.js";
@@ -48,7 +48,7 @@ export function bondRide221(m,s){
  m.swiftness=beast?(beast.talent===0?.08:.034)+.012*beast.quality:0;
  m.strength=beast?(beast.talent===3?.12:.06)+.018*beast.quality:0;
 }
-export function bakeRide219(assets){bakeDawn222(assets);prepareRigs(assets);}
+export function bakeRide219(assets){bakeDawn222(assets);prepareRigs(assets);bakeWake231();}
 export function moveRide219(m,p,x,y,id,out){
  if(id===0||id===2){
    out.x=clamp(x,64,1472);out.y=clamp(y,127,972);return out;
@@ -162,6 +162,7 @@ export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false,sky=fals
  if(m.id<0)return false;
  const id=m.id,t=m.time,air=sky||id===0||id===2,wet=underwater||(!sky&&id===3);
  c.save();c.translate(x,y);
+ contact231(c,m,scale,underwater,air,lite);
  if(!lite){
   wake220(c,m,x,y,scale,wet,sky);
   if(id===1&&!air&&!wet){
@@ -192,14 +193,6 @@ export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false,sky=fals
    }
    c.restore();
   }
- }
- // The contact shadow follows elevation and foot compression. Sky mounts
- // trail a faint penumbra instead of a solid opaque ground stamp.
- const flatten=(1-.33*m.jump)*(1-.28*m.saddle.dive);
- const w=(m.facing?43:64)*flatten,h=(air?9:12)*flatten;
- c.fillStyle=underwater?"#08233d18":air?"#16204016":"#1d153e26";
- for(let i=0;i<(lite?1:3);i++){
-  c.beginPath();c.ellipse(0,0,w*(1.2-i*.21),h*(1.24-i*.23),0,0,TAU);c.fill();
  }
  if(underwater&&!lite)c.translate(0,4*sin(t*2.4)-7);
  if(sky&&id!==0&&id!==2)c.translate(0,lite?-12:4*sin(t*2.7)-15);

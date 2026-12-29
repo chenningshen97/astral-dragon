@@ -1,3 +1,4 @@
+import {PoolCourt231} from "./poolCourt231.js";
 import {drawCare} from "./tender218.js";
 import {MOODS,TRINKETS,UNIONS,wear} from "./pact218.js";
 import {showUnion} from "./unionArt218.js";
@@ -6,7 +7,7 @@ import {drawAnimal,spiritEffects} from "./spiritArt217.js";
 import {paintCub} from "./nianArt.js";
 import {stageOf} from "./nian.js";
 
-const names=["幼灵","灵兽","神兽"], thresholds=[0,55,180], {sin,cos,PI,min,max}=Math;
+const sizes=[451,492,556], names=["幼灵","灵兽","神兽"], thresholds=[0,55,180], {sin,PI,min,max}=Math;
 const cmd=(id,label,cls="",lock=false)=>'<button class="'+cls+'" data-action="sp:'+id+'"'+(lock?" disabled":"")+'>'+label+'</button>';
 const moon='<i class="spMoon">✦</i>';
 const badge=(a,b)=>'<span>'+a+'</span><strong>'+b+'</strong>';
@@ -71,17 +72,13 @@ function choices(s,id){
   return cmd("pick:"+i,'<canvas width="160" height="152" aria-hidden="true"></canvas><span>'+f.name+'<small>'+label+'</small></span>',id===i?"sel":"");
  }).join("");
 }
-function shine(c,x,y,r,col){
- c.fillStyle=col;c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x+1,y-1,x+r*.67,y);
- c.quadraticCurveTo(x+1,y+1,x,y+r);c.quadraticCurveTo(x-1,y+1,x-r*.67,y);
- c.quadraticCurveTo(x-1,y-1,x,y-r);c.fill();
-}
 // The observatory shares the game's clock. No second animation loop, rAF,
 // timer, simulation target or collision is created for the skill rehearsal.
 export class SpiritPanel{
  constructor(s,assets,root,show,save,sound,lite,key,unionKey="−"){
   this.unionKey=unionKey;this.page=0;
   this.s=s;this.assets=assets;this.root=root;this.show=show;this.save=save;this.sound=sound;
+  this.pool=new PoolCourt231();
   this.t=0;this.lite=lite;this.key=key;
   this.pick(max(0,s.spirits.active));
  }
@@ -91,7 +88,7 @@ export class SpiritPanel{
  }
  render(line=""){
   const {s,i,j}=this,f=FOUR[i],cub=i===4;
-  this.fx=this.tour=this.care=null;this.reaction=0;this.dir=1;
+  this.pool.touch=-5;this.fx=this.tour=this.care=null;this.reaction=0;this.dir=1;
   this.col=f?.color||["#ffa16d","#98cdff","#ffda7d"][j];
   const opts=cub?PATHS.map(v=>v[0]):names;
   const help=cub?["等我冲出去，你就跟上来！","靠近一点，风雪就吹不着啦。","这边的泥土，有星星的味道。"][j]:f.line;
@@ -114,8 +111,8 @@ export class SpiritPanel{
   this.strokeBtn=this.root.querySelector('[data-action="sp:pet"]');
   this.mealButton=this.root.querySelector('[data-action="sp:care:feed"]');
   this.feedBtn=this.root.querySelector('[data-action="sp:feed"]');
-  this.preview={id:i,t:0,x:412,y:396,face:1,brace:0,shield:1};
-  this.center={x:500,y:511};
+  this.preview={id:i,preview:true,t:0,x:412,y:396,face:1,brace:0,shield:1};
+  this.center={x:i===3?507:500,y:511};
   this.tick(0);
  }
  stopTour(){this.tour=null;this.overlay.hidden=true;}
@@ -138,23 +135,23 @@ export class SpiritPanel{
      const note=v.owned?spiritAction(s,i,mode):"";
      if(note){this.j=stageArt(v);this.save();}
      this.render(note||({pet:"它把脑袋往你的手心蹭了蹭。",feed:"花香飘进了它的梦里。",rest:"嘘，陪它做一个甜甜的梦。",hug:"小小的它，刚好能被抱个满怀。"}[mode]));
-     this.care={id:i,mode,t:0};this.last=this.care;this.sound("bellPet");return;
+     this.pool.touch=this.t;this.care={id:i,mode,t:0};this.last=this.care;this.sound("bellPet");return;
     }
   }
   if(op==="stage"){this.lookCub=false;this.j=+value;return this.render();}
   if(op==="demo"){
-   this.care=null;this.fx={age:0,turn:0,x:594,y:508,dir:1,level:j,chain:[{x:643,y:441},{x:723,y:316},{x:752,y:450}].slice(0,j+1)};
-   this.preview.cast=this.fx;this.sound("bellCall");return;
+   this.care=null;this.fx={age:0,turn:0,x:594,y:508,dir:1,level:j,chain:[{x:717,y:499},{x:738,y:364},{x:651,y:297}].slice(0,j+1)};
+   this.pool.touch=this.t+.83;this.preview.cast=this.fx;this.sound("bellCall");return;
   }
   if(op==="touch"){
-   if(i===4||!s.spirits.pack[i].owned||s.spirits.pack[i].pet>0){this.reaction=1.3;this.sound("bellPet");return;}
+   if(i===4||!s.spirits.pack[i].owned||s.spirits.pack[i].pet>0){this.pool.touch=this.t;this.reaction=1.3;this.sound("bellPet");return;}
   }
   const result=spiritAction(s,op==="path"?j:i,op==="touch"?"pet":op);
   if(!result)return;
   if(i===4){this.lookCub=true;this.j=max(0,cubClass(s));}
   else if(op!=="auto")this.j=stageArt(s.spirits.pack[i]);
   this.save();this.render(result);
-  this.reaction=1.5;this.sound(op==="pact"||op==="path"?"evolve":"bellPet");
+  this.pool.touch=this.t;this.reaction=1.5;this.sound(op==="pact"||op==="path"?"evolve":"bellPet");
  }
  tick(dt){
   const c=this.c,t=this.t+=min(dt,.05),id=this.i,j=this.j,fx=this.fx,col=this.col;
@@ -179,20 +176,7 @@ export class SpiritPanel{
   const age=this.fx?fx.age:-1,leap=age>0?sin(age*PI/1.04):0;
   this.reaction=max(0,this.reaction-dt);
   c.clearRect(0,0,1000,800);
-  c.save();c.translate(500,626);c.scale(1,.25);
-  c.fillStyle=col+"15";c.strokeStyle=col+"bd";c.lineWidth=2;
-  c.beginPath();c.arc(0,0,348,0,PI*2);c.fill();c.stroke();
-  c.beginPath();c.arc(0,0,310,0,PI*2);c.stroke();
-  c.strokeStyle="#ffe4a7";c.lineWidth=4;
-  for(let k=0;k<8;k++){
-    c.rotate(PI/4);c.beginPath();c.arc(0,0,335,.07,.71);c.stroke();
-    shine(c,332,0,17,col);
-  }
-  c.restore();
-  if(!this.lite)for(let n=0;n<38;n++){
-    const u=(n*.618+t*.105)%1;
-    shine(c,500+cos(n*2.4+t*.23)*(287+124*sin(n)),718-u*593,2+sin(u*PI)*(5+n%4),n%2?col:"#ffe6af");
-  }
+  const actor=this.pool.begin();
   if(this.tour){
     const a=this.tour,cv=this.overlay.firstElementChild;
     a.t+=min(dt,.05);
@@ -205,18 +189,20 @@ export class SpiritPanel{
   }
   if(this.care){
    if((this.care.t+=min(dt,.05))<3){
-    drawCare(c,this.assets,id,j,502,609,480,1,this.care.mode,this.care.t,this.lite,v.gear);
+    drawCare(actor,this.assets,id,j,502,609,480,1,this.care.mode,this.care.t,this.lite,v.gear);
+    this.pool.compose(c,t,500,540,0,col,this.lite,true);
     return;
    }
    this.care=null;
   }
   const pet=id===4;
-  const h=pet?516:([451,492,556][j]);
-  const x=500+leap*38,y=634-leap*69-(this.reaction?20*absSin(this.reaction*6):0);
-  if(pet)paintCub(c,this.assets,stageOf(this.s.nian),age>0?age>.65?2:5:0,x,y,h,1,t,this.lite,0,this.lookCub?cubSkin(this.s):j);
-  else drawAnimal(c,id,j,x,y,h,this.dir,t,this.lite,0,0,this.reaction?"stroke":"",age,true,v.gear);
+  const h=pet?516:id===2&&j===2?518:sizes[j];
+  const x=500+leap*38,y=634-leap*(id===2?40:id===3?41:69)-(this.reaction?20*absSin(this.reaction*6):0);
+  if(pet)paintCub(actor,this.assets,stageOf(this.s.nian),age>0?age>.65?2:5:0,x,y,h,1,t,this.lite,0,this.lookCub?cubSkin(this.s):j);
+  else drawAnimal(actor,id,j,x,y,h,this.dir,t,this.lite,0,0,this.reaction?"stroke":"",age,false,v.gear,0,0,this.preview);
+  this.pool.compose(c,t,x,h,(634-y)/90,col,this.lite);
   if(age>=0&&!pet){
-    c.save();c.translate(500,500);const magnify=id===3?3.78:1.74;c.scale(magnify,magnify);c.translate(-500,id===3?-486:-500);
+    c.save();c.translate(500,500);const magnify=id===3?4.18:1.74;c.scale(id===3?4.83:magnify,magnify);c.translate(-500,id===3?-486:-500);
     this.preview.t=t;
     this.preview.brace=id===3&&age>.27?1:0;
     spiritEffects(c,this.preview,this.center,this.lite);

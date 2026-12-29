@@ -1,3 +1,4 @@
+import {drawRift,drawThread,drawCub,drawWolfLife,preludeKit} from "./prologueArt230.js";
 import {LumiRig} from "./rig.js";
 import {stepTravel,resetTravel} from "./motion.js";
 import {remember} from "./wildState230.js";
@@ -18,7 +19,7 @@ import {cut230} from "./winterArt230.js";
 import {bakeEdge222} from "./meleeArt222.js";
 import {spiritGlow} from "./spiritArt217.js";
 
-const {cos,sin,PI,min,max,hypot,abs}=Math;
+const {sin,PI,min,max,hypot,abs}=Math;
 const choice=(k,v)=>'<button data-chapter="'+k+'">'+v+'</button>';
 const trace=[
  ["露弥","昨夜我数到第十二声，钟楼就熄了灯。今早，连风铃都哑了。可我怎么还听得见……有人在哭？"],
@@ -35,7 +36,7 @@ export class Prologue {
   this.keys={};this.rig=new LumiRig();this.rig.hasFollowAtlas=true;
   this.p={x:this.a.intro===0?630:this.a.intro===1?380:730,y:572,face:1,drawn:0,style,ars:{weapon:0},buff:0,attack:0,cast:0,dash:0};
   this.look={player:this.p,atlas:assets,outfit:s.life.outfit,scale:1.6,face:1,appearance:1,drawShadow:true,lite};
-  this.sky={weather:"clear"};
+  this.sky={weather:"clear"};this.kit=preludeKit();
   resetTravel(this.p);bakeEdge222();
   const root=this.root=document.createElement("section");
   root.id="prelude230";
@@ -138,55 +139,28 @@ export class Prologue {
   const bg=n===0?assets.village:assets.grove;
   c.drawImage(bg,0,0,1536,864);
   c.fillStyle=n===0?"#1a234e9a":"#0e194760";c.fillRect(0,0,1536,864);
+  c.drawImage(this.kit.veil,0,0,1536,864);
   if(!lite)for(let i=0;i<39;i++){
    const x=(i*157+29*t)%1536,y=90+(i*97)%615+21*sin(t+i);
    spiritGlow(c,i%4,x,y,5+5*sin(t*2+i));
   }
-  if(n===4){
-   const open=min(1,age*1.48);
-   c.save();c.translate(815,209);c.scale(open,1);
-   spiritGlow(c,1,0,0,232);spiritGlow(c,0,0,0,123);
-   c.fillStyle="#2d2068";c.strokeStyle="#fff9df";c.lineWidth=4;
-   if(!lite){
-    c.save();c.rotate(t*.36);c.scale(1,.58);
-    for(let i=0;i<16;i++){
-     c.rotate(PI/8);c.strokeStyle=i%2?"#92ecff":"#ffdc92";c.lineWidth=i%2?2:3;
-     c.beginPath();c.arc(0,0,156,0,.32);c.stroke();
-     c.fillStyle="#fffad7";c.fillRect(140,-1,9+i%2*9,3);spiritGlow(c,2,156,0,9);
-    }
-    c.restore();
-   }
-   c.beginPath();c.moveTo(-138,-36);c.lineTo(-28,-46);c.lineTo(44,-133);c.lineTo(25,-30);
-   c.lineTo(140,-24);c.lineTo(26,8);c.lineTo(-40,109);c.lineTo(-22,0);
-   c.closePath();c.fill();c.stroke();
-   for(let i=0;i<7;i++)spiritGlow(c,1,cos(i+t)*27,sin(i+t)*22,13);
-   c.restore();
-  }
+  if(n===4){drawRift(c,this.kit,t,age,lite);drawThread(c,this.kit,t,age,lite);}
   if(n===0){spiritGlow(c,2,935,419,62);}
-  if(n>0){
-   if(n===1){
-    for(let i=1;i<12;i++){
-     const f=(i+t*2)%12/12;
-     spiritGlow(c,2,p.x+(880-p.x)*f,p.y+(570-p.y)*f-15*sin(f*PI),10);
-    }
-   }
-   const awake=n===4||n===3&&this.hits===3;
-   const retreat=n===3?min(1,age*4):n===4?max(0,1-age*2):0;
-   c.save();c.translate(880-retreat*163,578+retreat*18);c.fillStyle="#13113d50";c.beginPath();c.ellipse(0,-3,70,14,0,0,PI*2);c.fill();
-   c.scale(retreat>.5?1:-1,1);const h=(awake?151:119)+3*sin(t*3);
-   spiritGlow(c,2,0,-48,148+sin(t*3)*21);
-   if(awake)c.drawImage(assets.brood221,270,312,306,293,-h*.52,-h,h*1.04,h);
-   else c.drawImage(assets.brood221,575,349,293,252,-h*.58,-h,h*1.16,h);
-   c.restore();
+  if(n===1)for(let i=1;i<12;i++){
+   const f=(i+t*2)%12/12;
+   spiritGlow(c,2,p.x+(880-p.x)*f,p.y+(570-p.y)*f-15*sin(f*PI),10);
   }
   if(n===3){
    const a=this.hits===3?max(0,(this.cool-.28)/.38):1;
-   c.save();c.translate(1112+230*max(0,1-age*3)+this.flash*150,572-7*abs(sin(t*6)));c.scale(-1,1);
-   c.globalAlpha=a;c.drawImage(assets.snowkit222,607,326,325,295,-100,-182,200,182);
-   c.fillStyle="#331331";c.fillRect(-71,-214,142,11);c.fillStyle="#ff756a";c.fillRect(-68,-211,136*(1-this.hits/3),5);
+   const wx=1112+230*max(0,1-age*3)+this.flash*150;
+   c.save();c.globalAlpha=a;c.drawImage(this.kit.shadow,wx-119,542,236,57);
+   c.translate(wx,572-7*abs(sin(t*6)));c.scale(-1,1);
+   c.drawImage(assets.snowkit222,607,326,325,295,-100,-182,200,182);
+   c.scale(-1,1);drawWolfLife(c,this.kit,this.hits);
    c.restore();
   }
   this.rig.draw(c,p.x,p.y,this.look);
+  if(n>0)drawCub(c,this.kit,assets.brood221,n,t,age,n>=3,lite);
   if(this.cut>0)cut230(c,0,this.hits%2?1:-1,p.x,p.y-92,1115,472,1-this.cut/.3,this.hits===3,lite);
   if(age<.24&&!lite){c.globalAlpha=.24-age;c.fillStyle="#d5efff";c.fillRect(0,0,1536,864);}
   c.restore();

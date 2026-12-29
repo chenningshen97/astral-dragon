@@ -1,8 +1,20 @@
-# 铃谷纪行 · 万物有灵　2.3.0
+# 铃谷纪行 · 万物有灵　2.3.1
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.3.0)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.3.0)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.3.1)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.3.1)　·　[Windows 体验版构建说明](desktop/README.md)
 
 ![露弥、奶糕与暮色钟楼](docs/title230.jpg)
+
+## 2.3.1　月下灵兽庭
+
+在安全地带按 **F8**，或[直接拜访灵兽庭](https://chenningshen97.github.io/astral-dragon/play.html?v=2.3.1#spirits)。左右方向键切换伙伴，点「幼灵」「灵兽」「神兽」预览三种形态。按 **空格** 试演灵技，在「合体技」页可看露弥和伙伴的完整演出。预览不需要结缘，也不消耗共鸣。
+
+![青龙听澜在月下水榭](docs/court231.jpg)
+
+[查看十二种成长形态](docs/guardians231.jpg)　·　[查看四种合体技演出截图](docs/unions231.jpg)
+
+- 听澜的角与鬃毛、照雪的条纹和护肩、绯翎的金边飞羽、沉砚的晶甲与蛇尾会随成长改变。去「相处」试试把幼兽抱起来，看看它的表情。
+- 水面映出当前动作，落脚时泛起涟漪。四灵的骑行、灵技、合体技，以及序章和四方秘境的场景演出也有更新。
+- 已结缘的伙伴沿用原有的灵契、外观与饰品。灵契达到 55 和 180 时成长，切换外观保留已学会的灵技。
 
 ## 先给新旅程留一个位置
 

@@ -1469,7 +1469,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "万物有灵　2.3.0",
+      "万物有灵　2.3.1",
       intent.guest?"临时试玩 · 请导出进度":"自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +

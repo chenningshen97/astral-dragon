@@ -67,7 +67,7 @@ function journal(s,key,btn,waiting){
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>旅行向导　　 ✦　　 2.3.0</small><h1>远行</h1><h2>万 物 有 灵</h2><p>前往熟悉的目的地。<br>霜龙演练不发放正式讨伐奖励。</p>'+
+ return '<div class="start2"><div><small>旅行向导　　 ✦　　 2.3.1</small><h1>远行</h1><h2>万 物 有 灵</h2><p>前往熟悉的目的地。<br>霜龙演练不发放正式讨伐奖励。</p>'+
  '<button data-action="snow:start" class="btn primary">踏入永冬雪域　　 ›</button><button data-action="den:start" class="btn">云栖小屋</button><button data-action="frost:start" class="btn">霜龙演练</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer><button data-action="wild:start" class="btn">四方秘境</button><button data-action="hamlet:start" class="btn">云麦牧场</button><button data-action="nest:start" class="btn">浮空家园</button><button data-action="isles:start" class="btn">浮空群岛</button><button data-action="hunt:start" class="btn">噬星天龙</button><button data-action="world" class="btn">世界地图 M</button><button class="btn" data-action="sp:open">灵兽庭 F8</button><button data-action="sea:start" class="btn">月光浅滩</button><button data-action="overland" class="btn">踏上原野</button><button data-action="ancient:start" class="btn">龙眠古境</button>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){

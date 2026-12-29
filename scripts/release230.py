@@ -30,7 +30,7 @@ def source(name):
         return '历史音效，见 art/audio/AUDIO_CREDITS.md', '复核原始许可与出处'
     if name == 'art/firstBell230.mp3':
         return 'Sound 生成的原创标题配乐', '保留生成记录并核对使用条款'
-    if name.endswith('230.webp'):
+    if name.endswith(('230.webp', '231.webp')):
         return '本版 AI 辅助生成美术', '保留生成记录并核对使用条款'
     if name.endswith('.mp4'):
         return '历史武器演出影片', '核对原画、模型服务和声音授权'

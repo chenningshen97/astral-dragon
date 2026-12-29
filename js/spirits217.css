@@ -2,71 +2,106 @@
 #hud #spiritHud kbd{display:inline;position:static;transform:none;border:1px solid #ffde9966;color:var(--gold);background:none;font-size:11px;padding:0 3px}
 #hud #spiritHud button:hover{filter:brightness(1.35)}
 #hud #spiritHud #spSkill{color:#ffdfab;border-color:#ffdfab99}
+/* The center of the courtyard is open scenery. Vignettes sit only
+   underneath the controls so the moon and reflected light stay intact. */
 #popup.spirits{
-  --ivory:#fff1cd;--gold:#ffd493;--mist:#cbdbf2;--hair:#fbd89859;
-  background:linear-gradient(90deg,#080e20cc,transparent 41%,#080e209c),linear-gradient(#0a0f2459,transparent 65%,#060e24a8),#131e38 url(../art/bg_hero.webp) center/cover;
+  --ivory:#fff1d6;--gold:#ffda98;--mist:#cedfe9;--hair:#f4d69f69;
+  --enamel:linear-gradient(145deg,#173654ed,#0e1c36ed 75%);
+  --script:"STKaiti",KaiTi,"Noto Serif CJK SC",serif;
+  background:linear-gradient(90deg,#05132db0,transparent 25% 66%,#07163094),
+             linear-gradient(#061024ce,#071a363d 9%,transparent 15% 70%,#07193334 77%,#041328c7),
+             #122544 url(../art/court231.webp) center 24%/cover no-repeat;
   color:var(--ivory);padding:0;backdrop-filter:none;overflow:auto;place-items:safe center;
-  font:500 clamp(14px,1.15vw,18px)/1.58 "Microsoft YaHei",system-ui,sans-serif;
+  font:500 clamp(14px,min(1.18vw,2.06vh),19px)/1.52 "Microsoft YaHei",system-ui,sans-serif;
 }
 .spHome{
-  display:grid;isolation:isolate;position:relative;width:min(93vw,1610px);height:min(93dvh,952px);min-height:556px;
-  grid-template: minmax(48px,10%) 1fr / 17% 52% 31%;
+  display:grid;isolation:isolate;position:relative;width:min(94vw,1840px);height:min(95dvh,1140px);min-height:556px;
+  grid-template:minmax(52px,9%) minmax(0,1fr) / 17% minmax(0,1fr) 28.8%;
   align-items:center;
 }
-.spHome header{display:flex;align-items:center;grid-column:1/-1;padding-bottom:1vh;gap:2em;position:relative}
-.spHome header:after{content:"";height:1px;position:absolute;bottom:0;left:0;right:0;background:linear-gradient(90deg,var(--gold),#eed5a733 40%,transparent)}
-.spHome header strong,.spHome h3,.spHome h4,.spHome nav span,.spHome .spAside p{font-family:"STKaiti",KaiTi,"Noto Serif CJK SC",serif}
-.spHome header strong{font-size:1.9em;letter-spacing:.15em}
-.spMoon{font:normal 1.14em/1 serif;color:var(--gold)}
+.spHome header{display:flex;align-items:center;grid-column:1/-1;padding-bottom:1vh;gap:1.65em;position:relative;text-shadow:0 2px 4px #071126,0 0 10px #05112b}
+.spHome header:after{content:"";height:1px;position:absolute;bottom:0;left:0;right:0;background:linear-gradient(90deg,var(--gold),#eed5a741 25%,#eed5a712 48%,#eed5a732 84%,var(--hair))}
+.spHome header strong,.spHome h3,.spHome h4,.spHome nav span,.spHome .spAside p{font-family:var(--script)}
+.spHome header strong{font-size:1.88em;letter-spacing:.13em}
+.spMoon{font:normal .84em/1 serif;color:var(--gold);text-shadow:0 0 9px #ebb45766}
 .spHome header span,.spHome small,.spHome aside p{color:var(--mist)}
-.spHome header span{font-size:.93em;letter-spacing:.12em}
-.spHome button{transition:background .2s,filter .2s,transform .2s;border:1px solid var(--hair);border-radius:4px 14px;padding:.48em .6em}
-.spHome button:enabled:hover{filter:brightness(1.22);background-color:#506f8d68;transform:translateY(-2px)}
-.spHome .spExit{margin-left:auto;padding-inline:1.4em;font-size:.9em}
-.spHome nav{display:grid;align-content:space-evenly;gap:1vh;height:min(77vh,744px);min-height:450px;grid-template-rows:repeat(5,17%)}
-.spHome nav button{display:flex;align-items:center;text-align:left;gap:5%;background:linear-gradient(90deg,#253450da,#101c3399);border-radius:5px 1.5em;padding:0 .15em}
-.spHome nav button:after{content:"";position:absolute;width:6px;height:6px;right:-4px;transform:rotate(45deg);background:var(--gold);opacity:0}
-.spHome nav button.sel{border-color:var(--gold);background:linear-gradient(110deg,#8e654766,#413450ad),#2e344d;box-shadow:0 0 15px #fbc2842c,inset 0 0 11px #fac16c2e;color:#ffdf9e}
+.spHome header span{font-size:.94em;color:#deeffa;letter-spacing:.09em;white-space:nowrap}
+.spHome button{transition:background-color .16s,border-color .18s,filter .16s,transform .18s;border:1px solid var(--hair);border-radius:.35em .94em;padding:.48em .6em}
+.spHome button:enabled:hover,.spHome button:focus-visible{filter:brightness(1.17);border-color:var(--gold);transform:translateY(-1px)}
+.spHome button:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+.spHome .spExit{margin-left:auto;padding-inline:1.42em;font-size:.94em;background:#0a1c35ca;border-radius:2em}
+.spHome nav{display:grid;gap:clamp(7px,1.36vh,18px);height:min(73vh,816px);grid-template-rows:repeat(5,minmax(0,1fr))}
+.spHome nav button{
+  display:flex;align-items:center;text-align:left;gap:5%;padding:0 .4em;min-height:0;
+  background:linear-gradient(113deg,#163450df,#112441ef 70%,#112441ba);
+  border-radius:1.6em .42em;border-color:#ebd6a54f;
+  box-shadow:0 5px 14px #01092335,inset 0 1px #e0faff0e;
+}
+.spHome nav button:after{content:"";position:absolute;width:.5em;height:.5em;right:.84em;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 8px #ffe6ac81;opacity:0}
+.spHome nav button.sel{
+  border-color:var(--gold);background:linear-gradient(110deg,#266378eb,#164356ed 55%,#193449f7);
+  box-shadow:inset 0 0 0 3px #132b42,inset 0 0 0 4px #ffdf954f,0 0 22px #73dcd431;color:var(--gold);
+}
 .spHome nav .sel:after{opacity:1}
-.spHome nav canvas{width:48%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #0a112b)}
-.spHome nav span{font-weight:700;font-size:1.25em;letter-spacing:.04em;white-space:nowrap}
-.spHome nav small{display:block;font:500 .66em/1.6 system-ui;letter-spacing:.08em}
-.spHome main{align-self:stretch;position:relative;min-height:0;display:grid;grid-template-rows:9% minmax(0,1fr) auto;justify-items:center;
- background:radial-gradient(ellipse at center,color-mix(in srgb,var(--jade) 22%,transparent),transparent 66%)}
-.spHome .spHeading{align-self:end;color:var(--jade);text-shadow:0 1px 8px #0b1438;letter-spacing:.2em}
-#spStage{width:100%;height:100%;object-fit:contain;cursor:grab;min-height:0;display:block}
+.spHome nav canvas{width:49%;height:93%;object-fit:contain;filter:drop-shadow(0 3px 3px #010d2290);transition:transform .2s}
+.spHome nav .sel canvas{transform:scale(1.06)}
+.spHome nav span{font-weight:700;font-size:1.29em;letter-spacing:.07em;white-space:nowrap}
+.spHome nav small{display:block;font:500 .68em/1.65 system-ui;letter-spacing:.09em}
+.spHome nav .sel small{color:#d8fff1}
+.spHome main{align-self:stretch;position:relative;min-height:0;min-width:0;display:grid;grid-template-rows:8% minmax(0,1fr) auto;justify-items:center}
+.spHome .spHeading{
+  display:flex;align-items:center;gap:1.05em;align-self:end;color:var(--jade);position:relative;pointer-events:none;
+  font-size:1.05em;letter-spacing:.17em;text-shadow:0 2px 5px #06132e,0 0 10px #091630;
+}
+.spHome .spHeading:before,.spHome .spHeading:after{content:"";width:3.8em;height:1px;background:linear-gradient(90deg,transparent,var(--hair))}
+.spHome .spHeading:after{transform:scaleX(-1)}
+#spStage{width:100%;height:100%;object-fit:contain;cursor:grab;min-height:0;min-width:0;display:block}
 #spStage:active{cursor:grabbing}
-.spAside{display:grid;justify-items:center;gap:1.3vh;padding-bottom:1.8vh;width:100%}
-.spHome .spAside p{margin:0;text-align:center;color:var(--ivory);text-shadow:0 1px 6px #091634;letter-spacing:.04em;font-size:1.04em}
-.spForms{display:flex;border-block:1px solid var(--hair);background:linear-gradient(90deg,transparent,#0d182fce 12% 88%,transparent);padding:4px 3%;width:88%}
-.spHome .spForms button{border:none;border-radius:3px;flex:1;padding:.45em .1em;letter-spacing:.08em}
-.spHome .spForms small{font:600 .81em/1.3 Georgia}
-.spHome .spForms .sel{background:linear-gradient(90deg,#a8dbea11,#95e4f639,#a8dbea11);color:var(--jade)}
-.spHome .spDemo{border:0;font-size:.96em;color:#ffe0a4}
-.spHome aside{position:relative;border:1px solid var(--hair);background:linear-gradient(140deg,#192b46ee,#0e1732ed 70%);
- box-shadow:inset 0 0 0 4px #101a34, inset 0 0 0 5px #fff0af18,0 9px 37px #07091845;
- border-radius:6px 34px;padding:clamp(17px,2.3vw,44px);display:grid;gap:clamp(10px,2vh,24px);align-content:center}
-.spHome aside:before{content:"✦";position:absolute;right:1.4em;top:1.4em;color:var(--jade);border:1px solid var(--hair);border-radius:50%;width:2em;line-height:2;text-align:center}
+/* Reserve the final slice of the canvas for reflected light below the
+   animal. Keep the caption and the controls in front of the stage. */
+@media(min-width:1051px) and (min-height:666px){
+ #spStage{align-self:start;height:calc(100% + min(3.4vh,38px))}
+ .spHome .spAside{position:relative}
+}
+.spAside{display:grid;justify-items:center;gap:1.08vh;width:100%;padding-bottom:.48vh}
+.spHome .spAside p{
+  padding:.25em 7%;margin:0;text-align:center;max-width:98%;color:#fff6de;
+  background:linear-gradient(90deg,transparent,#0a2241b0 18% 82%,transparent);
+  text-shadow:0 2px 4px #06142b,0 0 10px #081631;letter-spacing:.04em;font-size:1.04em;
+}
+.spForms{display:flex;border-block:1px solid var(--hair);background:linear-gradient(90deg,transparent,#081b34e8 9% 91%,transparent);padding:4px 4%;width:81%}
+.spHome .spForms button{border:none;border-radius:.25em;flex:1;padding:.4em .1em;letter-spacing:.09em}
+.spHome .spForms small{font:600 .83em/1.3 Georgia;color:inherit;opacity:.9}
+.spHome .spForms .sel{background:linear-gradient(90deg,#98fff811,#6ecdc34f,#98fff811);color:var(--jade)}
+.spHome .spDemo{padding:.38em 1.6em;border-color:#f5d8a775;border-radius:2em;font-size:.95em;color:#ffe2ac;letter-spacing:.06em;background:#0c233cc4}
+.spHome aside{
+  position:relative;display:grid;align-content:center;min-width:0;
+  padding:clamp(20px,min(1.95vw,3.4vh),39px);gap:clamp(9px,1.78vh,21px);
+  border:1px solid #fbd99da1;border-radius:2.1em .5em;
+  background:radial-gradient(ellipse at 0 0,#24727961,transparent 65%),var(--enamel);
+  box-shadow:inset 0 0 0 5px #0e1f35,inset 0 0 0 6px #f9dca940,0 13px 36px #04091f61;
+}
+.spHome aside:before{content:"✦";position:absolute;right:1.65em;top:1.6em;color:var(--jade);border:1px solid var(--hair);border-radius:50%;width:2em;line-height:2;text-align:center}
 .spHome h3,.spHome h4,.spHome p{margin:0}
-.spHome h3{font-weight:700;font-size:2em;letter-spacing:.08em;line-height:1.32}
+.spHome h3{font-weight:700;font-size:1.88em;letter-spacing:.08em;line-height:1.34;text-shadow:0 2px 6px #010d2588}
 .spHome h3 span{color:var(--jade)}
-.spHome .spLead{display:flex;gap:1em;align-items:center;color:var(--mist);font-size:.95em;letter-spacing:.08em}
-.spLead b{color:var(--jade);border:1px solid currentColor;padding:.06em .7em;border-radius:13px 4px;font-size:.91em}
-.spHome .spPower{background:linear-gradient(108deg,#84b3e219,transparent);border-left:2px solid var(--jade);padding:.84em 0 .84em 1em}
-.spHome h4{font-weight:700;color:var(--jade);font-size:1.28em;display:flex;align-items:center;justify-content:space-between;margin-bottom:.18em}
-.spHome h4 small{font:500 .68em/1.2 system-ui}
-.spHome aside p{font-size:.93em;line-height:1.8}
-.spHome .spPower p{color:#f1f8ff;min-height:3.24em}
+.spHome .spLead{display:flex;gap:.96em;align-items:center;color:var(--mist);font-size:.94em;letter-spacing:.07em}
+.spLead b{color:var(--jade);border:1px solid currentColor;padding:.03em .73em;border-radius:1em;font-size:.94em}
+.spHome .spPower{background:linear-gradient(110deg,#a1dcea1b,transparent);border-left:2px solid var(--jade);padding:.7em 0 .7em .92em}
+.spHome h4{font-weight:700;color:var(--jade);font-size:1.24em;display:flex;align-items:center;justify-content:space-between;margin-bottom:.2em}
+.spHome h4 small{font:500 .7em/1.2 system-ui}
+.spHome aside p{font-size:.93em;line-height:1.76}
+.spHome aside>small{font-size:.87em}
+.spHome .spPower p{color:#f1f8ff}
 .spRow{display:flex;align-items:center;justify-content:space-between;font-size:.97em;gap:4px}
 .spRow strong{color:var(--gold)}
 .spMeter{margin-top:-.38em;height:5px;background:#050c1b;border-radius:5px}
-.spMeter i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#729ddb,var(--jade));box-shadow:0 0 8px #bfefff80}
-.spBtns{display:grid;grid-template-columns:1fr 1fr;gap:.64em}
-.spBtns button{background:#213550;font-size:.9em}
-.spHome .spPrimary{font-size:1.16em;background:linear-gradient(115deg,#fbeac6,#f1be74);color:#2b2333;text-shadow:none;font-weight:bold;letter-spacing:.12em;border:1px solid #ffe7b2;box-shadow:inset 0 0 0 3px #f2dda7,inset 0 0 0 4px #af874967}
+.spMeter i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#72affa,var(--jade));box-shadow:0 0 8px #bfefff60}
+.spBtns{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
+.spHome aside button{background:#203d56;font-size:.91em;letter-spacing:.03em}
+.spHome .spPrimary{font-size:1.12em;background:linear-gradient(112deg,#ffeac1,#e4ae64);color:#291e18;text-shadow:none;font-weight:bold;letter-spacing:.11em;border:1px solid #ffe8b8;box-shadow:inset 0 0 0 3px #f5d594,inset 0 0 0 4px #915f355c}
 @media(max-height:790px){
  .spHome aside{gap:1.5vh;padding:1.5em}
- .spHome nav{height:73vh}
 }
 @media(max-height:665px),(max-width:1050px){
  #popup.spirits{font-size:13px}
@@ -87,3 +122,4 @@
  .spHome nav small{display:none}
  .spHome .spAside p{font-size:12px;letter-spacing:0;min-height:3.1em}
 }
+@media(prefers-reduced-motion:reduce){.spHome button,.spHome nav canvas{transition:none}}

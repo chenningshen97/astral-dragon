@@ -76,8 +76,8 @@ export function prepareEden(a){
   for(let i=0;i<2;i++){
    const shade=i?j+1:0,k=j+4*i;
    nap[k]=cut(a.brood221,kitten[4*j+2],shade);
-   pets[k]=[cut(a.brood221,kitten[4*j+1],shade),cut(a.spirits217,portrait217(j,1),shade),
-    cut(a.spirits217,portrait217(j,2),shade),cut(a.brood221,kitten[4*j+3],shade)];
+   pets[k]=[cut(a.brood221,kitten[4*j+1],shade),cut(a.youth231,portrait217(j,1),shade),
+    cut(a.divine231,portrait217(j,2),shade),cut(a.brood221,kitten[4*j+3],shade)];
    limbs[k]=part(pets[k][0],j);
   }
  }
