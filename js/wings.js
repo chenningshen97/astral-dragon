@@ -216,6 +216,30 @@ const cuts = [null, {
     [67,.72,29,.48],[56,.43,29,.42],[53,.15,27,.4],[39,-.24,28,.32]],
 }];
 
+// Waterglass primaries, faceted at bake time. One vane per articulated rib.
+cuts.push({
+  colors:["#24245a","#4a60c8","#82edf5","#fff4c7"],
+  fan:[[101,.83,29,1],[85,.62,31,.98],[91,.37,28,.91],[77,.13,32,.83],
+    [68,-.17,31,.8],[78,-.44,23,.68],[50,-.8,19,.5],
+    [66,.71,22,.49],[52,.48,26,.45],[58,.16,24,.4],[52,-.21,22,.32]],
+});
+function mirrorVane(c,n){
+  const fill=c.createLinearGradient(0,0,97,0);
+  fill.addColorStop(0,"#1f2051");fill.addColorStop(.32,"#4551a1");
+  fill.addColorStop(.56,n%2?"#956be3":"#498fe7");
+  fill.addColorStop(.8,"#9ae8f6");fill.addColorStop(1,"#fffddc");
+  const gem=new Path2D("M0 0L24 -9L55 -15L75 -9L100 0L62 14L43 12L18 6Z");
+  c.lineJoin="round";c.strokeStyle="#28224c";c.lineWidth=2.6;c.stroke(gem);c.fillStyle=fill;c.fill(gem);
+  c.strokeStyle="#f6e7b2";c.lineWidth=1;c.stroke(gem);
+  c.fillStyle="#5741a58c";c.fill(new Path2D("M4 0L54 2L98 0L61 13Z"));
+  c.fillStyle="#f0faff88";c.fill(new Path2D("M21 0L55 -14L71 -9L55 0ZM55 1L85 0L62 13Z"));
+  c.fillStyle="#92fff7ad";c.fill(new Path2D("M54 0L71 -9L99 0Z"));
+  c.lineWidth=.65;c.strokeStyle="#fff8de";
+  c.stroke(new Path2D("M2 0H98M31 -10L54 0L63 13M40 11L54 0L55 -14"));
+  c.fillStyle="#fffed7";c.fill(new Path2D("M54 -9L56 -2L62 0L56 2L54 9L52 2L44 0L52 -2Z"));
+  return c.canvas;
+}
+
 // Broad, recurved phoenix plumes and narrow crane feathers. Each primary
 // carries gilt barbs; the inner coverts use a scalloped lacquer finish.
 function festivalVane(c,skin,n) {
@@ -268,6 +292,7 @@ function costumeVane(skin, n) {
   const c=cv.getContext("2d");
   c.setTransform(3,0,0,3,9,60);
   const [dark,mid,light,rim]=cuts[skin].colors;
+  if(skin===5)return mirrorVane(c,n);
   if(skin>=3) return festivalVane(c,skin,n);
   const butterfly=skin===1;
   const outer=butterfly?

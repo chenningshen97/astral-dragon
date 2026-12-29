@@ -1,3 +1,5 @@
+import {paintKin} from "./spiritArt217.js";
+import {cubScout} from "./spiritAI217.js";
 import {temperament} from "./tides21.js";
 import {CubPlay, travelWarmth} from "./moments.js";
 import {walk} from "./world.js";
@@ -73,7 +75,9 @@ export function paintNian(c,img,n,x,y,t,lite){
 // Foot baselines and optical centres for the two six-pose atlases.
 const feet=[[433,431,397,366,407,440],[443,440,431,382,419,456]];
 const centres=[[268,238,254,253,257,242],[273,229,254,249,251,252]];
-export function paintCub(c,assets,tier,pose,x,y,size,dir,t,lite,hop=0){
+export function paintCub(c,assets,tier,pose,x,y,size,dir,t,lite,hop=0,skin=-1){
+  if(skin===-2)tier=0;
+  if(skin>=0&&skin<3&&assets.kin217)return paintKin(c,assets,skin,pose,x,y,size,dir,t,lite,hop);
   const grown=+(tier===2), sheet=grown?assets.nianGuard:assets.nianCub;
   if(!sheet)return;
   const v=lite?0:sin(t*(pose===2?2.7:4.5));
@@ -128,6 +132,11 @@ export class CubTrail{
     }
     const guided=this.play&&g&&this.play.update(g,this,dt);
     if(guided){tx=this.play.tx;ty=this.play.ty;}
+    else if(g&&g.s?.spirits){
+      if(!(this.scoutTime>0)){this.scout=cubScout(g,this);this.scoutTime=.32;}
+      this.scoutTime-=dt;
+      if(this.scout){tx=this.scout.x;ty=this.scout.y;}
+    }
     const diffX=tx-this.x,diffY=ty-this.y;
     const len=Math.hypot(diffX,diffY);
     if(len>1.6){

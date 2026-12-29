@@ -1,5 +1,6 @@
 // World-space details sit beneath combat telegraphs. Water, lanterns, frost
 // and individual tufts are baked at loading time, never on a change of sky.
+import {reflectedPose} from "./rain217.js";
 import { skyTime, weatherAt } from "./weather.js";
 import { costumeSheet } from "./wardrobe.js";
 
@@ -10,6 +11,19 @@ const pools = [
   [[682,713,184,72],[891,389,147,41],[400,593,214,61],[1184,573,163,52]],
   [[350,520,138,44],[504,328,136,47],[494,661,183,58],[316,807,125,45]],
 ];
+// The upper valleys share a weather clock but have different ground
+// silhouettes. Small reflecting pools sit off the approach to each gate.
+const beyond=[
+ [[493,508,167,55],[733,797,227,68],[1101,445,141,42]],
+ [],[],
+ [[522,496,201,76],[992,694,224,59],[760,801,178,51]],
+ [[729,702,205,64],[1008,521,149,53],[527,318,136,44]],
+ [[604,471,151,49],[1080,623,210,63],[837,801,182,58]],
+ [[738,450,180,55],[453,589,155,41],[986,688,120,42]],
+ [[694,702,208,56],[1159,502,168,55],[496,410,179,59]],
+ [[496,451,162,58],[1091,518,173,47],[809,733,183,62]],
+];
+const none=[];
 // Anchors follow the painted flowerbeds. Keep stems clear of the paved lanes.
 const meadows = [
   [[305,396,49,19],[302,604,95,44],[475,712,76,34],[568,802,62,38],[995,751,94,56],[1152,606,57,50],[1177,327,66,49],[955,913,63,29]],
@@ -198,6 +212,8 @@ export function bakeSeasons(assets,maps) {
   oval(foot,6,9,3.3,4.2,"#355076a5");
   oval(foot,17,10.7,4.4,3.7,"#aec9e569");
   track=foot.canvas;
+  for(let z=4;z<maps.length&&z<13;z++)
+    water[z]=beyond[z-4].map(p=>bakePool(assets[maps[z]],p));
 }
 
 function reflection(view,assets,o,isLumi,pool) {
@@ -208,14 +224,16 @@ function reflection(view,assets,o,isLumi,pool) {
   const c=view.c, id=isLumi ? frame.index : o.sprite;
   const img=isLumi ? costumeSheet(frame.sheet,assets[frame.sheet],view.outfit) : assets.folk;
   if(!img || !Number.isInteger(id)) return;
-  const n=isLumi?4:3, cell=img.width/n;
+  const n=isLumi?4:3;
   const size=isLumi?128:o.size;
   c.save();
   c.clip(pool.path);
   c.globalAlpha*=.69;
   c.translate(o.x-pool.x+pool.w*.5, o.y-pool.y+pool.h*.5+(isLumi?frame.lift*.57:0));
-  c.scale(isLumi ? o.face : o.sprite === 0 ? o.gait.face : -o.gait.face,-.55);
-  c.drawImage(img,cell*(id%n)+2,cell*Math.floor(id/n)+2,cell-4,cell-4,-size/2,-size,size,size);
+  const flip=frame.sheet==="lumi"&&(frame.index<4||frame.row==="back"||frame.fx==="run"||frame.fx==="fly")
+    ? frame.flip:(o.face||1)*(frame.base||1);
+  c.scale(isLumi ? (flip||1) : o.sprite === 0 ? o.gait.face : -o.gait.face,-.55);
+  reflectedPose(c,img,id,n,size,view.t);
   c.restore();
 }
 function ripples(c,x,y,age,strength) {
@@ -229,7 +247,7 @@ function ripples(c,x,y,age,strength) {
 function rain(view,game,assets,t,alpha,still,storm) {
   const c=view.c, z=game.s.zone;
   c.strokeStyle="#edfeff"; c.lineWidth=1;
-  for(const pool of water[z]) {
+  for(const pool of water[z]||none) {
     const {x,y,w,h}=pool;
     if(!view.inView(x,y,w*.58)) continue;
     c.save();
@@ -241,6 +259,13 @@ function rain(view,game,assets,t,alpha,still,storm) {
       reflection(view,assets,game.mira,false,pool);
       reflection(view,assets,game.bird,false,pool);
       reflection(view,assets,game.fox,false,pool);
+      const p=game.p;
+      if(p.run&&!p.flying&&Math.abs(p.x-x)<w*.44&&Math.abs(p.y-y)<h*.46){
+        c.save();c.clip(pool.path);
+        const u=(p.gait?.phase||0)%1;
+        ripples(c,p.x-x+w*.5-(p.vx||0)*u*.12,p.y-y+h*.5-(p.vy||0)*u*.12,u,alpha);
+        c.restore();
+      }
       for(let i=0;i<3;i++) {
         const u=t*(storm?2.5:1.6)+x+i*.42;
         const a=Math.floor(u)*2.4;
@@ -250,7 +275,7 @@ function rain(view,game,assets,t,alpha,still,storm) {
     c.restore();
   }
   if(still) return;
-  for (const drop of eaves[z]) {
+  for (const drop of eaves[z]||none) {
     const [x,y,ground]=drop;
     if(!view.inView(x,(y+ground)/2,128)) continue;
     const age=(t*(storm?1.77:1.17)+x*.04)%1;
@@ -268,15 +293,15 @@ function snow(view,game,now,alpha) {
   c.globalAlpha=alpha;
   c.drawImage(powder,0,0,1536,1024);
   c.globalAlpha=alpha*.84;
-  for(const [x,y,w,h] of meadows[z]) {
+  for(const [x,y,w,h] of meadows[z]||none) {
     if(view.inView(x,y,w*1.9)) c.drawImage(drift,x-w*1.85,y-h*2.13,w*3.7,h*3.7);
   }
   c.globalAlpha=alpha*.39;
-  for(const [x,y,w,h] of pools[z]) {
+  for(const [x,y,w,h] of pools[z]||beyond[z-4]||none) {
     if(view.inView(x,y,w)) c.drawImage(drift,x-w*.9,y-h*1.72,w*1.8,h*3.2);
   }
   c.globalAlpha=alpha*.89;
-  for(const [x,y] of eaves[z]) {
+  for(const [x,y] of eaves[z]||none) {
     if(view.inView(x,y,61)) c.drawImage(drift,x-42,y-27,88,34);
   }
   for(const mark of game.snowTrail.marks) {
@@ -286,6 +311,14 @@ function snow(view,game,now,alpha) {
     c.save();
     c.translate(mark.x,mark.y); c.scale(1,.76); c.rotate(mark.angle);
     c.drawImage(track,-10,-7,20,14);
+    if(age<.42&&!view.vfx.lite){
+      const u=age/.42;
+      c.globalAlpha*=1-u;
+      for(let i=0;i<5;i++){
+        const a=1.15*i,r=5+u*(8+i);
+        oval(c,Math.sin(a)*r,Math.cos(a)*r-8*Math.sin(Math.PI*u),1.35,.95,"#f8feff");
+      }
+    }
     c.restore();
   }
 }
@@ -304,7 +337,7 @@ export function paintSeasons(view,game,t,sky,assets) {
   c.save();
   if(wetness>0) rain(view,game,assets,t,wetness,still,sky.weather==="storm");
   const storm=(sky.weather==="storm")*(1-f)+(next.weather==="storm")*f;
-  const plants=leaves[z];
+  const plants=leaves[z]||none;
   c.globalAlpha=.92-night*.37-storm*.18;
   for(let i=0;i<plants.length;i+=still?3:1) {
     const {x,y,size,cv}=plants[i];
@@ -319,7 +352,7 @@ export function paintSeasons(view,game,t,sky,assets) {
   if(frost>0) snow(view,game,now,frost*(1-night*.46));
   if(night>0) {
     c.globalCompositeOperation="lighter";
-    for(const win of shops[z]) {
+    for(const win of shops[z]||none) {
       const {x,y,w,h}=win;
       if(!view.inView(x,y,w+62)) continue;
       c.globalAlpha=night*(still ? .76 : .75+.05*Math.sin(2*t+x));

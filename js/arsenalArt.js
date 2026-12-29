@@ -1,3 +1,5 @@
+import {INLAYS} from "./forge217.js";
+import {bakeForge217,paintForging} from "./forgeArt217.js";
 import { bakeSilk } from "./silk212.js";
 import { bakeLight, castLight, chargeLight, weaponTrail, paintTail, raiseFault } from "./bladeLight.js";
 // The blade, grip, tassel, projectile and impact share a five-colour enamel
@@ -40,9 +42,9 @@ function ramp(c,x,y,w,h,tones){
   for(let i=0;i<tones.length;i++)g.addColorStop(i/(tones.length-1),tones[i]);
   return g;
 }
-function model(i){
-  const c=plate(276,130,54,65,2.25);
-  const [ink,deep,hue,shine,silk]=palette[i];
+function model(i,skin){
+  const c=plate(276,130,54,65,skin?1.5:2.25);
+  const [ink,deep,hue,shine,silk]=skin?.inks||palette[i];
   const gold=ramp(c,0,-13,0,19,["#ffea9f","#c4793e","#fff1bf","#eb994b","#723e53"]);
   const blade=ramp(c,19,0,183,0,[deep,hue,shine,hue,deep,hue,shine]);
   const edge=ramp(c,0,-15,0,19,[shine,hue,deep,ink,silk]);
@@ -267,6 +269,9 @@ function rupture(c,v,f,u,lite){
 export function bakeArsenal(){
   if(cache.length||typeof Path2D==="undefined")return;
   for(let w=0;w<7;w++)cache.push({blade:w&&w!==4?model(w):null,plume:plume(w),seal:seal(w),bolt:missile(w)});
+  bakeForge217();
+  for(let w=1;w<7;w++)if(w!==4)
+    cache[w].skins=INLAYS.map((s,i)=>i?model(w,s):cache[w].blade);
   cache[4].crest=sunCrest();
   cache[5].case=scabbard();
   cache[6].crack=shatter();
@@ -289,7 +294,7 @@ export function drawForm(c,pose,p,lite,sheet,index){
   const indexOfForm=p?.ars?.weapon;
   const w=indexOfForm>=4?indexOfForm+1:indexOfForm;
   if(!w||!cache[w]?.blade||pose.curved)return false;
-  const model=cache[w].blade;
+  const model=cache[w].skins[p.forge217?.skins?.[indexOfForm]||0]||cache[w].blade;
   const pulse=lite?0:sin(p.starAngle||0);
   const progress=p.attack?1-p.attack/p.total:0;
   if(w===1){
@@ -298,13 +303,16 @@ export function drawForm(c,pose,p,lite,sheet,index){
       c.save();
       c.translate(point[0],point[1]);
       c.rotate(point[2]+(lite?0:.13*sin(turn*progress)));c.scale(.82,-.85);
-      c.drawImage(model,-54,-65,276,130);c.restore();
+      c.drawImage(model,-54,-65,276,130);
+      paintForging(c,p,indexOfForm,lite);
+      c.restore();
     }
   }
   c.save();c.translate(pose.x,pose.y);c.rotate(pose.angle);
   const k=(pose.short?.87:1)*(w===5?1.08:w===6?1.05:1);
   c.scale(k,k);
   c.drawImage(model,-54,-65,276,130);
+  paintForging(c,p,indexOfForm,lite);
   if(w===5&&(p.charging||p.ars.skill.weapon===5&&p.ars.skill.life>0&&!p.ars.skill.index)){
     c.drawImage(cache[w].case,-54,-65,276,130);
     c.fillStyle="#fff9d2";

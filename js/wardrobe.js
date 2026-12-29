@@ -47,16 +47,30 @@ export function normalizeOutfit(raw) {
 const sheets = ["lumi", "combat", "follow"];
 const costumes = new Map();
 const worn=new WeakMap();
+const mirrorOutfits=new WeakMap();
+const glassFit=Object.freeze({suit:-1,ornament:0,cape:0,mirror:true});
+export function setMirrorLook(assets,s){
+  const o=s.life.outfit;
+  prepareOutfit(assets,o,s.sky,s.soundscape?.mirror);
+}
 export const coutureFit = o => worn.get(o);
 export const sockets = sp => marks[sp.sheet]?.[sp.index];
-const signature = o => o ? ((worn.get(o)?.suit??-1)+1)*200+(worn.get(o)?.ornament||0)*5000+o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
+const signature = o => o ? (worn.get(o)?.mirror?100000:0)+((worn.get(o)?.suit??-1)+1)*200+(worn.get(o)?.ornament||0)*5000+o.hair + (o.dress + o.wings * SUITS.length) * SUITS.length : 0;
 
 // Keep only one tinted copy of each sheet. Prepare on slot change / fitting,
 // never from update() or draw(). Original files and atlas references stay intact.
-export function prepareOutfit(assets, raw, sky) {
+export function prepareOutfit(assets, raw, sky, mirror) {
+  // A deliberate costume change in the cottage or boutique replaces
+  // the mirror overlay. Returning to a save restores its own choice.
+  if(raw&&sky){
+    const previous=mirrorOutfits.get(raw);
+    if(previous&&!mirror)previous.worn=false;
+    if(mirror?.worn)mirrorOutfits.set(raw,mirror);
+    else mirrorOutfits.delete(raw);
+  }
   if (!assets || typeof document === "undefined") return;
   const outfit = normalizeOutfit(raw);
-  if(raw&&sky)worn.set(raw,sky);
+  if(raw&&sky)worn.set(raw,mirrorOutfits.has(raw)?glassFit:sky);
   const mode=worn.get(raw);
   if(mode)worn.set(outfit,mode);
   const id=signature(outfit);
@@ -185,6 +199,8 @@ const colors=[
   ramp([[0,28,9,33],[64,78,11,46],[140,134,5,40],[184,176,16,34],[216,221,27,36],[237,255,75,49],[248,255,143,71],[255,255,227,146]]),
   ramp([[0,9,13,42],[64,16,44,57],[140,16,77,87],[184,12,112,111],[216,16,149,133],[235,95,204,174],[247,175,239,207],[255,250,255,238]]),
 ];
+const mirrorSilk=ramp([[0,7,10,41],[83,19,25,69],[155,57,42,134],[203,86,62,188],[224,102,149,222],[239,126,218,245],[251,222,231,255],[255,255,249,226]]);
+const mirrorGlass=ramp([[0,21,30,67],[77,32,46,104],[134,36,116,164],[203,141,165,237],[231,116,236,237],[255,246,253,255]]);
 const hairRamp = [
   null,colors[1],colors[2],
   ramp([[0,25,12,33],[64,76,31,64],[140,138,84,129],[186,205,149,170],[220,246,206,208],[241,255,233,224],[255,255,252,235]]),
@@ -224,7 +240,7 @@ function decorate(entry, sheet, img, o) {
     entry.regions=traceRegions(m,w,h,frames,rgba);
   const regions=entry.regions;
   const cut=worn.get(o);
-  const palette=[null,hairRamp[o.hair],cloudSilk[cut?.suit]||(o.dress && colors[o.dress+2]),o.wings && colors[o.wings+2]];
+  const palette=cut?.mirror?[null,hairRamp[o.hair],mirrorSilk,mirrorGlass]:[null,hairRamp[o.hair],cloudSilk[cut?.suit]||(o.dress && colors[o.dress+2]),o.wings && colors[o.wings+2]];
   for (let n=0;n<regions.length;n++) {
     const lut=palette[regions[n]];
     if (!lut) continue;
@@ -260,7 +276,12 @@ function decorate(entry, sheet, img, o) {
       else hairpin(c,o.hair===4);
       c.restore();
     }
-    if(cut?.suit>=12) { c.restore();continue; }
+    if(cut?.mirror && a[7]){
+      c.translate(a[7],a[8]);c.fillStyle="#fff6c9";c.strokeStyle="#533573";c.lineWidth=1.5;
+      c.beginPath();c.moveTo(0,-10);c.lineTo(6,0);c.lineTo(0,10);c.lineTo(-6,0);c.closePath();c.fill();c.stroke();
+      c.fillStyle="#41b3cb";c.beginPath();c.moveTo(0,-6);c.lineTo(3,0);c.lineTo(0,6);c.lineTo(-3,0);c.fill();
+    }
+    if(cut?.mirror||cut?.suit>=12) { c.restore();continue; }
     if (o.dress>=3) {
       if (sheet==="lumi" && i<12) hanfu(c,i,o.dress===4);
       else if(a[7]) {

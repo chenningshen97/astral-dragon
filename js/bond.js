@@ -1,3 +1,4 @@
+import {cubClass} from "./spirits217.js";
 import {visible} from "./impact.js";
 import {care, pairMult, travelCare} from "./cubCare.js";
 import {CUB_NAMES, MAX_BOND, petCub} from "./nian.js";
@@ -86,7 +87,7 @@ function tickStrike(g,b,dt){
     for(let j=g.mobs.length-1;j>=0;j--){
       const m=g.mobs[j];
       if(!m||m.hp<=0||m.phaseInv>0||m.spawnInv>0||Math.hypot(m.x-q.x,m.y-q.y)>radius||!visible(g.s.zone,q,m))continue;
-      g.damage(m,Math.round(q.power*(finish?2.25:1.35)),false,"pet");
+      g.damage(m,Math.round(q.power*(finish?2.25:1.35)),false,"pet",0,{spiritForce:!finish&&cubClass(g.s)===0?24:0});
     }
     g.emit("fx",finish?"bellBloom":"bellStep",q);
   }
@@ -141,5 +142,8 @@ export function tickBuddy(g,dt,input,sky){
   b.rain=Math.max(0,b.rain-dt);
   if(wet&&b.quiet>2.3&&!b.rain&&!targetIn(g,285)){
     call(g,"cover");
+  }else if(!wet&&b.quiet>17&&g.cub?.play?.mode==="idle"&&!targetIn(g,330)&&!g.visit2){
+    // A quiet greeting is interruptible by any movement or attack.
+    call(g,"hug");
   }
 }

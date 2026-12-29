@@ -1,3 +1,5 @@
+import {drawSpirit} from "./spiritArt217.js";
+import {cubSkin} from "./spirits217.js";
 import {paintCub} from "./nianArt.js";
 import {behindLumi} from "./motion.js";
 import {coords,clamp,PI,TAU,visitor21,cast21,streetEvent} from "./riverWalk21.js";
@@ -191,7 +193,7 @@ function companion(c,w){
  const {cub:v,t,assets:a}=w;
  if(v.asleep)tag(c,v.x,v.y-78,"Zz");
  else if(w.room===3&&w.quiet>3)tag(c,v.x,v.y-82,"只尝一口……");
- paintCub(c,a,w.s.nian.bond>95?2:1,v.asleep?2:v.run?(v.phase<.46?3:4):0,v.x,v.y,105,v.dir,t,w.lite,v.hop*.09);
+ paintCub(c,a,w.s.nian.bond>=90?2:1,v.asleep?2:v.run?(v.phase<.46?3:4):0,v.x,v.y,105,v.dir,t,w.lite,v.hop*.09,cubSkin(w.s));
 }
 export function paintWalk21(w,dt){
  const {c,canvas,p,room,assets:a,t}=w,l=w.canvas.width,h=canvas.height;
@@ -204,6 +206,7 @@ export function paintWalk21(w,dt){
  if(room<0)environment(c,w,dt);else inside(c,w);
  const rig=w.rig,behind=behindLumi(w.cub,p,w.look.scale);
  trail(c,w);
+ drawSpirit(c,w.spirit,w.s,p,t,w.lite,1.17);
  if(behind)companion(c,w);
  rig.update(p,dt,w.look.appearance,true,w.cub.x<p.x?-1:1,false,room<0?w.sky:null);
  w.look.face=p.face;rig.draw(c,p.x,p.y,w.look);

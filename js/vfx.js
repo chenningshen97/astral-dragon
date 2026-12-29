@@ -1,3 +1,4 @@
+import {paintRelic217} from "./forgeArt217.js";
 import { silk, bakeSilk } from "./silk212.js";
 import { contactDuration, paintContact } from "./impact212.js";
 import { starfall, tintFor } from "./bladeLight.js";
@@ -1879,6 +1880,7 @@ export class StageFX {
         const w = (16 + e.rar * 4) * (1 - t * 0.45);
         if (pillars[e.rar]) c.drawImage(pillars[e.rar], -w / 2, -h, w, h);
         v.circle(0, 0, w * 1.3, e.hue + "55", e.hue, 2, w * 0.45);
+        paintRelic217(c,e,t,this.lite);
       } else if (e.kind === "iceCrack") {
         // Local frost fracture lines on Frost sword impact
         c.rotate(e.a);

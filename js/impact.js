@@ -84,6 +84,7 @@ export function breakForce(src, meta) {
   if(meta?.form===5&&src==="spell")return 33;
   if(meta?.form===5&&src==="sword")return meta.finisher?43:25;
   if(meta?.form===5&&src==="charge")return 31+16*(meta.chargeTier||0);
+  if(src==="pet")return meta?.spiritForce||0;
   switch (src) {
     case "duet":
       return meta?.beat===2 ? 35 : 8;

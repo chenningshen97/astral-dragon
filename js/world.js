@@ -342,6 +342,13 @@ export const skySecretDefs = {
   },
 };
 
+// Trace the same collision contour when a temporary arena replaces the ground.
+export function groundOutline(z,c){
+  c.beginPath();
+  if(z>=7 && z<=12)c.ellipse(768,546,660,352,0,0,Math.PI*2);
+  else for(const [x,y] of paths[z])c.lineTo(x,y);
+  c.closePath();
+}
 export function walk(z, x, y) {
   if (z>=7 && z<=12) return ((x-768)/660)**2+((y-546)/352)**2<=1;
   const a = paths[z];

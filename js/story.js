@@ -1,3 +1,5 @@
+import {spiritState} from "./spirits217.js";
+import {forgeState} from "./forge217.js";
 import {trailState} from "./roads211.js";
 import {summerState} from "./tides21.js";
 import {skyState} from "./sky2.js";
@@ -243,7 +245,8 @@ export function fresh() {
     echoes: createEchoes(),
     festival: festivalState(),
     spring: springState(),
-    nian: nianState(),
+    nian: nianState(), spirits:spiritState(),
+    forge217: forgeState(),
     trail: trailState(), summer: summerState(), sky: skyState(), odyssey: odysseyState(), arsenal: arsenalState(), moments: momentsState(), decor: decorState(),
     life: {outfit:normalizeOutfit(), terrace:createTerrace(), wild:createWild()},
   };
@@ -410,6 +413,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if (!old.sky) suffix = ".pre200";
   else if (!old.summer) suffix = ".pre210";
   else if (!old.trail) suffix = ".pre211";
+  else if(!old.spirits) suffix=".pre217";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -443,8 +447,9 @@ export function needsMigration(raw) {
         !x.companion ||
         !x.awakening ||
         !x.swordTrials ||
+        !x.forge217 ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
     );
   } catch {
     return false;
@@ -543,11 +548,13 @@ export function parseSave(raw) {
   x.festival=festivalState(x.festival);
   x.spring=springState(x.spring);
   x.nian=nianState(x.nian);
+  x.spirits=spiritState(x.spirits);
   x.sky=skyState(x.sky);
   x.summer=summerState(x.summer);
   x.trail=trailState(x.trail);
   x.odyssey=odysseyState(x.odyssey);
   x.arsenal=arsenalState(x.arsenal);
+  x.forge217=forgeState(x.forge217,x);
   x.moments=momentsState(x.moments);
   x.decor=decorState(x.decor);
   const life=x.life;

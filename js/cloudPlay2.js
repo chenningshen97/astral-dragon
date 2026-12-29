@@ -1,3 +1,4 @@
+import {cloudProc} from "./cloudCompanion217.js";
 import {watch,secretReady,landmarks,worldEvent,eventStamp,PETS,shops,SKY_NAMES} from "./sky2.js";
 import {stats} from "./story.js";
 import {startDuel} from "./duel2.js";
@@ -72,6 +73,7 @@ export function collect(g,key){
   if(a.harvest[i]===watch(s))return;
   a.harvest[i]=watch(s);a.find[i]|=2;
   const n=a.pet===4?2:1;a.goods[i]+=n;s.ore+=n*2;
+  if(n===2)cloudProc(g);
   message=landmarks[i]+" × "+n;
  }else if(key==="event"){
   if(a.eventAt[i]===eventStamp(s))return;

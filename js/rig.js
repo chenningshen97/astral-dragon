@@ -1,3 +1,4 @@
+import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
 import {fitBrocade,trainLayer,dressLayer,hatLayer,embroidery,hasWingTrain} from "./brocade21.js";
 import { costumeSheet, prepareDrops, drawDrops,coutureFit,sockets } from "./wardrobe.js";
@@ -686,6 +687,16 @@ export function sampleLumiFrame(state, p = {}, stateTime = 0, opts = {}, out = n
       else pickFrame(o, "combat", 11);
       tilt = Math.sin(u * Math.PI * 2) * 0.17;
       lift = u > 0.16 && u < 0.72 ? 4 : 0;
+    } else if (p.forge217?.hits?.[p.ars?.weapon] >= FINISH_AT) {
+      const w=p.ars.weapon;
+      const pre=p.hit ?? (u<.455);
+      const beat=pre?(u<.20?0:1):u<.62?2:u<.81?3:4;
+      pickFrame(o,"combat",FINISH_CELS[w][beat]);
+      const arc=Math.sin(Math.PI*clamp((u-.09)/.75,0,1));
+      const load=w===5?-.17:w===3?.03:-.095;
+      lift=FINISH_LIFT[w]*(w===5?Math.sin(Math.PI*clamp(u/.54,0,1)):arc);
+      tilt=(pre?load:FINISH_LEAN[w])*face*arc;
+      squashY=w===5?1-.056*Math.sin(Math.PI*clamp((u-.46)/.35,0,1)):1;
     } else {
       if (u < 0.22) pickFrame(o, "lumi", 12);
       else if (p.hit ?? (u < 0.455)) pickFrame(o, "combat", 8);
@@ -1844,7 +1855,7 @@ export class LumiRig {
     // Decorated wing mantles replace the articulated wing pair, never stack.
     const extended=usesWingRig(sp.sheet,sp.index)&&!hasWingTrain(fit);
     if(fit?.cape>=6 && (fit.cape===6||!hasWingTrain(fit)||usesWingRig(sp.sheet,sp.index)))trainLayer(c,this,fit,lite);
-    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, opts.outfit?.wings);
+    if (extended) this.wings.draw(c, stg, false, lite, t, styleRank, fit?.mirror ? 5 : opts.outfit?.wings);
     if (!lite && !this.dead && wingsReady(stg) && !(fit?.cape>=6)) {
       this.silkLeft.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
       this.silkRight.draw(c, t, stg, sp.motion >= 0, opts.outfit?.dress);
@@ -1905,7 +1916,7 @@ export class LumiRig {
     c.rotate(sp.tilt);
     c.scale(s, s);
     c.globalAlpha *= sp.alpha;
-    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, opts.outfit?.wings);
+    if (extended) this.wings.draw(c, stg, true, lite, t, styleRank, fit?.mirror ? 5 : opts.outfit?.wings);
     if(!lite && !this.dead)embroidery(c,sp,fit,t);
     c.restore();
     drawStageFront(c, stg, s, t, preview, sp.fx, flip);

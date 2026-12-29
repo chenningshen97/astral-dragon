@@ -1,4 +1,6 @@
+import {paceCloud,cloudProc} from "./cloudCompanion217.js";
 // Atelier 2.1
+import {hudScale,hudMode} from "./desktop217.js";
 import {fittingSlots} from "./couture21.js";
 import {stats} from "./story.js";
 
@@ -33,11 +35,11 @@ export function skyState(raw){
   suit:count(a.suit,19,-1),ornament:count(a.ornament,12),cape:count(a.cape,13),fittings:fittingSlots(a.fittings),
   care:count(a.care),cared:count(a.cared),met:array(a.met,6),ev:array(a.ev,3),eventAt:array(a.eventAt,6),
   jobs:array(a.jobs,3),contract:count(a.contract,2,-1),destination:count(a.destination,5),kills:count(a.kills),
-  awards:array(a.awards,150,1),title:count(a.title,149,-1),visits:array(a.visits,4),catch:count(a.catch),hud:count(a.hud,2),keymap:cleanMap(a.keymap),
+  awards:array(a.awards,150,1),title:count(a.title,149,-1),visits:array(a.visits,4),catch:count(a.catch),hud:hudMode(a.hud),hudScale:hudScale(a.hudScale),keymap:cleanMap(a.keymap),
   journal:count(a.journal),spins:count(a.spins),cash:count(a.cash),drills:count(a.drills),rescue:count(a.rescue)};
 }
-export const controls={KeyW:"向上",KeyS:"向下",KeyA:"向左",KeyD:"向右",KeyJ:"普攻",Space:"闪避",KeyK:"武技",KeyL:"龙刃蓄力",KeyR:"断夜",KeyY:"处决",KeyU:"星辉护盾",KeyI:"寒霜新星",KeyO:"龙影突袭",KeyH:"药水",KeyV:"飞行",KeyG:"龙息",KeyX:"化身",KeyN:"伙伴合击",Digit0:"时之回响",Digit1:"抱抱",Digit2:"骑乘",Digit3:"铃火同心",Digit4:"星剑",Digit5:"双刀",Digit6:"长枪",Digit7:"法杖",Digit8:"追逐",Digit9:"绣球",KeyF:"互动",KeyQ:"寻路",KeyP:"回家",KeyM:"地图",KeyC:"养成",KeyE:"装备",KeyB:"行囊",KeyT:"试剑",KeyZ:"拍照",Tab:"云上手记",F2:"夜航",F3:"年集",F4:"小年兽"};
-export const displayKey=k=>k==="Space"?"空格":k.replace(/^(Key|Digit)/,"");
+export const controls={F8:"灵兽庭",Backquote:"灵技",BracketLeft:"太刀",BracketRight:"巨剑",KeyW:"向上",KeyS:"向下",KeyA:"向左",KeyD:"向右",KeyJ:"普攻",Space:"闪避",KeyK:"武技",KeyL:"龙刃蓄力",KeyR:"断夜",KeyY:"处决",KeyU:"星辉护盾",KeyI:"寒霜新星",KeyO:"龙影突袭",KeyH:"药水",KeyV:"飞行",KeyG:"龙息",KeyX:"化身",KeyN:"伙伴合击",Digit0:"时之回响",Digit1:"抱抱",Digit2:"骑乘",Digit3:"铃火同心",Digit4:"星剑",Digit5:"双刀",Digit6:"长枪",Digit7:"法杖",Digit8:"追逐",Digit9:"绣球",KeyF:"互动",KeyQ:"寻路",KeyP:"回家",KeyM:"地图",KeyC:"养成",KeyE:"装备",KeyB:"行囊",KeyT:"试剑",KeyZ:"拍照",Tab:"云上手记",F2:"夜航",F3:"年集",F4:"小年兽"};
+export const displayKey=k=>k==="Backquote"?"`":k==="BracketLeft"?"[":k==="BracketRight"?"]":k==="Space"?"空格":k.replace(/^(Key|Digit)/,"");
 function cleanMap(obj){
  const out={};
  for(const k of Object.keys(controls))if(Object.hasOwn(controls,obj?.[k])&&obj[k]!==k)out[k]=obj[k];
@@ -140,17 +142,27 @@ export function tickSky(g,dt,input){
  const crew=g.visit2??={x:p.x,y:p.y,u:p.x,v:p.y,time:0,pose:0,petTime:0,quiet:0};
  const pace=1-Math.exp(-dt*6);
  crew.x+=(p.x-(p.face||1)*91-crew.x)*pace;crew.y+=(p.y-47-crew.y)*pace;
- crew.u+=(p.x+(p.face||1)*68-crew.u)*pace;crew.v+=(p.y-38-crew.v)*pace;
+ paceCloud(crew,p,a.pet,dt);
  crew.time+=dt;crew.petTime+=dt;
  crew.quiet=p.run||p.attack||p.dash||g.duel||p.flying||p.mounted?0:crew.quiet+dt;
  if(crew.pose>0)crew.pose=p.run||p.attack||p.dash||g.duel?0:Math.max(0,crew.pose-dt);
- if(a.pet===5&&p.flying)p.flyStamina=Math.min(100,p.flyStamina+dt*1.5);
+ if(a.pet===5&&p.flying){
+  if(!crew.cloudFlying)cloudProc(g);
+  p.flyStamina=Math.min(100,p.flyStamina+dt*1.5);
+ }
+ crew.cloudFlying=a.pet===5&&!!p.flying;
  if(crew.petTime>10){
   crew.petTime=0;
-  if(a.pet===2&&g.s.hp>0)g.s.hp=Math.min(g.s.hp+4,stats(g.s).max);
-  if(a.pet===1)for(const m of g.mobs)if(m.hp>0&&Math.hypot(m.x-p.x,m.y-p.y)<170)m.slow=1.6;
-  if(p.run&&a.pet===0)g.s.ore++;
-  if(p.run&&a.pet===3)g.s.coins+=5;
+  if(a.pet===2&&g.s.hp>0){
+   const old=g.s.hp;
+   g.s.hp=Math.min(g.s.hp+4,stats(g.s).max);
+   if(g.s.hp>old)cloudProc(g,false,g.s.hp-old);
+  }
+  if(a.pet===1)for(const m of g.mobs)if(m.hp>0&&Math.hypot(m.x-p.x,m.y-p.y)<170){
+   m.slow=1.6;cloudProc(g);
+  }
+  if(p.run&&a.pet===0){g.s.ore++;cloudProc(g);}
+  if(p.run&&a.pet===3){g.s.coins+=5;cloudProc(g);}
   if(stage2(g.s)>=3&&g.s.nian.follow&&g.s.hp<stats(g.s).max*.26&&!p.inv){p.inv=stage2(g.s)===4?2:1.2;g.note("守护 · 小年兽替你挡住了攻击");a.rescue++;}
  }
  return false;

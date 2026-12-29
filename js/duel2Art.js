@@ -1,3 +1,4 @@
+import {paintCloudPet} from "./cloudCompanion217.js";
 // Every cast uses the same shape, width, delay and clock as the collision test.
 // The thin gold edge is the countdown; the middle of a hollow ring stays safe.
 import {COLORS} from "./duel2Lords.js";
@@ -237,8 +238,7 @@ function summons(v,g,t,assets){
   if(r.triple){
     const i=g.s.sky.pet,pet=assets.pets2;
     if(i>=0&&pet?.width){
-      const w=pet.width/3,h=pet.height/2;
-      c.drawImage(pet,w*(i%3)+1,h*(i>>1)+1,w-2,h-2,-dx-43,-89-rise,86,86);
+      paintCloudPet(c,pet,i,-dx,-3-rise,86,t,dx>0?-1:1,t*10,.82,.5,v.vfx.lite);
     }else v.sprite("folk",1+g.s.pet,-dx,-rise,84,-1);
   }
   if(!v.vfx.lite)for(let i=0;i<12*n;i++){

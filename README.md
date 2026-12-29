@@ -1,12 +1,40 @@
-# 铃谷纪行 · 风起铃谷｜2.1.6 山海行旅
+# 铃谷纪行 · 风起铃谷｜2.1.7 铃谷夜行 · 第七声回响
+
+[拜访灵兽庭](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.7#spirits) · [结伴去原野](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.7#overland) · [寻找第七声回响](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.7#mirror)
+
+![灵兽庭里，青龙听澜第一次与露弥结缘](docs/spirits217.jpg)
+
+### 给第一次结缘的旅人
+
+在原野或安全地带按 **F8** 进灵兽庭。按方向键选伙伴，点击形态看它长大后的样子，空格键试演。第一次任选一只，结缘后按 **Esc** 返回。点它的脑袋、喂铃光花，或带它一起旅行、战斗，灵契到 55 和 180 时会长大。切换外观保留已学会的灵技。
+
+| 灵兽 | 觉醒后的招式 | 冷却 |
+| --- | --- | --- |
+| 青龙 · 听澜 | 引雷连锁三名敌人并减速 | 9 秒 |
+| 白虎 · 照雪 | 扑击削韧，追击残血目标 | 8 秒 |
+| 朱雀 · 绯翎 | 展开火羽，落点再燃一次 | 11 秒 |
+| 玄武 · 沉砚 | 五秒护盾，回复少量生命 | 15 秒 |
+
+灵技默认自动施放，可在灵兽庭切换为手动。按 **数字 1 左侧的反引号键** 发动，试剑与部分挑战中灵兽休息。所有灵契相加，每收录一种奇遇再加 25 点，达到 95、190、285 点时可依次结识新伙伴。进度不会扣除。
+
+小年兽和四象灵兽可以一起出门。打赢守岁之战后，带小年兽击败 6 只梦魇、培养亲密度至 30、同行 1800 步，分别解锁赤焰狮王、瑞雪灵兽、寻宝金兽。在灵兽庭可以自由切换已解锁的分支，也可以保留幼年外观。
+
+### 新旅程
+
+- **路途奇遇**　在原野按 **G** 查线索，选中后沿路前往，抵达按 **F**。八种故事分布在铃谷原野与云海六境。
+- **镜影露弥**　找回六种声音后，打开「铃谷回响」继续第七声的故事。留意镜影模仿的招式。胜利后可换上镜夜星纱、镜面龙翼和镜夜兵器幻化。
+- **六兵器工坊**　在装备页试穿幻化。每种兵器累计实战命中 24 次可解锁专属收招，家中还可以布置三座展架。
+- **旅途留影**　雨天收剑后等一会儿，看露弥撑伞。按 **F9** 隐藏或恢复界面，在「按键与界面」调整比例。
+
+## 2.1.6 山海行旅
 
 [踏上原野](https://chenningshen97.github.io/astral-dragon/play.html#overland) · [打开世界地图](https://chenningshen97.github.io/astral-dragon/play.html#world) · [标题页与存档](https://chenningshen97.github.io/astral-dragon/) · [山海行旅指南与按键表](docs/山海行旅指南.md)
 
 从铃兰小镇往西北，风车旁是露弥的农场。收了麦子，顺路去玻璃花房摘一篮苹果。黄昏再穿过花园，到河边看长街放烟花。
 
-- [铃谷回响](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.6#echoes)　查找六种声音，查看恢复后的风景、伙伴对白与收藏奖励。
-- [露弥演武 · 星穹斩](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.6#moonrise)　星盘亮起，露弥以一剑击碎晶龙的冠冕。也可以打开[演武参考图与分镜提示词](https://chenningshen97.github.io/astral-dragon/docs/moonrise216.html)。
-- [六种必杀收招 · 10 秒实战慢放](https://chenningshen97.github.io/astral-dragon/docs/release215.mp4)　[进试剑场](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.1.6) 换一把兵器，按 `R` 看演出结束后战场上的一击。
+- [铃谷回响](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.7#echoes)　查找六种声音，查看恢复后的风景、伙伴对白与收藏奖励。
+- [露弥演武 · 星穹斩](https://chenningshen97.github.io/astral-dragon/play.html?v=2.1.7#moonrise)　星盘亮起，露弥以一剑击碎晶龙的冠冕。也可以打开[演武参考图与分镜提示词](https://chenningshen97.github.io/astral-dragon/docs/moonrise216.html)。
+- [六种必杀收招 · 10 秒实战慢放](https://chenningshen97.github.io/astral-dragon/docs/release215.mp4)　[进试剑场](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.1.7) 换一把兵器，按 `R` 看演出结束后战场上的一击。
 - **从月林返回**　点击左侧「铃谷原野」路标，或走到路标旁按 `F`，出门就在原野的月林入口。想直接回镇，走到同一个路口按 `E`。
 - [看露弥和小年兽逛长街 · 10.6 秒](https://chenningshen97.github.io/astral-dragon/docs/walk214.mp4)　[走进花火长街](https://chenningshen97.github.io/astral-dragon/play.html#hanabi)　[去铃兰花园](https://chenningshen97.github.io/astral-dragon/play.html#flowers)
 - **第一次出门**　在标题页按 `Enter` 踏上原野，按 `M` 打开世界地图。点一个地名，按 `Q` 沿金线出发，到门口按 `F` 进入。`Tab` 可在铃谷原野、云海六境之间切换，合计 24 处目的地。想查当前区域的任务，点「区域详图」。

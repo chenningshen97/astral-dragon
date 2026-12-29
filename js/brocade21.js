@@ -345,7 +345,19 @@ export function trainLayer(c,rig,fit,lite){
 // A folded paper fan never coincides with the original drawn blade.
 // The shading on the ribs and lacquer was baked alongside the silks.
 export function weatherProp(c,a,t){
-  if(a.shade>.01&&umbrella){
+  if(a.shade>.01&&a.fieldShade){
+    // The canopy shaft passes behind the hair. Only the lacquer grip
+    // projects in front of the cuff, leaving the fingers and face clear.
+    c.save();c.globalAlpha*=a.shade;
+    c.translate(217,172);c.rotate(.12+.025*sin(t*1.9));c.lineCap="round";
+    c.strokeStyle="#59415e";c.lineWidth=6.5;
+    c.beginPath();c.moveTo(0,-27);c.lineTo(0,-6);
+    c.moveTo(0,4);c.lineTo(0,13);c.quadraticCurveTo(0,20,6,17);c.stroke();
+    c.strokeStyle="#ffdd9e";c.lineWidth=3.1;c.stroke();
+    c.strokeStyle="#92e8f8";c.lineWidth=2;
+    c.beginPath();c.moveTo(-2.5,-9);c.lineTo(2.5,-9);c.stroke();
+    c.restore();
+  }else if(a.shade>.01&&umbrella){
     c.save();
     c.globalAlpha*=a.shade;
     c.translate(217,172);c.rotate(-.035+.03*sin(t*1.9));

@@ -1,3 +1,4 @@
+import {FINISH_AT} from "./forge217.js";
 // Real-blade world-space trajectory, Catmull-Rom ribbon mesh, 5-layer cinematic sword qi,
 // and weapon/rarity visual differentiation (v1.5.3「剑影交响」).
 // Foot anchors use the same 314px cells as the guard and tip sockets.
@@ -342,6 +343,41 @@ const drawMoon = [[12,-5,2,-6],[13,-8,3,-5],[17,0,6,-1],[9,17,6,5],[10,12,3,7],[
 const hammer = [[6,-4,2,-6],[7,-9,6,-10],[8,-6,10,-7],[10,14,3,9,97],[11,10,0,8,89],[11,7,0,6,92],[4,2,0,2,97],[4,0,0,0]];
 const lever = [[18,-6,0,6,91],[4,-7,0,4,94],[3,-4,2,2],[5,10,7,-5],[6,8,10,-9],[7,1,6,-7],[6,-1,1,-2],[5,0,0,0]];
 const cleave = [[12,-3,0,-4,96],[13,-7,4,-9],[0,-6,5,-5],[9,12,4,6],[10,9,3,9],[11,4,0,6,94],[11,2,0,3,96],[4,0,0,0]];
+// Workshop finales. All six use the original 18 exposures and contact
+// index 8 from tracks[4]. cursor() keeps impact pinned to the actual swing,
+// including slow-motion and hit stop. No resampling of gameplay hitboxes.
+const mastery217 = [
+  // 摘星 · rising draw, suspended turn, falling edge
+  [[18,-2,0,2,98],[4,-4,0,1,94],[5,-6,3,-4],[19,-6,9,-6],
+   [6,-4,16,-9],[7,-3,20,-7],[8,-1,18,-4],[25,3,9,3],
+   [10,11,0,6,94],[26,12,0,5,92],[26,10,0,4,93],[27,9,0,3,96],
+   [3,7,1,1],[1,4,3,-2],[5,2,4,-3],[5,1,2,-1],[4,0,0,0,98],[4,0,0,0]],
+  // 蝶返 · one knife leads low, the other sweeps out of the turn
+  [[29,-3,0,2,95],[13,-5,1,-2],[12,-6,3,-7],[16,-4,6,-8],
+   [22,-2,8,-3],[9,0,10,2],[7,2,9,4],[23,4,5,3],
+   [17,11,3,6],[1,13,2,7],[3,10,1,6],[18,7,0,3,93],
+   [4,4,0,0,96],[5,2,3,-5],[19,1,6,-6],[5,0,4,-2],[1,0,1,1],[4,0,0,0]],
+  // 贯日 · retract with the rear hand and drive the point through
+  [[13,-1,1,-2],[12,-3,1,-5],[0,-6,0,-6,98],[16,-9,0,-9,96],
+   [16,-11,0,-8,94],[20,-10,0,-6,95],[20,-7,0,-5,97],[17,1,2,1],
+   [2,17,4,5],[21,19,4,5],[21,18,3,6],[2,16,2,6],
+   [2,12,1,4],[1,8,1,3],[3,5,0,3,97],[18,3,0,2,96],[4,1,0,1,98],[4,0,0,0]],
+  // 星祷 · two hands lift the crystal, then buoyant recoil as the bolt leaves
+  [[4,0,0,2,98],[3,-1,1,0],[1,-2,3,-1],[5,-3,6,-3],
+   [6,-4,10,-5],[14,-5,14,-5],[14,-4,17,-5],[6,-3,18,-3],
+   [5,2,17,2],[1,4,15,5],[1,4,13,4],[5,2,11,1],
+   [6,0,8,-1],[5,-1,5,-3],[1,-1,2,0],[3,0,0,2,96],[4,0,0,1,97],[4,0,0,0]],
+  // 落梅 · compress, draw past the body, hold the blade at rest
+  [[4,-2,0,2],[18,-4,0,4,95],[18,-6,0,5,93],[20,-7,0,3,94],
+   [16,-8,0,-2,93],[16,-9,0,-5,92],[0,-6,1,-4],[17,1,2,1],
+   [1,16,3,4],[2,18,4,6],[2,15,3,5],[3,11,1,4],
+   [10,7,0,5,97],[11,5,0,4,94],[27,3,0,2,97],[18,1,0,2,98],[31,0,0,1],[31,0,0,0]],
+  // 破岳 · long-loaded overhead, land under the weight, lever it upright
+  [[4,-3,0,3,95],[5,-5,0,-1],[6,-8,2,-4],[7,-10,5,-8],
+   [24,-11,8,-11],[24,-10,10,-10],[8,-7,8,-6],[25,1,5,0],
+   [10,14,0,9,92],[11,15,0,10,88],[26,14,0,9,89],[26,12,0,8,91],
+   [26,10,0,6,93],[27,8,0,5,95],[11,5,0,3,97],[3,3,0,2,99],[4,1,0,1],[4,0,0,0]]
+];
 const formTracks = [
   null, [twinHigh,twinLow,twinHigh,twinSpin,twinLow],
   [jab,skyJab,jab,skyJab,lance], [cast,weave,cast,weave,comet],
@@ -412,8 +448,9 @@ export function sampleSword(sp, p, state) {
     return;
   }
   const diving = id === 7 && p.bossDive;
-  const variant = id<5 && formTracks[p.ars?.weapon]?.[id];
-  const t = ultimate ? nightDescent : id===5&&p.ars?.weapon===4 ? moonCharge : form || variant || (diving ? dive : finishing ? salute : tracks[id]);
+  const mastered = id===4 && strike && p.forge217?.hits?.[p.ars?.weapon]>=FINISH_AT && mastery217[p.ars.weapon];
+  const variant = !mastered && id<5 && formTracks[p.ars?.weapon]?.[id];
+  const t = ultimate ? nightDescent : id===5&&p.ars?.weapon===4 ? moonCharge : form || mastered || variant || (diving ? dive : finishing ? salute : tracks[id]);
   const age = p.followAge;
   const f = ultimate ? segment(.84-p.cast,0,.84,0,t.length-1)
     : form ? segment(p.ars.skill.age,0,p.ars.weapon===1?.5:p.ars.weapon===4?.53:p.ars.weapon===5?.66:.39,0,t.length-1)

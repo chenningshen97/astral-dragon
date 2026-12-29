@@ -1,4 +1,7 @@
+import {onRoad} from "./spiritAI217.js";
 import {STOPS,ports,nearestStop,dist211,ground211,snap211,path211,remaining211,follow211,recorded,lock211} from "./roads211.js";
+import {WanderPanel217} from "./wanderPanel217.js";
+import {findInterest217} from "./wander217.js";
 import {chart211,paint211} from "./trailArt211.js";
 import {resetTravel,stepTravel} from "./motion.js";
 import {LumiRig} from "./rig.js";
@@ -48,12 +51,13 @@ function template(){
  <div id="card211"><canvas id="portrait211" width="540" height="260"></canvas>
  <div class="cardInn"><small id="rType"></small><h2 id="rTitle"></h2><p id="rText"></p><ol id="rLegs" aria-label="途经地点"></ol><div id="rDist"></div>
  <div id="rActs"></div></div></div>
- <footer><span>${help}</span><div>${btn("less","−")}${btn("fit","全景")}${btn("more","＋")}${btn("locate",markIcon+"定位")}${btn("pin","路标")}</div></footer>
+ <footer><span>${help}</span>${btn("tale:book","奇遇　G","wBook")}<div>${btn("less","−")}${btn("fit","全景")}${btn("more","＋")}${btn("locate",markIcon+"定位")}${btn("pin","路标")}</div></footer>
  <div id="walk211"><div id="trip211"><small id="rTime"></small><strong id="rName"></strong><span id="rNav"></span></div>
- <div class="north211">${btn("map",markIcon+" 世界地图　M")}${btn("back","返回原区")}</div>
+ <div class="north211"><button data-action="sp:open">灵兽庭　F8</button>${btn("tale:book","奇遇　G","wBook")}${btn("map",markIcon+" 世界地图　M")}${btn("back","返回原区")}</div>
  <button id="mini211" data-action="road:map" aria-label="世界地图"><canvas width="240" height="160"></canvas></button>
  <div id="legend211"></div>${btn("use","", "rUse")}</div>
- <div id="msg211" role="status" hidden></div></div>`;
+ <div id="msg211" role="status" hidden></div>
+ <div id="w217" role="dialog" aria-label="路途奇遇" hidden></div></div>`;
 }
 export class Overland211{
  constructor(env,start,mode="map",dest){
@@ -85,11 +89,14 @@ export class Overland211{
   });
   this.root.querySelector(".endR").setAttribute("aria-label","关闭地图");
   this.use=this.root.querySelector(".rUse");
+  this.wander=new WanderPanel217(this);
+  this.interest217=findInterest217(this.wander.all,this.p);
   this.wire();
   this.view(mode!=="walk");
   if(dest)this.navigate(dest);
   this.tick(0);
  }
+ paintWander217(c,mini){this.wander.paint(c,mini);}
  blur(){this.keys={};this.drag=null;}
  toast(v){
   const el=this.el("msg211");el.textContent=v;el.hidden=false;this.until=this.t+2.45;
@@ -167,6 +174,7 @@ export class Overland211{
    const d=this.drag;if(d?.id!==e.pointerId)return;
    this.drag=null;if(d.moved)return;
    const q=local(e);
+   if(this.wander.hit(q))return;
    let choice=null,best=1;
    for(const o of STOPS){
     if(o.layer!==this.layer)continue;
@@ -191,13 +199,13 @@ export class Overland211{
   const near=this.p.layer===o.layer&&dist211(this.p,o)<34;
   const n=STOPS.filter(k=>recorded(this.s,k)).length;
   el("rCount").textContent=`足迹　${n} / ${STOPS.length}`;
-  el("rType").textContent=layers[o.layer]+"　 /　"+o.tag+(lock?"　·　尚未开放":o.id==="mark"?"":heard?"　·　已到访":"　·　未到访");
+  el("rType").textContent=layers[o.layer]+"　 /　"+o.tag+(lock?"　·　尚未开放":o.id==="mark"||o.id==="odd"?"":heard?"　·　已到访":"　·　未到访");
   el("rTitle").textContent=o.name;el("rText").textContent=lock||o.about;
   showLegs(el("rLegs"),this.p,this.plan,o,near);
   el("rDist").textContent=near?"已在附近":(o.layer!==this.p.layer?"途经云舟　·　":"沿途　")+remaining211(this.plan)+" 步　·　约 "+Math.max(1,Math.round(remaining211(this.plan)/130))+" 秒";
   for(let j=0;j<2;j++)this.root.querySelector('[data-action="road:layer'+j+'"]').classList.toggle("on",o.layer===j);
   const a=el("rActs");
-  a.innerHTML=near&&!lock&&o.id!=="mark"?btn("use",o.id==="dock"||o.id==="ship"?"搭乘云舟　F":"进入此地　F","go"):
+  a.innerHTML=near&&!lock&&o.id!=="mark"?btn("use",o.id==="odd"?"调查奇遇　F":o.id==="dock"||o.id==="ship"?"搭乘云舟　F":"进入此地　F","go"):
    btn("go",near?"前往此处　Q":"开始导航　Q","go");
   if(!near&&!lock&&heard&&o.id!=="mark")a.innerHTML+=btn("jump","快速抵达");
   if(o.id==="mark")a.innerHTML+=btn("clear","移除路标");
@@ -206,6 +214,7 @@ export class Overland211{
   ctx.drawImage(chart211(this.assets,o.layer).img,clamp(o.x-135,0,1266),y,270,130,0,0,540,260);
  }
  navigate(o){
+  if(o.id==="odd")this.s.wander217.lead=o.odd+1;
   this.sel=o;
   const path=path211(this.p,o);
   this.trip={path,step:1,target:o,wait:0};this.placed=false;
@@ -227,6 +236,8 @@ export class Overland211{
  }
  click(key){
   const [cmd,id]=key.split(":");
+  if(cmd==="tale")return this.wander.click(id);
+  if(this.wander.mode)return;
   switch(cmd){
    case "walk":return this.view(false);
    case "map":this.sel=this.trip?.target||nearestStop(this.p);return this.view(true);
@@ -248,7 +259,11 @@ export class Overland211{
     if(o.layer===this.p.layer&&dist211(o,this.p)<34)return this.enter(o);
     return this.navigate(o);
    }
-   case "use":return this.enter(this.map?this.sel:nearestStop(this.p,34));
+   case "use":{
+    const event=this.map?this.wander.all[this.sel?.odd]:this.wander.near();
+    if(event)return this.wander.visit(event);
+    return this.enter(this.map?this.sel:nearestStop(this.p,34));
+   }
    case "jump":{
     const o=this.sel;
     if(o.id==="mark"||lock211(this.s,o)||!recorded(this.s,o))return;
@@ -260,6 +275,8 @@ export class Overland211{
   }
  }
  key(k,repeat){
+  if(this.wander.mode){if(!repeat)this.wander.key(k);return;}
+  if(k==="KeyG"){if(!repeat)this.wander.book();return;}
   this.keys[k]=true;
   if(repeat)return;
   if(k==="KeyM")return this.click(this.map?"exit":"map");
@@ -302,7 +319,7 @@ export class Overland211{
     const x=(o.lx-this.cx)*this.zoom,y=(o.ly-this.cy)*this.zoom;
     const inside=x>48&&x<this.W-48&&y>16&&y<this.H-16;
     const behindHud=!this.map&&((y<178&&x<Math.min(288,.27*this.W)+76)||
-     (y<86&&x>this.W-335)||(y>this.H-86&&x<390)||
+     (y<86&&x>this.W-466)||(y>this.H-86&&x<390)||
      (y>this.H-48-Math.min(175,Math.max(100,this.W*.1))&&x>this.W-Math.min(254,Math.max(150,this.W*.15))-75)||
      (Math.abs(x-this.W/2)<160&&y>this.H*.88-70));
     const visible=o.layer===this.layer&&inside&&!behindHud;
@@ -316,20 +333,21 @@ export class Overland211{
    this.placed=true;
   }
   if(this.map)return;
-  const trip=this.trip,near=nearestStop(p,34),target=trip?.target;
+  const trip=this.trip,event=this.wander.near(),near=nearestStop(p,34),target=trip?.target;
   const distance=trip?Math.max(0,remaining211(trip.path,trip.step,p)-Math.floor(trip.wait)):0;
   const clock=minutes21(this.s);
   if(this.stamp!==clock){
    this.stamp=clock;
    this.el("rTime").textContent=stamp21(this.s)+"　"+pad(Math.floor(clock/60))+":"+pad(clock%60);
   }
-  const code=(near?.index??-1)+this.layer*100+(trip?1000:0);
+  const code=(event?30+event.index:near?.index??-1)+this.layer*100+(trip?1000:0);
   if(code!==this.hudKey){
    this.hudKey=code;
-   this.el("rName").textContent=target?target.name:near?.name||layers[this.layer];
+   this.el("rName").textContent=target?target.name:event?.name||near?.name||layers[this.layer];
    this.el("legend211").textContent=trip?"Q 停止导航　·　方向键接手　·　Shift 加速":"WASD 行走　·　Shift 跑步　·　点击地面前往";
-   this.use.hidden=!near||!!trip;
-   if(near&&!trip){
+   this.use.hidden=(!near&&!event)||!!trip;
+   if(event&&!trip)this.use.textContent="F　调查 · "+event.name;
+   else if(near&&!trip){
     const lock=lock211(this.s,near);
     this.use.textContent=lock||("F　"+(near.id==="ship"||near.id==="dock"?"搭乘云舟":"进入"+near.name));
     if(!lock&&!recorded(this.s,near)&&near.index>=13){
@@ -341,7 +359,7 @@ export class Overland211{
   if(this.lastDistance!==distance){
    this.lastDistance=distance;
    this.el("rNav").textContent=trip?(target.layer!==p.layer?"经云舟　":"沿金线　")+"还剩 "+distance+" 步":
-    near?near.about:layers[this.layer]+"　·　按 P 导航回家";
+    event?event.hint:near?near.about:layers[this.layer]+"　·　按 P 导航回家";
   }
  }
  step(h){
@@ -380,15 +398,18 @@ export class Overland211{
   const u=1-Math.exp(-h*6.6);cub.x+=cx*u;cub.y+=cy*u;
   cub.phase=((cub.phase||0)+Math.hypot(cx,cy)*u/33)%1;
   this.rig.update(p,h,this.look.appearance,true,cub.x<p.x?-1:1,false,this.sky);
+  this.interest217=findInterest217(this.wander.all,p);
+  onRoad(this,h,layer===p.layer?Math.hypot(p.x-ox,p.y-oy):0);
   this.s.cottage.offset+=h;
  }
  tick(dt){
   this.t+=dt;this.sky=weatherAt(this.s);
-  if(!this.map){
+  if(!this.map&&!this.wander.mode){
    this.acc+=Math.min(MAX_FRAME_DT,dt);
    while(this.acc>=FIXED_DT){this.step(FIXED_DT);this.acc-=FIXED_DT;}
    if(this.t-this.lastWrite>4)this.save();
   }
+  this.wander.update();
   this.resize();
   this.camera(dt);
   if(this.until&&this.t>=this.until){this.el("msg211").hidden=true;this.until=0;}

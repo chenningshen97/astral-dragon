@@ -1,3 +1,4 @@
+import {cloudProc} from "./cloudCompanion217.js";
 // Two bounded tapes. Capture slots never alias the take being played back.
 // A contact remembers a location, not an enemy reference. Moving out can dodge a replay.
 import {stats} from "./story.js";
@@ -230,6 +231,9 @@ export function duelHit(g,m,d,source,meta){
     }
   }
   const pet=g.s.sky.pet;
+  if(pet===0&&strong||pet===1&&source==="frost"||pet===2&&counter&&!r.moon||
+     pet===3&&rear||pet===4&&strong&&r.sap!==g.swingSerial||
+     pet===5&&strong&&r.wind!==g.swingSerial)cloudProc(g,true);
   if(pet===0&&strong)d*=1.14;
   if(pet===1&&source==="frost")m.slow=3;
   if(pet===2&&counter&&!r.moon){heal(g,.05);r.moon=2;}

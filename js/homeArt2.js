@@ -1,3 +1,4 @@
+import {paintCloudPet} from "./cloudCompanion217.js";
 // Estate extensions. Distinct backdrops are composited from the game's painted
 // vistas. Foliage, wings, flecks of light, ripples and steam use the home clock.
 import {tile21,seasonWash} from "./homeAtlas21.js";
@@ -8,8 +9,8 @@ import {tub} from "./homeBath21.js";
 import {pastime} from "./homeGuests21.js";
 import {stamp} from "./room.js";
 import {glint} from "./actors.js";
-import {RARITIES,weaponStyle} from "./gear.js";
-import {drawHeldBlade,bladePose} from "./heldBlade.js";
+import {RARITIES} from "./gear.js";
+import {drawMuseumWeapon} from "./forgePanel217.js";
 import {jobs} from "./homeCatalog2.js";
 import {botanicalImage} from "./homeBotany2.js";
 import {lodgings} from "./estateMap.js";
@@ -249,7 +250,7 @@ function pasture(c,actor,t,s,now){
   const x=452+sin(t)*7+52*jump,y=336+sin(t*3)*1.7-52*jump;
   oval(c,x,335,32-jump*8,8,"#421c4e59");
   if(k<0)drawLife(c,"rabbit",x,y,84);
-  else sprite(c,actor?.assets?.pets2||prepareLife("pets2"),3,2,k,x,y,104+sin(t*3)*1.8);
+  else paintCloudPet(c,actor?.assets?.pets2||prepareLife("pets2"),k,x,y,104,t,playing<2.1?-1:1,t*6,jump,jump,actor?.low||actor?.reduced);
   if(playing<2.1){
     const q=playing/2.1;
     const px=473+84*sin(q*PI),py=332-61*abs(sin(q*PI*3));
@@ -278,36 +279,7 @@ function pier(c,actor,t){
     }
   }
 }
-// Reuse the held blade's pre-rendered bevel and fuller. Reverse its painted
-// hand attachment to mount it by the guard; no sprite copies or recolouring.
-const showcase={rating:{rank:0},starAngle:0};
-function mountedBlade(c,item,i,t,bright){
-  const pose=bladePose("lumi",0);
-  c.rotate((i-1)*.33);
-  c.translate(0,29);
-  c.lineCap="round";
-  c.strokeStyle="#3d1b44";c.lineWidth=8;
-  c.beginPath();c.moveTo(0,0);c.lineTo(0,24);c.stroke();
-  c.strokeStyle="#f19554";c.lineWidth=3;c.stroke();
-  oval(c,0,25,5,5,bright,"#5d2c50",0,1.6);
-  for(let k=0;k<2;k++){
-    c.save();
-    if(k)c.scale(-1,1);
-    c.beginPath();c.moveTo(0,1);
-    c.quadraticCurveTo(14,-1,23,-13);
-    c.quadraticCurveTo(29,-4,12,1);c.lineTo(16,6);c.lineTo(0,5);c.closePath();
-    c.fillStyle="#ffc85e";c.strokeStyle="#55213e";c.lineWidth=2;c.stroke();c.fill();
-    c.restore();
-  }
-  c.save();
-  c.rotate(-PI/2-pose.angle);c.translate(-pose.x,-pose.y);
-  showcase.starAngle=t*1.4;showcase.rating.rank=item.rarity;
-  drawHeldBlade(c,"lumi",0,item.vfxStyle||weaponStyle(item).id,showcase);
-  c.restore();
-  oval(c,0,0,6,7,bright,"#722c66",0,2);
-  glint(c,-1,-3,6,0);
-}
-function display(c,s,i,t){
+function display(c,s,i,t,lite){
   const x=armX[i],y=i===1?291:302,id=s.decor.arms?.[i];
   const bag=s.gear.bag;
   let item=null;
@@ -319,7 +291,12 @@ function display(c,s,i,t){
   oval(c,0,0,48,48,"#211b4259",bright,0,2);
   oval(c,0,0,43,43,"","#ffedb8");
   for(let j=0;j<6;j++)glint(c,48*cos(j*PI/3+t*.49),48*sin(j*PI/3+t*.49),5,0);
-  if(item)mountedBlade(c,item,i,t,bright);
+  if(item){
+    const r=s.forge217?.stands[i];
+    c.rotate(-PI/2+(i-1)*.23);
+    c.scale(.45,.45);
+    drawMuseumWeapon(c,item,r?.form||0,r?.skin||0,t,lite,s.life?.outfit?.weapon);
+  }
   else drawLife(c,"crystal",0,26,54);
   c.restore();
 }
@@ -334,7 +311,7 @@ export function attractions(c,area,e,t,s,now){
     drawProp(c,"basket",450,287,118);stamp(c,10,387,283,61);stamp(c,11,518,291,72);
     drawProp(c,"tank",728,313,136);
   }else if(area==="gallery"){
-    for(let i=0;i<3;i++)display(c,s,i,t);
+    for(let i=0;i<3;i++)display(c,s,i,t,e.low||e.reduced);
   }else if(area==="springhouse"){
     tub(c,653,373,t,false);
     tub(c,653,373,t,true);

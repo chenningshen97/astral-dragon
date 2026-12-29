@@ -1,3 +1,5 @@
+import {setStand} from "./forge217.js";
+import {standControls217,paintSample217} from "./forgePanel217.js";
 import {MARKET_GOODS as PRODUCTS,cottageAction,jobStatus} from "./cottage.js";
 import {fish,motion} from "./fishing.js";
 import {reelFish} from "./story.js";
@@ -103,6 +105,14 @@ export class Archive {
   destroy(){this.bath?.destroy();}
   say(text){const el=this.e.host.querySelector(".ha-tip");if(el)el.textContent=text;}
   act(cmd){
+    if(this.arms&&/^stand217:[0-5]:[0-5]$/.test(cmd)){
+      const [,form,skin]=cmd.split(":");
+      if(setStand(this.e.s,+this.keyName,+form,+skin)){
+        this.e.commit();
+        this.refresh();
+      }
+      return;
+    }
     if(!this.arms||!/^hang:(\d+|clear)$/.test(cmd))return;
     const i=cmd.slice(5),id=i==="clear"?"":this.arms[i]?.id;
     if(exhibit(this.e.s,+this.keyName,id)){
@@ -113,7 +123,7 @@ export class Archive {
   refresh(){
     if(this.bath)return;
     const {s,host}=this.e,key=this.keyName;
-    let title=headings[key],details="",rows="";
+    let title=headings[key],details="",rows="",controls="";
     const card=(icon,name,hint,dim)=>`<article class="${dim?"empty":""}">${icon}<b>${name}</b><small>${hint}</small></article>`;
     if(key==="stock"){
       const stock=s.cottage.pantry;
@@ -127,17 +137,23 @@ export class Archive {
       rows=ECHOES.map((a,i)=>card(trophyIcon(i),s.echoes.won[i]?a.trophy:"未收藏",a.place,!s.echoes.won[i])).join("");
     }else{
       title=["左侧","中央","右侧"][+key]+"展台";
-      details="选择武器的光影留在展台 · 仍可装备，分解后光影会随之消失";
+      details="先选形态与工坊幻化，再选武器投影。真品仍可装备，分解后投影消失。";
+      controls=standControls217(s,+key);
       this.arms=s.gear.bag.filter(a=>a.slot==="weapon");
       rows=this.arms.map((a,i)=>{
         const rank=RARITIES[a.rarity]||RARITIES[0],idx=s.decor.arms.indexOf(a.id);
         return `<button data-action="home:hang:${i}" aria-pressed="${idx===+key}">
-          <img src="./art/eq_weapon.webp" alt=""><b>${safe(a.name)} +${a.enhance||0}</b>
+          <canvas width="230" height="124" data-mount="${i}"></canvas><b>${safe(a.name)} +${a.enhance||0}</b>
           <small style="color:${rank.color}">${rank.name}${idx===-1?"":" · 展台 "+(idx+1)}</small></button>`;
       }).join("")+`<button data-action="home:hang:clear">${lifeIcon("crystal")}<b>清空展台</b>
       <small>${this.arms.length?"保留武器":"获得武器后可来陈列"}</small></button>`;
     }
     host.innerHTML=`<section class="ha-archive"><header><div><h3>${title}</h3><div class="ha-tip">${details}</div></div>
-      <button data-action="home:back">返回　Esc</button></header><div class="ha-grid">${rows}</div></section>`;
+      <button data-action="home:back">返回　Esc</button></header>${controls}<div class="ha-grid">${rows}</div></section>`;
+    if(this.arms){
+      const rack=s.forge217.stands[+key];
+      for(const el of host.querySelectorAll("[data-mount]"))
+        paintSample217(el,this.arms[el.dataset.mount],rack.form,rack.skin,s.life?.outfit?.weapon);
+    }
   }
 }

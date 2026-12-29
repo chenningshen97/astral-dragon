@@ -104,6 +104,7 @@ export function createSoundscapeState() {
     claimed: {},
     grandClaimed: false,
     bonusPoints: 0,
+    mirror:{wins:0,best:0,counters:0,worn:false},
   };
 }
 
@@ -131,6 +132,14 @@ export function sanitizeSoundscapeState(raw, saveCtx = null) {
     for (const def of WORLD_SOUNDS) {
       if (def.check(saveCtx)) base.unlocked[def.id] = true;
     }
+  }
+  const m=raw?.mirror;
+  if(m && SOUND_IDS.every(id=>base.unlocked[id]) && Number.isSafeInteger(m.wins) && m.wins>0){
+    base.mirror={
+      wins:Math.min(9999999,m.wins),worn:m.worn===true,
+      best:Number.isSafeInteger(m.best)&&m.best>0?Math.min(99999999,m.best):0,
+      counters:Number.isSafeInteger(m.counters)&&m.counters>0?Math.min(9999999,m.counters):0
+    };
   }
   return base;
 }

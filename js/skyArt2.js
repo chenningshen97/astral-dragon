@@ -1,3 +1,4 @@
+import {paintCloudPet,cloudEscort} from "./cloudCompanion217.js";
 // Atelier 2.1
 import {drawProp} from "./estateAtlas.js";
 
@@ -70,7 +71,8 @@ export function paintSite(v,o,t,g,a){
  }
  if(k==="tame"){
   v.circle(x,y,28,"#35264b38","",0,6);
-  sprite(c,a.pets2,3,2,sub,x,y-3+hover,82,1,.037*sin(t*2),1+.02*sin(t*3));return;
+  const ready=Math.hypot(x-g.p.x,y-g.p.y)<145;
+  paintCloudPet(c,a.pets2,sub,x,y-3,82,t,g.p.x>x?-1:1,t*(ready?7:3.7),ready?.42:0,0,v.vfx.lite);return;
  }
  let tile=k==="shop"?sub:k==="port"||k==="home"?4:k==="cross"||k==="leave"?5:k==="secret"?6:k==="escort"?7:k==="chest"?8:k==="event"?[10,6,7][worldEvent(g.s)]:k==="fish"?4:o.id.startsWith("plate")?6:k==="gather"?10:9;
  const floating=tile===4||tile===9||tile===10;
@@ -199,11 +201,7 @@ export function paintEntourage(v,g,t,a){
  const walk=g.p.run,face=g.p.face||1;
  if(b.saga.party>=0)guest(v,a.allies2,b.saga.party,u.x,u.y,96,t,-face,walk);
  if(b.contract===1&&!g.duel)guest(v,a.folk2,4,u.x-face*55,u.y+40,68,t,-face,walk);
- if(b.pet>=0){
-  const h=57+min(b.tame[b.pet],10),fly=b.pet===5||b.pet===1;
-  v.circle(u.u,u.v,h*.25,"#38204736","",0,5);
-  sprite(v.c,a.pets2,3,2,b.pet,u.u,u.v-(fly?11+sin(t*3)*5:walk?abs(sin(t*8))*6:1),h,-face,.06*sin(t*3),1+.03*sin(t*5));
- }
+ if(b.pet>=0)cloudEscort(v,g,a.pets2,t);
 }
 function snowman(v,x,y){
  const c=v.c;

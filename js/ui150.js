@@ -1,3 +1,4 @@
+import {mirrorLink} from "./mirror217.js";
 // Commercial Japanese-Fantasy RPG UI renderers for v1.5.0 "龙魂觉醒"
 // Covers: Hero Showcase Hub, 5-Stage Evolution Preview, Visual SVG 3-Route Talent Tree,
 // Companion Bond/Gifts/Stories/Combos, Awakening Story Journal + Puzzle/Choices, Bellvale Echoes.
@@ -452,6 +453,7 @@ function renderEchoesTab(s) {
       <div class="rpg-bar xp"><i style="width:${prog.pct}%"></i></div>
       <small>每找回一种声音，当地就会响起新的旋律。回去看看风景的变化，也听听伙伴怎么说。</small>
     </div>
+    ${mirrorLink(s)}
     <div class="chime-pages">${cards}</div>
     <div class="chime-grand">
       <div>

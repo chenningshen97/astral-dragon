@@ -1,3 +1,4 @@
+import {cubSkin} from "./spirits217.js";
 import {paintCub} from "./nianArt.js";
 import {stageOf} from "./nian.js";
 import {PAIR_RADIUS} from "./bond.js";
@@ -226,5 +227,5 @@ export function paintPair(v,assets,g,lite){
     }
   }
   c.restore();
-  paintCub(c,assets,tier,t<.33||back>.12?5:1,bx,by,95+tier*7,back>.1?-sign:sign,t,lite);
+  paintCub(c,assets,tier,t<.33||back>.12?5:1,bx,by,95+tier*7,back>.1?-sign:sign,t,lite,0,cubSkin(g.s));
 }

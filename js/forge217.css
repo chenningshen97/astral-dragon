@@ -1,0 +1,78 @@
+/* Workshop. The weapon glass is lit by each selected enamel's actual hue. */
+#popup .open217{width:100%;display:flex;align-items:center;gap:10px;border:1px solid #e5bb865e;border-radius:12px;background:linear-gradient(105deg,#28234666,#21254cec 52%,#162640ea),url("../art/nightGorge.webp") 40% 60%/cover;color:#ffe9ad;font:bold 18px KaiTi,serif;letter-spacing:1.5px;padding:11px 16px;margin:12px 0}
+.open217::before{content:"✦";font-size:24px}
+.open217 span{margin-left:auto;font:500 14px system-ui;color:#e6e2ff;letter-spacing:.5px}
+#popup.forge217 .dialog{width:min(94vw,930px);max-height:95dvh;scrollbar-gutter:stable;background:radial-gradient(ellipse at 0 0,#38305690,transparent 62%),linear-gradient(150deg,#171d3dfc,#100f23fc)}
+.studio217{font:15px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#faf2e4}
+.studio217 small{display:block;font-size:13px;line-height:1.45;color:#bfcdea;margin-top:3px}
+.studio217 b{font:bold 20px KaiTi,serif;color:#ffe9b8;letter-spacing:1px}
+.studio217 nav,.stand217{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-bottom:13px}
+.studio217 button,.stand217 button{border-radius:10px;background:#d0bdff0a;border:1px solid #ecdfff36;padding:8px;color:#e2e4ff}
+.studio217 nav button{display:flex;align-items:center;justify-content:center;gap:3px;padding:3px 2px;font-weight:600}
+.studio217 nav canvas{display:block;width:54%;height:auto}
+.studio217 button:is(:hover,:focus-visible),.stand217 button:focus-visible{outline:1px solid #ffe9af80;background-color:#b2a7f326}
+.studio217 nav [aria-pressed=true],.stand217 [aria-pressed=true]{background:linear-gradient(#f0b05e4f,#ffd79512);border-color:#efc46a;color:#fff2b8}
+.work217{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(338px,1fr);gap:18px}
+.dais217{position:relative;border:1px solid #ead1898c;border-radius:16px;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,#1915366b,#151335a0 42%,#070822ef 88%),url("../art/nightGorge.webp") center 60%/cover}
+.dais217::before{position:absolute;content:"";inset:0;background:radial-gradient(ellipse at 48% 42%,var(--ink),transparent 68%);opacity:.26;mix-blend-mode:screen}
+.orbit217{position:absolute;left:50%;top:42%;width:52%;aspect-ratio:1;border:1px solid #ffebb176;border-radius:50%;box-shadow:0 0 0 7px #ffeec410,0 0 0 8px #ffeec440;transform:translate(-50%,-50%);animation:fgClock 86s linear infinite}
+.orbit217::before,.orbit217::after{content:"";position:absolute;inset:-11%;transform:rotate(45deg);border:1px solid #ffe9b361;border-radius:45% 5%;box-shadow:0 0 20px #fbe99c35}
+.orbit217::after{transform:rotate(-45deg);border-radius:5% 45%;inset:6%}
+@keyframes fgClock{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.studio217.still .orbit217{animation:none}
+.dais217 canvas{width:96%;height:79%;object-fit:contain;position:absolute;left:2%;top:1%;filter:drop-shadow(2px 5px 4px #100d36b5)}
+.caption217{position:absolute;inset:auto 8px 12px;text-align:center;text-shadow:0 2px 6px #10132b}
+.caption217 b{display:block;font-size:23px;letter-spacing:3px;color:var(--ink)}
+.caption217 div{font-size:13px;color:#fff1d0;margin-top:6px}
+.steps217{display:inline-flex;gap:8px;color:#9295b6;margin-left:9px}
+.steps217 span::before{content:"◇ ";color:inherit}
+.steps217 .done{color:#ffdf8c}
+.steps217 .done::before{content:"◆ "}
+.aside217{padding:5px 0}
+.dyes217{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.dyes217 button{display:flex;align-items:center;text-align:left;gap:14px;padding:11px 7px 11px 15px}
+.dyes217 button[aria-pressed=true]{border-color:var(--ink);background:linear-gradient(115deg,color-mix(in srgb,var(--ink) 17%,transparent),#29275342)}
+.dyes217 i{flex:0 0 18px;height:18px;transform:rotate(45deg);border:1px solid #ffecb2;box-shadow:0 0 10px color-mix(in srgb,var(--ink) 35%,transparent);background:conic-gradient(#f8fafc 0 45deg,var(--ink) 45deg 135deg,#2c2f5e 135deg 225deg,color-mix(in srgb,var(--ink) 55%,#34307c) 225deg 315deg,#f8fafc 315deg)}
+.dyes217 span{color:var(--ink);font-size:16px;font-weight:650;line-height:1.2}
+.dyes217 small{font-size:12px;font-weight:400}
+.studio217 .apply217{width:100%;padding:10px;color:#301d19;font-weight:700;background:linear-gradient(#ffefbf,#e5af53);text-shadow:none}
+.studio217 button.apply217:disabled{opacity:1;color:#e0ddfb;background:#51496a80}
+.lesson217,.studio217 footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.lesson217{padding:13px 18px;background:#788acd11;border:1px solid #919ee337;border-radius:13px}
+.lesson217>div:last-child{flex:0 0 23%;color:var(--ink);font-size:14px}
+.lesson217 em,.lesson217 i{display:block;background:#0e0d21;height:6px;border-radius:12px}
+.lesson217 em{margin-top:8px}
+.lesson217 i{background:linear-gradient(90deg,#ae92fb,var(--ink))}
+.studio217 footer{font-size:13px;color:#afbcd7}
+.studio217 footer button{padding:7px 17px;min-width:max-content;color:#ffdfaa}
+#estate .ha-grid canvas{width:116px;height:auto}
+.stand217{flex:none}
+.stand217 button{padding:5px}
+.stand217 button:disabled{opacity:.4}
+@media(max-width:845px){
+ .work217{grid-template-columns:1fr}
+ .dais217{height:300px}
+ .dyes217{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .studio217 nav button{flex-direction:column;gap:1px}
+ .studio217 nav canvas{width:68%}
+}
+@media(max-width:570px){
+ .dyes217{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .dyes217 button{gap:8px;padding:9px}
+ .lesson217{display:block}
+ .lesson217>div:last-child{margin-top:10px}
+ .stand217{gap:2px}
+ .stand217 button{font-size:12px;padding:5px 0}
+ .steps217{display:flex;justify-content:center;margin-left:0}
+}
+.lesson217>button{white-space:nowrap;color:#ffdfaa;font-size:14px}
+.lesson217>div:first-child{flex:1}
+#gear-tip{width:min(364px,calc(100vw - 28px))}
+#gear-tip .tip217{background:#070c2194;border:1px solid #b6aef33d;border-radius:8px;padding:6px 9px;margin-bottom:8px;color:#fae8b4;overflow-wrap:anywhere}
+.tip217>div{display:flex;gap:2px 10px;flex-wrap:wrap;justify-content:space-between}
+.tip217 .gain{color:#78ebc6}
+.tip217 .loss{color:#ff9e9b}
+@media(max-height:620px){
+ #gear-tip{font-size:11px;line-height:1.25;width:min(440px,calc(100vw - 28px))}
+ #gear-tip .tip-sec{margin-top:4px}
+}

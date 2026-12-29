@@ -1,3 +1,5 @@
+import {drawSpirit} from "./spiritArt217.js";
+import {visitSpirit} from "./spiritAI217.js";
 import {LandscapeEditor} from "./homeYard21.js";
 import {MeadowBook,animals,herdTick} from "./homeRanch21.js";
 import {stageNames,growth,yield21,cropSeason,names21} from "./homestead21.js";
@@ -180,6 +182,7 @@ export class Estate {
     this.seedInfo.hidden=indoor(area);
     this.elapsed=1;
     this.refresh();
+    this.spirit=null;
     this.cub=this.s.nian?.wins&&(area==="room"||this.s.nian.follow)?new EstateCub(this):null;
     this.resize(true);
     this.updateInfo();
@@ -604,6 +607,7 @@ export class Estate {
     if(this.guests?.length)guestTick(this,h);
     this.lounge.tick(this,h);
     this.cub?.tick(this,h);
+    visitSpirit(this,h,.88,indoor(this.area));
     if(contact) this.fx.foot(this);
     this.room.rig.update(p,h,this.room.opts.appearance);
     if(dest && (d<=pace*h+.01 || norm<.001)) {
@@ -617,6 +621,7 @@ export class Estate {
     if(this.lounge.prop)return;
     const cub=this.cub;
     const behind=cub&&behindLumi(cub,p,this.room.opts.scale);
+    drawSpirit(c,this.spirit,this.s,p,this.t,this.low||this.reduced,.81);
     if(behind)paintFriend(c,this,this.low||this.reduced);
     if(this.s.festival?.equipped) {
       drawFestivalLamp(c,p.x-this.lampOffset,p.y-36,this.reduced?0:this.t,36,this.s.festival.wish);
@@ -636,6 +641,7 @@ export class Estate {
   }
   drawRest(c){
     if(!this.lounge.prop)return;
+    drawSpirit(c,this.spirit,this.s,this.p,this.t,this.low||this.reduced,.81);
     paintRest(c,this,this.low||this.reduced);
     if(this.cub)paintFriend(c,this,this.low||this.reduced);
   }

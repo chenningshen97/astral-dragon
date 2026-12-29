@@ -1,3 +1,5 @@
+import {INLAYS} from "./forge217.js";
+import {paintForging} from "./forgeArt217.js";
 import { bakeArsenal, drawForm } from "./arsenalArt.js";
 // Measured at the guard and point of each illustrated sword in 314px cells.
 // Keep the painted grip and gem on the hand. Only extend the steel beyond it.
@@ -92,6 +94,7 @@ const blades = new Map();
 let gold, silver;
 const sheaths = [null, "petal", "seaglass", "sunrise", "celadon"];
 const palettes = {
+  mirror: INLAYS[5].inks,
   sunrise:["#5b1034","#af0424","#ff7739","#fff2a9"],
   celadon:["#0a2844","#10616c","#2dd5af","#e9fffb"],
   petal: ["#420e3f", "#b8234b", "#ff9255", "#fff499"],
@@ -169,6 +172,14 @@ function bakeEdge(id, curved, emission = false) {
     paint("M9 0 Q74 28 126 3 Q81 44 9 4Z", shadow);
     paint("M10 7 Q75 53 126 3 Q78 43 10 7Z", tip);
     paint("M53 7 L56 15 L66 18 L56 19 L53 27 L51 19 L43 15 L51 15Z", "#fff");
+  } else if (id === "mirror") {
+    rim("M3 -10L31 -13L36 -8L83 -11L94 -17L132 0L94 17L83 11L36 8L31 13L3 10Z");
+    paint("M6 -7L95 -9L127 0L95 10L7 8Z", edge);
+    paint("M15 0L79 -10L111 0L79 10Z", line);
+    paint("M37 0L77 -6L123 0L77 6Z", "#6de8ff");
+    paint("M35 0L78 -3L126 0L78 3Z", tip);
+    paint("M88 0L94 -10L98 0L94 10Z", shadow);
+    paint("M91 0L94 -6L96 0L94 6Z", tip);
   } else if (id === "sunrise") {
     rim("M3 -10L38 -13L36 -17Q91 -11 132 -5Q93 17 50 11L10 14Z");
     paint("M7 -8L39 -10L40 -14L126 -4Q91 13 42 9L11 11Z",edge);
@@ -307,7 +318,7 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 
   const pose = bladePose(sheet, index);
   const key = style?.id || style;
   const base = blades.get(key) || blades.get("frost");
-  const cached = blades.get(sheaths[weapon]) || base;
+  const cached = blades.get(INLAYS[p?.forge217?.skins?.[0]]?.mark) || blades.get(sheaths[weapon]) || base;
   if (!pose || !cached) return;
   if (drawForm(c,pose,p,lite,sheet,index)) return;
   const image = pose.curved ? cached.curved : cached.straight;
@@ -318,6 +329,11 @@ export function drawHeldBlade(c, sheet, index, style, p, lite = false, weapon = 
   c.rotate(pose.angle);
   c.imageSmoothingQuality = "medium";
   c.drawImage(image, -4 * scale, -26, 144 * scale, 72);
+  if(!pose.curved&&(p?.tempering||p?.forge217?.skins?.[0])){
+    c.save();c.scale(scale,1);
+    paintForging(c,p,0,lite);
+    c.restore();
+  }
   if (p && !lite) {
     const alpha = c.globalAlpha;
     const clock = p.starAngle || 0;

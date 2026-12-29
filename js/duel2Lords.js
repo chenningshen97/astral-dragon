@@ -1,3 +1,4 @@
+import {glassStep,glassCast,shatter,MOONSTRIKE} from "./mirror217.js";
 // The hit regions below also drive the telegraph renderer. All points are in
 // world space and lock at the start of a warning, including delayed strikes.
 import {walk,move,dist} from "./world.js";
@@ -215,6 +216,7 @@ export function duelAI(g,m,dt){
   }
   if(!g.duel||g.ko)return true;
   if(d.world)advance21(g,m,dt);
+  if(d.mirror)glassStep(g,m,dt);
   if(d.strike>0)d.strike-=dt;
   if(d.echo>0)d.echo-=dt;
   if(d.clap>0)d.clap-=dt;
@@ -233,7 +235,7 @@ export function duelAI(g,m,dt){
   if(m.stun||m.broken||m.phaseInv>0)return true;
   if(d.cast>0){d.cast=max(0,d.cast-dt);return true;}
   d.timer-=dt;
-  if(d.timer<=0&&(!d.world||d.read<=0)){launch(g,m);return true;}
+  if(d.timer<=0&&(!d.world||d.read<=0)){if(d.mirror)glassCast(g,m,ring,line);else launch(g,m);return true;}
   const dx=p.x-m.x,dy=p.y-m.y,n=hypot(dx,dy)||1;
   d.fx=dx/n;d.fy=dy/n;m.face=dx<0?1:-1;
   const step=m.speed*dt*(m.slow>0?.62:1);
@@ -270,14 +272,18 @@ export function tickCasts(g,dt){
     q.done=true;q.flash=.28;q.life=.001;
     if(m.duel.boss&&m.duel.strike<=0){
       g.emit("fx","lordStrike",m);m.duel.strike=.2;
+      if(m.duel.mirror)m.duel.tempo=.36;
     }
     if(q.fx===4){
-      const spot=checkSpot(g,q.x+q.cos*94,q.y+q.sin*94);
+      let spot=checkSpot(g,q.x+q.cos*94,q.y+q.sin*94);
+      if(m.duel.mirror&&!walk(g.s.zone,spot.x,spot.y))spot=q;
       m.x=spot.x;m.y=spot.y;m.duel.clap=.24;
     }
     if(!insideCast(q,p))continue;
     const old=g.s.hp;
+    const counter=q.fx===MOONSTRIKE&&p.inv>0&&p.dash>0&&p.buff<=0;
     g.hurt(round(m.dmg*(q.fx===4?1.14:1)),m);
+    if(counter&&!g.ko)shatter(g,m);
     if(g.ko)return;
     if(old<=g.s.hp)continue;
     if(q.fx===1||q.fx===2||q.fx===3)p.slow=max(p.slow||0,q.fx===1?2.75:1.56);

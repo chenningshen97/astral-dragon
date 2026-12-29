@@ -1,3 +1,7 @@
+import {spiritStep,guardSpirit} from "./spiritAI217.js";
+import {spiritKill,soothe} from "./spirits217.js";
+import {recordMirror} from "./mirror217.js";
+import {bindForge, creditStrike, forgeStage} from "./forge217.js";
 import {resetDuel,tickDuel,duelHit,duelHurt,duelAI,partyCombo,duelBlocked} from "./duel2.js";
 import {skyGoal, tickSky} from "./sky2.js";
 import {encounterHit21,reflect21} from "./duel2Lords.js";
@@ -325,6 +329,7 @@ export class Game {
     };
     initFighter(this.p);
     this.p.ars=initArms(s);
+    this.strides217=null;this.spirit=null;
     this.p.buddy=buddyState();this.p.mounted=false;this.cub=null;
     cancelFollow(this.p);
     const dAb = dragonAbilities(s);
@@ -337,10 +342,12 @@ export class Game {
     this.p.weaponId = this.activeWeaponStyle().id;
     if (this.attackBufferSec) this.p.attackBufferSec = this.attackBufferSec;
     this.arena = null;
+    bindForge(this);
     this.evoTrial = null;
     this.pet = { x: spawn.x - 65, y: spawn.y + 20, cool: 0, shieldCool: 0, scanCool: 0 };
     this.petHint = null;
     if (!this.banter) this.banter = createBanterState();
+    else this.banter.activeTimer = 0;
     this.mobs = [];
     this.shots = [];
     this.hazards = [];
@@ -392,6 +399,7 @@ export class Game {
     if (!this.p) return;
     resetWeaponState(this.p);
     const w = this.activeWeapon();
+    this.p.tempering=forgeStage(w?.enhance);
     this.p.style = weaponStyle(w);
     this.p.tier = weaponTier(w?.rarity);
     this.p.weaponId = this.p.style.id;
@@ -403,12 +411,14 @@ export class Game {
   }
 
   syncWeaponStyle() {
-    const style = this.activeWeaponStyle();
+    const w = this.activeWeapon();
+    this.p.tempering = forgeStage(w?.enhance);
+    const style = weaponStyle(w);
     if (this.p.weaponId !== style.id) {
       this.onWeaponChange();
     } else {
       this.p.style = style;
-      this.p.tier = this.activeWeaponTier();
+      this.p.tier = weaponTier(w?.rarity);
     }
   }
 
@@ -3361,6 +3371,8 @@ export class Game {
     const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
+    if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
+    creditStrike(this,realDmg,source,hitMeta);
     if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8) && realDmg > 0) {
       this.bossReport.damage += realDmg;
       if (source === "execute") this.bossReport.executions++;
@@ -3427,6 +3439,7 @@ export class Game {
       finisher: !!hitMeta?.finisher,
       chargeTier: hitMeta?.chargeTier || 0,
       heavyBlade,
+      spiritForce:hitMeta?.spiritForce||0,
       form: hitMeta?.form ?? this.p.ars.weapon,
       blocked: blockedFront || !!o.coreShield,
       beat: hitMeta?.beat ?? -1,
@@ -3709,6 +3722,7 @@ export class Game {
       }
       s.ore++;
       s.kills++;
+      spiritKill(this);
       // Stage 6 Step 4: Partner Co-op defeat 2 enemies in Moon Grove
       const awKill = ensureAwakening(s);
       if (isAwakeningUnlocked(s) && awKill.step === 4 && s.zone === 1) {
@@ -3895,6 +3909,7 @@ export class Game {
     ) {
       d = Math.max(1, Math.round(d * 0.65));
     }
+    if(d>0&&(d=guardSpirit(this,d))<=0)return;
     // Guard Shield absorb barrier (gd_shield)
     if (p.absorbShield > 0) {
       const absorbed = Math.min(p.absorbShield, d);
@@ -3934,6 +3949,7 @@ export class Game {
     const prevPlayerHp = s.hp;
     if(this.run199?.powers&64)d=Math.max(1,Math.ceil(d*.7));
     s.hp = Math.max(0, s.hp - d);
+    soothe(this,stHurt.max);
     if(d>0)cancelPose(p);
     if (s.hp < prevPlayerHp && this.bossReport && !this.bossReport.finalized) {
       this.bossReport.hitsTaken++;
@@ -5490,7 +5506,7 @@ export class Game {
       p.idleSec = (p.idleSec || 0) + dt;
     }
     if (foot && !p.flying && !p.attack && !p.art && !p.dash && !p.cast) {
-      const snowy = !this.arena && !this.nian && sky.weather === "snow";
+      const snowy = !this.arena && !this.nian && !this.duel && !this.room2 && sky.weather === "snow";
       if (snowy && !p.mounted) stepInSnow(this.snowTrail, p, skyTime(s));
       this.emit("fx", "step", p, s.zone, snowy ? "snow" : getSurfaceType(s.zone, p.x, p.y));
     }
@@ -5510,6 +5526,7 @@ export class Game {
     }
 
     tickResidents(this, sky, dt);
+    spiritStep(this,dt,sky,st);
 
     const pet = this.pet;
     if (pet.shieldCool > 0) pet.shieldCool = Math.max(0, pet.shieldCool - dt);

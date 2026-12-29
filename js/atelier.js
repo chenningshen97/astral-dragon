@@ -176,6 +176,8 @@ export class Acting {
     this.reveal=this.turn=this.previousSpeed=this.previousX=0;
     this.swordPhase=this.recoil=0;
     this.shade=this.warm=this.chill=this.wave=this.restTime=this.notice=this.curious=0;
+    this.wasArmed=this.fieldShade=false;
+    this.exhale=0;
     this.sun=false;
     this.bangs=this.bangsRate=this.hairWind=this.hairRate=0;
     this.ankle=0;
@@ -358,6 +360,20 @@ export class Acting {
     this.recoil=sin(PI*this.swordPhase);
     sp.tilt+=this.recoil*.055*sp.face;
     sp.squashY*=1-.024*this.recoil;
+    // A release breath after the grip relaxes. Read the existing sheathing
+    // clock so a new attack, a gesture or movement takes priority immediately.
+    if(p.drawn>.8)this.wasArmed=true;
+    if(p.peace>4.3||!quiet&&!p.drawn)this.wasArmed=false;
+    this.exhale=this.wasArmed&&quiet&&!gesture&&p.drawn===0&&p.peace>3.2?
+      envelope(p.peace,3.22,3.5,3.66,4.26):0;
+    if(this.exhale){
+      this.right+=.19*this.exhale;
+      this.left+=.1*this.exhale;
+      this.head+=.06*this.exhale;
+      this.nod+=3.7*this.exhale;
+      this.blink=max(this.blink,envelope(p.peace,3.32,3.42,3.5,3.64));
+      sp.squashY*=1-.016*this.exhale;
+    }
     // Props are tied to a free hand. Travel, drawing the blade and a
     // manual gesture immediately release the hand back to the main rig.
     const free=quiet&&sp.row==="front"&&sp.index===7&&p.drawn===0&&!gesture&&!show&&this.fatigue<.3;

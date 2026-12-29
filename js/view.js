@@ -1,3 +1,8 @@
+import {cubSkin} from "./spirits217.js";
+import {prepareSpirits,drawSpirit,spiritEffects} from "./spiritArt217.js";
+import {RainKit,prepareCanopy} from "./rain217.js";
+import {mirrorZone} from "./mirror217.js";
+import {paintGlassActor,paintGlassFloor} from "./mirror217Art.js";
 import {drawDuel,drawLord} from "./duel2.js";
 import {paintSite,paintSky,paintEntourage,paintFinery,paintDuet2,paintRoute2,paintRoom2} from "./skyArt2.js";
 import { ringGapHalf } from "./arsenal.js";
@@ -65,7 +70,7 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps,"valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
+      ...maps,"spirits217","leap217","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
@@ -93,6 +98,7 @@ export async function preload() {
         : img;
     }),
   );
+  prepareSpirits(assets);
   // Load ready 1.5.0 art assets cleanly via manifest (never requests non-existent files).
   await Promise.allSettled(
     readyCanvasAssetEntries().map(async (entry) => {
@@ -127,6 +133,7 @@ export async function preload() {
   prepareActors(assets);
   bakeGarden();
   bakeWeather();
+  prepareCanopy();
   bakeSeasons(assets, maps);
 }
 
@@ -169,6 +176,7 @@ export class View {
     this.t = 0;
     this.vfx = new StageFX();
     this.rig = new LumiRig();
+    this.rainKit = new RainKit();
     this.trace = new SteelTrace();
     this.preset = qualityPreset("high");
     this.reset();
@@ -194,6 +202,7 @@ export class View {
     this.center = null;
     this.vfx.reset();
     this.rig?.reset();
+    this.rainKit?.reset();
     this.trace.reset();
     this.shake = 0;
     this.freeze = 0;
@@ -686,28 +695,29 @@ export class View {
     const dy1 = clamp(Math.ceil(this.y + this.h + pad), 0, H);
     const dw = dx1 - dx0;
     const dh = dy1 - dy0;
-    if (dw > 0 && dh > 0) {
+    if(mirrorZone(game))paintGlassFloor(this,game,t,assets);
+    else if (dw > 0 && dh > 0) {
       const rooms=game.room2?2:1,at=game.room2?.i||0;
       const rx = mapImg.width / W/rooms;
       const ry = mapImg.height / H/rooms;
       c.drawImage(mapImg, (dx0+(at%2)*W) * rx, (dy0+(at>>1)*H) * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
     }
 
-    const climate = game.arena || game.nian || game.room2 ? null : weatherAt(s);
+    const climate = mirrorZone(game) || game.arena || game.nian || game.room2 ? null : weatherAt(s);
     if(game.room2)paintRoom2(this,game,t,assets);
     if (climate) {
       paintWeather(this, s, t);
-      if(z<4)paintSeasons(this, game, t, climate, assets);
+      if(!game.duel)paintSeasons(this, game, t, climate, assets);
       if(z<7)paintTravel(this,game,t,assets);
       else paintSky(this,game,t,assets);
     }
-    if (!game.nian && !game.room2 && z<7) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (!game.nian && !game.room2 && z<7 && !mirrorZone(game)) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
     if (climate) drawShower(this,t,game);
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
 
-    const goal = game.nian || game.parade ? null : game.goal(),
+    const goal = game.nian || game.parade || mirrorZone(game) ? null : game.goal(),
       path = game.path,
       sz = Math.max(16, 13 / this.scale);
     if (path.length) {
@@ -847,6 +857,7 @@ export class View {
     people.length = 0;
     for (const o of game.objects) people.push(o);
     for (const o of game.mobs) people.push(o);
+    if(game.spirit&&!p.dragonForm&&!game.visit2?.pose)people.push(game.spirit);
     if(game.cub && !p.dragonForm&&!game.visit2?.pose){
       // During a fast reversal draw the cub behind Lumi until it has cleared her boots.
       const cub=game.cub;
@@ -891,9 +902,10 @@ export class View {
         );
         c.restore();
       }
+      if(o===game.spirit){drawSpirit(c,o,s,p,t,fx.lite||lowQuality);continue;}
       if(o===game.cub){
         const tier=stageOf(s.nian);
-        paintCub(c,assets,tier,o.pose,x,y,(64+tier*9)*(p.ars?.evolve>0?1.26:1),o.face,t,fx.lite||lowQuality,o.hop);
+        paintCub(c,assets,tier,o.pose,x,y,(64+tier*9)*(p.ars?.evolve>0?1.26:1),o.face,t,fx.lite||lowQuality,o.hop,cubSkin(s));
         o.play?.paint(c,o,p,fx.lite||lowQuality);
         continue;
       }
@@ -978,6 +990,7 @@ export class View {
           if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
           if (!p.ars?.weapon || p.follow) this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
           paintFinery(this,game,t,false);
+          this.rainKit.back(this,game,game.duel?null:climate,t,bladeDt,fx.lite||lowQuality);
           this.rig.draw(c, x, y, {
             outfit:s.life?.outfit,
             atlas: assets,
@@ -996,6 +1009,7 @@ export class View {
             styleRank,
           });
           paintFinery(this,game,t,true);
+          this.rainKit.front(this,p,t);
           if (s.festival?.equipped && z===0 && !game.arena) {
             const vx=Math.sign(p.vx||0) || p.face || 1;
             const goal=66*vx;
@@ -1050,13 +1064,20 @@ export class View {
           bob * 0.018,
         );
         if (bond >= 10) this.text("✦", x, y - 89 + bob, 18, "#ffec74");
-        if (game.banter?.activeTimer > 0 && game.banter.activeText) {
+        if (game.banter?.activeTimer > 0 && game.banter.activeText && !game.spirit?.cast) {
           const txt = game.banter.activeText;
           c.save();
           c.font = "600 12.5px system-ui, sans-serif";
           const tw = Math.min(240, c.measureText(txt).width + 20);
-          const bx = clamp(x - tw / 2, this.x + 8, this.x + this.w - tw - 8);
-          const by = y - 118 + bob;
+          // Leave the face, umbrella and weapon wind-up clear. Keep
+          // dialogue on the companion side, even at the edge of the map.
+          const side=x<p.x?-1:1;
+          const gap=this.rainKit.show?101:74;
+          let bx = clamp(side===1?Math.max(x-tw*.5,p.x+gap):Math.min(x-tw*.5,p.x-gap-tw),
+            this.x+8,this.x+this.w-tw-8);
+          if(bx<p.x+gap&&bx+tw>p.x-gap)bx=side===1?p.x-gap-tw:p.x+gap;
+          bx=clamp(bx,this.x+8,this.x+this.w-tw-8);
+          const by=clamp(bx<p.x+gap&&bx+tw>p.x-gap?p.y-221:y-114+bob,this.y+8,this.y+this.h-38);
           c.fillStyle = "rgba(16, 22, 46, 0.86)";
           c.strokeStyle = s.pet ? "#7ef3ffaa" : "#ffd27aaa";
           c.lineWidth = 1.4;
@@ -1289,7 +1310,7 @@ export class View {
         }
         c.translate(-x, -y + liftY);
         if (o.flash && this.preset.id === "ultra") c.filter = "brightness(2.0)";
-        const articulated = drawLord(this,o,x,y-liftY,t,assets) || (o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && (o.lord || !fx.lite && !lowQuality) &&
+        const articulated = (o.duel?.mirror&&paintGlassActor(this,o,x,y-liftY,t,assets)) || drawLord(this,o,x,y-liftY,t,assets) || (o.nian ? paintNian(c,assets.nianLord,game.nian,x,y-liftY,t,fx.lite||lowQuality) : isGiant && (o.lord || !fx.lite && !lowQuality) &&
           drawBoss(c, o, x, y-liftY+(o.type === 8 ? 1.4 : 1)*bob,
             o.type === 8 ? 192 : o.size*(1+.064*wind), t,
             o.type === 8 ? 0 : (o.rush || o.pounce ? .19*o.face : -.091*wind*o.face + bob*.009)));
@@ -1488,7 +1509,7 @@ export class View {
           // The HUD carries the phase during the dive. Leave the blade silhouette clear.
         } else if (o.type === 8) {
           this.text(
-            o.duel ? (o.broken?"破韧 · Y":o.duel.world?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
+            o.duel ? (o.broken?"破韧 · Y":o.duel.world||o.duel.mirror?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
             x,
             y - o.size - 12,
             18,
@@ -1636,6 +1657,10 @@ export class View {
       }
     }
 
+    // Companions sort by foot position. Their strikes must stay visible over the target.
+    const companionFX=game.spirit;
+    if(companionFX && s.spirits?.active===companionFX.id && (companionFX.cast||companionFX.brace>0))
+      spiritEffects(c,companionFX,p,fx.lite||lowQuality);
     for (const b of game.shots) {
       if (b.kind === "swordwave") {
         if (this.inView(b.x, b.y - 38, 180)) drawSwordWave(this, b);

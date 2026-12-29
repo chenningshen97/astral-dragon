@@ -1,3 +1,13 @@
+import {SpiritPanel} from "./spiritPanel217.js";
+import {FOUR} from "./spirits217.js";
+import {castSpirit} from "./spiritAI217.js";
+import {setInlay} from "./forge217.js";
+import {forgePanel217,paintStudio217,animateStudio217,leaveForge217,demo217,compareTip217} from "./forgePanel217.js";
+import {mirrorZone,mirrorReady,mirrorPanel} from "./mirror217.js";
+import {startGlass} from "./duel2.js";
+import {bakeGlass} from "./mirror217Art.js";
+import {setMirrorLook} from "./wardrobe.js";
+import {desktopHud} from "./desktop217.js";
 import {Overland211} from "./overland211.js";
 import {ports} from "./roads211.js";
 import {River21} from "./hanabi21.js";
@@ -5,7 +15,6 @@ import {chronicle} from "./album21.js";
 let river=null;
 import {cloudEvent,cloudAction,cloudKey,storyHUD,reflectKeys,label as keyLabel} from "./cloud2.js";
 
-import { prepareOutfit } from "./wardrobe.js";
 import { hasShower, wildPanel } from "./wild.js";
 
 import { Parade } from "./parade.js";
@@ -143,6 +152,7 @@ const popup = el("popup"),
   view = new View(el("scene")),
   scene = view.vfx.nightfall;
 
+let spiritRoom=null,spiritRoad=null;
 let active = "",
   dialog,
   next,
@@ -623,9 +633,10 @@ function start(i, replace) {
     note("存档无法读取，已保留原始数据，请切换存档位");
     return false;
   }
+  document.body.classList.remove("hudHidden217");
   slot = i;
   s = state;
-  prepareOutfit(assets,s.life.outfit,s.sky);
+  setMirrorLook(assets,s);
   snapshot = raw;
   outdated = false;
   selectedGearId = null;
@@ -777,6 +788,7 @@ function renderBossSummaryHtml(rep) {
 
 function cloudEnv(){return {g:game,show,close,note,save,panel,assets,btn,active};}
 function events(event, ...args) {
+  if(event==="mirror217"){view.reset();hud(true);return show("seventh",mirrorPanel(s,3));}
   if(event==="sky2")return cloudEvent(cloudEnv(),"site",args[0]);
   if(event==="duel2"&&args[0]==="win")return cloudEvent(cloudEnv(),"win",args[1]);
   if(event==="nianEnd" && festivalGame && !nianOutcome){
@@ -870,6 +882,7 @@ function resetInput() {
 }
 
 function show(page, html) {
+  if(active==="forge217")leaveForge217();
   if(page!=="roads211")roam=null;
   if (spring) { spring.destroy(); spring=null; }
   if (page !== "moonrise") reel = null;
@@ -898,7 +911,18 @@ function show(page, html) {
 }
 
 function close() {
-  if (active === "hero" && location.hash === "#echoes")
+  if(active==="spirits"){
+    spiritRoom=null;
+    if(spiritRoad){
+      roam=spiritRoad;spiritRoad=null;
+      show("roads211","");
+      popup.append(roam.root);roam.tick(0);roam.save();return;
+    }
+    if(location.hash==="#spirits")history.replaceState(history.state,"",location.pathname+location.search);
+    hud(true);
+  }
+  if(active==="forge217")leaveForge217();
+  if ((active==="seventh"||active==="hero") && (location.hash==="#mirror"||location.hash==="#echoes"))
     history.replaceState(history.state,"",location.pathname+location.search);
   if(active==="roads211"){
     roam=null;
@@ -1065,6 +1089,7 @@ function renderGearTipHtml(item) {
     </div>
   </div>
   <div class="tip-sec">
+    ${eq?"":compareTip217(s,item,escapeHtml)}
     <div class="tip-label">基础主属性</div>
     <div class="tip-base">${baseDetails.map((b) => escapeHtml(b.text)).join(" · ") || "基础属性"}</div>
   </div>
@@ -1324,6 +1349,7 @@ function renderGearPanel() {
 
   return (
     `<small>星霜剑锻造（+${s.sword - 1}，攻击 +${6 * (s.sword - 1)}）与装备栏独立叠加 · 星尘 ${g.dust} · 背包 ${g.bag.length}/${BAG_LIMIT}</small>` +
+    `<button class="open217" data-action="forge217">六兵器工坊 <span>兵器幻化 · 熟练度　›</span></button>` +
     `<div class="gear-grid">${slotHtml}</div>` +
     `<div class="section-h">快捷配装（引用同实体，不复制）</div>` +
     loadoutHtml +
@@ -1374,9 +1400,9 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "风起铃谷　2.1.6",
+      "铃谷夜行　2.1.7",
       "自动保存在当前浏览器 · 存档 " + slot,
-      btn("sky:keys","按键") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
+      btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
     `<div class="row"><div><b>主音量 (${Math.round((settings.masterVolume ?? 0.85) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.masterVolume ?? 0.85}" data-setting="masterVolume"></div>` +
     `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
@@ -1576,6 +1602,10 @@ function panel(id, key, fromRoad=false) {
       title = "沿途奇遇";
       body = echoPanel(s);
       break;
+    case "forge217":
+      title="六兵器工坊";
+      body=forgePanel217(s,key?.form??game.p.ars.weapon,key?.skin,settings.reducedFx||view.vfx.lite);
+      break;
     case "gear":
       title = "龙裔装备";
       body = renderGearPanel();
@@ -1656,7 +1686,7 @@ function panel(id, key, fromRoad=false) {
       break;
     case "pet":
       title = "旅途伙伴 · 羁绊与合击";
-      body = renderCompanionHub(s, uiState);
+      body = btn("sp:open","灵兽庭　·　四象结缘与小年兽化形",true)+renderCompanionHub(s, uiState);
       break;
     case "map": {
       const exploredCnt = Object.keys(s.explored || {}).length;
@@ -2012,6 +2042,7 @@ function panel(id, key, fromRoad=false) {
     id,
     `<section class="dialog" role="dialog" aria-label="${title}"><header><h2>${title}</h2>${id === "ko" ? "" : '<button aria-label="关闭" data-action="close">×</button>'}</header>${body}</section>`,
   );
+  if(id==="forge217")paintStudio217(popup,s,settings.reducedFx||view.vfx.lite,assets);
 }
 
 function act(id) {
@@ -2020,6 +2051,40 @@ function act(id) {
   if(festivalGame && id!=="audio"){
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
+  }
+  if(ready&&id.startsWith("sp:")){
+    const a=id.slice(3);
+    if(a==="cast"){
+      if(!active&&!scene.running&&!game.ko)castSpirit(game,true);
+      return;
+    }
+    if(a==="open"){
+      if(active==="roads211"&&roam){
+        if(roam.wander.mode)return;
+        roam.blur();roam.save();spiritRoad=roam;
+      }else if(inChallenge()||game.inCombat()||game.parade||game.p.attack)return note("先回到安全地带，再拜访灵兽庭");
+      game.stop();
+      spiritRoom=new SpiritPanel(s,assets,popup,show,save,fxAudio,settings.reducedFx||view.vfx.lite,keyLabel(s,"Backquote"));
+    }else if(active==="spirits"){
+      if(a==="leave")return close();
+      spiritRoom.act(a);
+    }
+    return;
+  }
+  if(ready&&mirrorZone(game)&&(id==="spar"||id==="guide"))return;
+  if(ready&&id.startsWith("mirror:")){
+    if(game.arena||game.duel||scene.running||game.ko)return note("先结束当前挑战");
+    const action=id.slice(7),m=s.soundscape.mirror;
+    if(action==="book")return act("htab:echoes");
+    if(action==="start"){
+      if(startGlass(game)){bakeGlass(assets,s.zone);close();view.reset();hud(true);}
+      return;
+    }
+    if(action==="wear"&&m.wins&&mirrorReady(s)){
+      m.worn=!m.worn;
+      setMirrorLook(assets,s);save();
+    }
+    return show("seventh",mirrorPanel(s,action==="enter"||action==="wear"?(m.wins?3:0):Number(action)));
   }
   if(ready&&id.startsWith("road:"))return roam?.click(id.slice(5));
   const startingJourney = !loopRunning || active==="opening2";
@@ -2483,6 +2548,12 @@ function act(id) {
   }
 
   // Gear panel actions
+  if(active==="forge217"&&id==="demo217")return demo217();
+  if(active==="forge217" && /^(fg|fit)217:[0-5](:[0-5])?$/.test(id)){
+    const [op,w,d]=id.split(":");
+    if(op==="fit217"&&setInlay(s,+w,+d))save();
+    return panel("forge217",{form:+w,skin:d===undefined?undefined:+d});
+  }
   if (id.startsWith("gpick:")) {
     selectedGearId = id.slice(6);
     return panel("gear");
@@ -2907,6 +2978,21 @@ window.onkeydown = (e) => {
   if (!ready) return;
   const mod=e.ctrlKey||e.altKey||e.metaKey;
   const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
+  if(!mod&&k==="F9"&&(!active||active==="roads211"&&roam&&!roam.map&&!roam.wander.mode)){
+    e.preventDefault();
+    if(!e.repeat)document.body.classList.toggle("hudHidden217");
+    return;
+  }
+  if(!mod&&active==="spirits"&&((s.sky.keymap[e.code]||k)==="F8"||k==="Space"||k.startsWith("Arrow"))){
+    e.preventDefault();
+    if(!e.repeat){
+      if(k==="Space")act("sp:demo");
+      else if(k.startsWith("Arrow"))act("sp:pick:"+((spiritRoom.i+(k==="ArrowLeft"||k==="ArrowUp"?4:1))%5));
+      else close();
+    }
+    return;
+  }
+  if(!mod&&(active==="opening2"||active==="roads211")&&k==="F8"){e.preventDefault();if(!e.repeat)act("sp:open");return;}
   if(!mod&&active==="roads211"&&roam){
     e.preventDefault();roam.key(k,e.repeat);return;
   }
@@ -2971,6 +3057,7 @@ window.onkeydown = (e) => {
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
   if(!scene.running&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    if(k==="F8"||k==="Backquote"){e.preventDefault();return act(k==="F8"?"sp:open":"sp:cast");}
     if(k==="BracketLeft"||k==="BracketRight")return act("weapon199:"+(k==="BracketLeft"?4:5));
     if(/^Digit[4-7]$/.test(k))return act("weapon199:"+(+k.at(-1)-4));
     if(k==="Digit8"||k==="Digit9")return act("play199:"+k.at(-1));
@@ -3119,6 +3206,10 @@ function hud(force = false) {
   const player = game.p,
     a1 = game.arena;
   const full = player.energy >= 100;
+  const den=sCur.spirits;
+  el("spiritHud").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing||game.traverse2||game.trial||game.evoTrial||game.room2);
+  el("spSkill").hidden=den.active<0;
+  if(den.active>=0)text("spSkill",FOUR[den.active].move+"　"+(den.cd>0?Math.ceil(den.cd)+" s":keyLabel(sCur,"Backquote")));
   const replay=game.echo2;
   el("cloudKey").hidden=el("echoKey").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing);
   if(replay)text("echoKey",replay.cool>0?"回响 · "+Math.ceil(replay.cool)+" s":"时之回响　"+keyLabel(sCur,"Digit0"));
@@ -3222,6 +3313,7 @@ function hud(force = false) {
     (game.mobs.length &&
       (player.chain > 0 || player.streak > 0 || player.attack > 0))
   );
+  desktopHud(game,inCombat);
   journeyHud(game,inCombat);
   document.body.classList.toggle("in-combat", inCombat);
 
@@ -3381,7 +3473,7 @@ function hud(force = false) {
     document.body.classList.toggle("duel2active",!!game.duel);
     const weapon = WEAPONS[player.ars?.weapon] || WEAPONS[0];
     el("skill").setAttribute("aria-label", full ? weapon.ultimate : weapon.skill);
-    el("spar").hidden = !!a1 || sCur.zone !== 0;
+    el("spar").hidden = !!a1 || mirrorZone(game) || sCur.zone !== 0;
     el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
@@ -3487,6 +3579,11 @@ function hud(force = false) {
       text("chapter",game.run199?.name||"山海行纪 · 探索 "+countRegion(sCur,sCur.zone)+" / 5");
       text("objective",game.crossing?"退出秘径":game.run199?"撤出挑战":next?"前往"+next.label:"自由探索");
     }
+    if(mirrorZone(game)){
+      text("town","镜中铃谷");text("sky-now","月下 · 水镜");
+      text("chapter","第七声回响 · 镜影露弥");
+      text("objective","侧闪星穹斩反击　·　Esc 撤退");
+    }
     el("task").dataset.action = a1 ? "practice" : "guide";
     document.body.classList.toggle("in-lesson", !!lesson);
     el("heal").disabled = !!lesson;
@@ -3579,6 +3676,7 @@ function hud(force = false) {
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
+        boss.duel?.mirror ? "镜影露弥　·　"+boss.duel.line+"　/　"+["","壹","贰","叁"][boss.phase] :
         boss.duel? (game.duel?.name||boss.displayName)+"　·　第 "+boss.phase+" 阶" :
         boss.type === 8
           ? boss.finalPhase
@@ -3610,13 +3708,13 @@ function hud(force = false) {
   const now = performance.now();
   if (!game.nian && !a1 && (force || now - lastMini > 100)) {
     lastMini = now;
-    const goal = game.goal();
+    const goal = mirrorZone(game)?null:game.goal();
     mini.fillStyle = "#172638";
     mini.fillRect(0, 0, 230, 230);
     if(game.room2){
       const img=assets.shops2,i=game.room2.i;
       mini.drawImage(img,(i%2)*img.width/2,(i>>1)*img.height/2,img.width/2,img.height/2,0,15,230,200);
-    }else mini.drawImage(assets[maps[sCur.zone]], 0, 15, 230, 200);
+    }else mini.drawImage(mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
     mini.fillStyle = "#071b3438";
     mini.fillRect(0, 0, 230, 230);
     const dot = (obj, col, rad) => {
@@ -3695,6 +3793,7 @@ function frame(now) {
   if (!stepInfo.shouldDraw) return;
 
   const dt = stepInfo.dtSec;
+  if(active==="spirits"&&spiritRoom){if(!document.hidden)spiritRoom.tick(dt);return;}
   if(active==="roads211"&&roam){if(!document.hidden)roam.tick(dt);return;}
   if(active==="river21"&&river){if(!document.hidden)river.tick(dt);return;}
   if (active==="onsen" && bath) {
@@ -3767,6 +3866,7 @@ function frame(now) {
   if ((active === "hero" && uiState.heroTab === "overview") || active==="sky") {
     drawHeroStage(dt);
   }
+  if(active==="forge217")animateStudio217(now);
   if (bossRollState) updateBossRoll(now);
   if (scene.running && !active) {
     const cue = scene.sync(game.p, stepInfo.alpha * FIXED_DT);
@@ -3793,6 +3893,8 @@ function frame(now) {
 // a KO, a trial, an ultimate or an attack already in progress.
 function openShowcaseLink() {
   const link = location.hash;
+  if(link==="#spirits"&&ready&&!active&&!game.arena&&!scene.running&&!game.ko)return act("sp:open");
+  if(link==="#mirror"&&ready&&!active&&!game.arena&&!scene.running&&!game.ko)return act("mirror:enter");
   if (ready&&!active&&(link==="#world"||link==="#overland"||link==="#hanabi"||link==="#diary"))return act(link.slice(1));
   if ((link !== "#echoes" && link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;

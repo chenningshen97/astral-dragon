@@ -1,3 +1,5 @@
+import {cubSkin} from "./spirits217.js";
+import {drawSpirit} from "./spiritArt217.js";
 import {paintCub} from "./nianArt.js";
 import {behindLumi} from "./motion.js";
 import {STOPS} from "./roads211.js";
@@ -206,11 +208,13 @@ function person(c,w,t){
  w.look.face=p.face;
  w.rig.draw(c,p.x,p.y,w.look);
  if(!behind)drawCub(c,w,t);
+ drawSpirit(c,w.spirit,w.s,p,t,w.lite,.60);
  c.restore();
 }
 function drawCub(c,w,t){
+ if(!w.s.nian?.wins||!w.s.nian.follow)return;
  const o=w.cub;
- paintCub(c,w.assets,w.s.nian.bond>95?2:1,o.run?(o.phase<.46?3:4):0,o.x,o.y,39,o.x>w.p.x?-1:1,t,w.lite,o.run?sin(o.phase*PI)*.5:0);
+ paintCub(c,w.assets,w.s.nian.bond>=90?2:1,o.run?(o.phase<.46?3:4):0,o.x,o.y,39,o.x>w.p.x?-1:1,t,w.lite,o.run?sin(o.phase*PI)*.5:0,cubSkin(w.s));
 }
 function mini(c,w,layer,t,path,i){
  const z=240/1536,p=w.p;
@@ -219,6 +223,7 @@ function mini(c,w,layer,t,path,i){
  trail(c,t,layer,p,path,i,z,true);
  for(const o of STOPS)if(o.layer===layer)dot(c,o.x,o.y,(w.trip?.target===o?4:2)/z,w.trip?.target===o?"#ffc656":"#ffefb9");
  c.strokeStyle="#fff7dfa7";c.lineWidth=1/z;c.strokeRect(w.cx,w.cy,w.W/w.zoom,w.H/w.zoom);
+ w.paintWander217?.(c,true);
  dot(c,p.x,p.y,6/z,"#06253e");dot(c,p.x,p.y,4/z,"#9effef");
  c.restore();
 }
@@ -240,6 +245,7 @@ export function paint211(w){
   const s=w.sel;c.save();c.strokeStyle="#fff6b8";c.lineWidth=2.1/z;c.beginPath();
   c.ellipse(s.x,s.y,(18+sin(t*4)*2)/z,8/z,0,0,twopi);c.stroke();c.restore();
  }
+ w.paintWander217?.(c,false);
  if(p.layer===layer)person(c,w,t);
  c.restore();
  if(!w.map&&w.t>=w.nextMini){

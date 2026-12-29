@@ -1,3 +1,4 @@
+import {cubSkin} from "./spirits217.js";
 import {tub} from "./homeBath21.js";
 import { drawNest } from "./decorArt.js";
 import { paintCub } from "./nianArt.js";
@@ -148,7 +149,7 @@ export function paintFriend(c,e,lite){
     }
     c.restore();
   }
-  if(e.assets)paintCub(c,e.assets,k,pose,x,y,size,a.face,t,lite,lite?0:air?air*4:a.hop);
+  if(e.assets)paintCub(c,e.assets,k,pose,x,y,size,a.face,t,lite,lite?0:air?air*4:a.hop,cubSkin(e.s));
   if(pose===2&&!lite)dream(c,x-a.face*22,y-29,t*.8);
   if(a.landing>0&&!lite){
     const heart=1-a.landing/.86;

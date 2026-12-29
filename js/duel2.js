@@ -1,3 +1,5 @@
+import {enterGlass,exitGlass,mirrorZone,glassPhase} from "./mirror217.js";
+export const startGlass=g=>enterGlass(g,clearField,spawnLord);
 // Cloud city combats retain only earned progress. Monsters, arena geometry,
 // the echo tape and queued projectiles never enter a save or another map.
 import {stats} from "./story.js";
@@ -47,6 +49,7 @@ export function resetDuel(g){
   scouts(g);
 }
 function clearField(g){
+  g.spirit=null;g.strides217=null;
   g.mobs.length=g.shots.length=g.hazards.length=g.domains.length=g.queue.length=0;
   g.objects=[];g.darkNight=false;g.stop();g.clearBossReport();
   const p=g.p;
@@ -128,6 +131,7 @@ function leave(g){
 }
 export function abandonDuel(g){
   if(!g.duel||g.ko)return false;
+  if(mirrorZone(g)){exitGlass(g,clearField,false);g.note("已退出水镜");return true;}
   leave(g);g.note("已撤退，未领取本轮奖励");return true;
 }
 function fightScore(g,r){
@@ -169,6 +173,7 @@ export function tickDuel(g,dt){
   r.elapsed+=dt;r.age+=dt;
   if(r.age<.45)return false;
   for(const m of g.mobs)if(m.hp>0&&(!r.lord||m===r.lord))return false;
+  if(mirrorZone(g))return exitGlass(g,clearField,true);
   if(r.stage+1<r.rooms.length){
     r.stage++;openRoom(g);return true;
   }
@@ -211,6 +216,7 @@ export function duelHurt(g,m,source){
     if(d.world){d.armour=m.phase===3?1:2;d.last=null;d.repeat=0;}
     m.phaseInv=.63;
     m.finalPhase=m.phase===3;
+    if(d.mirror)glassPhase(g,m);
     flare(g,m,m.phase===2?"第二幕":"终幕",4,205);
     g.emit("fx",m.phase===2?"bossPhase2":"bossPhase3",m);
   }

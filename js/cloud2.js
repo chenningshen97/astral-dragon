@@ -1,4 +1,5 @@
 // Atelier 2.1
+import {hudOptions,hudModes,hudScales} from "./desktop217.js";
 import {fittingPanel,fit21,silkImage} from "./couture21.js";
 import {sagaPanel,sagaAct,sagaGoal,sagaWin} from "./saga2.js";
 import {ALLIES} from "./saga2Friends.js";
@@ -9,7 +10,7 @@ import {museumPanel,museumAction,title2} from "./museum2.js";
 import {prepareOutfit} from "./wardrobe.js";
 import {weatherAt} from "./weather.js";
 
-const nav={book:"启程",saga:"故事与旅伴",dest:"云舟",duels:"武殿",silk:"衣橱",pack:"灵宠",guild:"公会",museum:"博物馆",keys:"按键"};
+const nav={book:"启程",saga:"故事与旅伴",dest:"云舟",duels:"武殿",silk:"衣橱",pack:"灵宠",guild:"公会",museum:"博物馆",keys:"按键与界面"};
 const tile=(name,x,y,i,size=118)=>'<i class="vignette2" style="--w:'+size+'px;background-image:url(./art/'+name+'2.webp);background-size:'+x*100+'% '+y*100+'%;background-position:'+(i%x)*100/(x-1)+'% '+(y===1?0:Math.floor(i/x)*100/(y-1))+'%"></i>';
 const card=(title,body,tools="",pic="")=>'<article class="cloudCard">'+pic+'<h3>'+title+'</h3><p>'+body+'</p>'+tools+'</article>';
 const grid=html=>'<div class="cloudGrid">'+html+'</div>';
@@ -28,7 +29,7 @@ export function label(s,k){
 }
 let lastMap=null;
 export function reflectKeys(s){
- document.body.dataset.cloudHud=String(s.sky.hud);
+ if(document.body.dataset.cloudHud!==String(s.sky.hud))document.body.dataset.cloudHud=String(s.sky.hud);
  if(s.sky.keymap===lastMap)return;
  lastMap=s.sky.keymap;
  for(const el of document.querySelectorAll("#hud kbd:not(#spellKey),#menu [data-key]")){
@@ -55,18 +56,18 @@ function journal(s,key,btn,waiting){
   return '<button class="island2" data-action="sky:travel:'+(j+7)+'" style="background-image:linear-gradient(0deg,#110e29e8,transparent 80%),url(./art/realm'+j+'.webp)"><small>'+w.phaseName+" · "+w.weatherName+'</small><strong>'+name+(j===i?"　◆":"")+'</strong><span>探索 '+explored(s,j+7)*20+'%　·　'+(j===t.zone-7?"当前目标":PETS[j]+"出没")+'</span></button>';
  }).join(""))+cmd("travel:0","返回铃谷");
  if(key==="silk")return fittingPanel(s,suits,tones,unlocked,tile);
- if(key==="pack")return '<div class="chum2">'+tile("duets",3,3,2,165)+'<div><h2>小年兽　·　'+(s.nian.wins?phases[stage2(s)]:"尚未相遇")+'</h2><p>'+(s.nian.wins?"亲密 "+s.nian.bond+" / 90　·　相伴 "+a.care+" 次　·　每 15 秒亲密成长一次。满亲密再相伴 6 / 18 次可觉醒圣兽 / 神兽守护。":"击败铃谷年集的岁焰年兽后，在这里和它一起玩耍。")+'</p>'+
+ if(key==="pack")return btn("sp:open","灵兽庭　·　四象结缘与年兽化形")+'<div class="chum2">'+tile("duets",3,3,2,165)+'<div><h2>小年兽　·　'+(s.nian.wins?phases[stage2(s)]:"尚未相遇")+'</h2><p>'+(s.nian.wins?"亲密 "+s.nian.bond+" / 90　·　相伴 "+a.care+" 次　·　每 15 秒亲密成长一次。满亲密再相伴 6 / 18 次可觉醒圣兽 / 神兽守护。":"击败铃谷年集的岁焰年兽后，在这里和它一起玩耍。")+'</p>'+
  (s.nian.wins?actions.concat("堆雪人").map((n,j)=>cmd("pose:"+j,n,false,j===9&&weatherAt(s).weather!=="snow")).join(""):"")+'</div></div><p>每一座岛都住着一只灵宠。每分钟投喂一次，三次后可以邀请它同行。</p>'+
  grid(PETS.map((p,j)=>card(p+"　"+a.tame[j]+" / 3",traits[j],a.tame[j]>=3?cmd("pet:"+j,j===a.pet?"休息":"同行",j===a.pet):cmd("travel:"+(j+7),SKY_NAMES[j]),tile("pets",3,2,j,94))).join(""));
  if(key==="guild")return intro("云上公会　　 /　　 累计 "+a.jobs.reduce((x,y)=>x+y,0)+" 次",jobHint(s),"交付每份委托可得 80 经验、160 星币、2 星墨。",a.contract>=0?cmd("jobGo","前往目标",true)+cmd("job:-1","放弃委托"):"")+
  grid(errands.map((n,j)=>card(n,["讨伐异兽，野外或武殿均可。","护送药师到指定岛屿的东南路口。","前往指定岛屿，寻找遗珍、密藏或采集当地物产。"][j],cmd("job:"+j,"接受 · 已完成 "+a.jobs[j]+" 次",false,a.contract>=0))).join(""))+
  '<p>每分钟在西南方出现一场奇遇。'+(i>=0?"当前为「"+events[worldEvent(s)]+"」。":"")+'商队用 40 星币换 3 星墨，陨星与兽潮可获得材料。</p>'+cmd("eventGo","赶往奇遇");
- if(key==="keys")return '<div class="out2">'+["完整界面","精简界面","战斗时隐藏菜单"].map((f,n)=>cmd("hud:"+n,f,n===a.hud)).join("")+'</div><p>'+(waiting?"正在调整「"+controls[waiting]+"」。按列表内任意键与它对换，Esc 取消。":"点选动作，再按列表内的另一个键即可互换。只影响场景操作，菜单内沿用默认按键。")+'</p><div class="keys2">'+Object.keys(controls).map(k=>cmd("key:"+k,controls[k]+" <kbd>"+label(s,k)+"</kbd>",k===waiting)).join("")+'</div>'+cmd("default","恢复默认按键");
+ if(key==="keys")return hudOptions(a,cmd)+'<p>'+(waiting?"正在调整「"+controls[waiting]+"」。按列表内任意键与它对换，Esc 取消。":"点选动作，再按列表内的另一个键即可互换。只影响场景操作，菜单内沿用默认按键。")+'</p><div class="keys2">'+Object.keys(controls).map(k=>cmd("key:"+k,controls[k]+" <kbd>"+label(s,k)+"</kbd>",k===waiting)).join("")+'</div>'+cmd("default","恢复默认按键");
  return "";
 }
 function cover(s){
- return '<div class="start2"><div><small>原野篇　　 ✦　　 2.1.6</small><h1>铃谷纪行</h1><h2>山海行旅　·　风起铃谷</h2><p>从南门走出去，<br>沿着风车和灯火去找回家的路。</p>'+
- '<button data-action="overland" class="btn primary">踏上原野　 ›</button><button data-action="world" class="btn">世界地图　 ·　M</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
+ return '<div class="start2"><div><small>原野篇　　 ✦　　 2.1.7</small><h1>铃谷纪行</h1><h2>铃谷夜行　·　第七声回响</h2><p>带上初遇的神兽，<br>去听那一声只在镜中响起的晚钟。</p>'+
+ '<button data-action="overland" class="btn primary">踏上原野　 ›</button><button class="btn" data-action="sp:open">灵兽庭　 ·　F8</button><button data-action="world" class="btn">世界地图　 ·　M</button>'+cmd("resume","继续旅途　 ·　"+locationText(s))+'<footer>'+cmd("track","云上铃都")+'<button data-action="hanabi" class="btn">花火长街</button>'+cmd("book","旅人手记")+cmd("slots","设置与存档")+'</footer></div></div>';
 }
 function frame(s,k,html){
  return '<section class="dialog cloud2" role="dialog"><header><h2>云上铃都</h2><small>'+ (title2(s)||"第十三声钟响") +'　 /　 '+s.coins+' 星币</small><button data-action="close" aria-label="关闭">×</button></header><nav>'+
@@ -179,7 +180,8 @@ export function cloudAction(env,id){
   if(o)g.go(o);else render("saga");
   return;
  }
- if(k==="hud"&&j>=0&&j<3){a.hud=j;save();return render("keys");}
+ if(k==="hud"&&Number.isInteger(j)&&j>=0&&j<hudModes.length){a.hud=j;save();return render("keys");}
+ if(k==="scale"&&hudScales.includes(j)){a.hudScale=j;save();return render("keys");}
  if(k==="key"){waiting=value;render("keys");return;}
  if(k==="default"){a.keymap={};save();return render("keys");}
  if(k==="job"){contract(s,j);g.refresh();save();return render("guild");}

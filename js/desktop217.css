@@ -1,0 +1,56 @@
+/* F9 keeps all game logic and key handlers live. Menus and dialogs remain
+   outside the HUD so that a hidden interface cannot strand the player. */
+body.hudHidden217 #hud,
+body.hudHidden217 #road211[data-mode="walk"] :is(#walk211,#names211,#msg211){display:none!important}
+#hud #top #spiritHud{
+ position:absolute;left:var(--left);top:calc(var(--dock-y,var(--top)) + 232px);
+ display:flex;gap:6px;align-items:center;
+}
+#hud #top #spiritHud[hidden],.cutin #hud #top #spiritHud{display:none}
+@media(max-height:660px){#hud #top #spiritHud{top:calc(var(--dock-y,var(--top)) + 211px)}}
+@media (hover:hover) and (pointer:fine){
+ body[data-ui-scale="85"] :is(#hud,#walk211){zoom:.85}
+ body[data-ui-scale="110"] :is(#hud,#walk211){zoom:1.1}
+ body[data-cloud-hud="3"][data-ui-mode="field"] #hud :is(#armed,#pad,#echoKey){
+  display:none!important;
+ }
+ body[data-cloud-hud="3"][data-ui-mode="field"]{--weapon-space:0px}
+ body[data-ui-mode="battle"] #hud :is(#trailBar,#menu,#spar,#money,#festival-open,#spring-open,#cloudKey,#kin-hug,#kin-ride){
+  display:none!important;
+ }
+ body[data-ui-mode="battle"] #hud #top #echoKey{
+  left:var(--left);top:calc(var(--top) + 72px);
+ }
+ body[data-ui-mode="battle"] #hud #top #kin{top:calc(var(--top) + 111px)}
+ body[data-ui-mode="battle"] #hud #top #spiritHud{top:calc(var(--top) + 151px)}
+ body[data-ui-mode="battle"] #hud #top #task[data-action="guide"]{bottom:var(--bottom)}
+}
+@media (hover:hover) and (pointer:fine) and (min-width:920px){
+ body:not(.sparring) #hud #top:not(.town) ~ #fps-badge{top:calc(var(--top) + 277px)}
+ body:not(.sparring) #hud #top:not(.town) ~ #perf-panel{top:calc(var(--top) + 304px)}
+ body:not(.sparring) #hud #top.town ~ #fps-badge{top:calc(var(--festival-top) + 102px)}
+ body:not(.sparring) #hud #top.town ~ #perf-panel{top:calc(var(--festival-top) + 130px)}
+ body[data-ui-mode="battle"]:not(.sparring) #hud #top ~ #fps-badge{top:calc(var(--top) + 198px)}
+ body[data-ui-mode="battle"]:not(.sparring) #hud #top ~ #perf-panel{top:calc(var(--top) + 224px)}
+ /* The extra 10% may put the row of weapons beyond a laptop viewport. */
+ @media (max-width:2099px){
+  body[data-ui-scale="110"]{--weapon-area:1 / 1 / 2 / -1;--weapon-space:80px}
+ }
+ @media (max-width:1459px){
+  body[data-ui-scale="110"] #hud #top ~ #armed{margin-left:max(0px,calc(580px - 39vw))}
+ }
+}
+#popup .cloud2 .hudOptions217{
+ padding:14px 22px;border:1px solid #efd3a457;border-radius:10px;
+ background:linear-gradient(96deg,#1b203bb8,#39304b77);
+}
+#popup .hudOptions217>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#popup .hudOptions217 strong{margin-right:16px;font:600 17px/1.45 var(--serif,serif);color:#ffe5ac}
+#popup .hudOptions217 button{padding:6px 16px}
+#popup .hudOptions217 span{color:#c5d6e8;margin-left:12px;font:14px/1.6 system-ui}
+#popup .hudOptions217 small{display:block;color:#bde8d9;margin-top:5px;font-size:14px;line-height:1.6}
+#popup .cloud2 :is(.keys2,.hudOptions217) kbd{
+ display:inline-block;position:static;transform:none;margin-left:4px;
+ border-radius:5px;min-width:23px;text-align:center;font:600 12px/1.4 system-ui;
+}
+#popup .cloud2 .keys2 .primary kbd{background-color:#fff4cc70;border-color:#9560357a}

@@ -1,3 +1,4 @@
+import {visitSpirit} from "./spiritAI217.js";
 import {LumiRig} from "./rig.js";
 import {resetTravel} from "./motion.js";
 import {prepareOutfit} from "./wardrobe.js";
@@ -362,7 +363,7 @@ export class River21{
   while(this.acc>=FIXED_DT){
    this.acc-=FIXED_DT;
    if(this.scene==="walk"){
-    this.s.cottage.offset+=FIXED_DT;step21(this,FIXED_DT);
+    this.s.cottage.offset+=FIXED_DT;step21(this,FIXED_DT);visitSpirit(this,FIXED_DT,1.24,this.room>=0);
    }
    if(this.scene==="disc"){
     const dist=Math.sin(Math.min(1,this.age/2.55)*Math.PI),dir=this.p.x>900?-1:1;
