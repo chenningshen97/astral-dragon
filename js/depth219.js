@@ -3,7 +3,7 @@
 import {depthState, ensureGear, addGearToBag, rollGear, findGear, SLOT_IDS, SPECIALS} from "./gear.js";
 import {giant} from "./impact.js";
 import {walk} from "./world.js";
-import {castSpirit} from "./spiritAI217.js";
+import {rank220} from "./stars220.js";
 
 const {floor,hypot,min,max,round,atan2}=Math;
 export const TEMPER=["冰","火","风","雷","水","岩"];
@@ -124,6 +124,7 @@ export function syncDepth(g){
   }
   tags.foam=foam>=4;
 }
+export {event as depthEvent};
 function event(g,kind,m,id,duration,label="",power=1){
   const rig=g.depth219;if(!rig)return;
   const e=rig.events[rig.ptr++&31],p=g.p;
@@ -173,20 +174,6 @@ export function spawnHunter219(g,rng=Math.random){
   g.note("潮痕游猎 · "+(hunter.x<g.p.x?"西":"东")+(hunter.y<g.p.y?"北":"南")+"方出现持宝精英");
   return hunter;
 }
-export function liftRelay(g,m){
-  const r=g.depth219,o=g.spirit;
-  if(!r||!o||o.id!==1||o.cast||r.relay>g.time||g.ko||g.arena||g.nian||g.trial||g.evoTrial||g.parade||g.s.spirits?.active!==1)return;
-  // A relay spends its own cooldown. Preserve any longer manual skill cooldown.
-  const q=g.s.spirits,cd=q.cd;
-  q.cd=0;
-  if(castSpirit(g)){
-    const a=o.cast;
-    a.x=m.x;a.y=m.y;a.chain[0]=m;a.dir=Math.sign(m.x-a.ox)||o.face;
-    r.relay=g.time+6;
-    event(g,"tag",m,5,.68,"白虎 · 追风");
-  }
-  q.cd=cd;
-}
 export function mirrorReady(g,m){
   const p=g.p;
   if(m?.owner&&g.mobs.includes(m.owner))m=m.owner;
@@ -232,7 +219,7 @@ export function depthHit(g,m,d,source,meta,blocked){
     g.emit("depth219","ring219");
   }else if(!(m.elementEnd219>t))m.chain219=0;
   if(melee&&id>=0&&id<6){
-    m.element219=id;m.elementSpan219=p.wake219?4.2:3.2;m.elementEnd219=t+m.elementSpan219;
+    m.element219=id;m.elementSpan219=(p.wake219?4.2:3.2)+.2*rank220(g.s,2);m.elementEnd219=t+m.elementSpan219;
   }
   const mirror=source==="execute"&&p.riposte219;
   const hammer=source==="plunge"&&p.ars.hammer219>t&&id===5;

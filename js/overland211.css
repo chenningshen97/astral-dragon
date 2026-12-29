@@ -29,20 +29,20 @@
 }
 #road211 button:hover,#road211 button:focus-visible{background-color:#315466;color:#fff3d9;border-color:var(--gold);outline:none}
 #road211 button:active{filter:brightness(.85)}
-#road211 header,#road211 footer{position:absolute;left:50%;transform:translateX(-50%);width:var(--span);display:flex;align-items:center;justify-content:space-between}
-#road211 header{bottom:calc(50% + var(--size)*.5 + 16px)}
-#road211 footer{top:calc(50% + var(--size)*.5 + 16px);font-size:14px;color:var(--frost)}
+#road211>header,#road211>footer{position:absolute;left:50%;transform:translateX(-50%);width:var(--span);display:flex;align-items:center;justify-content:space-between}
+#road211>header{bottom:calc(50% + var(--size)*.5 + 16px)}
+#road211>footer{top:calc(50% + var(--size)*.5 + 16px);font-size:14px;color:var(--frost)}
 #road211 .mapHeading{display:flex;align-items:center;gap:20px}
 #road211 .mapHeading b{font:700 clamp(21px,1.9vw,34px)/1.2 var(--serif);letter-spacing:.12em;color:#fff1cd}
 #road211 .mapHeading small{font-size:13px;color:#aee5de;border-left:1px solid #f4db9f63;padding-left:18px}
-#road211 :is(footer>div,.rTools,nav,.north211){display:flex;gap:8px;align-items:center}
-#road211 nav{position:absolute;left:50%;transform:translateX(-50%);background:#071f2ec4;padding:3px;border:1px solid #e9d6a550;border-radius:25px;gap:0}
-#road211 nav button{background:transparent;font:600 16px var(--serif);letter-spacing:.1em;color:#e1e5da;border:none;padding:0 clamp(15px,2vw,35px);border-radius:22px;box-shadow:none}
+#road211>:is(header,footer,#walk211) :is(footer>div,.rTools,nav,.north211){display:flex;gap:8px;align-items:center}
+#road211>header nav{position:absolute;left:50%;transform:translateX(-50%);background:#071f2ec4;padding:3px;border:1px solid #e9d6a550;border-radius:25px;gap:0}
+#road211>header nav button{background:transparent;font:600 16px var(--serif);letter-spacing:.1em;color:#e1e5da;border:none;padding:0 clamp(15px,2vw,35px);border-radius:22px;box-shadow:none}
 #road211 button:is(.on,.go,.rUse){background:linear-gradient(115deg,#fff3c8,#edc27f);color:#193247;border-color:#f6e7b8;box-shadow:inset 0 0 0 3px #ffffff24,0 3px 14px #08172528}
 #road211 button:is(.go,.rUse):hover{filter:brightness(1.1)}
 #road211 .endR{border-radius:100%;padding:0;width:37px}
-#road211 footer div button{font-size:14px;height:34px}
-#road211 footer div button:nth-child(odd):nth-child(-n+3){font-size:19px;width:36px;padding:0}
+#road211>footer div button{font-size:14px;height:34px}
+#road211>footer div button:nth-child(odd):nth-child(-n+3){font-size:19px;width:36px;padding:0}
 #land211{position:relative;isolation:isolate;overflow:hidden;width:100%;height:100%}
 #road211[data-mode=map] #land211{
  width:calc(var(--size)*1.5);height:var(--size);border-radius:10px;
@@ -110,9 +110,9 @@
 #msg211{pointer-events:none;bottom:auto;top:10%;line-height:50px;font-size:16px}
 @media(max-height:740px),(max-width:1150px){
  #road211{--size:min(calc(100dvh - 124px),calc((100vw - var(--side) - 56px)/1.5))}
- #road211 header{bottom:calc(50% + var(--size)*.5 + 10px)}
- #road211 footer{top:calc(50% + var(--size)*.5 + 10px)}
- #road211 header button,#road211 header nav button{height:32px;font-size:14px;padding:0 10px}
+ #road211>header{bottom:calc(50% + var(--size)*.5 + 10px)}
+ #road211>footer{top:calc(50% + var(--size)*.5 + 10px)}
+ #road211>header button,#road211>header nav button{height:32px;font-size:14px;padding:0 10px}
  #road211 #names211 .pin211{padding:4px 7px;font-size:12px;gap:4px}
  #road211 .mapHeading small{display:none}
  #card211 .cardInn{padding:14px}
@@ -124,9 +124,9 @@
 @media(max-width:970px),(max-height:590px){
  #road211{--side:212px}
  #road211 #names211 .pin211{font-size:11px;padding:3px 5px}
- #road211 #names211 .pin211 i,#road211 .mapHeading,#road211 footer span{display:none}
- #road211 nav{position:static;transform:none}
- #road211 footer{justify-content:center}
+ #road211 #names211 .pin211 i,#road211 .mapHeading,#road211>footer span{display:none}
+ #road211>header nav{position:static;transform:none}
+ #road211>footer{justify-content:center}
  #portrait211{min-height:0}
  #legend211{font-size:12px}
 }

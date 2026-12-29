@@ -1,4 +1,6 @@
+import {hiddenGate} from "./cloudVault220.js";
 import {mount219,stepRide219,rideSpeed219,routeRide219,moveRide219,cycle219,rideName219,leap219,advanceLeap219,clearTrial219} from "./ride219.js";
+import {IsleWalk} from "./isleWalk220.js";
 import {SeaWalk} from "./seaWalk219.js";
 import {AncientWalk} from "./ancientPlay218.js";
 import {roadAlly} from "./tideAlly219.js";
@@ -49,7 +51,7 @@ const help="滚轮缩放　·　拖动查看　·　右键立路标";
 function template(){
  return `<div id="road211" role="dialog" aria-label="铃谷行旅图">
  <header><div class="mapHeading"><b>铃谷行旅图</b><small id="rCount"></small></div>
- <nav>${btn("layer0","铃谷原野")}${btn("layer1","云海六境")}</nav>
+ <nav>${btn("layer0","铃谷原野")}${btn("layer1","云海六境")}${btn("skyChart","浮空群岛")}</nav>
  <div class="rTools">${btn("walk","漫步　空格")}${btn("local","区域详图")}${btn("exit",cross,"endR")}</div></header>
  <div id="land211"><canvas id="terrain211"></canvas><div id="names211"></div></div>
  <div id="card211"><canvas id="portrait211" width="540" height="260"></canvas>
@@ -99,16 +101,18 @@ export class Overland211{
   this.wire();
   const sea=mode==="sea"||mode==="altar"||mode==="bay219"||mode==="walk"&&this.s.sea?.inside&&start.layer===0&&dist211(start,ports.coast)<1;
   const gate=mode==="ancient"||mode==="abyss"||mode==="walk"&&this.s.ancient?.inside&&start.layer===0&&dist211(start,ports.ancient)<1;
-  if(!sea)clearTrial219(this.s);
+  const heaven=mode==="isles"||mode==="throne"||mode==="walk"&&this.s.isles.inside&&start.layer===0&&dist211(start,ports.heaven)<1;
+  if(!sea&&!heaven)clearTrial219(this.s);
   stepRide219(this.mount,this.p,0,this.s.sea?.ride??-1);
-  this.view(!gate&&!sea&&mode!=="walk");
+  this.view(!gate&&!sea&&!heaven&&mode!=="walk");
+  if(heaven)this.enterSky(mode);
   if(sea)this.enterSea(mode);
   if(gate)this.enterAncient(mode==="abyss");
   if(dest)this.navigate(dest);
   this.tick(0);
  }
  paintWander217(c,mini){this.wander.paint(c,mini);}
- blur(){this.keys={};this.drag=null;this.ancient?.blur();this.sea?.blur();}
+ blur(){this.keys={};this.drag=null;this.ancient?.blur();this.sea?.blur();this.heaven?.blur();}
  toast(v){
   const el=this.el("msg211");el.textContent=v;el.hidden=false;this.until=this.t+2.45;
  }
@@ -236,6 +240,31 @@ export class Overland211{
  stop(){
   this.trip=null;this.placed=false;this.hudKey="";this.nextMini=0;
  }
+ enterSky(mode){
+  this.blur();this.stop();this.origin=false;this.map=false;
+  const o=ports.heaven;
+  this.p.x=o.x;this.p.y=o.y;this.layer=this.p.layer=o.layer;
+  this.s.trail.visited|=1<<o.index;
+  this.heaven=new IsleWalk(this,mode);
+  this.save();
+ }
+ enterVault(i){
+  this.blur();this.stop();this.oldMount=this.s.sea.ride;
+  this.heaven=new IsleWalk(this,"vault"+i);this.save();
+ }
+ leaveSky(){
+  if(this.heaven?.vault){
+   this.blur();this.heaven.root.remove();this.heaven=null;this.s.sea.ride=this.oldMount;
+   if(this.sea){this.root.dataset.mode="sea";this.sea.hud();}
+   else this.view(false);
+   this.save();this.env.sound("bellStep");return;
+  }
+  this.blur();this.heaven.root.remove();this.heaven=null;
+  this.sel=ports.heaven;this.s.isles.inside=false;
+  this.s.sea.ride=this.s.isles.oldRide;clearTrial219(this.s);
+  stepRide219(this.mount,this.p,0,this.s.sea.ride);
+  this.view(false);this.camera(0);this.save();this.env.sound("bellStep");
+ }
  enterSea(mode){
   this.blur();this.stop();this.origin=false;this.map=false;
   const o=ports.coast;
@@ -274,11 +303,14 @@ export class Overland211{
   if(o.id==="dock"||o.id==="ship"){
    this.navigate(o.id==="dock"?ports.ship:ports.dock);return;
   }
+  if(o.id==="heaven")return this.enterSky("gate");
   if(o.id==="coast")return this.enterSea("coast");
   if(o.id==="ancient")return this.enterAncient();
   this.env.enter(o);
  }
  click(key){
+  if(this.heaven)return key.startsWith("air:")&&this.heaven.click(key.slice(4));
+  if(key==="skyChart")return this.s.isles.visited?this.enterSky("chart"):this.navigate(ports.heaven);
   if(this.sea)return key.startsWith("sea:")&&this.sea.click(key.slice(4));
   if(this.ancient)return key.startsWith("ant:")&&this.ancient.click(key.slice(4));
   const [cmd,id]=key.split(":");
@@ -316,6 +348,8 @@ export class Overland211{
     return this.navigate(o);
    }
    case "use":{
+    const gate=!this.map&&hiddenGate(this.p);
+    if(gate)return this.enterVault(gate.i);
     const event=this.map?this.wander.all[this.sel?.odd]:this.wander.near();
     if(event)return this.wander.visit(event);
     return this.enter(this.map?this.sel:nearestStop(this.p,34));
@@ -331,6 +365,7 @@ export class Overland211{
   }
  }
  key(k,repeat){
+  if(this.heaven)return this.heaven.key(k,repeat);
   if(this.sea)return this.sea.key(k,repeat);
   if(this.ancient)return this.ancient.key(k,repeat);
   if(this.wander.mode){if(!repeat)this.wander.key(k);return;}
@@ -400,7 +435,7 @@ export class Overland211{
    this.placed=true;
   }
   if(this.map)return;
-  const trip=this.trip,event=this.wander.near(),near=nearestStop(p,34),target=trip?.target;
+  const trip=this.trip,event=hiddenGate(p)||this.wander.near(),near=nearestStop(p,34),target=trip?.target;
   const distance=trip?Math.max(0,remaining211(trip.path,trip.step,p)-Math.floor(trip.wait)):0;
   const clock=minutes21(this.s);
   if(this.stamp!==clock){
@@ -478,6 +513,7 @@ export class Overland211{
   this.s.cottage.offset+=h;
  }
  tick(dt){
+  if(this.heaven)return this.heaven.tick(dt);
   if(this.sea)return this.sea.tick(dt);
   if(this.ancient)return this.ancient.tick(dt);
   this.t+=dt;this.sky=weatherAt(this.s);

@@ -1,3 +1,5 @@
+import {wingBeat220} from "./rideMotion220.js";
+import {spiritGlow} from "./spiritArt217.js";
 // Hand registered sockets in side, approaching and receding poses. Each
 // Path2D and anatomical part is baked once at load, never during drawing.
 // x/y are the attachment, rx/ry retain a rounded joint inside the parent.
@@ -7,97 +9,131 @@ const rigs=[];
 const bones=[
  // JADE DRAGON: tail plume, paws, mane, rider, fin.
  [
-  ["tail",151,420,64,54,"M0 246L73 277L140 289L156 366L174 382L169 416L132 447L102 501H0Z"],
+  ["tail",151,420,65,54,"M0 280L81 287L115 308L142 313L161 341L159 390L176 380L169 416L132 453L102 501H0Z"],
   ["hind",212,408,58,47,"M100 486L130 466L173 442L199 403L214 391L256 403L241 431L177 555H104Z"],
   ["far",508,415,56,30,"M491 420L501 395L525 401L578 388H627V451L599 457L530 434L503 439Z"],
   ["paw",436,415,55,43,"M428 383Q469 381 469 409L513 436L590 452L610 527H366V480L409 441Z"],
   ["head",453,256,77,48,"M338 69H627V377L550 335L511 280L464 280L427 271L398 276L360 257L384 226L353 204L376 162L366 148L395 102Z"],
   ["hair",237,179,68,73,"M90 21H225L236 133L266 159L267 182L250 207L216 211L218 237L201 256L157 241L122 240L88 255Z"],
   ["rider",295,226,80,40,"M215 14H374L365 151L346 202L318 218L288 230L242 209L233 133Z"],
-  ["wing",242,340,60,53,"M42 256L131 238L200 247Q207 288 256 316L263 356L204 369L167 386L140 363L156 326L108 295H49Z"]
+  ["wing",242,340,73,62,"M42 245L131 238L200 247Q207 288 256 316L263 356L204 369L167 386L140 363L156 326L108 295H49Z"],
+  ["spine",245,398,88,58,"M121 388L204 336L256 368L266 405L232 437L136 462L121 416Z"]
  ],
  // TIGER: independent left and right pairs under the shoulder plate.
  [
-  ["tail",136,327,57,42,"M5 100H149L139 260L183 293L151 338L120 367L6 361Z"],
+  ["tail",136,327,57,48,"M5 100H149L136 255L147 292L155 324L124 366L6 361Z"],
   ["hind",126,406,71,53,"M0 391L85 357L162 373L199 414L164 439L105 450L56 544H0Z"],
   ["back",223,432,56,37,"M92 523L124 448L165 441L182 431L210 414L272 430L207 478L162 532Z"],
   ["far",491,430,42,33,"M469 398L536 385L627 375V468L551 469L526 455L488 444Z"],
   ["paw",412,441,63,50,"M328 437L390 420L431 403L476 437L548 468L604 503V575H425L381 511Z"],
   ["head",455,310,108,74,"M367 132H627V371L527 392L471 354L420 295L366 275L355 240L392 215Z"],
-  ["hair",241,192,67,86,"M126 49H221L233 130L265 169L258 221L221 241L208 262L210 291L175 298L144 276L133 247Z"],
+  ["hair",241,192,80,99,"M126 49H221L233 130L265 169L258 221L221 241L208 246L183 238L175 251L145 268L127 250Z"],
   ["rider",297,210,83,41,"M212 23H348L363 150L351 197L317 222L263 225L226 150Z"]
  ],
  // FIREBIRD: lower plumes travel opposite the primary wing.
  [
-  ["tail",292,355,90,59,"M0 234L141 276L203 329L274 326L311 350L358 376L338 463L281 604H0Z"],
+  ["tail",292,355,90,59,"M0 247L83 264L126 288L176 337L216 344L242 373L275 369L311 356L358 376L338 463L281 604H0Z"],
   ["paw",454,372,70,30,"M380 386L420 362L502 354L607 394L597 486L377 493Z"],
   ["head",519,212,84,63,"M403 0H627V196L571 227L526 227L480 206L481 179L434 143Z"],
   ["hair",290,137,63,74,"M182 10L263 10L289 75L305 129L288 153L263 167L250 189L212 199L190 160Z"],
   ["rider",334,166,81,44,"M234 12H427L401 144L370 182L299 160L258 88Z"],
-  ["wing",334,280,103,89,"M0 0H176L187 134L224 175L261 194L305 233L356 263L382 305L352 338L282 372L244 368L215 341L162 332L149 295L69 282H0Z"]
+  ["wing",334,280,124,101,"M0 0H198L215 127L240 172L261 194L305 233L356 263L382 305L352 338L282 372L235 374L168 337L113 305L62 262H0Z"]
  ],
  // TORTOISE: serpent, four shoulders and head.
  [
-  ["tail",75,338,55,79,"M0 104H151L173 200L143 259L100 276L81 353L44 406L0 397Z"],
+  ["tail",75,338,62,69,"M0 104H131L143 170L167 202L153 210L137 253L95 313L81 353L44 406L0 397Z"],
   ["hind",123,429,67,40,"M0 379L68 400L144 391L195 417L127 479L108 525H0Z"],
   ["back",225,441,54,27,"M138 441L208 426L260 448L248 501H167Z"],
-  ["far",527,415,58,46,"M488 351L607 365L627 447V508L515 473L478 440Z"],
+  ["far",527,415,55,48,"M508 375L538 365L607 365L627 447V508L515 473L499 437L519 400Z"],
   ["paw",365,419,55,41,"M253 515L313 428L357 377L398 373L422 412L403 466L350 552H277Z"],
-  ["head",488,305,91,62,"M414 181L489 141H627V355L573 354L537 359L500 333L465 334L444 310Z"],
+  ["head",488,305,99,71,"M414 181L489 141H627V355L573 354L537 359L500 333L465 334L444 310Z"],
   ["hair",219,170,57,72,"M146 74L219 52L243 133L243 173L213 222L178 215L142 194Z"],
   ["rider",287,186,84,50,"M182 0H371L344 170L303 211L250 185L217 78Z"]
  ],
  // Approach, depart pairs. Both tiger gait extensions are drawn in perspective.
  [
-  ["tail",172,260,32,36,"M28 150L122 174L164 213L190 244L172 283L107 346L26 305Z"],
-  ["wing",204,209,50,41,"M64 110L159 120L206 166L223 222L177 242L76 178Z"],
-  ["paw",306,320,46,22,"M263 316L290 296L323 302L368 352L390 388H254Z"],
-  ["far",401,316,36,34,"M356 325L389 286L427 308L469 384H382Z"],
+  ["tail",172,260,52,51,"M28 175L108 197L139 208L180 234L190 244L172 283L107 346L26 305Z"],
+  ["wing",204,209,61,48,"M75 128L156 133L207 167L223 222L177 230L140 206L108 195L76 178Z"],
+  ["paw",306,320,53,39,"M263 316L290 296L323 302L368 352L390 388H254Z"],
+  ["far",401,316,42,35,"M376 340L389 286L427 308L469 384H382Z"],
   ["rider",266,131,72,39,"M107 0H340V112L286 134L235 151L202 167L125 153Z"]
  ],
  [
-  ["tail",750,235,59,44,"M695 198L776 198L862 246L900 379H733L685 342L746 292L738 266Z"],
+  ["tail",750,235,59,44,"M695 198L776 198L862 246L900 383H682L704 315L746 281L738 266Z"],
   ["wing",689,178,38,47,"M571 119H673L715 174L670 223H557Z"],
   ["right",828,185,42,44,"M803 192L841 131H945L916 228L842 226Z"],
-  ["hind",680,243,30,26,"M647 227L715 212L706 312H620Z"],
+  ["hind",680,243,30,26,"M647 227L715 212L715 313H620Z"],
   ["rider",753,128,63,41,"M618 0H794L799 116L775 144L681 163L663 141Z"]
  ],
  [
-  ["tail",189,512,46,45,"M51 399L177 411L144 487L222 501L194 554L96 566Z"],
+  ["tail",189,512,51,52,"M51 411L173 425L185 470L171 478L212 508L199 554L96 566Z"],
   ["paw",265,668,53,35,"M219 669L270 634L302 650L310 692L349 735L358 768H220Z"],
   ["hind",208,623,33,23,"M142 611L205 602L230 655L228 705H131Z"],
   ["rider",278,507,83,43,"M144 384H353L339 480L305 498L285 496L243 521L180 505Z"]
  ],
  [
-  ["tail",787,618,39,72,"M724 604L750 584L792 595L839 663L836 747L774 755L758 700Z"],
-  ["paw",727,646,41,59,"M684 617L719 597L752 638L784 767H679Z"],
-  ["far",808,624,40,38,"M792 590L829 566L861 592L819 683L805 646Z"],
+  ["tail",787,618,87,72,"M713 610L757 584L792 595L836 670L836 759L776 760L755 692Z"],
+  ["paw",727,646,62,63,"M684 636L719 613L752 638L792 767H664Z"],
+  ["far",808,624,56,58,"M792 590L829 566L861 592L819 683L805 646Z"],
   ["rider",769,512,76,45,"M648 384H832L807 504L777 514L693 546L661 508Z"]
  ],
  [
-  ["tail",210,1017,71,47,"M0 969L151 982L220 966L252 1007L225 1148H0Z"],
-  ["wing",240,980,70,54,"M0 768H136L152 859L187 906L228 960L280 999L240 1019L198 1007L129 967L73 978H0Z"],
-  ["right",397,958,41,58,"M378 899L447 768H512V984L393 1004Z"],
+  ["tail",210,1017,71,58,"M0 970L125 986L166 1004L202 1001L225 1003L249 1010L225 1148H0Z"],
+  ["wing",240,980,111,79,"M0 768H146L151 872L196 925L237 962L280 999L240 1019L198 1007L129 995L73 984H0Z"],
+  ["right",397,958,48,81,"M361 899L408 768H512V997L393 1006Z"],
   ["rider",271,885,88,49,"M156 768H355V862L303 878L253 911L185 898L149 862Z"]
  ],
  [
-  ["tail",768,1005,85,54,"M594 987L731 960L836 965L946 1097L865 1151H591Z"],
-  ["wing",721,963,64,58,"M512 768H661L659 850L686 890L703 915L748 956L736 999L654 1000H512Z"],
-  ["right",812,953,63,55,"M810 914L862 864L868 768H1024V1003L810 980Z"],
+  ["tail",768,1005,85,54,"M594 988L731 969L836 971L946 1097L865 1151H591Z"],
+  ["wing",721,963,98,72,"M512 768H661L659 850L686 890L703 915L748 956L736 999L654 1000H512Z"],
+  ["right",812,953,100,77,"M810 914L862 864L868 768H1024V1003L810 980Z"],
   ["rider",752,903,92,50,"M679 768H902V901L804 919L747 905L685 926Z"]
  ],
  [
   ["paw",204,1454,47,33,"M152 1445L235 1424L260 1519L148 1536Z"],
   ["far",336,1451,50,35,"M276 1467L355 1423L392 1493L314 1536Z"],
-  ["rider",245,1270,70,42,"M116 1152H310L314 1243L258 1255L201 1288L136 1283Z"],
+  ["rider",245,1270,81,54,"M116 1152H310L314 1243L258 1255L201 1288L136 1283Z"],
   ["tail",354,1304,40,34,"M316 1289L291 1170H415L429 1332L367 1324Z"]
  ],
  [
   ["tail",761,1393,64,119,"M716 1436L703 1284L788 1278L773 1347L805 1424L737 1459Z"],
   ["paw",687,1456,42,41,"M642 1434L719 1430L727 1536H638Z"],
   ["far",818,1451,46,32,"M770 1439L860 1423L874 1536H765Z"],
-  ["rider",745,1284,72,42,"M660 1152H833L858 1276L754 1296L669 1280Z"]
+  ["rider",745,1284,90,54,"M660 1152H833L858 1276L754 1296L669 1280Z"]
  ]
+];
+// Additional links are carved out of the moving parent in local space.
+// The last vertebra, plume, wrist and breeze-blown hair have their own
+// pivots. The opaque seam at the root stays with its parent.
+const links220=[
+ [
+  ["tail",91,426,54,42,"M0 280H170L161 386L104 409L90 433L89 462L112 505H0Z"],
+  ["hair",200,204,33,41,"M90 121H198L207 150L202 174L221 202L210 238L169 256H90Z"]
+ ],
+ [
+  ["tail",99,234,38,39,"M0 110H147L135 240L112 257L57 242H0Z"],
+  ["hair",202,203,39,48,"M91 115H203L195 151L207 176L209 225L201 238L175 250L125 277H91Z"]
+ ],
+ [
+  ["wing",173,187,78,117,"M0 0H195L205 134L185 163L151 202L169 236L162 294L115 321H0Z"],
+  ["tail",178,407,94,74,"M0 250H126L169 327L188 377L224 427L209 535L143 592H0Z"]
+ ],
+ [
+  ["tail",88,223,65,52,"M0 103H174V238L121 228L74 218L23 233H0Z"],
+  ["hair",182,158,29,41,"M128 79H191L192 141L193 172L169 210H128Z"]
+ ],
+ [],[["tail",806,292,62,56,"M861 247L914 243V383H681L683 289L773 289L797 274Z"]],
+ [],[],
+ [
+  ["wing",116,925,65,103,"M0 768H102L129 885L112 906L132 948L103 990H0Z"],
+  ["right",437,923,54,86,"M412 768H512V1002H451L430 950L438 907Z"]
+ ],
+ [
+  ["wing",637,919,62,92,"M512 768H621L629 855L636 919L616 964H512Z"],
+  ["right",902,917,64,95,"M936 768H1024V987H921L908 952L890 912Z"]
+ ],
+ [["tail",350,1242,34,30,"M309 1171H435V1275H371L307 1251Z"]],
+ [["tail",752,1338,47,45,"M696 1269H806V1325L762 1345L703 1354Z"]]
 ];
 function canvas(w,h){
  const cv=document.createElement("canvas");
@@ -154,6 +190,10 @@ export function prepareRigs(assets){
     arm.tip=bone(arm.cv,spec,arm.dx+arm.ox,arm.dy+arm.oy);
    }
   }
+  for(const spec of links220[i]){
+   const parent=rig[spec[0]];
+   parent.tip=bone(parent.cv,spec,parent.dx+parent.ox+u,parent.dy+parent.oy+v);
+  }
   rigs[i]=rig;
  }
 }
@@ -175,65 +215,148 @@ function catchLight(c,n,t){
  c.beginPath();c.moveTo(0,-r);c.quadraticCurveTo(1,-1,r,0);c.quadraticCurveTo(1,1,0,r);
  c.quadraticCurveTo(-1,1,-r,0);c.quadraticCurveTo(-1,-1,0,-r);c.fill();
 }
-const sides=[525,540,554,531],approach=[382,378,377,381,374,378,378,379];
+const sides=[525,548,554,531],approach=[382,378,377,381,374,378,378,379];
 // Inputs are in full-size mount coordinates. All ornaments stay on
 // their respective sockets, including on a direction change mid-canter.
+// The four legs are phased separately. On a planted foot, the elbow opens
+// while the wrist folds back. On the recovery stroke the paw clears the soil.
+// In flight the feet extend and the back stops cycling.
+function canter(c,g,m,u,pace,jump,sway){
+ const a=m.saddle;
+ const run=pace*(1-jump);
+ const extend=.75*jump+.62*a.thrust+.52*a.dash;
+ const gather=1-run;
+ const low=sin(u),high=cos(u);
+ const front=sin(u+.97),rear=sin(u+.97+PI);
+ const kick=sin(u+2.29),trail=cos(u+2.29);
+ const tuck=.09*sway*gather;
+ part(c,g.back,-.81+.43*run+.58*run*kick+.71*extend,0,-12*max(0,trail)*run,1,1-.05*run,-.42*run*trail);
+ part(c,g.far,1.08-.58*run+.53*run*rear-.92*extend,-7,3-10*max(0,high)*run,1,1-.11*run,.36*run*front+tuck);
+ part(c,g.hind,-.59+.36*run-.41*run*low+.48*extend,0,-max(0,high)*run*13,1.025,1+.03*high*run+.055*gather,-.04*gather+.29*run*high);
+ part(c,g.paw,.67-.4*run+.51*run*front-.65*extend,0,-4-16*max(0,-low)*run,1,.925-.015*run-.18*gather,.08*gather-.51*run*low-.25*extend);
+}
+function armour(c,n,t,pace){
+ // Three inlaid, individually pulsing opals sit inside the shell's ribs.
+ c.save();c.globalCompositeOperation="lighter";
+ for(let i=0;i<3;i++){
+  const q=sin(3*t-.97*i);
+  c.globalAlpha=(.19+.12*pace)*(1+q);
+  const x=n===3?139+i*116:n===10?207+49*i:167+84*i;
+  const y=n===3?(i===0?340:i===1?336:310):n===10?174+6*(i%2):235-17*(i%2);
+  const r=n===3?36:22;
+  spiritGlow(c,3,x,y,r);
+  c.lineWidth=1.35;c.strokeStyle="#ece2ff";
+  c.beginPath();c.moveTo(x-r*.48,y+7);c.lineTo(x+1,y-r*.42);
+  c.lineTo(x+r*.49,y-1);c.lineTo(x-1,y+r*.48);c.closePath();c.stroke();
+ }
+ c.restore();
+}
+function fireTips(c,n,m,wing){
+ const s=m.saddle;
+ const strength=.15+.54*m.wind+.46*s.dash+.43*s.dive+.21*s.charge;
+ c.save();c.globalCompositeOperation="lighter";
+ // Resolved in the parent transform of the three plumes rather than
+ // world space, so the light follows the airborne tail through a turn.
+ for(let j=0;j<3;j++){
+  const q=sin(5*m.time-1.2*j);
+  const x=n===2?84+j*45:n===9?140+j*120:90+45*j;
+  const y=n===2?317+j*66:n===9?275+(j%2)*59:263+j*31;
+  c.globalAlpha=min(.85,strength*(.85+.22*q));
+  spiritGlow(c,2,x,y,52+11*q+wing*6);
+  c.fillStyle="#ffd977";
+  for(let i=0;i<3;i++){
+   const f=(m.time*1.9+i*.31+j*.17)%1;
+   c.globalAlpha=min(.9,1.23*strength)*(1-f);
+   c.beginPath();c.ellipse(x-f*90+16*sin(f*5+j),y+41*f*sin(i*4+j),7-4*f,3-2*f,.3*q,0,2*PI);c.fill();
+  }
+ }
+ c.restore();
+}
 export function drawRider(c,m,lite){
- const prior=!lite&&m.turn>.5;
- const facing=prior?m.oldFacing:m.facing;
+ const s=m.saddle,aim=s.kind!==""&&s.kind!=="dash"&&s.age<.29;
+ const prior=!lite&&!aim&&m.turn>.5;
+ const facing=aim?s.facing:prior?m.oldFacing:m.facing;
  const id=m.id,vertical=facing!==0,n=vertical?4+id*2+(facing<0?1:0):id;
  const g=rigs[n];
  if(!g)return false;
  const t=m.time,pace=m.pace,u=m.phase*2*PI;
- const wing=lite?0:sin(t*(id===2?5.8:4.1)+.5*pace),sway=lite?0:sin(t*3.6);
- const stride=lite?0:sin(u)*pace,reach=lite?0:cos(u)*pace;
- const turn=lite?0:sin(m.turn*PI);
- const dir=facing<0?1:prior?m.oldFace:m.face;
+ const gain=lite?.37:1;
+ const wing=gain*wingBeat220(m),sway=gain*sin(s.tailBeat);
+ const stride=gain*sin(u)*pace,reach=gain*cos(u)*pace;
+ const turn=lite||aim?0:sin(m.turn*PI);
+ const dir=facing<0?1:aim?s.face:prior?m.oldFace:m.face;
  const air=id===0||id===2;
- const lift=air?16+pace*12+(id===2?wing*6:sway*3):0;
- const rock=id===1?sin(2*u-1.1)*pace*4:id===3?sin(u*2)*pace*1.7:0;
- const bob=lite?0:sway*.74+rock;
+ const lift=air?17+pace*12+(id===2?wing*6:sway*3):0;
+ const jump=lite?m.jump*.48:m.jump;
+ const rock=id===1?sin(2*u-1.1)*pace*5*(1-jump):id===3?sin(u*2)*pace*1.8:0;
+ const push=s.thrust,charge=s.charge,impact=s.impact;
+ const bob=gain*(sway*.88+rock+impact*6+2*s.brake+3*charge);
+ const trail=gain*s.tail,roll=gain*s.roll;
+ const dive=s.dive*gain,dash=s.dash*gain;
+ const lunge=gain*(8*push+6*dash-3*charge);
+ const angle=.07*roll*dir+.053*m.bank-.032*s.brake;
  c.save();
  if(!lite)c.imageSmoothingQuality="medium";
- c.translate(0,bob-lift-(lite?0:m.jump*43));
- c.scale(dir*(1-turn*.19),1-turn*.045);
- const pitch=lite?0:air?.028*wing+.055*m.bank:id===1?-.028*stride-.066*m.jump:.019*stride;
- c.rotate(pitch);
+ // Bank around the saddle instead of the contact shadow. The rider
+ // follows the rein spring; the slower hair and skirt follow the turn.
+ const y=bob-lift-jump*42-dive*31;
+ c.translate(vertical?roll*9:dir*lunge,y+(vertical?facing*lunge:0)-69);
+ c.scale(dir*(1-turn*.21),1-turn*.045-gain*(impact*.044+.011*s.brake));
+ const pitch=vertical?.069*roll*dir+.018*stride:
+   angle+(air?.026*wing:id===1?-.031*stride-.074*jump:.017*stride)+
+   .15*dive+.048*dash+.042*push-.055*charge;
+ c.rotate(pitch*gain);c.translate(0,69);
  const z=vertical?.434:id===1?.322:.34;
  c.scale(z,z);c.translate(vertical?-256:-313,vertical?-approach[n-4]:-sides[id]);
+ const arc=sin(s.tailBeat-.66)*gain;
+ const tail=(id===2?.086:id===1?.17:id===3?.074:.106)*sway+.055*stride+.24*trail*dir;
+ const tip=(id===2?.067:id===1?.19:id===3?.136:.18)*arc+.14*trail*dir;
+ const flare=id===2?.092*cos(s.flightBeat-.62)*gain-.092*dive:0;
  if(vertical){
-  const beat=id===1?.13:id===3?.076:.063;
+  const beat=id===1?.17:id===3?.087:.078;
   if(id!==2){
-   part(c,g.far,-stride*beat,0,-max(0,-reach)*22,1,1+.056*stride);
-   part(c,g.paw,stride*beat,0,-max(0,reach)*22,1,1-.056*stride);
+   part(c,g.far,-stride*beat,0,-max(0,-reach)*19,1,1+.048*stride);
+   part(c,g.paw,stride*beat,0,-max(0,reach)*19,1,1-.048*stride);
    part(c,g.hind,-stride*.15);
   }
-  part(c,g.tail,(id===2?.069:.046)*sway+.063*stride);
-  const flap=id===2?.225:.12;
-  part(c,g.wing,flap*wing,0,0,1,1+.085*wing);
-  part(c,g.right,-flap*wing,0,0,1,1+.085*wing);
+  part(c,g.tail,id===3?tail*.56:tail*.76,0,0,1,1,tip*.68);
+  const flap=id===2?.255*wing-.085*dive-.081*dash:.136*wing;
+  const fold=1-.085*dash-.115*dive;
+  part(c,g.wing,flap+.036*roll,0,0,fold,1+.067*wing,flare);
+  part(c,g.right,-flap+.036*roll,0,0,fold,1+.067*wing,-flare);
  }else{
-  part(c,g.tail,(id===2?.094:id===1?.145:.076)*sway+.07*stride);
-  part(c,g.wing,(id===2?.176:.12)*wing,0,0,1,1+.045*wing);
-  if(id===1){
-    // Hind feet push off while the forefeet reach. Reverse the bend in
-    // the airborne recovery beat. Keep the saddle fixed above the spine.
-    part(c,g.back,-.24-.29*stride,2,-12*reach,1,1+reach*.1,-.23*reach);
-    part(c,g.far,.33+.34*stride,0,5*reach,1,1-.16*reach,.22*reach);
-    part(c,g.hind,-.14+.24*stride,0,-max(0,reach)*10,.96,1-reach*.07,.26*reach);
-    part(c,g.paw,.021-.20*stride,0,-max(0,-reach)*14,1,1+reach*.06,-.32*reach);
+  if(id===0){
+   // The dorsal fin and legs share the last vertebra. Its delayed
+   // bend adds to two more joints as the wave reaches the tail tuft.
+   c.save();c.translate(245,398);c.rotate(.058*sin(s.tailBeat+.36)*gain+.09*s.lag*dir);
+   c.translate(-245,-398);
+   part(c,g.tail,tail,0,0,1,1,tip);
+   part(c,g.hind,-.14*stride+.07*arc,0,-8*reach);
+   part(c,g.spine);
+   part(c,g.wing,.11*wing,0,0,1,1+.039*wing);
+   c.restore();
   }else{
-    part(c,g.far,.12*stride-.06*sway,0,7*reach);
-    part(c,g.back,.15*stride,0,4*reach);
-    part(c,g.hind,-.16*stride,0,-9*reach);
-    part(c,g.paw,-.10*stride+.036*sway,0,-6*reach);
+   part(c,g.tail,tail,0,0,1,1,tip);
+   if(id===2)part(c,g.wing,.216*wing-.118*dash-.128*dive,0,0,1-.07*dive,1+.064*wing,flare);
+  }
+  if(id===1)canter(c,g,m,u,pace,jump,sway);
+  else{
+    part(c,g.far,.076*stride-.039*sway,0,3*reach);
+    part(c,g.back,.104*stride,0,4*reach);
+    if(id!==0)part(c,g.hind,-.12*stride,0,-6*reach);
+    part(c,g.paw,-.105*stride+.036*sway-.067*push,0,-5*reach);
   }
  }
  c.drawImage(g.cv,0,0);
- part(c,g.head,.012*sway+.021*stride);
- part(c,g.hair,-.042*sway-.02*stride-.054*m.bank,0,.78*rock);
- part(c,g.rider,.018*sway+.018*stride+.034*m.bank,0,rock*.6);
- if(!lite)catchLight(c,n,t);
+ const lean=gain*(.061*s.reins+.018*push-.026*charge);
+ part(c,g.head,.014*sway+.018*stride+.036*push-.032*charge);
+ part(c,g.hair,-.047*sway-.021*stride-.48*lean-.026*roll,0,.47*rock,1+.026*pace,1,-.052*arc-.35*lean);
+ part(c,g.rider,.016*sway+.016*stride+(vertical?.042*roll*dir:lean),0,.33*rock);
+ if(!lite){
+  if(id===3)armour(c,n,t,pace);
+  if(id===2)fireTips(c,n,m,wing);
+  catchLight(c,n,t);
+ }
  c.restore();return true;
 }
 

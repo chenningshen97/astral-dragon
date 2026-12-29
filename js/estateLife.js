@@ -83,6 +83,7 @@ export class EstateCub {
     this.fx=this.fy=0;
     this.rewarded=e.careRewards;
     this.settled=0;
+    this.nuzzle=0;this.afterChase=false;
     this.gx=this.x;
     this.gy=this.y;
     this.side(e,62);
@@ -222,6 +223,30 @@ export class EstateCub {
     }
     const idle=abs(p.vx)+abs(p.vy)<.01;
     this.rest=idle?this.rest+h:0;
+    // A short cheek rub between chases, or after waking from a nap.
+    // It yields instantly to movement, watering, furniture and commands.
+    if(!idle||lounge?.prop||e.orders?.length||e.intent||!e.s.nian.follow){
+      this.nuzzle=0;
+      if(this.state==="nuzzle")this.change("follow");
+    }else if(!e.reduced&&this.state==="nuzzle"){
+      this.seek(e,this.gx,this.gy,h,208);
+      if(nextTo(this,this.gx,this.gy)<12){
+       this.settled+=h;
+       this.face=this.x<p.x?1:-1;
+       this.nuzzle=sin(min(1,this.settled/2.1)*PI);
+       this.pose=1;
+       if(this.settled<.07&&this.settled<=h){
+        this.cheer=1.4;
+        e.room?.rig?.triggerGesture("lookPet");
+       }
+      }
+      if(this.time<4&&this.settled<2.1)return;
+      this.nuzzle=0;this.cool=4.4;this.change("follow");
+    }else if(!e.reduced&&this.rest>5&&(this.cool<-.56||this.afterChase&&this.cool<=0)&&
+      (inside&&this.state==="nap"||!inside&&this.state==="follow"&&
+        !(e.area==="farm"&&e.s.cottage.ranch.helper))){
+       this.afterChase=false;this.side(e,42,p.x,p.y,7);this.change("nuzzle");return;
+    }
     if(inside){
       if(lounge.prop){
         this.change("cuddle");
@@ -305,7 +330,7 @@ export class EstateCub {
         if(this.time>1.7)this.enjoy(e,"play");
       }
     } else {
-      if(this.state==="chase")this.cool=5.6;
+      if(this.state==="chase"){this.cool=5.6;this.afterChase=true;}
       this.change("follow");
       const wet=wetDay(e.sky);
       this.side(e,wet?41:63);

@@ -1,3 +1,4 @@
+import {household220} from "./homeCalendar220.js";
 import {refuge218,cookDish} from "./homeNest218.js";
 import {acreState,newSeeds,stock21,noteHarvest,yield21} from "./homestead21.js";
 import { nursery, farmProducts, specialties, ranchState, jobs, newPieces } from "./homeCatalog2.js";
@@ -76,6 +77,7 @@ export function createCottage() {
     offset: 0,
     ranch: ranchState(),
     refuge: refuge218(),
+    household: household220(),
     acre: acreState(),
     plots: Array(PLOT_COUNT).fill(null),
     pantry: { berry: 2, wheat: 1, mint: 1, carrot: 0, pumpkin: 0, tomato: 0, corn: 0, eggplant: 0, melon: 0 },
@@ -113,6 +115,7 @@ export function sanitizeCottage(raw, saveContext = null) {
     c.plots = c.plots.map((_, i) => cleanPlot(raw.plots[i]));
   c.ranch=ranchState(raw.ranch);
   c.refuge=refuge218(raw.refuge);
+  c.household=household220(raw.household);
   c.acre=acreState(raw.acre);
   if (record(raw.pantry)) {
     for (const { id } of MARKET_GOODS) {

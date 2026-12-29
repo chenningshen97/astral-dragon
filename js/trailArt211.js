@@ -1,5 +1,7 @@
+import {hintGate} from "./cloudVault220.js";
 import {drawRide219} from "./ride219.js";
 import {cubSkin} from "./spirits217.js";
+import {paintSunAlly} from "./sunBoss220Ally.js";
 import {paintTideAlly} from "./tideAlly219.js";
 import {drawSpirit} from "./spiritArt217.js";
 import {paintCub} from "./nianArt.js";
@@ -28,6 +30,7 @@ export function chart211(assets,layer){
   c.moveTo(275,537);c.lineTo(330,549);
   c.moveTo(600,411);c.bezierCurveTo(655,335,649,386,732,315);
   c.moveTo(855,315);c.bezierCurveTo(945,346,971,398,1015,389);
+  c.moveTo(1015,389);c.lineTo(1075,371);c.lineTo(1112,320);
   c.moveTo(1010,503);c.bezierCurveTo(1033,522,1048,570,1031,623);
   c.quadraticCurveTo(1033,646,1070,678);
   c.moveTo(795,320);c.lineTo(758,292);c.lineTo(750,265);c.lineTo(790,243);
@@ -35,6 +38,10 @@ export function chart211(assets,layer){
   c.lineCap="round";
   for(const [line,col] of [[16,"#78703877"],[13,"#d1a75f"],[11,"#fed98f"],[6,"#ffebacaa"]]){
    c.lineWidth=line;c.strokeStyle=col;c.stroke();
+  }
+  if(assets.vendors220){
+   const a=assets.vendors220;
+   c.drawImage(a,0,a.height/3,a.width/3,a.height/3,1062,226,100,100);
   }
   // Cross the small eastern stream on planks just below the city wall.
   c.save();c.translate(1036,573);c.rotate(-.055);
@@ -210,6 +217,7 @@ function person(c,w,t){
  }
  const cub=w.cub;
  const behind=behindLumi(cub,p,w.look.scale);
+ if(w.sunAlly)paintSunAlly(c,w.sunAlly,w.assets,w.lite,.61);
  if(w.tideAlly)paintTideAlly(c,w.tideAlly,w.assets,w.lite,.61);
  if(behind)drawCub(c,w,t);
  w.look.face=p.face;
@@ -253,7 +261,7 @@ export function paint211(w){
   c.ellipse(s.x,s.y,(18+sin(t*4)*2)/z,8/z,0,0,twopi);c.stroke();c.restore();
  }
  w.paintWander217?.(c,false);
- if(p.layer===layer)person(c,w,t);
+ if(p.layer===layer){hintGate(c,w);person(c,w,t);}
  c.restore();
  if(!w.map&&w.t>=w.nextMini){
   mini(w.mc,w,layer,t,a,i);w.nextMini=w.t+.075;

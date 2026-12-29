@@ -119,8 +119,9 @@ export function paintFriend(c,e,lite){
   const k=stageOf(e.s.nian);
   const u=lite?Number(a.perch===1):a.perch||0;
   const settle=u*u*(3-2*u),air=4*u*(1-u);
-  const x=a.x+(a.seatX-a.x)*settle;
-  const y=a.y+(a.seatY-a.y)*settle;
+  const nudge=lite?0:a.nuzzle||0;
+  const x=a.x+(a.seatX-a.x)*settle+a.face*nudge*(8+2*sin(t*9));
+  const y=a.y+(a.seatY-a.y)*settle-3*nudge*(1+sin(t*9));
   const pulse=lite?0:Math.sin(a.landing*19)*a.landing**4;
   const size=(58+4*k)*(1-(a.curl?.23:.34)*settle+.052*pulse);
   const pose=air>0?5:u&&a.curl?2:u&&a.landing>.34?1:a.pose;

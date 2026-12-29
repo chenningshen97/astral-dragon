@@ -1,3 +1,4 @@
+import {familyPage220,homeAction220} from "./homeLife220.js";
 import {dishes218} from "./homeNest218.js";
 import {FOUR} from "./spirits217.js";
 import {lifeIcon} from "./lifeArt.js";
@@ -22,7 +23,7 @@ const titles = {
   closet:"衣橱", tank:"观赏鱼缸", mail:"来信", wild:"星野手记", echoes:"风物志",
 };
 const actions = {
-  room:["rest","invite","trophy"],
+  room:["rest","invite","trophy","book"],
   decor:["pick","buy","place","store","cancel"],
   dragon:["warm","hatch","feed"],
   kitchen:["cook","feast"],
@@ -83,6 +84,7 @@ function living(s) {
     <h4>邀请伙伴<small>${guest===-1?"小屋里还有空位":(guest?"青羽":"小满")+"正在作客"}</small></h4>
     <div class="visitors">${["小满","青羽"].map((name,i)=>button("invite:"+(guest===i?-1:i),
       `<i class="home-friend friend-${i}"></i><span>${name}<small>${guest===i?"送客":canInvite(s,i)?"请来作客":i?"重奏星门后":"唤醒小满后"}</small></span>`,guest===i?"current":"",!canInvite(s,i))).join("")}</div>
+    ${familyPage220(s)}
     <h4>旅途珍藏<small>${s.echoes.won.filter(Boolean).length+Number(hasTrophy(s))} / 5</small></h4>
     <div class="curios">${ECHOES.map((e,z)=>button("trophy:"+z,trophyIcon(z)+e.trophy,s.echoes.won[z]?"":"locked")).join("")}
     ${button("trophy",'<img alt="" src="art/mat_soulcore.webp">龙魂芯',hasTrophy(s)?"":"locked")}</div>`;
@@ -337,6 +339,11 @@ export class Hearth {
     this.tip.hidden=true;
     sound(642,.11,.016,1.25);
     const c=this.s.cottage;
+    if(this.tab==="room"&&verb==="book"){
+      const line=homeAction220(this.s,id);
+      if(!line)return;
+      this.say(line);this.room.animate("lookPet");this.commit();this.refresh();return;
+    }
     if (this.tab==="closet") {
       if (id==="turn") {
         this.room.turn();

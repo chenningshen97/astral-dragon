@@ -30,9 +30,9 @@ function makeBuild(level, rarity = 1, style = "frost", enhance = 0) {
   s.zone = 1;
   s.dragon.stage = level >= 50 ? 5 : level >= 35 ? 4 : level >= 20 ? 3 : level >= 10 ? 2 : 1;
   ensureGear(s);
-  const slots = ["weapon", "head", "body", "boots", "necklace", "ring", "wings", "soul"];
+  const slots = ["weapon", "head", "body", "boots", "neck", "ring", "wings", "soul"];
   for (const slot of slots) {
-    const item = rollGear(s, { slot, minRarity: rarity, maxRarity: rarity });
+    const item = rollGear(s, { slot, rarity });
     if (slot === "weapon") item.vfxStyle = style;
     item.enhance = enhance;
     addGearToBag(s, item);

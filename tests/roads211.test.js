@@ -11,13 +11,13 @@ const point = ({x,y,layer}) => ({x,y,layer});
 const tripTo = (from,to) => ({path:path211(from,to),step:1,wait:0});
 const close = (a,b) => assert.ok(Math.abs(a-b)<1e-7,`${a} ≠ ${b}`);
 
-test("两层行旅图 · 26 处落点各有独立坐标、编号及可走的路",()=>{
+test("两层行旅图 · 27 处落点各有独立坐标、编号及可走的路",()=>{
   const ids = [
     ...Array.from({length:13},(_,i)=>"zone"+i),
-    "room","farm","flowers","pasture","yard","glass","springhouse","pier","hanabi","dock","ship","ancient","coast",
+    "room","farm","flowers","pasture","yard","glass","springhouse","pier","hanabi","dock","ship","ancient","coast","heaven",
   ];
   assert.deepEqual(STOPS.map(o=>o.id),ids);
-  assert.equal(LIMIT,0x3ffffff);
+  assert.equal(LIMIT,0x7ffffff);
   for(const [index,o] of STOPS.entries()){
     assert.equal(o.index,index);
     assert.equal(ports[o.id],o);
@@ -36,7 +36,7 @@ test("两层行旅图 · 26 处落点各有独立坐标、编号及可走的路"
   }
 });
 
-test("676 组双向导航 · 不穿山越海、跨层必经双码头、起终点相同也能结束",()=>{
+test("729 组双向导航 · 不穿山越海、跨层必经双码头、起终点相同也能结束",()=>{
   const checked = new Set();
   for(const a of STOPS)for(const b of STOPS){
     const trip=tripTo(a,b),route=trip.path,label=a.id+" → "+b.id;

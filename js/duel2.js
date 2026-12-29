@@ -1,3 +1,6 @@
+import {enterSun,exitSun,sunHurt,sunZone,sunState} from "./sunBoss220.js";
+export const startSun=g=>enterSun(g,clearField,spawnLord);
+export const retreatSun=g=>exitSun(g,clearField,g.ko?"loss":"quit");
 import {enterTide,exitTide,tideHurt,pierceSeal,tideZone,tideState} from "./tideBoss219.js";
 export const startTide=g=>enterTide(g,clearField,spawnLord);
 export const retreatTide=g=>exitTide(g,clearField,g.ko?"loss":"quit");
@@ -26,7 +29,7 @@ const values=(v,n,cap)=>Array.from({length:n},(_,i)=>nat(v?.[i],cap));
 export function battleState(raw={}){
   const a=raw||{};
   const wins=values(a.wins,8,9999999);
-  return {tide:tideState(a.tide),eclipse:huntState(a.eclipse),bosses:nat(a.bosses,255),wins,best:values(a.best,8,1e9),marks:values(a.marks,8,15),
+  return {sun:sunState(a.sun),tide:tideState(a.tide),eclipse:huntState(a.eclipse),bosses:nat(a.bosses,255),wins,best:values(a.best,8,1e9),marks:values(a.marks,8,15),
     rank:nat(a.rank,3),kills:nat(a.kills),bestiary:values(a.bestiary,40,9999999),
     floor:nat(a.floor,100),vault:nat(a.vault),ink:nat(a.ink,9999999,5),
     path:values(a.path,6,1),ranks:values(a.ranks,12,3),patterns:values(a.patterns,6,999),
@@ -55,7 +58,7 @@ export function resetDuel(g){
   scouts(g);
 }
 function clearField(g){
-  g.tideAlly=null;g.spirit=null;g.strides217=null;g.fusion218=g.care218=null;g.guard218=g.shield218=0;
+  g.sunAlly=null;g.tideAlly=null;g.spirit=null;g.strides217=null;g.fusion218=g.care218=null;g.guard218=g.shield218=0;
   g.mobs.length=g.shots.length=g.hazards.length=g.domains.length=g.queue.length=0;
   g.objects=[];g.darkNight=false;g.stop();g.clearBossReport();
   const p=g.p;
@@ -137,6 +140,7 @@ function leave(g){
 }
 export function abandonDuel(g){
   if(!g.duel||g.ko)return false;
+  if(sunZone(g))return retreatSun(g);
   if(tideZone(g))return retreatTide(g);
   if(huntZone(g))return retreatHunt(g);
   if(mirrorZone(g)){exitGlass(g,clearField,false);g.note("已退出水镜");return true;}
@@ -181,6 +185,7 @@ export function tickDuel(g,dt){
   r.elapsed+=dt;r.age+=dt;
   if(r.age<.45)return false;
   for(const m of g.mobs)if(m.hp>0&&(!r.lord||m===r.lord))return false;
+  if(sunZone(g))return exitSun(g,clearField,"win");
   if(tideZone(g))return exitTide(g,clearField,"win");
   if(huntZone(g))return exitHunt(g,clearField,"win");
   if(mirrorZone(g))return exitGlass(g,clearField,true);
@@ -218,6 +223,7 @@ export function duelHurt(g,m,source){
     return;
   }
   if(!d.boss)return;
+  if(d.sun)return sunHurt(g,m,source,cancelCasts);
   if(d.tide)return tideHurt(g,m,source,cancelCasts);
   // Chain finishers may flinch ordinary targets. The dragon only yields
   // the current telegraph on a parry, a broken part or a real poise break.

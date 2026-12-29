@@ -44,10 +44,12 @@ export function equipForm(g,w){
     p.dodgeComboTimer=0;
   }
   a.hammer219=w===5&&(air||p.launchTarget?.launch>0)?g.time+1.75:0;
+  a.relayForm220=-1;
   if(air||a.linkWindow>0){
+    a.relayForm220=w;a.relayEnd220=g.time+1.15;a.relaySerial220=g.swingSerial;
     a.link=1.15;a.linkWindow=0;
     if(!air)p.chain=max(p.chain,.36);
-  } else p.chain=0;
+  } else {a.link=0;p.chain=0;}
   a.queue=-1;a.weapon=w;a.switchCd=.22;a.flip=.32;
   p.drawn=1;p.peace=0;
   if(!g.arena&&!g.nian){
@@ -65,7 +67,8 @@ export function disciplineHit(g,m,source,d,meta){
   const p=g.p,a=p.ars;
   if(!a||!d||!ready(m))return d;
   const sky=source==="aircut"||source==="plunge";
-  if(!(source==="sword"||sky))return d;
+  if(!(source==="sword"||source==="charge"||sky))return d;
+  if(meta?.form!=null&&meta.form!==a.weapon)return d;
   const serial=meta?.swingSerial??g.swingSerial;
   if(a.buffSerial!==serial){
     a.buffSerial=serial;
@@ -420,7 +423,7 @@ export function release21(g,dir,st){
   const b={x:p.x,y:p.y,dx:aim.x,dy:aim.y};
   crescent(g,w,b,value,radius,false,tier,p.buff>0,true);
   if(katana){
-    const distStep=(34+tier*35)/24;
+    const distStep=p.ars.branch220===2||p.ars.branch220===-1?0:(34+tier*35)/24;
     for(let j=0;j<24;j++)move(g.s.zone,p,b.dx*distStep,b.dy*distStep);
     p.inv=max(p.inv,.18);
     if(p.exactCharge){

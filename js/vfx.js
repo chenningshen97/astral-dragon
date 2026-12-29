@@ -424,6 +424,8 @@ export class StageFX {
     this.bossFinishTarget = null;
     this.execCam = 0;
     this.execTarget = null;
+    this.focus220=this.aimX220=this.aimY220=this.panX220=this.panY220=0;
+    this.final220=false;
     this.styleRank = -1;
     this.lowQuality = false;
     this.dragonSpirit = {
@@ -934,6 +936,11 @@ export class StageFX {
                         ? 0.016
                         : 0;
             if (zoomAmt > 0) this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt);
+            if(!hurt&&!meta.blocked&&!this.lite&&!this.lowQuality&&this.shakeScale>0&&
+               (isExec||crit&&!this.focus220)){
+              this.focus220=isExec?.42:.205;this.final220=isExec;
+              this.aimX220=x;this.aimY220=y;
+            }
             if (isExec && !this.lite) {
               this.execCam = 0.24;
               this.execTarget = { x: o.x, y: o.y - 36 };
@@ -1183,7 +1190,7 @@ export class StageFX {
         if (type === "heal" && d > 0) this.addNumber(x, y, d, { heal: true });
         break;
       case "perfect": {
-        this.dodgeSlow = Math.max(this.dodgeSlow, 0.26);
+        this.dodgeSlow = Math.max(this.dodgeSlow, 0.26+(o.timeBonus220||0));
         this.zoom = this.lite ? 0 : 0.048;
         this.dark = this.lite ? 0 : 0.1;
         this.refract = 0;
@@ -1506,6 +1513,7 @@ export class StageFX {
   }
 
   update(dt) {
+    this.focus220 = Math.max(0,(this.focus220||0)-dt);
     for (const k of ["zoom", "kick", "light", "dark", "frost", "refract", "breakVignette"])
       this[k] *= Math.exp(-dt * (k === "dark" ? 5 : k === "breakVignette" ? 4.2 : 12));
 

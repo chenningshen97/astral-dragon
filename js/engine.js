@@ -1,4 +1,6 @@
-import {setupDepth,syncDepth,tickDepth,depthHit,dreamWake219,liftRelay,mirrorReady,dragonLoot219,eliteLoot219} from "./depth219.js";
+import {advance220,blood220,branch220,perfect220,relay220,release220,returnTick220,sendBack220,starHit220} from "./starBattle220.js";
+import {earnStar220} from "./stars220.js";
+import {setupDepth,syncDepth,tickDepth,depthHit,dreamWake219,mirrorReady,dragonLoot219,eliteLoot219} from "./depth219.js";
 import {gainBond,protect,defend,advanceFusion} from "./pact218.js";
 import {tideFollow} from "./tideAlly219.js";
 import {spiritStep,guardSpirit} from "./spiritAI217.js";
@@ -332,7 +334,7 @@ export class Game {
     };
     initFighter(this.p);
     this.p.ars=initArms(s);
-    setupDepth(this);this.tideAlly=null;
+    setupDepth(this);this.tideAlly=this.sunAlly=null;
     this.strides217=null;this.spirit=null;
     this.fusion218=this.care218=null;this.gain218=this.shield218=this.guard218=0;
     this.p.buddy=buddyState();this.p.mounted=false;this.cub=null;
@@ -845,6 +847,7 @@ export class Game {
       const d2 = Math.abs(Math.atan2(Math.sin(ang - (gapA + Math.PI)), Math.cos(ang - (gapA + Math.PI))));
       if (d1 < gapHalf || d2 < gapHalf) continue;
       this.shots.push({
+        owner:o,
         x: o.x,
         y: o.y,
         vx: Math.cos(ang) * speed,
@@ -2871,7 +2874,7 @@ export class Game {
     }
     if (name === "chargeStart") {
       if (
-        (p.ars.weapon<4 && (p.ars.weapon!==0 || this.activeWeaponStyle().id !== "flame")) ||
+        p.dragonForm || p.flying || p.mounted ||
         p.follow ||
         p.dash ||
         p.cast ||
@@ -2896,7 +2899,10 @@ export class Game {
     }
     if (name === "chargeRelease") {
       if (!p.charging) return false;
-      return p.ars.weapon>=4 ? release21(this,dir,stats(this.s)) : this.releaseCharge(dir);
+      const aim220=branch220(this,dir,chargeTierFor(p.charge));
+      if(p.ars.weapon>=4)return release21(this,aim220,stats(this.s));
+      if(!p.ars.weapon&&this.activeWeaponStyle().id==="flame")return this.releaseCharge(aim220);
+      return release220(this,aim220,stats(this.s));
     }
     if (name === "chargeCancel") {
       if (!p.charging) return false;
@@ -3306,7 +3312,7 @@ export class Game {
   damage(o, d, crit = false, source = "sword", lift = 0, hitMeta = null) {
     if (o.hp <= 0 || this.nian?.finished) return;
     if (o.type === 3 && o.phaseInv > 0) return;
-    if (o.type === 8 && o.phaseInv > 0) return;
+    if (o.type === 8 && (o.phaseInv > 0 || o.duel?.sun&&o.phase===3)) return;
     if(this.run199)d=expeditionHit(this,o,d);
     if(o.duel?.world){
       d=encounterHit21(this,o,d,source,hitMeta);
@@ -3356,6 +3362,8 @@ export class Game {
       }
     }
 
+    if(!o.nian&&!(o.duel?.sun&&o.phase===3))
+      d=starHit220(this,o,d,source,hitMeta,crit,blockedFront);
     d=depthHit(this,o,d,source,hitMeta,blockedFront);
 
     // Sunder Blade talent debuff amplification
@@ -3400,6 +3408,7 @@ export class Game {
     if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
     creditStrike(this,realDmg,source,hitMeta);
     if(realDmg)gainBond(this,source,crit);
+    if(realDmg&&o.hp<=0)earnStar220(this,o);
     if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8) && realDmg > 0) {
       this.bossReport.damage += realDmg;
       if (source === "execute") this.bossReport.executions++;
@@ -3513,7 +3522,7 @@ export class Game {
       const rising=this.p.riseSerial219===o.hitMeta.swingSerial;
       o.launch = rising?.64:.46;
       if(rising){o.liftV=Math.max(o.liftV||0,320);o.stun=Math.max(.35,o.stun||0);}
-      liftRelay(this,o);
+      relay220(this,o,1);
       o.rollAge = 0;
       o.rollSide = Math.abs(o.pushX) > .2 ? Math.sign(o.pushX) : this.p.face;
       o.rollDuration = o.type === 5 ? .25 : .42;
@@ -3821,6 +3830,7 @@ export class Game {
         p.counterTarget = attacker && this.mobs.includes(attacker) ? attacker : null;
         p.energy = Math.min(100, p.energy + 32 + (st.moonwing4 ? 15 : 0));
         p.perfect = 0.65;
+        perfect220(this);
         p.skill = Math.max(0, p.skill - 3);
         if (this.activeWeaponStyle().id === "bell") p.bellGrace = true;
         this.addAvatarCharge(15);
@@ -3886,7 +3896,7 @@ export class Game {
         p.starGuard = .42;
         rewardGuard(p);
         mirrorReady(this,attacker);
-        reflect21(this,attacker,a.range + (st.dragon?.dragonCounter ? 70 : 0) + (st.talents?.parryRangeBonus || 0));
+        if(!sendBack220(this,attacker,st))reflect21(this,attacker,a.range + (st.dragon?.dragonCounter ? 70 : 0) + (st.talents?.parryRangeBonus || 0));
         this.emit("fx", "parry", p);
         const parryRange =
           a.range +
@@ -3985,6 +3995,7 @@ export class Game {
     if(this.run199?.powers&64)d=Math.max(1,Math.ceil(d*.7));
     s.hp = Math.max(0, s.hp - d);
     soothe(this,stHurt.max);protect(this,stHurt);
+    blood220(this,attacker,d,stHurt);
     if(d>0)cancelPose(p);
     if (s.hp < prevPlayerHp && this.bossReport && !this.bossReport.finalized) {
       this.bossReport.hitsTaken++;
@@ -4340,6 +4351,7 @@ export class Game {
             for (let j = 0; j < count; j++) {
               const ang = Math.atan2(u.y, u.x) + (j - (count - 1) / 2) * 0.34;
               this.shots.push({
+                owner:o,
                 kind: "homing",
                 x: o.x,
                 y: o.y,
@@ -4686,6 +4698,7 @@ export class Game {
             if (j % 4 !== 0) {
               const t = (j * Math.PI * 2) / n + o.cycle;
               this.shots.push({
+                owner:o,
                 x: o.x,
                 y: o.y,
                 vx: Math.cos(t) * 165,
@@ -4701,6 +4714,7 @@ export class Game {
           for (const off of offsets) {
             const ang = Math.atan2(u.y, u.x) + off;
             this.shots.push({
+              owner:o,
               kind: "homing",
               x: o.x,
               y: o.y,
@@ -5076,6 +5090,7 @@ export class Game {
     }
     const stTick = stats(s);
     tickDepth(this,dt,stTick);
+    advance220(this,dt,stTick);
     tickForms(this,dt,stTick);
     const dAbTick = stTick.dragon || dragonAbilities(s);
 
@@ -5253,7 +5268,8 @@ export class Game {
             (s.moments?.warmth>0&&!this.arena&&!this.nian&&!this.trial&&!this.evoTrial&&!this.run199?1.12:1) *
             (this.run199?.powers&16?1.22:1) *
             (p.mounted ? (this.path.length?1.32:p.buddy.air>0?1.9:1.54) : p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
-      (p.slow > 0 ? 0.72 : 1) * (this.duel?.lord?.duel?.dream > 0 ? .76 : 1);
+      (p.slow > 0 ? 0.72 : 1) * (this.duel?.lord?.duel?.dream > 0 ? .76 : 1) *
+      (this.duel?.kind==="sun"&&this.duel.lord.phase===3?1.52:1);
     const enchant=this.duel?.lord?.duel;
     if(enchant?.charm>0&&!p.dash){
       const pull=toward(p,this.duel.lord);
@@ -5683,7 +5699,8 @@ export class Game {
     for (const o of this.mobs) if (o.hp > 0) this.enemy(o, dt);
     for (const b of this.shots) {
       b.life -= dt;
-      if (b.kind === "starsword") {
+      if (b.kind==="return220")returnTick220(this,b,dt);
+      else if (b.kind === "starsword") {
         if (
           !b.target ||
           b.target.hp <= 0 ||

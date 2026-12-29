@@ -220,6 +220,7 @@ export class SeaWalk{
    case "crab":case "gather":this.tell(forage(s,o.key==="crab"));break;
    case "flow":this.tell(rotateCurrent(s,i)||"三股洋流已汇入沉船墓地。");break;
    case "cave":a.cave=true;return this.enter(6);
+   case "vault":return this.world.enterVault(2);
    case "captain":{
     const line=letter(s);
     this.say("雾帆船长",a.chart===3?["「露弥，月升时，替妈妈去王城唱一首歌。那位守海的朋友，已经孤单太久了。」",line||"船长的帽檐轻轻动了一下。顺风，小水手。"]:["出海那天，有位母亲托我带封信给未来的女儿。我等了十六年，信却沉到海底。",line||"顺着海图往东找，船尾的海星记得。"]);break;

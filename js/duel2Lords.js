@@ -1,3 +1,4 @@
+import {sunStep,stopSun} from "./sunBoss220.js";
 import {tideStep,stopTide} from "./tideBoss219.js";
 import {huntStep,huntDodge} from "./eclipse218.js";
 import {glassStep,glassCast,shatter,MOONSTRIKE} from "./mirror217.js";
@@ -217,6 +218,7 @@ export function duelAI(g,m,dt){
     return false;
   }
   if(!g.duel||g.ko)return true;
+  if(d.sun)return sunStep(g,m,dt,ring,line);
   if(d.tide)return tideStep(g,m,dt,ring,line,spawnKin);
   if(d.eclipse)return huntStep(g,m,dt,ring,line);
   if(d.world)advance21(g,m,dt);
@@ -254,6 +256,7 @@ export function cancelCasts(g,m){
   for(const q of g.echo2.casts)if(q.owner===m){q.life=0;q.owner=null;}
   if(m.duel.boss){
     m.duel.cast=m.duel.echo=m.duel.clock=m.duel.root=0;
+    if(m.duel.sun)stopSun(m.duel);
     if(m.duel.tide)stopTide(m.duel);
     if(m.duel.eclipse)m.duel.aftershock=m.duel.ride=0;
     if(m.duel.world){

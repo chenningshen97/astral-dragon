@@ -1,5 +1,8 @@
 // The saddle belongs to a journey, not the combat party. Borrowing a mount
 // never recruits its spirit or changes who receives companion bond progress.
+import {saddle220,resetSaddle220,stepSaddle220} from "./rideMotion220.js";
+export {rideAction220} from "./rideMotion220.js";
+import {wake220,strike220} from "./rideAura220.js";
 import {prepareRigs,drawRider} from "./rideRig219.js";
 import {spiritGlow} from "./spiritArt217.js";
 import {ground211,path211} from "./roads211.js";
@@ -31,7 +34,7 @@ export function cycle219(s,sea=false){
  return rideName219(s)+"　"+(sea?"潜游 · Shift 加速":action[id]);
 }
 export function mount219(){
- return {id:-1,face:1,facing:0,oldFace:1,oldFacing:0,time:0,wind:0,pace:0,phase:0,turn:0,bank:0,jump:0,
+ return {saddle:saddle220(),id:-1,face:1,facing:0,oldFace:1,oldFacing:0,time:0,wind:0,pace:0,phase:0,turn:0,bank:0,jump:0,
   x:NaN,y:NaN,flight:0,cd:0,settling:false,fx:0,fy:0,tx:0,ty:0,
   trail:new Float32Array(N*3),heading:new Float32Array(N),paw:new Int8Array(N),stride:0,side:1,index:0,samples:0,last:0};
 }
@@ -76,7 +79,7 @@ export function stepRide219(m,p,h,id,run=false){
  if(m.id!==id||!Number.isFinite(d)||d>88){
   m.id=id;m.x=p.x;m.y=p.y;m.samples=m.index=m.last=m.pace=m.bank=m.phase=0;
   m.face=p.face||1;m.facing=0;m.time=0;m.turn=0;
-  m.stride=m.jump=m.flight=m.cd=m.wind=0;return;
+  m.stride=m.jump=m.flight=m.cd=m.wind=0;resetSaddle220(m.saddle,m.face);return;
  }
  m.x=p.x;m.y=p.y;
  m.time+=h;m.cd=max(0,m.cd-h);m.turn=max(0,m.turn-h*8.7);
@@ -93,15 +96,16 @@ export function stepRide219(m,p,h,id,run=false){
  const raw=h>0?min(1,d/h/(run?225:205)):0;
  m.bank+=(clamp((raw-m.pace)*2,-1,1)-m.bank)*(1-Math.exp(-h*8.3));
  m.pace+=(raw-m.pace)*(1-Math.exp(-h*13));
- m.phase=(m.phase+min(d,330*h)/(id===3?71:id===1?98:121))%1;
+ stepSaddle220(m,dx,dy,d,h);
+ m.phase=(m.phase+min(d,(id===1?512:id===3?240:294)*h)/(id===3?114:id===1?152:152))%1;
  if(id===1&&!m.flight)m.stride+=d;
  if(d>.012&&m.time-m.last>.023){
    const n=m.index*3;
    m.trail[n]=p.x;m.trail[n+1]=p.y;m.trail[n+2]=m.time;
-   m.paw[m.index]=0;
+   m.paw[m.index]=0;m.heading[m.index]=Math.atan2(dy,dx);
    if(id===1&&m.stride>=37&&!m.flight&&!m.jump){
     m.stride%=37;m.side=-m.side;
-    m.paw[m.index]=m.side;m.heading[m.index]=Math.atan2(dy,dx);
+    m.paw[m.index]=m.side;
    }
    m.index=(m.index+1)%N;m.samples=min(N,m.samples+1);m.last=m.time;
  }
@@ -134,51 +138,37 @@ function print(c,dx,dy,m,i,z){
  }
  c.restore();
 }
-function fireFeather(c,x,y,t,z){
- c.save();c.translate(x,y);c.rotate(1.7*sin(t));c.scale(z,z);
- c.globalCompositeOperation="source-over";
- c.fillStyle="#ff733d";c.beginPath();c.moveTo(0,6);
- c.quadraticCurveTo(-8,0,-1,-13);c.quadraticCurveTo(8,-3,0,6);c.fill();
- c.strokeStyle="#ffefa6";c.beginPath();c.moveTo(1,10);c.lineTo(0,-9);c.lineWidth=1.5;c.stroke();c.restore();
-}
-export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false){
+export function drawRide219(c,m,x,y,scale=1,lite=false,underwater=false,sky=false){
  if(!m||m.id<0)return false;
- const id=m.id,t=m.time,air=id===0||id===2,wet=underwater||id===3;
+ const id=m.id,t=m.time,air=sky||id===0||id===2,wet=underwater||(!sky&&id===3);
  c.save();c.translate(x,y);
  if(!lite){
-  c.save();c.globalCompositeOperation="lighter";
-  for(let i=0;i<m.samples;i++){
-   const a=i*3,u=(t-m.trail[a+2])/.41;if(u>=1)continue;
-   const dx=m.trail[a]-x,dy=m.trail[a+1]-y;
-   c.globalAlpha=.7*(1-u);
-   c.strokeStyle=ink[id];c.lineWidth=scale*(1.4+2*(1-u));
-   if(wet){
-    c.beginPath();c.ellipse(dx,dy,scale*(8+41*u),scale*(2+12*u),0,.17,PI-.17);c.stroke();
-   }else if(id===1&&m.paw[i]){
-    print(c,dx,dy,m,i,scale);
-   }else if(air){
-    if(id===2&&!(i%4))fireFeather(c,dx+31*scale*sin(i+u),dy-(28+u*46)*scale,i+t*3,scale);
-    if(i&&m.trail[a-1]<m.trail[a+2]){
-     const side=9*scale*sin(t*8+u*6);
-     c.beginPath();c.moveTo(dx-side,dy-(14+u*25)*scale);
-     c.lineTo(m.trail[a-3]-x-side,m.trail[a-2]-y-(16+u*25)*scale);c.stroke();
-    }
+  wake220(c,m,x,y,scale,wet,sky);
+  if(id===1&&!air&&!wet){
+   c.save();
+   for(let i=0;i<m.samples;i++){
+    if(!m.paw[i])continue;
+    const a=i*3,u=(t-m.trail[a+2])/.41;
+    if(u>=1)continue;
+    c.globalAlpha=.48*(1-u);
+    print(c,m.trail[a]-x,m.trail[a+1]-y,m,i,scale);
    }
-   const r=scale*(2.2+1.4*cos(i*9))*(1-u*.73);
-   c.fillStyle=i%3?"#fff4c7":ink[id];c.beginPath();
-   c.arc(dx+scale*sin(7*i+u)*(21+9*u),dy-(3+u*(air?57:26))*scale,r,0,TAU);c.fill();
+   c.restore();
   }
-  c.restore();
  }
  c.scale(scale,scale);
  if(!lite)seal(c,id,t);
- c.fillStyle=underwater?"#08233d26":air?"#16204044":"#1d153e59";
- c.beginPath();c.ellipse(0,0,(m.facing?46:62)*(1-.27*m.jump),12*(1-.35*m.jump),0,0,TAU);c.fill();
- if(!lite&&(wet||air)){
-  c.strokeStyle=ink[id];c.globalAlpha=.36;c.lineWidth=1.9;
-  c.beginPath();c.ellipse(0,0,60+sin(t*3)*6,12+sin(t*3)*1.5,0,0,TAU);c.stroke();c.globalAlpha=1;
+ // The contact shadow follows elevation and foot compression. Sky mounts
+ // trail a faint penumbra instead of a solid opaque ground stamp.
+ const flatten=(1-.33*m.jump)*(1-.28*m.saddle.dive);
+ const w=(m.facing?43:64)*flatten,h=(air?9:12)*flatten;
+ c.fillStyle=underwater?"#08233d18":air?"#16204016":"#1d153e26";
+ for(let i=0;i<(lite?1:3);i++){
+  c.beginPath();c.ellipse(0,0,w*(1.2-i*.21),h*(1.24-i*.23),0,0,TAU);c.fill();
  }
  if(underwater&&!lite)c.translate(0,4*sin(t*2.4)-7);
+ if(sky&&id!==0&&id!==2)c.translate(0,lite?-12:4*sin(t*2.7)-15);
  const ok=drawRider(c,m,lite);
+ if(ok)strike220(c,m,lite);
  c.restore();return ok;
 }

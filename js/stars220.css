@@ -1,0 +1,41 @@
+.astral220 {
+  background:radial-gradient(ellipse at 17% 46%,#29476c44,transparent 65%),#0d162e;
+  border:1px solid #e5cc9744; border-radius:16px; padding:14px; text-align:left;
+  color:#e0ecff; font:14px/1.55 system-ui;
+}
+.astral220 button {font:inherit;min-height:0;min-width:0;padding:7px;border:1px solid #99b9ea55;color:#d8e4ff;background:#182a49;border-radius:8px;box-shadow:none;text-shadow:none;}
+.astral220 button[aria-pressed=true],.astral220 button:enabled:hover {color:#ffe7ad;background:linear-gradient(#54425c,#393553);border-color:#ffdfa6;}
+.astral220 .astral-books {display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.astral-columns {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:14px}
+.astral-sky {position:relative;aspect-ratio:1;width:100%;max-width:440px;margin:auto;background:radial-gradient(circle,#0b1e4977 28%,#13254b00 75%);}
+.astral-sky svg {display:block;width:100%;height:100%;position:absolute;inset:0;pointer-events:none;}
+.astral-sky .astral-node,.astral-core {position:absolute;width:18%;aspect-ratio:1;min-height:0;border-radius:50%;padding:0;translate:-50% -50%;background:radial-gradient(circle,#193e62,#07152f);border:1px solid var(--node,#f1d391);display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:12px;line-height:1.35;white-space:nowrap}
+.astral-core {left:50%;top:50%;width:21%;box-shadow:0 0 22px #bbcee644,inset 0 0 15px #b0875944;color:#f8de9e;font-size:11px}
+.astral-core strong {font-size:21px;color:#fff9d0;}
+.astral-sky .astral-node[aria-pressed=true] {box-shadow:0 0 19px var(--node);border:1px solid #fffbd6}
+.astral-node img {height:56%;width:56%;object-fit:contain;pointer-events:none}
+.astral-detail {padding:15px 7px;line-height:1.6;}
+.astral-detail h3 {font:700 21px/1.5 serif;color:var(--pick);margin:6px 0 0}
+.astral-detail small,.astral220 footer,.astral220 details {color:#aec5e4;font:13px/1.6 system-ui;}
+.astral-steps {font:20px/1.5 serif;letter-spacing:3px;color:#768cae}
+.astral-steps span,.astral-edit button:nth-child(2),.astral-edit+div {color:var(--pick)}
+.astral220 p {line-height:1.65;margin:6px 0 9px;font-size:14px;color:inherit}
+.astral220 .astral-cap {border-left:2px solid #8e9abe;padding:6px 9px;background:#91a8ca12;color:#b2c1df}
+.astral220 .astral-cap.lit {border-color:var(--pick);color:var(--pick)}
+.astral-edit {display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:12px 0 8px}
+.astral-edit+div {font-size:12px;}
+.astral220 footer {display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid #7fadd438;padding:9px 0}
+.astral220 footer button {flex:none;}
+.astral220 summary {color:#ffe0a4;cursor:pointer}
+@media (max-height:875px) {
+ .astral220 {padding:10px;}
+ .astral-sky {max-width:clamp(300px,45dvh,390px);}
+ .astral220 button:not(.astral-node) {padding:5px;}
+ .astral-detail {padding:9px 4px;}
+ .astral-edit {margin:9px 0 6px;}
+ .astral220 footer {padding:7px 0;}
+}
+@media (max-width:720px) {
+ .astral220 .astral-columns {display:block;}
+ .astral220 .astral-books {grid-template-columns:repeat(auto-fit,minmax(75px,1fr));}
+}

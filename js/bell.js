@@ -1,3 +1,7 @@
+import {starAction220} from "./stars220.js";
+import {sunZone,sunLabel,sunPanel,sunAction} from "./sunBoss220.js";
+import {bakeSun} from "./sunBoss220Art.js";
+import {startSun,retreatSun} from "./duel2.js";
 import {guide219,detail219,awaken219} from "./depth219.js";
 import {beginFusion,UNIONS} from "./pact218.js";
 import {SpiritPanel} from "./spiritPanel217.js";
@@ -796,8 +800,13 @@ function renderBossSummaryHtml(rep) {
 }
 
 function cloudEnv(){return {g:game,show,close,note,save,panel,assets,btn,active};}
-let tideResult=null,huntResult=null;
+let sunResult=null,tideResult=null,huntResult=null;
 function events(event, ...args) {
+  if(event==="sun220"){
+    view.reset();hud(true);sunResult=args[0];
+    return show("sunPage",sunPanel(s,sunResult));
+  }
+  if(event==="panel"&&args[0]==="ko"&&sunZone(game))return retreatSun(game);
   if(event==="tide219"){
     view.reset();hud(true);tideResult=args[0];
     return show("tidePage",tidePanel(s,tideResult));
@@ -934,6 +943,9 @@ function show(page, html) {
 }
 
 function close() {
+  if(active==="sunPage"&&!sunZone(game)){
+    active="";close();return openRoad(ports.heaven,"throne");
+  }
   if(active==="tidePage"&&!tideZone(game)){
     active="";close();return act("sea:altar");
   }
@@ -1433,7 +1445,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "沧海遗梦　2.1.9",
+      "天空之约　2.2.0",
       "自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1568,6 +1580,7 @@ function openRoad(start,mode,dest){
   game.stop();
   clearModalNote();
   roam=new Overland211({
+    sunBoss(){act("sunboss:enter");},
     seaBoss(){act("tideboss:enter");},
     eclipse(){act("eclipse:enter");},
     ...cloudEnv(),lite:settings.reducedFx||view.vfx.lite,sound:fxAudio,
@@ -2089,6 +2102,7 @@ function act(id) {
     if(id==="settings"||id==="pauseNian")pauseNian();
     return;
   }
+  if(ready&&id==="isles:start"&&active==="opening2"){close();return openRoad(ports.heaven,"isles");}
   if(ready&&id==="sea:altar")return openRoad(ports.coast,"altar");
   if(ready&&id==="sea:start"&&active==="opening2"){close();return openRoad(ports.coast,"sea");}
   if(ready&&id==="ancient:start"&&active==="opening2"){
@@ -2124,6 +2138,28 @@ function act(id) {
       spiritRoom.act(a);
     }
     return;
+  }
+  if(ready&&sunZone(game)&&id==="sky:quit"){
+    if(retreatSun(game)){close();view.reset();hud(true);openRoad(ports.heaven,"throne");}
+    return;
+  }
+  if(ready&&id.startsWith("sunboss:")){
+    const op=id.slice(8);
+    if(sunZone(game))return;
+    if(op==="enter"){
+      if(s.isles.open<6||s.isles.room!==6||active!=="roads211"||game.homeBlocked())return;
+      roam?.blur();roam?.save();close();sunResult=null;
+    }else if(active!=="sunPage")return;
+    else if(op==="back")return close();
+    else if(op==="start"){
+      if(startSun(game)){
+        bakeSun(assets,s.zone);close();view.reset();hud(true);
+      }else note("请先回到天穹王座");
+      return;
+    }else if(sunAction(s,op)){
+      save();fxAudio("bellPet");
+    }
+    return show("sunPage",sunPanel(s,sunResult));
   }
   if(ready&&tideZone(game)&&id==="sky:quit"){
     if(retreatTide(game)){close();view.reset();hud(true);act("sea:altar");}
@@ -2178,7 +2214,7 @@ function act(id) {
     }else if(op==="treat"&&scaleTreat(s)){save();fxAudio("bellPet");}
     return show("eclipsePage",huntPanel(s,huntResult));
   }
-  if(ready&&(tideZone(game)||huntZone(game)||mirrorZone(game))&&(id==="spar"||id==="guide"))return;
+  if(ready&&(sunZone(game)||tideZone(game)||huntZone(game)||mirrorZone(game))&&(id==="spar"||id==="guide"))return;
   if(ready&&id.startsWith("mirror:")){
     if(game.arena||game.duel||scene.running||game.ko)return note("先结束当前挑战");
     const action=id.slice(7),m=s.soundscape.mirror;
@@ -2574,6 +2610,10 @@ function act(id) {
   if (id.startsWith("trackMat:")) {
     close();
     game.trackMaterial(id.slice(9));
+    return;
+  }
+  if(id.startsWith("star220:")){
+    if(active==="hero"){starAction220(game,uiState,id);save();hud(true);return panel("hero");}
     return;
   }
   if (id.startsWith("ttree:")) {
@@ -3564,7 +3604,7 @@ function hud(force = false) {
   const progress = lesson && lessonProgress(lesson);
   const hint = lesson && lessonHint(lesson, player, game.mobs[0]);
   const sig = [
-    boss?.duel?.tide?tideLabel(boss):0,
+    boss?.duel?.sun?sunLabel(boss):boss?.duel?.tide?tideLabel(boss):0,
     boss?.duel?.eclipse?boss.duel.aim+":"+!!boss.duel.cast+":"+(boss.duel.retaliate>0)+":"+Math.ceil(100*boss.duel.wounds[0])+":"+Math.ceil(100*boss.duel.wounds[1])+":"+Math.ceil(100*boss.duel.wounds[2]):0,
     sky.phase, sky.weather, stars,game.room2?.i,game.duel?.name,game.traverse2?.collected,
     sCur.sky.saga.party,sCur.sky.saga.chapter,sCur.sky.saga.step,sCur.sky.saga.track,sCur.sky.saga.mask,
@@ -3610,7 +3650,7 @@ function hud(force = false) {
     document.body.classList.toggle("duel2active",!!game.duel);
     const weapon = WEAPONS[player.ars?.weapon] || WEAPONS[0];
     el("skill").setAttribute("aria-label", full ? weapon.ultimate : weapon.skill);
-    el("spar").hidden = !!a1 || tideZone(game) || huntZone(game) || mirrorZone(game) || sCur.zone !== 0;
+    el("spar").hidden = !!a1 || sunZone(game) || tideZone(game) || huntZone(game) || mirrorZone(game) || sCur.zone !== 0;
     el("top").classList.toggle("town", !el("spar").hidden);
     el("leave").hidden = !a1;
     if (a1) text("leave", "退出试剑");
@@ -3715,6 +3755,11 @@ function hud(force = false) {
       const next=game.goal();
       text("chapter",game.run199?.name||"山海行纪 · 探索 "+countRegion(sCur,sCur.zone)+" / 5");
       text("objective",game.crossing?"退出秘径":game.run199?"撤出挑战":next?"前往"+next.label:"自由探索");
+    }
+    if(sunZone(game)&&boss){
+      text("town","天穹王座");text("sky-now","浮空群岛 · 日轮");
+      text("chapter",sunLabel(boss));
+      text("objective",["","侧闪枪刺，绕开光圈","寻找羽阵的空隙","骑乘追上曦羽","击破日蚀神核"][boss.phase]+"　·　Esc 撤退");
     }
     if(tideZone(game)){
       text("town","潮声祭坛");text("sky-now","海底 · 王城");
@@ -3824,7 +3869,7 @@ function hud(force = false) {
         boss.tutor ? "星龙幻影 · 韧性 " + Math.ceil(boss.poise) + " / " + boss.poiseMax :
         boss.mode === "abyssFinisher" && boss.wind > 0 ? "⚡ 终结蓄力 · 破韧 / 星反 / 击破弱点打断" :
         boss.finisherWindow > 0 ? "✦ 终结输出窗口 · 全力爆发！" :
-        boss.duel?.tide ? tideLabel(boss) :
+        boss.duel?.sun ? sunLabel(boss) : boss.duel?.tide ? tideLabel(boss) :
         boss.duel?.eclipse ? huntLabel(boss) :
         boss.duel?.mirror ? "镜影露弥　·　"+boss.duel.line+"　/　"+["","壹","贰","叁"][boss.phase] :
         boss.duel? (game.duel?.name||boss.displayName)+"　·　第 "+boss.phase+" 阶" :
@@ -3858,13 +3903,13 @@ function hud(force = false) {
   const now = performance.now();
   if (!game.nian && !a1 && (force || now - lastMini > 100)) {
     lastMini = now;
-    const goal = (tideZone(game)||huntZone(game)||mirrorZone(game))?null:game.goal();
+    const goal = (sunZone(game)||tideZone(game)||huntZone(game)||mirrorZone(game))?null:game.goal();
     mini.fillStyle = "#172638";
     mini.fillRect(0, 0, 230, 230);
     if(game.room2){
       const img=assets.shops2,i=game.room2.i;
       mini.drawImage(img,(i%2)*img.width/2,(i>>1)*img.height/2,img.width/2,img.height/2,0,15,230,200);
-    }else mini.drawImage(tideZone(game)?assets.altar219:huntZone(game)?assets.sanctum218:mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
+    }else mini.drawImage(sunZone(game)?assets.throne220:tideZone(game)?assets.altar219:huntZone(game)?assets.sanctum218:mirrorZone(game)?assets.realm5:assets[maps[sCur.zone]], 0, 15, 230, 200);
     mini.fillStyle = "#071b3438";
     mini.fillRect(0, 0, 230, 230);
     const dot = (obj, col, rad) => {
@@ -4046,6 +4091,11 @@ function frame(now) {
 function openShowcaseLink() {
   const link = location.hash;
   if(ready&&(game.fusion218||game.care218||game.duel||game.p.attack||game.p.cast||game.nian))return;
+  if(link==="#isles"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
+    if(active)close();
+    history.replaceState(history.state,"",location.pathname+location.search);
+    return openRoad(ports.heaven,"isles");
+  }
   if(link==="#sea"&&ready&&(!active||active==="opening2")&&!game.arena&&!scene.running&&!game.ko){
     if(active==="opening2")close();
     history.replaceState(history.state,"",location.pathname+location.search);

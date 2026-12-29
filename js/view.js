@@ -1,4 +1,5 @@
-import {paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
+import {returnLight220,paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
+import {harbor220,groundLight220,lens220} from "./starlight220.js";
 import {Field218} from "./field218.js";
 import {bakeUnions,showUnion,fusionWorld} from "./unionArt218.js";
 import {drawCare,bakeTender} from "./tender218.js";
@@ -8,6 +9,9 @@ import {bakeDepth219} from "./depthArt219.js";
 import {bakeSea219} from "./seaArt219.js";
 import {prepareSpirits,drawSpirit,spiritEffects} from "./spiritArt217.js";
 import {RainKit,prepareCanopy} from "./rain217.js";
+import {bakeSun,paintSunFloor,sunChase} from "./sunBoss220Art.js";
+import {paintSunAlly,paintSunEcho,sunAllowed} from "./sunBoss220Ally.js";
+import {sunZone} from "./sunBoss220.js";
 import {paintTideAlly,paintTideEcho,allyAllowed} from "./tideAlly219.js";
 import {bakeTide,paintTideFloor,paintPillar} from "./tideBossArt219.js";
 import {tideZone} from "./tideBoss219.js";
@@ -83,7 +87,7 @@ export async function preload() {
     getPrebakedGlow(hex);
   await Promise.all(
     [
-      ...maps,"ride219","stride219","tideBoss219","tideblade219","shoal219","reef219","wreck219","city219","altar219","cabin219","seaFolk219","tideItems219","shore219","grotto219",
+      ...maps,"hollow220","atoll220","gate220","market220","flower220","storm220","whale220","ruins220","throne220","air220","clouds220","vendors220","ride219","stride219","tideBoss219","sunBoss220","tideblade219","shoal219","reef219","wreck219","city219","altar219","cabin219","seaFolk219","tideItems219","shore219","grotto219",
       "tender218","ascend218","grove218","crystal218","skyway218","sanctum218","spirits217","leap217","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
@@ -113,7 +117,7 @@ export async function preload() {
     }),
   );
   prepareSpirits(assets);bakeTender(assets);bakeUnions(assets);
-  bakeRide219(assets);bakeDepth219(assets);bakeSea219(assets);bakeTide(assets);
+  bakeRide219(assets);bakeDepth219(assets);bakeSea219(assets);bakeTide(assets);bakeSun(assets);
   // Load ready 1.5.0 art assets cleanly via manifest (never requests non-existent files).
   await Promise.allSettled(
     readyCanvasAssetEntries().map(async (entry) => {
@@ -599,7 +603,7 @@ export class View {
     }
     if(z<4)garden(this, z, t, climate);
     // Animated water / bay waves / waterfall shimmer
-    if (z === 3) {
+    if (z === 3 && !this.vfx.lite && this.preset.id!=="low") {
       for (let j = 0; j < 32; j++) {
         const wx = 1240 + 210 * Math.sin(j * 134 + t * 0.35);
         const wy = 520 + 370 * Math.cos(j * 55);
@@ -649,10 +653,11 @@ export class View {
     const dive = p.bossDive && !fx.lite
       ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
     // Include the charge lane, its two end points and the floor markers.
-    const framing = (tideZone(game)||huntZone(game))?Math.max(innerWidth/W,innerHeight/H,Math.min(this.baseScale,innerWidth/1220,innerHeight/739)):game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
+    const framing = (sunZone(game)||tideZone(game)||huntZone(game))?Math.max(innerWidth/W,innerHeight/H,Math.min(this.baseScale,innerWidth/1220,innerHeight/739)):game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
     const closeUp=game.care218?.38:p.buddy?.pose==="hug"?.37:p.buddy?.pose==="cover"?.17:0;
     this.friendZoom=fx.lite?0:(this.friendZoom||0)+(closeUp-(this.friendZoom||0))*(1-Math.exp(-6*dt));
-    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + dive * 0.055 + this.friendZoom));
+    const focus=lens220(fx,p,lowQuality);
+    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + focus + dive * 0.055 + this.friendZoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = pursueTarget(game);
@@ -677,8 +682,8 @@ export class View {
     const a = 1 - Math.exp(-(portrait?5:fx.bossFinishCam > 0 ? 9 : 14) * dt);
     this.center.x += (camGoalX + (dive ? (p.followTarget.x-p.x)*.36*dive : 0) - this.center.x) * a;
     this.center.y += (camGoalY - dive*45 + (portrait?this.h*.09:0) - this.center.y) * a;
-    this.x = clamp(this.center.x - this.w / 2, 0, W - this.w);
-    this.y = clamp(this.center.y - this.h / 2, 0, H - this.h);
+    this.x = clamp(this.center.x + fx.panX220 - this.w / 2, 0, W - this.w);
+    this.y = clamp(this.center.y + fx.panY220 - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
     this.shake = fx.lite ? 0 : fx.kick;
     const sx =
@@ -712,7 +717,8 @@ export class View {
     const dy1 = clamp(Math.ceil(this.y + this.h + pad), 0, H);
     const dw = dx1 - dx0;
     const dh = dy1 - dy0;
-    if(tideZone(game))paintTideFloor(this,game,t,assets);
+    if(sunZone(game))paintSunFloor(this,game,t,assets);
+    else if(tideZone(game))paintTideFloor(this,game,t,assets);
     else if(huntZone(game))paintHuntFloor(this,game,t,assets);
     else if(mirrorZone(game))paintGlassFloor(this,game,t,assets);
     else if (dw > 0 && dh > 0) {
@@ -722,15 +728,16 @@ export class View {
       c.drawImage(mapImg, (dx0+(at%2)*W) * rx, (dy0+(at>>1)*H) * ry, dw * rx, dh * ry, dx0, dy0, dw, dh);
     }
 
-    const climate = tideZone(game) || huntZone(game) || mirrorZone(game) || game.arena || game.nian || game.room2 ? null : weatherAt(s);
+    const climate = sunZone(game) || tideZone(game) || huntZone(game) || mirrorZone(game) || game.arena || game.nian || game.room2 ? null : weatherAt(s);
     if(game.room2)paintRoom2(this,game,t,assets);
     if (climate) {
+      if(z===3&&mapZ===3&&!game.duel)harbor220(this,mapImg,t,climate);
       paintWeather(this, s, t);
       if(!game.duel)paintSeasons(this, game, t, climate, assets);
       if(z<7)paintTravel(this,game,t,assets);
       else paintSky(this,game,t,assets);
     }
-    if (!game.nian && !game.room2 && z<7 && !tideZone(game) && !huntZone(game) && !mirrorZone(game)) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
+    if (!game.nian && !game.room2 && z<7 && !sunZone(game) && !tideZone(game) && !huntZone(game) && !mirrorZone(game)) this.drawEnvironment(z, t, climate, s.soundscape?.unlocked);
     const living=climate&&!game.duel&&!game.parade&&!game.trial&&!game.evoTrial;
     if(living)this.field218.under(this,game,assets,t,bladeDt,climate,fx.lite||lowQuality);
     if (climate && !z && s.spring?.decor !== false) springTown(this,t,climate);
@@ -738,7 +745,7 @@ export class View {
     fx.ground(this, assets.flare, game);
     fx.behind(this, assets, bladeDt);
 
-    const goal = game.nian || game.parade || tideZone(game) || huntZone(game) || mirrorZone(game) ? null : game.goal(),
+    const goal = game.nian || game.parade || sunZone(game) || tideZone(game) || huntZone(game) || mirrorZone(game) ? null : game.goal(),
       path = game.path,
       sz = Math.max(16, 13 / this.scale);
     if (path.length) {
@@ -881,6 +888,8 @@ export class View {
     for (const o of game.mobs) people.push(o);
     const tideMate=game.tideAlly&&allyAllowed(game)&&!p.dragonForm&&!game.visit2?.pose&&!game.care218?game.tideAlly:null;
     if(tideMate)people.push(tideMate);
+    const sunMate=game.sunAlly&&sunAllowed(game)&&!p.dragonForm&&!game.visit2?.pose&&!game.care218?game.sunAlly:null;
+    if(sunMate)people.push(sunMate);
     if(game.spirit&&!p.dragonForm&&!game.visit2?.pose)people.push(game.spirit);
     if(game.cub && !p.dragonForm&&!game.visit2?.pose){
       // During a fast reversal draw the cub behind Lumi until it has cleared her boots.
@@ -910,6 +919,7 @@ export class View {
       const labelLift = o.id === "echo3" ? SHIP_LIFT : 0;
       if (o !== p && !this.inView(x, y, 160 + labelLift)) continue;
       const bob = Math.sin(t * 3 + x * 0.02) * 3;
+      if(living&&!lowQuality&&!fx.lite)groundLight220(this,game,o,assets.folk,climate,t);
       if (this.preset.shadows && (o.sprite >= 0 || o === pet)) {
         // Airborne enemies keep their shadow firmly planted on the ground and shrink with lift altitude
         const liftFrac = o.lift > 0 ? clamp(o.lift / 92, 0, 0.56) : 0;
@@ -926,6 +936,7 @@ export class View {
         );
         c.restore();
       }
+      if(o===sunMate){paintSunAlly(c,o,assets,fx.lite||lowQuality);continue;}
       if(o===tideMate){paintTideAlly(c,o,assets,fx.lite||lowQuality);continue;}
       if(o===game.spirit){if(!game.care218)drawSpirit(c,o,s,p,t,fx.lite||lowQuality);continue;}
       if(o===game.cub){
@@ -935,6 +946,7 @@ export class View {
         continue;
       }
       if (o === p) {
+        if(sunZone(game)&&sunChase(this,game,fx.lite||lowQuality))continue;
         if(game.care218){
           const a=game.care218,v=s.spirits.pack[a.id];
           drawCare(c,assets,a.id,stageArt(v),x,y,121,p.face,a.mode,a.t,fx.lite||lowQuality,v.gear);continue;
@@ -1271,13 +1283,13 @@ export class View {
           );
         } else if (o.type === 3 && o.coreShield) {
           this.circle(x, y - o.size * 0.46, o.size * 0.56, "#6ae6ff22", "#8ef4ff", 3);
-        } else if (o.type === 8) {
+        } else if (o.type === 8 && !o.duel?.sun) {
           // Dedicated Awakening Boss 「镜渊星影」 mirror aura & rotating star sigil
           this.glow(x, y - 62, 92, "#862dffd3");
           this.circle(x, y, 56, "#2c115e44", "#d69bff", 2.6, 18);
           this.circle(x, y - 66, 52 + Math.sin(t * 5) * 4, null, o.phase >= 2 ? "#ffe384cc" : "#b87cffaa", 2.2);
         }
-        if ((o.type === 3 || o.type === 8) && o.finalPhase && !fx.lite && !lowQuality) {
+        if ((o.type === 3 || o.type === 8) && o.finalPhase && !o.duel?.sun && !fx.lite && !lowQuality) {
           this.glow(x, y - o.size * .58, o.size * (.7 + .06*Math.sin(4.8*t)), "#862dffd3");
         }
         // Preserve planted feet, push torso in real impact direction, with slime jelly wobble,
@@ -1545,7 +1557,7 @@ export class View {
           // The HUD carries the phase during the dive. Leave the blade silhouette clear.
         } else if (o.type === 8) {
           this.text(
-            o.duel ? (o.broken?"破韧 · Y":o.duel.world||o.duel.tide||o.duel.mirror||o.duel.eclipse?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
+            o.duel ? (o.broken?"破韧 · Y":o.duel.world||o.duel.sun||o.duel.tide||o.duel.mirror||o.duel.eclipse?"":o.displayName) : o.phase >= 2 ? "✦ 镜渊星影 · 镜渊共鸣" : "镜渊星影",
             x,
             y - o.size - 12,
             18,
@@ -1696,11 +1708,13 @@ export class View {
     // Companions sort by foot position. Their strikes must stay visible over the target.
     if(living)this.field218.front(this,game,t,bladeDt,fx.lite||lowQuality);
     if(huntZone(game))paintHuntFinish(this,game,t);
+    if(sunMate)paintSunEcho(c,sunMate,fx.lite||lowQuality);
     if(tideMate)paintTideEcho(c,tideMate,fx.lite||lowQuality);
     const companionFX=game.spirit;
     if(companionFX && s.spirits?.active===companionFX.id && (companionFX.cast||companionFX.brace>0))
       spiritEffects(c,companionFX,p,fx.lite||lowQuality);
     for (const b of game.shots) {
+      if (b.kind==="return220"){returnLight220(c,b,fx.lite||lowQuality);continue;}
       if (b.kind === "swordwave") {
         if (this.inView(b.x, b.y - 38, 180)) drawSwordWave(this, b);
         continue;

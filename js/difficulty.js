@@ -470,7 +470,15 @@ export function computeMobStats({
   const rawHp = refAtk * profile.hpMult * novHp * diff.hpMult * eliteHpBonus * splitScale * arenaBonus;
   const rawDmg = refHp * profile.dmgRatio * novDmg * diff.atkMult * eliteDmgBonus * (mode === "splitChild" ? 0.72 : 1.0);
 
-  const hp = Math.max(36, Math.round(rawHp));
+  // Wild late-game monsters should allow a launcher + pursuit even with
+  // several multiplicative talents. Only the excess over the level curve
+  // contributes, and only at spawn. Training, split spawns and story
+  // encounters retain their original tuning.
+  const ramp=mode==="wild" && lv>=8 && diff.id!=="casual"?Math.min(1,(lv-7)/18):0;
+  const expectedCrit=Math.min(.4,Math.max(0,((st.critMult||1.4)-1)*(st.critRate||0)));
+  const opening=Math.max(1,st.atk||1)*(1+expectedCrit);
+  const reserve=(isElite?5.3:3.9)*opening*diff.hpMult*ramp;
+  const hp = Math.max(36, Math.round(Math.max(rawHp,Math.min(rawHp*1.48,reserve))));
   const dmg = Math.max(6, Math.round(rawDmg));
   const poiseMax = computePoiseMax(type, lv, diff.id, affixes, isElite);
 

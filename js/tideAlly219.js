@@ -1,5 +1,6 @@
 // The princess occupies the rear corner opposite the active spirit.
 // Her position, target and lock only live for the current map.
+import {sunFollow} from "./sunBoss220Ally.js";
 import {visible} from "./impact.js";
 import {drawPrincess} from "./tideBossArt219.js";
 const {sin,cos,abs,sign,exp,max,min,hypot,round,PI}=Math,TAU=PI*2;
@@ -31,6 +32,7 @@ function drift(g,dt,k){
  return o;
 }
 export function roadAlly(w,h){
+ sunFollow(w,h);
  if(!allyAllowed(w)){w.tideAlly=null;return;}
  drift(w,h,.61);
 }
@@ -39,6 +41,7 @@ function canStrike(g,m){
    !(m.duel?.wild&&!m.duel.awake)&&visible(g.s.zone,g.p,m);
 }
 export function tideFollow(g,dt,st){
+ sunFollow(g,dt,st);
  if(!allyAllowed(g)){g.tideAlly=null;return;}
  const o=drift(g,dt,1),p=g.p;
  if(o.cast>0){
@@ -91,9 +94,10 @@ export function paintTideAlly(c,o,assets,lite,k=1){
    c.beginPath();c.arc(cos(i*2.4)*32-o.face*o.pace*u*45,-u*49,1+i%3,0,TAU);c.stroke();
  }
  c.globalAlpha=1;
- const wind=o.cast?sin(o.cast/.93*PI):0;
- const slash=o.cast>0&&!o.heal&&o.cast<.73&&o.cast>.17;
- drawPrincess(c,assets,0,-4-o.pace*8,slash?139:112,o.face,t,slash?"attack":"idle",lite,wind);
+ const duet=o.pactEnd>t?o.pactEnd-t:0;
+ const wind=duet?sin(duet/1.14*PI):o.cast?sin(o.cast/.93*PI):0;
+ const slash=duet?duet<.83&&duet>.18:o.cast>0&&!o.heal&&o.cast<.73&&o.cast>.17;
+ drawPrincess(c,assets,0,-4-o.pace*8,slash?139:112,duet?o.pactFace:o.face,t,slash?"attack":"idle",lite,wind);
  c.restore();
 }
 export function paintTideEcho(c,o,lite){

@@ -1,3 +1,4 @@
+import {catchTogether220} from "./homeCompany220.js";
 import {setStand} from "./forge217.js";
 import {standControls217,paintSample217} from "./forgePanel217.js";
 import {MARKET_GOODS as PRODUCTS,cottageAction,jobStatus} from "./cottage.js";
@@ -67,6 +68,7 @@ export function land(e){
   e.say((r.first?"初次钓到 · ":"")+fish[r.i]+"　餐食 +1　金币 +"+r.gold+(r.i===4?"　矿石 +1":""));
   sound(917,.18,.016,1.65);
   e.room.rig.triggerGesture("playStarlight");
+  catchTogether220(e);
   e.lastCatch={t:e.t,i:r.i,x:line.o.x,y:line.o.y};
 }
 export function current(c,e){

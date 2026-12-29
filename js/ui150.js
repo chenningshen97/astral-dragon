@@ -1,3 +1,4 @@
+import {starPanel220} from "./stars220.js";
 import {mirrorLink} from "./mirror217.js";
 // Commercial Japanese-Fantasy RPG UI renderers for v1.5.0 "龙魂觉醒"
 // Covers: Hero Showcase Hub, 5-Stage Evolution Preview, Visual SVG 3-Route Talent Tree,
@@ -99,6 +100,7 @@ export function renderHeroHub(s, uiState) {
     ["overview", "角色总览"],
     ["evolve", `龙族进化${evoCheck.ok ? " ✦" : ""}`],
     ["talents", `三系天赋${ptSum.available ? ` (${ptSum.available})` : ""}`],
+    ["stars220", "星座命盘"],
     ["echoes", `铃谷回响 ${soundProg.count}/${soundProg.total}`],
   ];
 
@@ -111,6 +113,7 @@ export function renderHeroHub(s, uiState) {
 
   if (tab === "evolve") return tabBar + renderEvolutionTab(s, st, d, evoCheck);
   if (tab === "talents") return tabBar + renderTalentTab(s, uiState);
+  if (tab === "stars220") return tabBar + starPanel220(s, uiState);
   if (tab === "echoes") return tabBar + renderEchoesTab(s);
 
   // ========== Overview Tab ==========

@@ -1,0 +1,69 @@
+#load,#popup.opening2,.start2{background:#1e3350 url(../art/cover220.webp) center/cover no-repeat}
+#load::before,.start2::before{background:linear-gradient(90deg,#071633ee 0%,#09183e9c 22%,transparent 53%),linear-gradient(0deg,#080e36ac,transparent 24%)}
+.start2 small,#cloudTitle small{color:#ffe3a1}
+.start2 button.primary.btn{background:linear-gradient(110deg,#fff2c3,#ffd789);box-shadow:0 4px 19px #ffdc853d;color:#382537}
+.start2 footer{max-width:min(850px,84vw)}
+.start2>div{max-height:97vh;overflow:auto;scrollbar-width:thin}
+#road211[data-mode=air]>:not(#sky220){display:none!important}
+#sky220,#sky220 canvas,#sky220 .floatUI,#sky220 .globe{position:absolute;inset:0;width:100%;height:100%}
+#sky220{--gold:#ffdf97;--bg:linear-gradient(125deg,#122545f2,#242e56e8);--edge:1px solid #fbd396aa;--gap:clamp(14px,1.8vw,32px);isolation:isolate;color:#fff7e0;font:500 clamp(14px,1.09vw,21px)/1.55 var(--serif);background:#102342}
+#sky220 canvas{display:block;cursor:crosshair}
+#sky220 .floatUI{pointer-events:none}
+#sky220 [hidden],body.hudHidden217 #sky220 .floatUI{display:none!important}
+#sky220 button,#sky220 .floatUI header,#sky220 .lessons{
+ position:relative;pointer-events:auto;display:block;padding:.58em 1em;height:auto;width:auto;font:600 1em/1.48 var(--serif);
+ color:#fff7e0;border:var(--edge);border-radius:2em;background:var(--bg);box-shadow:0 4px 12px #0002,inset 0 0 0 3px #ffcd6b0d;letter-spacing:.035em
+}
+#sky220 button:hover:not(:disabled){background:#325888;color:white;border-color:#fffcec}
+#sky220 button:disabled{opacity:.54;cursor:default}
+#sky220 button:focus-visible{outline:2px solid #fff7aa}
+#sky220 .floatUI header{position:absolute;top:var(--gap);left:var(--gap);display:flex;align-items:center;gap:.8em;padding:.75em 2.35em .75em 1.22em;border-radius:.45em 2.6em .45em 2.6em}
+#sky220 .floatUI header i{width:4.54em;height:4.54em;background:url(../art/vendors220.webp) 0% 50%/300% 300%;filter:drop-shadow(0 0 .23em #ffdfad73)}
+#sky220 header strong{display:block;font:700 1.61em/1.42 var(--serif);letter-spacing:.1em;color:#fff8e6}
+#sky220 header span{font:500 .9em/1.2 system-ui;color:#d6ecf8}
+#sky220 small{font:600 .83em var(--serif);letter-spacing:.16em;color:var(--gold)}
+#sky220 nav,#sky220 footer{position:absolute;display:flex;gap:.64em;right:var(--gap);top:var(--gap)}
+#sky220 footer{top:auto;bottom:var(--gap);left:var(--gap);align-items:end;justify-content:space-between}
+#sky220 button.isleQuest{padding:.72em 4em .88em 1.4em;min-width:17em;max-width:35vw;border-radius:.34em 2.2em .34em 1.1em;border-left:3px solid var(--gold);text-align:left}
+#sky220 .isleQuest strong{display:block;font-size:1.15em;margin-top:.28em}
+#sky220 kbd{display:inline-block;vertical-align:middle;position:static;transform:none;background:#fff2;color:inherit;font:600 .87em/1.2 system-ui;border:1px solid #ffc88977;border-radius:.35em;box-shadow:none;padding:.08em .36em}
+#sky220 button.isleQuest kbd{position:absolute;left:auto;right:1.2em;bottom:1.48em}
+#sky220 .lessons{border-radius:.42em 1.3em .42em 1.3em;font-size:.96em;line-height:1.9;text-align:right;pointer-events:none;transition:opacity .3s}
+#sky220 .amber,#sky220 .skyUse{background:linear-gradient(#fff4c6,#f5bf71);color:#312038;border-color:#fffaca}
+#sky220 .skyUse{position:absolute;left:50%;bottom:1em;transform:translateX(-50%);padding:.72em 1.6em;font-size:1.12em}
+#sky220 .note,#sky220 .banner{position:absolute;top:19%;left:50%;transform:translateX(-50%);padding:.55em 2em;background:linear-gradient(90deg,transparent,#0b2347eb 10%,#0b2347eb 90%,transparent);font-weight:600;text-align:center}
+#sky220 .banner{top:26%;color:#fff2cc;font-size:1.55em;letter-spacing:.3em;animation:bellAir 2.1s both}
+@keyframes bellAir{0%,100%{opacity:0}18%,64%{opacity:1}100%{transform:translate(-50%,-23px)}}
+#sky220 .flight{position:absolute;left:calc(1em + var(--gap));top:calc(7.85em + var(--gap));height:1.5em;width:14em;border-radius:1em;overflow:hidden;border:var(--edge);background:#121c35ce}
+#sky220 .flight i{display:block;height:100%;background:linear-gradient(90deg,#298b9f,#58ccc3);transition:width .15s}
+#sky220 .flight b{position:absolute;inset:0;text-align:center;color:white;text-shadow:1px 1px 3px #041726;font-size:.88em}
+#sky220 .globe{display:grid;place-items:center;padding:2vh 2vw;pointer-events:auto;overflow:auto;background:#08173266;backdrop-filter:blur(6px)}
+#sky220 section{width:min(48em,87vw);max-height:94vh;overflow:auto;border:var(--edge);border-radius:1.23em;background:linear-gradient(138deg,#153960fa,#1b2245fc 65%);padding:1.5em;box-shadow:0 17px 70px #10112880,inset 0 0 0 5px #ffd28c0b}
+#sky220 section header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.8em}
+#sky220 section header button{font-size:1.4em;width:1.7em;height:1.7em;padding:0}
+#sky220 section p{color:#deeeff;line-height:1.7;margin:.8em 0}
+#sky220 section.story{align-self:end;margin-bottom:6vh}
+#sky220 section.story p{font-size:1.23em}
+#sky220 .story .amber{margin-left:auto}
+#sky220 .shop>button{width:100%;margin:.83em 0}
+#sky220 .chart{width:min(82em,94vw)}
+#sky220 .ports{display:grid;gap:.8em;grid-template-columns:repeat(4,minmax(0,1fr))}
+#sky220 .ports article{overflow:hidden;background:#0717307a;border:1px solid #ffdc893d;border-radius:.69em}
+#sky220 .ports article>div:first-child{height:clamp(66px,13vh,182px);background-position:center 27%;background-size:cover}
+#sky220 .ports article small{display:inline-block;background:#0e2041cf;padding:.38em .84em;border-radius:0 0 .6em 0}
+#sky220 .ports article strong{display:block;padding:.64em .8em 0;font-size:1.06em}
+#sky220 .ports article em{float:right;font:500 .91em system-ui;color:#fddd93}
+#sky220 .ports p{margin:.22em .92em;font-size:.91em}
+#sky220 .ports article div:last-child{display:flex;gap:.32em;flex-wrap:wrap;padding:.58em}
+#sky220 .ports article button{font-size:.87em;padding:.34em .75em}
+#sky220 .ports .seal{color:#fce29d}
+#sky220 .navDiary .amber{margin:1em}
+#sky220 .navDiary p{line-height:2}
+@media(max-width:1050px){#sky220 .ports{grid-template-columns:repeat(2,minmax(0,1fr))}#sky220 .lessons{font-size:.8em}#sky220 .skyUse{bottom:5em}}
+
+#sky220 .floatUI nav button{background:var(--bg);font:600 1em/1.48 var(--serif);border:var(--edge);padding:.58em 1em}
+#sky220 .globe header{position:static;transform:none}
+#sky220.sailing .lessons{opacity:.32}
+#road211>header nav button{padding:0 clamp(8px,1.12vw,23px)}
+#road211>header nav button:last-child{color:#ffe3a7}
+#road211>header nav button:last-child:hover{background:#3b4868}

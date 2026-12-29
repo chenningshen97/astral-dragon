@@ -1,3 +1,4 @@
+import {syncCompany220,paintCompany220,paintMoment220,stepCompany220,talk220,mateHint220} from "./homeCompany220.js";
 import {refreshPark,tickPark,toss218,syncVisitor} from "./homePark218.js";
 import {welcomeGuest} from "./homeNest218.js";
 import {PetLodge} from "./homeCare218.js";
@@ -222,10 +223,11 @@ export class Estate {
       this.list.find(o=>o.id==="returnPark").name="返回"+locations[this.parkFrom].title;
       if(this.visiting218)this.list.push(this.visiting218);
     }
+    this.labels=[];
+    this.signs.innerHTML="";
+    syncCompany220(this,true);
     visitors(this);
     if(furnishedRoom(this.area))this.poseArt=fitRestLook(this.assets?.hearthPose,this.s.life.outfit);
-    this.signs.innerHTML="";
-    this.labels=[];
     for(const o of this.list) if(o.tag) {
       const b=document.createElement("button");
       b.dataset.action="home:walk:"+o.id;
@@ -327,7 +329,7 @@ export class Estate {
     }
     if(id==="lights"&&furnishedRoom(this.area))return this.lights();
     if(id==="dawn"&&this.lounge.pose==="sleep"){
-      sleep21(this.s);this.stand();this.dayLabel();syncVisitor(this);this.commit();
+      sleep21(this.s);this.stand();this.dayLabel();syncVisitor(this);syncCompany220(this);this.commit();
       this.say("清晨七点 · 窗外的小鸟把你叫醒了。");
       return;
     }
@@ -491,6 +493,12 @@ export class Estate {
     if(o && nearby(this.list,this.p,this.near)===o && proximity(o,this.p.x,this.p.y)<=43) return this.arrive();
     if(o) {
       x=o.ax;y=o.ay;
+      // Approach a housemate shoulder-to-shoulder. Keep both faces visible.
+      if(o.id.startsWith("mate:")){
+        const side=this.p.x<x?-64:64;
+        if(walkable(this.area,this.list,x+side,y))x+=side;
+        else if(walkable(this.area,this.list,x-side,y))x-=side;
+      }
       // Work from one side of the soil, keeping the centre and the can's
       // pouring arc visible. E still works anywhere beside the intended plot.
       if(o.solid===1) x+=(this.p.x<o.x?-1:1)*(this.area==="farm"?55:64);
@@ -513,6 +521,7 @@ export class Estate {
   }
   task(o,now,choice=this.choice) {
     const [type,key]=o.id.split(":");
+    if(type==="mate")return mateHint220(this,o);
     if(type==="caller")return ["与"+o.name+"说话",null,busy(o)||"来家里做客的朋友"];
     if(type==="refuge"||type==="returnPark")return [o.name];
     if(type==="pavilion")return ["进入灵兽小筑",null,"结缘 · 喂食 · 升级小窝"];
@@ -555,6 +564,7 @@ export class Estate {
     this.near=o;
     const [type,key]=o.id.split(":");
     if(o.solid!==1) sound(642,.11,.016,1.25);
+    if(type==="mate")return talk220(this,o);
     if(type==="caller"){
       const line=welcomeGuest(this.s,o.face);
       if(line){
@@ -660,6 +670,7 @@ export class Estate {
     this.lampOffset+=((p.face*52+p.vx*.033)-this.lampOffset)*.065;
     if(this.herd)herdTick(this,h,Date.now());
     if(this.guests?.length)guestTick(this,h);
+    stepCompany220(this,h);
     this.lounge.tick(this,h);
     this.cub?.tick(this,h);
     if(this.pack218)tickPark(this,h,norm);
@@ -675,6 +686,7 @@ export class Estate {
   drawLumi(c) {
     const p=this.p;
     if(this.lounge.prop)return;
+    paintCompany220(c,this,false);
     const cub=this.cub;
     const behind=cub&&behindLumi(cub,p,this.room.opts.scale);
     if(!this.pack218)drawSpirit(c,this.spirit,this.s,p,this.t,this.low||this.reduced,.81);
@@ -694,11 +706,14 @@ export class Estate {
     this.room.rig.draw(c,p.x,p.y,this.room.opts);
     if(lean) c.restore();
     if(cub&&!behind)paintFriend(c,this,this.low||this.reduced);
+    paintCompany220(c,this,true);
   }
   drawRest(c){
     if(!this.lounge.prop)return;
     drawSpirit(c,this.spirit,this.s,this.p,this.t,this.low||this.reduced,.81);
+    paintCompany220(c,this,false);
     paintRest(c,this,this.low||this.reduced);
+    paintCompany220(c,this,true);
     if(this.cub)paintFriend(c,this,this.low||this.reduced);
   }
   resize(force=false) {
@@ -764,7 +779,7 @@ export class Estate {
     }
   }
   updateInfo() {
-    if(this.guests?.length)this.positionSigns();
+    if(this.guests?.length||this.home220?.length)this.positionSigns();
     const active=this.lounge.prop;
     this.find('[data-action="home:dawn"]').hidden=this.lounge.pose!=="sleep";
     const o=active||this.closest();
@@ -806,6 +821,7 @@ export class Estate {
       c.beginPath();c.ellipse(pt.x,pt.y,12+Math.sin(t*7)*2,5,0,0,Math.PI*2);c.fill();c.stroke();
     }
     this.fx.draw(c,this,true);
+    paintMoment220(c,this);
     if(this.line)current(c,this);
     if(this.orders.length) drawOrders(c,this.orders,t);
     if(this.grip218?.active)previewGrip(this,c,t);
@@ -814,7 +830,7 @@ export class Estate {
     if(this.sheet) return this.sheet.tick(dt);
     this.resize();
     this.s.cottage.offset+=dt;
-    if(this.hour!==hour21(this.s)){this.dayLabel();syncVisitor(this);}
+    if(this.hour!==hour21(this.s)){this.dayLabel();syncVisitor(this);syncCompany220(this);}
     this.t+=dt;
     this.acc+=Math.min(dt,MAX_FRAME_DT);
     while(this.acc>=FIXED_DT) {

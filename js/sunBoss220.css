@@ -1,0 +1,37 @@
+#popup .sunPage.dialog{
+ width:min(94vw,878px);padding:0;overflow:auto;isolation:isolate;
+ border:1px solid #e7c993;border-radius:20px;color:#fff8f0;
+ box-shadow:0 19px 70px #130b2899,inset 0 0 33px #96464328;
+ background:linear-gradient(144deg,#3e2c45,#201d3b 57%,#13192d)
+}
+.sunPage>header{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+ padding:clamp(22px,3.4vw,40px);min-height:clamp(248px,35vh,346px);
+ border-bottom:1px solid #f9d7a484;
+ background:linear-gradient(97deg,#150e28fd,#261733df 40%,#5f405141 75%),url(../art/throne220.webp) center/cover
+}
+.sunPage>header::before{
+ content:"";position:absolute;inset:0;z-index:-2;
+ background:radial-gradient(ellipse at 74% 72%,#ffb654b0,transparent 43%)
+}
+.sunPage>header::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;right:0;top:0;
+ width:49%;aspect-ratio:620/672;
+ background:url(../art/sunBoss220.webp) right bottom/202.26% auto no-repeat;
+ mask-image:linear-gradient(90deg,transparent,#000 15%);
+ animation:daybreak220 5s ease-in-out infinite
+}
+@keyframes daybreak220{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+@media(prefers-reduced-motion:reduce){.sunPage>header::after{animation:none}}
+.sunPage>header>div{width:54%;text-shadow:0 2px 5px #150d24}
+.sunPage h2{font:700 clamp(24px,2.7vw,38px)/1.34 serif;color:#ffe4a6;margin:8px 0 18px}
+.sunPage strong{font:700 18px/1.5 serif;color:#ffd7b6;letter-spacing:.12em}
+.sunPage small{font:500 14px/1.6 system-ui;color:#efccaa;letter-spacing:.05em}
+.sunPage p,.sunPage .sunReply{line-height:1.75;color:#fff2ec;margin:8px 0 12px}
+.sunPage .sunReply{color:#cfefff;border-inline-start:2px solid #7ec8d3;padding-inline-start:14px}
+.sunPage .sunReply b{color:#9ee9fa;font-family:serif}
+.sunPage article{padding:15px clamp(18px,3.6vw,40px) 24px}
+.sunPage .sunGrant{color:#ffe4a6}
+.sunPage footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:18px}
+.sunPage footer .btn:last-child{background:linear-gradient(#fff4db,#e6b17b);color:#361826}
+.sunPage footer .btn:first-child{margin-right:auto}
