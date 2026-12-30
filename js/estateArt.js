@@ -25,6 +25,7 @@ function shadow(c,x,y,w) {
   c.beginPath();c.ellipse(x,y,w,w*.19,0,0,tau);c.fill();
 }
 
+import {keepsakes232} from "./regalia232.js";
 function interior(c,s,t,lite,actor,sky) {
   const a=s.cottage;
   cottageBackdrop(c,sky,t,lite);
@@ -32,6 +33,7 @@ function interior(c,s,t,lite,actor,sky) {
   fillLight(c,s,"room",actor?.dim??s.cottage.acre.lightsOff);
   if(s.spring?.decor!==false) springEstate(c,"room",t,lite,sky,s.spring?.fu);
   actor?.fx?.ground(c,actor);
+  keepsakes232(c,s,t,lite);
   drawProp(c,"closet",226,239,90);
   drawProp(c,"tank",528,239,99);
   drawProp(c,"kitchen",815,245,118);

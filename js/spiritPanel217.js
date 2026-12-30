@@ -3,6 +3,7 @@ import {drawCare} from "./tender218.js";
 import {MOODS,TRINKETS,UNIONS,wear} from "./pact218.js";
 import {showUnion} from "./unionArt218.js";
 import {FOUR,PATHS,careTime,tierOf,stageArt,spiritAction,pathsOpen,cubClass,cubSkin,countSpirits} from "./spirits217.js";
+import {legends} from "./covenant232.js";
 import {drawAnimal,spiritEffects} from "./spiritArt217.js";
 import {paintCub} from "./nianArt.js";
 import {stageOf} from "./nian.js";
@@ -44,7 +45,7 @@ function detail(s,id,tier,key){
  const limit=s.stage<3?2:0;
  return '<h3>'+f.name+' <span>·</span> '+f.nick+'</h3>'+
   '<div class="spLead"><b>'+f.class+'</b><span>'+f.place+'</span></div>'+
-  '<div class="spPower"><h4>'+f.move+'<small>'+f.cd+' 秒</small></h4><p>'+names[tier]+'　'+f.art[tier]+'</p></div>'+
+  '<div class="spPower"><h4>'+f.move+'<small>'+f.cd+' 秒</small></h4><p>'+names[tier]+'　'+f.art[tier]+(s.veil232?.evolved&1<<id?'<small>✦ '+legends[id].title+' · '+legends[id].boon+'</small>':'')+'</p></div>'+
   row(owned?(full?"灵契圆满":rank===2?"灵契":"灵契 · 下一阶 "+names[rank+1]):free?"初次相遇":"结缘进度",free?"任选一只":now+" / "+target)+
   '<div class="spMeter"><i style="width:'+min(100,100*now/(target||1))+'%"></i></div>'+
   '<p>'+(owned?'同行、击败梦魇和照料都能增加灵契。<br>灵技 '+key+' 手动释放，试炼与试剑中休息。':
@@ -106,7 +107,7 @@ export class SpiritPanel{
   this.root.querySelectorAll(".spHome nav canvas").forEach((el,k)=>{
     const c=el.getContext("2d");
     if(k===4)paintCub(c,this.assets,1,0,80,147,167,1,0,true);
-    else drawAnimal(c,k,stageArt(s.spirits.pack[k]),80,143,137,1,0,true,0,0,"",-1,false);
+    else drawAnimal(c,k,stageArt(s.spirits.pack[k]),80,143,137,1,0,true,0,0,"",-1,false,0,0,0,null,!!(s.veil232?.evolved&1<<k));
   });
   this.strokeBtn=this.root.querySelector('[data-action="sp:pet"]');
   this.mealButton=this.root.querySelector('[data-action="sp:care:feed"]');
@@ -199,7 +200,7 @@ export class SpiritPanel{
   const h=pet?516:id===2&&j===2?518:sizes[j];
   const x=500+leap*38,y=634-leap*(id===2?40:id===3?41:69)-(this.reaction?20*absSin(this.reaction*6):0);
   if(pet)paintCub(actor,this.assets,stageOf(this.s.nian),age>0?age>.65?2:5:0,x,y,h,1,t,this.lite,0,this.lookCub?cubSkin(this.s):j);
-  else drawAnimal(actor,id,j,x,y,h,this.dir,t,this.lite,0,0,this.reaction?"stroke":"",age,false,v.gear,0,0,this.preview);
+  else drawAnimal(actor,id,j,x,y,h,this.dir,t,this.lite,0,0,this.reaction?"stroke":"",age,false,v.gear,0,0,this.preview,!!(this.s.veil232?.evolved&1<<id));
   this.pool.compose(c,t,x,h,(634-y)/90,col,this.lite);
   if(age>=0&&!pet){
     c.save();c.translate(500,500);const magnify=id===3?4.18:1.74;c.scale(id===3?4.83:magnify,magnify);c.translate(-500,id===3?-486:-500);

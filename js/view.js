@@ -1,3 +1,4 @@
+import {bakeWoodwind} from "./woodwind232.js";
 import {canEve,paintEve222} from "./iceAlly222.js";
 import {returnLight220,paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
 import {harbor220,groundLight220,lens220} from "./starlight220.js";
@@ -91,7 +92,7 @@ export async function preload(progress) {
   const first=[
       ...maps,"snowkit222","eve222","brood221",
       "hollow220","atoll220","gate220","market220","flower220","storm220","whale220","ruins220","throne220","air220","clouds220","vendors220","ride219","stride219","tideBoss219","sunBoss220","tideblade219","shoal219","reef219","wreck219","city219","altar219","cabin219","seaFolk219","tideItems219","shore219","grotto219",
-      "tender218","ascend218","grove218","crystal218","skyway218","sanctum218","hatch231","youth231","divine231","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
+      "cave232","tree232","temple232","gates232","charms232","tender218","ascend218","grove218","crystal218","skyway218","sanctum218","hatch231","youth231","divine231","kin217","valley211","cloud211","ways211", "quay21","stalls21","facades21","rooms21","halls21","friends21","love21","ending21","war21","ranch21","crops21","yard21","lawn21", "shops2","duets2","vistas2","sites2","folk2","allies2","lords2","pets2","fashion2","couture21",
       "onsen","relics","paths","saddle","together","hearthPose","nianCourt","nianLord","nianCub","nianGuard","paradeHead",
       "items",
       "portrait",
@@ -158,7 +159,7 @@ export async function preload(progress) {
   prepareActors(assets);
   bakeGarden();
   bakeWeather();
-  prepareCanopy();
+  prepareCanopy();bakeWoodwind();
   bakeSeasons(assets, maps);
 }
 
@@ -1727,7 +1728,7 @@ export class View {
     if(sunMate)paintSunEcho(c,sunMate,fx.lite||lowQuality);
     if(tideMate)paintTideEcho(c,tideMate,fx.lite||lowQuality);
     const companionFX=game.spirit;
-    if(companionFX && s.spirits?.active===companionFX.id && (companionFX.cast||companionFX.brace>0))
+    if(companionFX && s.spirits?.active===companionFX.id && (companionFX.cast||companionFX.brace>0||companionFX.guard>0||companionFX.echoLeft>0))
       spiritEffects(c,companionFX,p,fx.lite||lowQuality);
     for (const b of game.shots) {
       if (b.kind==="return220"){returnLight220(c,b,fx.lite||lowQuality);continue;}

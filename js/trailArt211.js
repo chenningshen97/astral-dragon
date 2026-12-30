@@ -1,3 +1,6 @@
+import {woodwind,wetActors,woodlandFront} from "./woodwind232.js";
+import {sealCast} from "./veilArt232.js";
+import {wayposts} from "./waypost232.js";
 import {hintGate} from "./cloudVault220.js";
 import {drawRide219} from "./ride219.js";
 import {cubSkin} from "./spirits217.js";
@@ -221,9 +224,9 @@ function person(c,w,t){
  if(w.tideAlly)paintTideAlly(c,w.tideAlly,w.assets,w.lite,.61);
  if(behind)drawCub(c,w,t);
  w.look.face=p.face;
- if(!drawRide219(c,w.mount,p.x,p.y,.61,w.lite))w.rig.draw(c,p.x,p.y,w.look);
+ if(w.mount?.id===w.veil?.cast?.i||!drawRide219(c,w.mount,p.x,p.y,.61,w.lite))w.rig.draw(c,p.x,p.y,w.look);
  if(!behind)drawCub(c,w,t);
- if(!w.spirit||w.spirit.id!==w.mount?.id)drawSpirit(c,w.spirit,w.s,p,t,w.lite,.60);
+ if(!w.spirit||w.spirit.id!==w.mount?.id&&w.spirit.id!==w.veil?.cast?.i)drawSpirit(c,w.spirit,w.s,p,t,w.lite,.60);
  c.restore();
 }
 function drawCub(c,w,t){
@@ -250,7 +253,9 @@ export function paint211(w){
  c.save();c.scale(z,z);c.translate(-w.cx,-w.cy);
  c.drawImage(chart211(w.assets,layer).img,0,0);
  if(!w.map&&!w.lite)breathe(c,w,t);
+ if(!w.map)wayposts(c,w,t);
  atmosphere(c,w,layer,t);
+ woodwind(c,w,t);
  if(!w.map)thresholds(c,w,w.lite?0:t);
  trail(c,w.lite?0:t,layer,p,a,i,z);
  if(w.s.trail.mark?.layer===layer){
@@ -261,7 +266,13 @@ export function paint211(w){
   c.ellipse(s.x,s.y,(18+sin(t*4)*2)/z,8/z,0,0,twopi);c.stroke();c.restore();
  }
  w.paintWander217?.(c,false);
- if(p.layer===layer){hintGate(c,w);person(c,w,t);}
+ if(p.layer===layer){
+  const sheet=chart211(w.assets,layer).img;
+  wetActors(c,w,t,person,sheet);
+  hintGate(c,w);person(c,w,t);
+  woodlandFront(c,w,t,sheet);
+  if(w.veil)sealCast(c,w.veil);
+ }
  c.restore();
  if(!w.map&&w.t>=w.nextMini){
   mini(w.mc,w,layer,t,a,i);w.nextMini=w.t+.075;

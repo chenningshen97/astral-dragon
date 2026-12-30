@@ -46,11 +46,11 @@ function ball(c,b){
   }
   glint(c,-1,-2,6,.32);c.restore();
 }
-function resident(c,o,t,lite){
+function resident(c,o,t,lite,awakened){
   const leap=lite?0:sin(o.land*PI/.45)*12;
   const h=o.y-leap;
   drawAnimal(c,o.i,stageArt(o.v),o.x,h,o.w,o.turn,t,lite,o.pace,o.phase,
-    o.nap?"nap":o.action?"stroke":o.gesture219||"",-1,!o.nap,o.v.gear);
+    o.nap?"nap":o.action?"stroke":o.gesture219||"",-1,!o.nap,o.v.gear,0,o.time,null,awakened);
   if(!o.nap&&!o.heart)return;
   c.save();
   if(o.nap){
@@ -118,7 +118,7 @@ export function parkScene(c,s,t,lite,e,sky){
       drawBed218(c,bed.bed,bed.i,t);
       if(sky.night)shine(c,bed.x,bed.y-26,148,97,.39);
       b++;
-    }else{resident(c,o,t,lite);a++;}
+    }else{resident(c,o,t,lite,!!(s.veil232?.evolved&(1<<o.i)));a++;}
   }
   if(e?.ball218)ball(c,e.ball218);
   seasonWash(c,season21(s),t,lite);

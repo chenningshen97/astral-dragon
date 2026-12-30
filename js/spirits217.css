@@ -123,3 +123,4 @@
  .spHome .spAside p{font-size:12px;letter-spacing:0;min-height:3.1em}
 }
 @media(prefers-reduced-motion:reduce){.spHome button,.spHome nav canvas{transition:none}}
+.spHome .spPower p small{display:block;line-height:1.5;color:var(--jade);margin-top:.35em}

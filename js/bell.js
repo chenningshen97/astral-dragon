@@ -1469,7 +1469,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "万物有灵　2.3.1",
+      "万物有灵　2.3.2",
       intent.guest?"临时试玩 · 请导出进度":"自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1923,6 +1923,7 @@ function panel(id, key, fromRoad=false) {
         "在养成 → 角色总览点击「星穹斩 · 演武」，可暂停、重播。实战中对破韧首领发动星穹斩时会触发短特写。低画质或减弱特效会隐藏实战特写，减弱特效下演武只展示原画。",
         "【星辉觉醒 · 核心战斗机制】",
         "✦ 独立处决「星穹斩」：敌人金色韧性条归零破韧后，右侧弹出限时「星穹斩」紫金按钮（桌面按 Y 键）。普通攻击点按与长按均不会误触处决，可自由选择继续连招或主动处决。",
+        "✦ 山海拾遗：世界地图或原野按 H。左右键翻阅四灵卷，Tab 切换逐风奇遇，Enter 导航，抵达后按 F 互动。隐境中按 K 借用灵技，Esc 原路返回。",
         "✦ 四象灵契：F8 打开灵兽庭，选择神兽并结缘。按 = 在安全地带抱抱，灵技用数字 1 左侧的反引号键。攻击、完美闪避或星反积满共鸣后，靠近目标按减号键释放合体技。可在合体技页切换精简演出。",
         "✦ 龙眠古境：在世界地图找到龙眠古境。Q 引路，F 调查，M 打开探索手记。在龙门挑战蚀月古龙时，Q 改为切换部位。",
         "✦ 空中追击连招：第二剑「逆月上挑」挑飞普通敌人后，出现青色风环时松开普攻再点按即可升空追击；空中继续点按最多追加两斩，长按可提前下劈，闪避随时取消。",
@@ -2187,7 +2188,7 @@ function act(id) {
     }
     if(a==="open"){
       if(active==="roads211"&&roam){
-        if(roam.wander.mode||roam.extra)return;
+        if(roam.wander.mode||roam.veil.busy||roam.extra)return;
         roam.blur();roam.save();spiritRoad=roam;
       }else if(inChallenge()||game.inCombat()||game.parade||game.p.attack)return note("先回到安全地带，再拜访灵兽庭");
       game.stop();
@@ -3199,7 +3200,7 @@ window.onkeydown = (e) => {
   if(!mod&&!active&&k==="KeyQ"&&huntZone(game)){
     e.preventDefault();if(!e.repeat)aimHunt(game.duel.lord);return;
   }
-  if(!mod&&k==="F9"&&(!active||active==="roads211"&&roam&&!roam.map&&!roam.wander.mode)){
+  if(!mod&&k==="F9"&&(!active||active==="roads211"&&roam&&!roam.map&&!roam.wander.mode&&!roam.veil.busy&&!roam.extra)){
     e.preventDefault();
     if(!e.repeat)document.body.classList.toggle("hudHidden217");
     return;

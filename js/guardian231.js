@@ -1,3 +1,5 @@
+import {regalia232,prepareCharms232} from "./regalia232.js";
+import {pounce232} from "./living232.js";
 // All coordinates are registered to the 1254px painted sheets. Separate the
 // near paws before the far pair and the collar before the breast feathers.
 export const sheets231=["hatch231","youth231","divine231"];
@@ -176,10 +178,25 @@ function token(dye){
    if(ink){c.strokeStyle=ink;c.stroke(p);}
  }
  if(dye==="twig"){
-   shape("M-74 4Q-21 -2 67 1L31 5Q-19 3 -71 11Z","#714550","#ffce8e");
-   for(const a of [-1,1]){
-     c.save();c.scale(a,1);shape("M40 0Q44 -22 72 -17Q61 -2 40 0Z","#56ae94","#eddf99");
-     shape("M50 2Q67 1 68 21Q45 16 50 2Z","#75dcb0","#368883");c.restore();
+   // The little plum branch is painted at load time. A darker underside,
+   // tiny buds and copper leaf veins stay legible even on the road map.
+   c.lineWidth=1.4;
+   shape("M-73 4L-53 1L-39 -16L-45 0Q-18 -2 13 0L45 -3L63 -16L56 -5L73 -9L62 -2L41 3L4 5L-50 6L-71 10Z","#73435b","#552e4f");
+   shape("M-69 5L-48 2L-42 -7M-45 2Q-7 -1 14 1L47 -2L58 -9M50 -2L67 -7",null,"#f1b874");
+   for(const side of [-1,1]){
+     c.save();c.scale(side,1);c.translate(48,side>0?-4:3);c.rotate(side>0?-.16:.07);
+     shape("M0 0Q6 1 20 16Q4 17 0 0Z","#328987","#30546d");
+     shape("M1 1Q11 0 20 16Q11 8 1 1Z","#abdb98");
+     shape("M3 3Q11 7 17 14",null,"#ffd790");
+     shape("M-9 1Q-11 15 -2 21Q2 11 -9 1Z","#7ac792","#4f5c68");
+     c.translate(8,-7);c.rotate(side*.41);
+     for(let i=0;i<5;i++){
+       c.rotate(TAU/5);
+       shape("M0 1C-9 -7 -5 -14 0 -11C4 -15 9 -7 0 1Z","#f7a7a4","#a94d65");
+       shape("M0 1C-6 -2 -5 -10 0 -9Q5 -8 0 1Z","#ffedcf");
+     }
+     c.fillStyle="#ee9b2f";c.beginPath();c.arc(0,0,3,0,TAU);c.fill();
+     c.restore();
    }
  }else if(dye===1){
    shape("M-24 -6Q2 33 23 -6",null,gold);
@@ -205,6 +222,7 @@ function token(dye){
  return pic;
 }
 export function prepareGuardians(assets){
+ prepareCharms232(assets.charms232);
  const mask=tile(640,640);
  for(let i=0;i<guardians.length;i++)rigs[i]=bakeRig(guardians[i],Math.floor(i/3),assets[sheets231[i%3]],mask);
  mask.width=mask.height=1;
@@ -224,7 +242,16 @@ export function pose231(out,id,t,lite,pace,cycle,gesture,age,turn,elapsed){
  const awake=gesture==="alert"||gesture==="find",perch=gesture==="perch"||gesture==="preen";
  const a=lite?0:saturate(pace),u=cycle*TAU,n=lite?0:1;
  const ease=n*rise(elapsed,0,.28);
- const shy=gesture==="retreat"?ease:gesture==="peek"?n-ease:0;
+ const shy=gesture==="retreat"?ease:gesture==="peek"?n*(1-rise(elapsed,0,.39)):0;
+ const watch=gesture==="peek"?n*sin(PI*rise(elapsed,.2,1.6)):0;
+ const nestle=gesture==="stroke"?ease*sin(5.7*elapsed):0;
+ const shoulder=bird&&gesture==="shoulder"?ease:0;
+ const bound=id===1&&gesture==="chase"?n*pounce232(elapsed):0;
+ const crouch=id===1&&gesture==="chase"?n*(rise(elapsed%1.85,.09,.33)-rise(elapsed%1.85,.33,.47)):0;
+ const dip=id===0&&gesture==="splash"?ease*cos(elapsed*6.84):0;
+ const brace=gesture==="defend"?ease:0;
+ const wet=gesture==="shelter"?ease:0;
+ const retry=id===1&&gesture==="reprise"?n*(rise(age,.55,.69)-rise(age,.69,.94)):0;
  const lick=gesture==="lick"?ease*(.72+.28*sin(t*8)):0;
  const preen=gesture==="preen"?ease*(.67+.33*cos(t*5)):0;
  const stretch=gesture==="stretch"?ease*(.59+.41*sin(t*2.6)):0;
@@ -244,6 +271,28 @@ export function pose231(out,id,t,lite,pace,cycle,gesture,age,turn,elapsed){
  out.reach=a*cos(u)*(heavy?.084:bird?.065:.126);out.step=a*sin(u);
  out.extend=(heavy?.32:1)*snap+.36*stretch;out.lick=lick;out.shy=shy;
  out.swing=n*.059*sin(t*4)+.17*a*sin(u-.5)+.12*snap;
+ // Each physical accent moves a different group of joints. The painted
+ // shoulder, neck seam and feet remain connected in all twelve cels.
+ out.head+=.063*nestle+.048*watch+.041*shoulder-.039*bound+.042*dip-.053*brace+.037*wet;
+ out.hx+=3*nestle-6*shy+3*bound+2*brace;
+ out.hy+=3*shy+2*nestle+3*dip+3*wet-3*watch;
+ out.roll+=.032*nestle+.034*shoulder+.036*crouch-.044*bound+.043*dip-.022*brace+.047*retry;
+ out.sy+=.025*bound-.05*crouch-.021*brace-.023*wet-.015*shy;
+ out.sx+=.021*crouch+.024*bound;
+ out.extend+=.83*bound+.22*brace+.86*retry;
+ out.step*=1-bound;
+ out.tail+=.032*nestle-.042*bound-.026*dip+.024*brace;
+ out.wing=out.wing*(1-.73*shoulder)+.048*dip+.045*wet+.048*brace;
+ out.swing+=.081*nestle+.058*dip+.078*retry;
+ // Bond ritual: crest salute, forepaw promise, fan of fire, and shell bow.
+ if(gesture==="vow"&&!lite){
+   const salute=sin(PI*rise(elapsed,0,1.65));
+   if(id===0){out.head-=.126*salute;out.lift+=.039*salute;out.tail+=.079*salute;}
+   if(id===1){out.extend+=1.12*salute;out.roll-=.032*salute;out.head+=.054*salute;}
+   if(id===2){out.wing+=.13*salute;out.lift+=.064*salute;out.tail-=.081*salute;}
+   if(id===3){out.head+=.081*salute;out.hy+=12*salute;out.blink=salute>.61;}
+   out.swing+=.11*salute;
+ }
  return out;
 }
 function part(c,j,d){
@@ -291,14 +340,20 @@ export function projectMouth(out,tier,p,x,y,width,dir){
  out.mouthX=x+dir*width/box[2]*p.sx*(a*cos(p.roll)-b*sin(p.roll));
  out.mouthY=y-width*p.lift+width/box[2]*p.sy*(a*sin(p.roll)+b*cos(p.roll));
 }
-export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture="",age=-1,shadow=true,gear=0,turn=0,elapsed=0,anchor=null){
+export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture="",age=-1,shadow=true,gear=0,turn=0,elapsed=0,anchor=null,awakened=false){
  const index=id*3+tier,f=rigs[index];
  if(!f)return;
  const spec=guardians[index],box=spec.box,k=width/box[2];
  const p=pose231(f.pose,id,t,lite,pace,cycle,gesture,age,turn,elapsed);
  if(anchor&&id===0)projectMouth(anchor,tier,p,x,y,width,dir||1);
  c.save();c.translate(x,y);
- if(gesture==="perch"||gesture==="preen")c.drawImage(twig,-width*.51,-width*.43,width*1.02,width*.97);
+ if(!lite&&width<260)c.imageSmoothingQuality="high";
+ if(gesture==="perch"||gesture==="preen"){
+   c.save();
+   if(!lite&&gesture==="perch")c.globalAlpha*=rise(elapsed,.23,.61);
+   c.drawImage(twig,-width*.51,-width*(tier===2?.515:.486),width*1.02,width*.97);
+   c.restore();
+ }
  else if(shadow&&gesture!=="shoulder"){
    const r=width*(.43-p.lift);
    c.drawImage(contact,-r,-.2*r,2*r,.4*r);
@@ -309,5 +364,6 @@ export function drawAnimal(c,id,tier,x,y,width,dir,t,lite,pace=0,cycle=0,gesture
  c.drawImage(f.body,box[0],box[1]);
  for(let i=f.pieces.length-1;i>=0;i--)part(c,f.pieces[i],p);
  ornament(c,spec,p,gear,id,t,lite);
+ if(awakened)regalia232(c,id,tier,spec,p,t,lite);
  c.restore();
 }

@@ -1,3 +1,4 @@
+import {Flow232} from "./living232.js";
 import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
 import {fitBrocade,trainLayer,dressLayer,hatLayer,embroidery,hasWingTrain} from "./brocade21.js";
@@ -1225,6 +1226,7 @@ export class LumiRig {
     this.appearance = 1;
     this.turnBank=0;
     this.acting = new Acting();
+    this.flow232 = new Flow232();
     this.wings = new WingRig();
     this.silkLeft = new Streamer(-1);
     this.silkRight = new Streamer(1);
@@ -1303,6 +1305,7 @@ export class LumiRig {
     this.turnBank=0;
     this.lagX=this.lagY=this.dragX=this.dragY=0;
     this.acting.reset();
+    this.flow232.reset();
     this.wings.reset();
     this.silkLeft.reset();
     this.silkRight.reset();
@@ -1486,6 +1489,8 @@ export class LumiRig {
     this.acting.sun=climate?.phase==="day"&&this.acting.weather==="clear";
     stance222(p,sp,this.time,quiet,!!climate?.lite);
     this.acting.update(p,sp,h,this.time,this.state,isQuietIdle && sp.motion<0,gesture,actionProgress);
+    this.flow232.step(p,h,travel,isQuietIdle,climate,this.time);
+    this.flow232.perform(p,sp,this.acting,this.time,quiet&&sp.row==="front"&&!p.drawn);
     const stepShadow = travel ? clamp(p.gait?.shadow ?? 1,.79,1.07) : 1;
     this.contact += (stepShadow-this.contact) * (1-Math.exp(-h*46));
     const relaxed = quiet || (isQuietIdle && (gesture === "blink" || gesture === "lookAround" || gesture === "fixHair"));
@@ -1740,7 +1745,7 @@ export class LumiRig {
     const weave = Math.sin((g.phase || 0)*Math.PI-.46)*speedNorm;
     impulse218(this,p,h);
     const inertial = this.acting.pivot*face+.94*this.dragX+.31*this.dragY;
-    this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze + .10*weave + .09*inertial, h);
+    this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze + .10*weave + .09*inertial + this.flow232.pull, h);
     this.springs.tail.step(P.tailWag - vxNorm * 0.25 - .16*weave + .11*inertial, h);
     this.springs.wing.step(P.wingFlap - speedNorm * 0.14 + this.dragY*.11 + this.dragX*.036+gust*.046, h);
     this.wings.shelter = this.shelter;
@@ -1749,7 +1754,7 @@ export class LumiRig {
     this.wings.update(p, this.sprite, this.state, h, this.springs.wing.value, this.appearance);
     this.silkLeft.update(p, this.sprite, t, h);
     this.silkRight.update(p, this.sprite, t, h);
-    this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6 + .09*inertial + .071*weave, h);
+    this.springs.skirt.step(-vxNorm * 0.26 + Math.sin((g.phase || 0) * Math.PI) * 0.12 * speedNorm + breeze * 0.6 + .09*inertial + .071*weave + this.flow232.hem, h);
     // Pendants answer the sword's follow-through without altering any
     // sword transform or timing. Carry inertia across a braking step.
     const slash = sp.motion >= 0 ? Math.sin(sp.frame*.55)*.42 : 0;
