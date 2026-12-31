@@ -1,5 +1,5 @@
 import {hand242,motion242} from "./motion242.js";
-import {flowCell241,flowPose241} from "./flowPose241.js";
+import {flowCell241,flowPose241,carry244} from "./flowPose241.js";
 import {Flow232} from "./living232.js";
 import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
@@ -1204,6 +1204,7 @@ export class LumiRig {
   constructor() {
     this.lagX=this.lagY=this.dragX=this.dragY=0;
     this.state = "Idle";
+    this.open244 = 0;
     this.prevState = "Idle";
     this.stateTime = 0;
     this.time = 0;
@@ -1288,6 +1289,7 @@ export class LumiRig {
   reset() {
     this.cutting242=false;
     this.state = "Idle";
+    this.open244 = 0;
     this.prevState = "Idle";
     this.stateTime = 0;
     this.time = 0;
@@ -1752,7 +1754,7 @@ export class LumiRig {
     const inertial = this.acting.pivot*face+.94*this.dragX+.31*this.dragY;
     this.springs.hair.step(-vxNorm * 0.38 - P.bodyTilt * 0.45 + breeze + .10*weave + .09*inertial + this.flow232.pull, h);
     this.springs.tail.step(P.tailWag - vxNorm * 0.25 - .16*weave + .11*inertial, h);
-    this.springs.wing.step(P.wingFlap - speedNorm * 0.14 + this.dragY*.11 + this.dragX*.036+gust*.046, h);
+    this.springs.wing.step(P.wingFlap + this.open244 - speedNorm * 0.14 + this.dragY*.11 + this.dragX*.036+gust*.046, h);
     this.wings.shelter = this.shelter;
     this.wings.gesture = this.acting.kind;
     this.wings.effort = this.acting.effort;
@@ -1791,7 +1793,8 @@ export class LumiRig {
     // Pose into a render-only copy, never feed a technique frame back to
     // locomotion, aerial follow-through or the original K/execute sampler.
     const flow=opts.flow241,tech=!!(flow?.cast&&atlas?.combat&&!this.dead);
-    const sp=tech?Object.assign(this.cel241,this.sprite):this.sprite;
+    const carry=flow?.extreme&&!this.dead&&!preview&&(flow.weapon===2||flow.weapon===3||flow.extreme.cosmetic);
+    const sp=tech||carry?Object.assign(this.cel241,this.sprite):this.sprite;
     const cue=tech&&flowPose241(flow,this.time,this.action241);
     if(tech){
       pickFrame(sp,"combat",cue.index);
@@ -1799,6 +1802,8 @@ export class LumiRig {
       sp.lift=cue.rise*scale;sp.shift=cue.dx*face*scale;sp.tilt=cue.tilt*face;
       sp.squashY=cue.sy;sp.alpha=1;sp.row="side";
     }
+    // Only drive the existing wing joints; combat artwork includes its own wings.
+    this.open244=carry?carry244(sp,flow,opts.player,this.time,face,scale,this.stillTime):0;
     const image = atlas && costumeSheet(sp.sheet, atlas[sp.sheet], opts.outfit);
     if (!image || !image.width) return;
     const stg = clamp(Number(appearance) || 1, 1, 5);
@@ -1913,7 +1918,7 @@ export class LumiRig {
       if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
       const loose = !lite && drawLooseEnds(c,image,this,sp,silhouettes[sp.index]);
       if(tech)flowCell241(c,image,sp,flow,cue,lite,opts.player);
-      else if(this.cutting242)hand242(c,image,sp,opts.player,this.stroke242,lite,weaponStyle,opts.outfit?.weapon);
+      else if(this.cutting242)hand242(c,image,sp,opts.player,this.stroke242,lite,weaponStyle,opts.outfit?.weapon,flow?.extreme?.cosmetic);
       else drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon, drawn);
       if (loose) c.restore();
       if (planted) {

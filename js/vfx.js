@@ -604,7 +604,7 @@ export class StageFX {
     e.form = 0;
     e.blocked = false;
     e.chargeTier = 0;
-    e.reverse = e.heal = e.dot = e.closeHit = false;
+    e.reverse = e.heal = e.dot = e.closeHit = e.bolt244 = false;
     e.x = x;
     e.y = y;
     e.life = e.left = life;
@@ -1122,6 +1122,20 @@ export class StageFX {
           // Frost recycles its slash into a popup at release. The other
           // five forms already have a silhouette from the depth pass.
           if(meta.form)this.addNumber(o.x,y,d,{crit:true});
+          break;
+        }
+        // A short flurry shows its lightning subtotal in its own lane.
+        // The individual primary hits and the combat log stay untouched.
+        if(!hurt&&meta.passive242&&meta.form===2){
+          if(this.showHits!==false){
+            let last=null;
+            for(let i=this.items.length-1;i>=0;i--){
+              const item=this.items[i];
+              if(item.bolt244===o&&item.left>.31){last=item;break;}
+            }
+            if(last&&Math.abs(last.x-o.x)<136)last.d+=d;
+            else this.add("number",o.x+79,y-67,.59,{d,bolt244:o});
+          }
           break;
         }
         this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
@@ -2392,7 +2406,7 @@ export class StageFX {
       const elastic = e.crit
         ? 1 + 0.56 * Math.sin(t * 18) * Math.exp(-5.5 * t)
         : 1 + 0.22 * Math.sin(t * 12) * Math.exp(-7 * t);
-      const baseSz = e.crit
+      const baseSz = e.bolt244 ? 20 : e.crit
         ? 30
         : e.heal
           ? 23
@@ -2407,9 +2421,9 @@ export class StageFX {
       c.lineWidth = e.crit ? 4.5 : 3.5;
       c.lineJoin = "round";
       c.strokeStyle = e.heal ? "#123b2c" : "#271738";
-      const str = (e.hurt ? "−" : e.heal ? "+" : "") + e.d + (e.crit ? "!" : "");
+      const str = (e.bolt244 ? "ϟ" : e.hurt ? "−" : e.heal ? "+" : "") + e.d + (e.crit ? "!" : "");
       c.strokeText(str, 0, 0);
-      c.fillStyle = e.hurt
+      c.fillStyle = e.bolt244 ? "#82fbff" : e.hurt
         ? "#ff718f"
         : e.heal
           ? "#7dffb3"

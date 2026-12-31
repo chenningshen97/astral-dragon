@@ -1,6 +1,6 @@
 import {Flow241} from "./flow241.js";
 import {stats} from "./story.js";
-import {giant} from "./impact.js";
+import {cancelFollow,giant} from "./impact.js";
 import {move} from "./world.js";
 import {beginFusion} from "./pact218.js";
 import {strikes,clearDodge} from "./combat.js";
@@ -25,7 +25,7 @@ export function ground241(g){
   },
   cooldown:()=>(g.stats241||stats(g.s)).artCoolMult,
   onCounter242:()=>g.emit("fx","focus242",p),
-  sound:(kind,id)=>g.emit("flow241",kind,id),
+  sound:(kind,id,n)=>g.emit("flow241",kind,id,n),
   heal(rate){const st=stats(g.s);g.s.hp=min(st.max,g.s.hp+round(st.max*rate));},
   onStart(c){
    g.stop();clearDodge(p);
@@ -48,7 +48,7 @@ export function ground241(g){
    const st=g.stats241||stats(g.s),before=m.hp;
    meta.form=c.w;meta.slot241=c.slot;meta.weight=h.critical||h.breakPower>=2?4:c.slot===3?3:2;
    meta.break241=round(h.breakPower*(c.slot===3?12:9));meta.hitStun=h.stun;
-   meta.swingSerial=c.serial;meta.passive242=h.passive242;
+   meta.swingSerial=c.serial;meta.passive242=h.passive242;meta.extra244=!!h.extra244;
    meta.parry242=c.id===17?c.parried:0;meta.index242=c.hits;
    meta.delay242=c.id===19&&!h.passive242&&c.hits<c.beats.length?(c.beats[c.hits]-c.beats[c.hits-1])*c.duration:0;
    meta.accent241=h.passive242||!c.serial?0:c.hits===c.beats.length?2:c.hits===1?1:0;
@@ -101,16 +101,22 @@ export function flowStep241(g,dt,st){
 export function flowCommand241(g,name,dir){
  const f=g.flow241,p=g.p;
  if(name==="flowRelease")return f.release();
- if(name==="flowAbort"){if(f.cast?.holding)f.cancel(true);if(f.queue===3)f.queue=-1;return;}
+ if(name==="flowAbort"){f.extreme.pending=null;if(f.cast?.holding)f.cancel(true);if(f.queue===3)f.queue=-1;return;}
  if(/^flow[0-3]$/.test(name)){
   if(g.echo2?.seal>0&&!(name==="flow1"&&p.ars.weapon>=4)){g.note("封术中 · 可用普攻、招架或闪避");return false;}
   if(p.mounted||p.flying){g.note("落地、下骑后使用六武技");return false;}
   if(dir&&hypot(dir.x,dir.y)>.12)p.dir=dir;
   const slot=+name[4];
+  if(f.weapon===2&&p.follow==="air"&&f.extreme.loft>0&&!(f.extreme.airMask&(1<<slot))){
+   cancelFollow(p);p.attack=p.chain=0;
+  }
+  if(f.extreme.input(f,slot,dir))return true;
   if(f.weapon===1&&f.weave.press(f,slot,dir))return true;
   if(f.cd[f.weapon*4+slot]<=.19)f.rhythm.press(f,slot,p.attack,p.total);
   return f.start(slot);
  }
+ if(name==="attack"&&f.extreme.input(f,-1,dir))return true;
+ if(name==="dash"||name==="skill"||name==="ultimate"||name==="execute")f.extreme.input(f,name==="dash"?-3:name==="execute"?-4:4);
  if(f.weapon===1){
   if(name==="attack"&&f.weave.press(f,-1,dir))return true;
   if(name==="skill"||name==="ultimate"||name==="dash"||name==="execute"||name==="rise"||name==="chargeStart")f.weave.drop();
@@ -123,7 +129,7 @@ export function flowCommand241(g,name,dir){
  }
  if(name==="attack")f.rhythm.press(f,-1,p.attack,p.total);
  if(!f.cast)return;
- if(name==="attack"&&f.cast.u>=.53&&f.cast.id===9){f.cancel(true);return;}
+ if(name==="attack"&&f.cast.u>=.53&&(f.cast.id===9||f.cast.id===11&&f.cast.hits>0)){f.cancel(true);return;}
  if(name==="execute"&&f.cast.u>.55){f.cancel(true);return;}
  if(name==="dash"&&((p.dashCharges||0)>0||p.cool<=0))return f.cancel()?undefined:false;
  if(name==="attack"){

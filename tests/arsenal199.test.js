@@ -15,7 +15,7 @@ function tick(g,n){
 function training(w,distance=89){
   const hits=[];
   const g=new Game(fresh(),(event,type,m,dmg)=>{
-    if(event==="fx"&&type==="hit")hits.push({m,dmg,source:m.hitMeta.source});
+    if(event==="fx"&&type==="hit")hits.push({m,dmg,source:m.hitMeta.source,passive:m.hitMeta.passive242});
   });
   g.spar("dummy");
   const p=g.p,m=g.mobs[0];
@@ -96,8 +96,13 @@ test("三武技各有独立打点、范围和命中属性，换武不能绕过�
     tick(g,5);
     assert.equal(hits.length,0);
     tick(g,202);
-    assert.equal(hits.length,n);
-    assert.ok(hits.every(h=>h.source===src));
+    // A spear charge still crosses the target exactly once. Its separate
+    // lightning contact must not cause another primary strike or reset K.
+    const main=hits.filter(h=>!h.passive);
+    assert.equal(main.length,n);
+    assert.ok(main.every(h=>h.source===src));
+    assert.deepEqual(hits.map(h=>h.source),w===2?["pierce","spell"]:Array(n).fill(src));
+    if(w===2)assert.ok(hits[1].passive&&hits[1].dmg>0);
     if(w===3)assert.ok(m.slow>0);
     assert.ok(p.skill>0);
     assert.ok(g.command("weapon"+(w%3+1)));

@@ -3528,6 +3528,10 @@ export class Game {
     };
     o.hitMeta.passive242=!!hitMeta?.passive242;
     contact242(this,o,d,source,hitMeta);
+    if(d>0&&!o.hitMeta.blocked&&!hitMeta?.passive242&&hitMeta?.slot241==null&&
+      o.hitMeta.form===this.flow241.weapon&&
+      (o.hitMeta.direct242||source==="swordwave"||source==="return"))
+      this.flow241.extreme.hit(this.flow241,o,null,source);
     if (source === "swordwave") {
       o.hitMeta.waveStyle = hitMeta?.waveStyle;
       o.hitMeta.waveAngle = hitMeta?.waveAngle;
@@ -4053,7 +4057,7 @@ export class Game {
       this.save();
       return;
     }
-    this.flow241.weave.drop('受击');this.flow241.rhythm.reset(true);
+    this.flow241.extreme.hurt();this.flow241.weave.drop('受击');this.flow241.rhythm.reset(true);
     interruptRating(p.rating);
     p.streak = 0;
     const prevPlayerHp = s.hp;

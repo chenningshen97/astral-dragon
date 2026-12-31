@@ -2,15 +2,20 @@ import {prepareFlow241 as prepareInk,sat,ease,windowed,white,gold,ink,baseInk,gl
 import {tuning242} from "./tempo242.js";
 import {flowPose241} from "./flowPose241.js";
 import {skills241} from "./flowData241.js";
+import {drawExtreme244} from "./extremeArt244.js";
 export {flowPose241};
 const {sin,cos,PI,min,max,abs,atan2,hypot,floor,sqrt}=Math;
 // Shared stage scratch, overwritten for each draw. Never advance timers in draw().
 let lite=false,scale=1;
 export function drawFlow241(c,flow,x,y,t,reduced,front=true,ratio=1){
- if(!flow||!(flow.cast||flow.echo||flow.blades||flow.clone||flow.storm||flow.flash))return;
+ if(!flow)return;
+ const legacy=flow.cast||flow.echo||flow.blades||flow.clone||flow.storm||flow.flash;
+ if(!legacy&&!flow.extreme)return;
  lite=reduced||tuning242.lite;scale=ratio;
  c.save();c.globalAlpha*=min(1,tuning242.fx);c.lineCap="round";c.lineJoin="round";
- layers(c,flow,x,y,t,front);
+ if(flow.extreme&&!front)drawExtreme244(c,flow,x,y,t,lite,false,ratio,ornament,impact,trail);
+ if(legacy)layers(c,flow,x,y,t,front);
+ if(flow.extreme&&front)drawExtreme244(c,flow,x,y,t,lite,true,ratio,ornament,impact,trail);
  c.restore();
 }
 

@@ -1,3 +1,4 @@
+import {ready244,hint244} from "./extreme244.js";
 import {weaveSilk243,weaveCue243,ready243} from "./veil243.js";
 import {tuning242} from "./tempo242.js";
 import {flourish242,linkSpark242} from "./impact212.js";
@@ -383,7 +384,7 @@ function avatar(c,q){
   }
  }else if(f){
   action="attack";phase=f.age/f.duration;
-  opt.jump=f.k===0?sat((phase-.1)/.85):f.k===5?sat(phase/.62):0;
+  opt.jump=f.k===2?sat(phase/.58):f.k===0?sat((phase-.1)/.85):f.k===5?sat(phase/.62):0;
  }else if(q.slash){
   action="attack";phase=q.slash.age/q.slash.duration;
  }else if(q.hurtTimer>.29)action="hurt";
@@ -529,7 +530,7 @@ function medal(c,q,x,i,tint,remaining,total,on,focus){
 function controls(c,q){
  const w=q.blade,tint=tones241[w],flow=q.flow241,m=meters241[w],r=rites[w];
  stone(c,18,690,281,104,night,"#9d927c",13);
- text(c,m.name+"  "+flow.meter+" / "+m.max,34,715,small,tint,"left");
+ text(c,hint244(flow)||m.name+"  "+flow.meter+" / "+m.max,34,715,small,tint,"left");
  const len=133/m.max;
  for(let j=0;j<m.max;j++)stone(c,149+len*j,704,len-3,7,j<flow.meter?flow.meter===m.max?gold:tint:"#455475",null,3);
  for(let i=0;i<6;i++){
@@ -557,6 +558,7 @@ function controls(c,q){
   }else{
    caption=q.down&&!ready?"靠近首领":"星穹斩";total=1;sec=ready?0:1;tone=gold;on=!!(ready||q.finisher);
   }
+  if(i<=4&&ready244(flow,i-1)){on=true;tone=gold;sec=0;}
   if(w===1&&i<=4&&ready243(flow,i-1)){
    on=true;tone=gold;sec=0;
    caption=i===4?"绯影终舞":i===0?"接 · 普攻":"接 · "+caption;

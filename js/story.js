@@ -1,3 +1,4 @@
+import {normalize244} from "./academyData244.js";
 import {school241} from "./flowData241.js";
 import {railState} from "./railState240.js";
 import {covenantState} from "./covenant232.js";
@@ -266,7 +267,7 @@ export function fresh() {
     festival: festivalState(),
     spring: springState(),
     nian: nianState(), spirits:spiritState(), ancient:ancientState(), sea:seaState(), isles:islandState(),stars220:starState220(),
-    school241:school241(),rail240:railState(),veil232:veilState(),journey230:journeyState(),mastery230:masteryState(),wild230:wildState(),hamlet230:hamletState(),
+    academy244:normalize244(),school241:school241(),rail240:railState(),veil232:veilState(),journey230:journeyState(),mastery230:masteryState(),wild230:wildState(),hamlet230:hamletState(),
     snow222:snowState(),den222:denState(),frost222:frostState(),
     nursery221:nurseryState(),garden221:gardenState(),flight221:flightState(),wyrm221:wyrmState(),
     forge217: forgeState(),
@@ -446,6 +447,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if(!old.veil232?.omens) suffix=".pre232";
   else if(!old.rail240) suffix=".pre240";
   else if(!old.school241) suffix=".pre241";
+  else if(!old.academy244) suffix=".pre244";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -481,7 +483,7 @@ export function needsMigration(raw) {
         !x.swordTrials ||
         !x.forge217 ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.isles || !x.stars220 || !x.wyrm221 || !x.flight221 || !x.garden221 || !x.nursery221 || !x.journey230 || !x.mastery230 || !x.wild230 || !x.hamlet230 || !x.rail240 || !x.school241 || !x.veil232?.omens || !x.den222 || !x.frost222 || !x.snow222 || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.isles || !x.stars220 || !x.wyrm221 || !x.flight221 || !x.garden221 || !x.nursery221 || !x.journey230 || !x.mastery230 || !x.wild230 || !x.hamlet230 || !x.rail240 || !x.school241 || !x.academy244 || !x.veil232?.omens || !x.den222 || !x.frost222 || !x.snow222 || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
     );
   } catch {
     return false;
@@ -586,6 +588,7 @@ export function parseSave(raw) {
   x.wild230=wildState(x.wild230);
   if(!x.school241&&x.spirits)x.spirits.auto=true; // Retired the manual spirit attack key.
   x.school241=school241(x.school241);
+  x.academy244=normalize244(x.academy244);
   x.rail240=railState(x.rail240);
   x.veil232=veilState(x.veil232);
   x.hamlet230=hamletState(x.hamlet230);

@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':ec77f61469898c';
+const name = 'bellvale:' + self.registration.scope + ':4db7beac624ab4';
 const files = [
   "./battle.html",
   "./index.html",
@@ -319,6 +319,8 @@ const files = [
   "./art/yard21.webp",
   "./art/yard240.webp",
   "./art/youth231.webp",
+  "./js/academy244.js",
+  "./js/academyData244.js",
   "./js/actors.js",
   "./js/album21.js",
   "./js/ancient218.css",
@@ -398,6 +400,8 @@ const files = [
   "./js/exchangeState240.js",
   "./js/expedition.js",
   "./js/expression.js",
+  "./js/extreme244.js",
+  "./js/extremeArt244.js",
   "./js/fair240.js",
   "./js/fairState240.js",
   "./js/festival.css",

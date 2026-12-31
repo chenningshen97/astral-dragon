@@ -1,6 +1,7 @@
 // Rail hunts run in the parent's fixed-step clock. Coordinates are contact
 // points on the floor; both warning art and hit tests read the same masks.
 import {pause242,pressure242,impactTime242,tuning242,Lens242} from "./tempo242.js";
+import {record244} from "./academyData244.js";
 import {Flow241} from "./flow241.js";
 import {skills241,codes241 as skillCodes} from "./flowData241.js";
 import {getDifficultyPreset} from "./difficulty.js";
@@ -97,7 +98,7 @@ export class Hunt240{
    direction:()=>this.direction,
    move:(x,y)=>{this.p.x=clamp(x,76,1364);this.p.y=clamp(y,337,683);this.target();},
    strike:(m,power,cast,effect)=>this.skillHit(power,cast,effect),
-   sound:(kind,id)=>this.api.sound?.(kind,id),
+   sound:(kind,id,n)=>this.api.sound?.(kind,id,n),
    heal:f=>{this.life=min(this.vitality,this.life+round(f*this.vitality));},
    canCast:()=>this.canCast(),
    cut243:()=>{this.jBuffer242=0;this.wait=0;this.attack();},
@@ -114,7 +115,7 @@ export class Hunt240{
  blur(){
   this.follow=false;this.walk=null;this.jBuffer242=0;this.keys=Object.create(null);
   this.pointerCode=null;this.hoverId=-1;
-  this.flow241.weave.drop();this.flow241.release(3);
+  this.flow241.extreme.pending=null;this.flow241.weave.drop();this.flow241.release(3);
  }
  canCast(){
   return this.result===null&&!this.dodge&&!this.finisher&&!this.art&&!this.lock&&!this.union;
@@ -127,7 +128,7 @@ export class Hunt240{
   // land heavier hits. A launcher deals poise damage without moving a boss.
   const base=35+.25*rites[blade].base;
   const poise=min(4,max(.25,effect?.breakPower||1));
-  this.strike(base*power,this.aim,heavy,true,poise,blade,true,cast,effect?.passive242);
+  this.strike(base*power,this.aim,heavy,!effect?.extra244,poise,blade,true,cast,effect?.passive242);
   if(this.result!==null||this.lock)return;
   if(effect?.slow)this.slow=max(this.slow,min(2.4,effect.slow));
   if(effect?.stun&&!this.resist){
@@ -141,6 +142,7 @@ export class Hunt240{
  }
  useSlot(i){
   this.aimKeys();this.target();
+  if(this.flow241.extreme.input(this.flow241,i))return true;
   if(this.blade===1&&this.flow241.weave.press(this.flow241,i))return true;
   if(this.flow241.cd[this.blade*4+i]<=.19)this.flow241.rhythm.press(this.flow241,i,this.wait,this.slash?.duration||0);
   return this.flow241.start(i);
@@ -173,7 +175,10 @@ export class Hunt240{
    return;
   }
   const {p,b}=this;
-  if(code==="Space"||code==="KeyK"||code==="KeyF"||code==="KeyY")this.flow241.weave.drop();
+  if(code==="Space"||code==="KeyK"||code==="KeyF"||code==="KeyY"){
+   this.flow241.extreme.input(this.flow241,code==="Space"?-3:code==="KeyK"?4:-4);
+   this.flow241.weave.drop();
+  }
   if(code==="Space"&&!this.dashCD){
    if(!this.flow241.cancel(false))return;
    this.evade=.255;this.dangerOnDash=false;
@@ -191,6 +196,7 @@ export class Hunt240{
   if(this.dodge)return;
   if(code==="KeyJ"){
    const f=this.flow241;
+   if(f.extreme.input(f,-1))return;
    if(this.blade===1&&f.weave.press(f,-1))return;
    f.rhythm.press(f,-1,this.wait,this.slash?.duration||0);
    if(f.cast&&!f.cast.holding&&f.cast.u>=(f.cast.slot===3?.87:.76)&&f.cast.hits===f.cast.beats.length)f.cancel(true);
@@ -265,6 +271,7 @@ export class Hunt240{
    e.element242=this.flow241.cast?.slot??3;
    this.cine242.follow(this.b.x,this.b.y,.55);
   }
+  for(let w=0;w<6;w++)record244(this.api.s,w,this.flow241.extreme.stats[w]);
   this.result=ok;this.final=ok?1.1:1.48;this.clearCast();
   this.mark.hp=0;this.art=this.slash=null;this.blur();this.sound(ok?"level":"heart219");
  }
@@ -286,6 +293,7 @@ export class Hunt240{
    meta.slot241=cast?.slot;meta.accent241=accent;meta.direct242=true;
    meta.linked242=!!(cast||this.slash)&&this.flow241.rhythm.contact(this.flow241,cast?.serial??this.serial242);
    if(meta.linked242){this.energy=min(100,this.energy+6);this.note("完美衔接　·　破甲增强",.7);}
+   if(!skill&&blade===this.blade)this.flow241.extreme.hit(this.flow241,this.mark,null,this.art?"pierce":"sword");
    poise*=pressure242(blade,"sword",meta,dist(this.p,aim),this.flow241.exposed(this.mark));
    const stop=cast?impactTime242(meta,"spell",heavy):this.art?(heavy?pause242(blade,true):this.art.hit===1?.013:0):pause242(blade,this.chain===0,heavy);
    if(stop>0){
@@ -351,7 +359,7 @@ export class Hunt240{
    return false;
   }
   const dmg=max(1,round(after));
-  this.flow241.weave.drop("受击");this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
+  this.flow241.extreme.hurt();this.flow241.weave.drop("受击");this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
   if(!pool&&this.cue==="snare"&&!barrier)this.root=.74;
   this.feedback(this.p.x,this.p.y-138,"−"+dmg,barrier?"#ffe59e":"#ff8e95",true);
   this.sound(barrier?"steel219":"heart219");if(!this.life)this.end(false);

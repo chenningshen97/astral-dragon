@@ -1,3 +1,4 @@
+import {academy244,record244} from "./academy244.js";
 import {book241,hud241} from "./flowHud241.js";
 import {choose241} from "./flowData241.js";
 import {dojo241} from "./dojo241.js";
@@ -629,6 +630,8 @@ function save(silent=false) {
       note("此存档已在另一窗口更新，已暂停写入");
       return;
     }
+    if(game?.s===s&&!game.arena&&game.flow241)
+      for(let i=0;i<6;i++)record244(s,i,game.flow241.extreme.stats[i]);
     remember(s);
     chronicle(s);
     const medal=collect(s);
@@ -1691,6 +1694,9 @@ function panel(id, key, fromRoad=false) {
       break;
     case "journal230":
       title="旅程手记";body=journal230(s,key||0);break;
+    case "academy244":
+      title="六武极境　·　研修册";
+      body=academy244(game.s,key??game.p.ars.weapon);break;
     case "school241":
       title="六武流派　·　武学谱";
       body=book241(game.s,key??game.p.ars.weapon,keyLabel,!!game.arena);break;
@@ -2158,6 +2164,16 @@ function act(id) {
   if(id==="journal230")return panel("journal230",0);
   if(id.startsWith("journal:"))return panel("journal230",Number(id.slice(8))||0);
   if(id==="expand230"){expanded230=!expanded230;return hud(true);}
+  if(id.startsWith("academy244:")&&!festivalGame){
+    if(!game.arena)save(true);
+    return panel("academy244",Number(id.split(":")[1]));
+  }
+  if(active==="academy244"&&id.startsWith("drill244:")){
+    const [,w,op]=id.split(":");
+    if(!game.arena)act("spar");else close();
+    if(game.arena){dojo241.train244(game,+w,op);hud(true);}
+    return;
+  }
   if(id==="school241"||id.startsWith("school241:")){
     if(scene.running||festivalGame)return;
     const w=Number(id.split(":")[1]??game.p.ars.weapon);
@@ -2528,6 +2544,8 @@ function act(id) {
     game = new Game(JSON.parse(JSON.stringify(s)), events, {
       difficulty: settings.difficulty,
     });
+    // The trial only shares its manual academy records, never the live fighter.
+    game.s.academy244=s.academy244;
     game.s.potions = 3;
     game.setAttackBufferMs(settings.attackBufferMs);
     game.spar();
@@ -3367,7 +3385,7 @@ window.onkeyup = (e) => {
     game?.command("flowRelease", direction());
   }
 };
-window.onblur = ()=>{game?.flow241?.weave.drop();if(prologue)prologue.keys={};resetInput();pauseNian();};
+window.onblur = ()=>{if(game?.flow241)game.flow241.extreme.pending=null;game?.flow241?.weave.drop();if(prologue)prologue.keys={};resetInput();pauseNian();};
 window.onresize = () => {
   view.resize();
   inputCtrl.refreshLayoutCache();
@@ -4094,6 +4112,7 @@ function frame(now) {
     scene.budget(game.p),
   );
   if (!stepInfo.shouldDraw) return;
+  if(active==="academy244")dojo241.preview244(popup,assets,now,settings.reducedFx||view.vfx.lite);
 
   const dt = stepInfo.dtSec;
   if(!document.hidden){

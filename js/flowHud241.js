@@ -1,3 +1,5 @@
+import {ready244,hint244} from "./extreme244.js";
+import {styles244,completed244} from "./academyData244.js";
 import {weaveKeys243,ready243} from "./veil243.js";
 import {stats} from './story.js';
 import {WEAPONS} from './arsenal.js';
@@ -25,7 +27,7 @@ export function book241(s,w,label,practice){
  const focus=[
   "连击末段会放出月牙剑气，连续命中可稳定削韧。",
   "贴身交替切入，绕到背后增伤。分身可追击破绽。",
-  "保持枪尖距离，尖端命中能额外削韧。首领免挑飞。",
+  "枪尖命中额外削韧。必杀或天龙坠命中后引雷 6 秒，接连刺可密集落雷。首领免挑飞。",
   "冰雷破甲，三印引爆。完美衔接让前三式冷却各缩短 0.55 秒。",
   "架势前 0.32 秒精准反击，收刀时引爆斩痕。",
   "按住末式，听两次蓄力提示再松手，重击破甲。"
@@ -36,7 +38,7 @@ export function book241(s,w,label,practice){
  const info=meters241[w],list=skills241.slice(w*4,w*4+4);
  let html='<div class="book241" style="--tone:'+tones241[w]+';--row:'+pos(w)+'%"><nav>';
  WEAPONS.forEach((v,i)=>{html+='<button data-action="school241:'+i+'" aria-pressed="'+(i===w)+'">'+v.name+'</button>';});
- html+='</nav><div class="summary241"><div><b>'+routes241[w]+' · '+info.name+'</b><span>'+info.desc+'</span></div><div><b>熟练度 Lv.'+l+'　'+(max?'✦ '+titles[w]:n+' / '+floor(l+1))+'</b><div><i style="width:'+prog+'%"></i></div></div></div>'+
+ html+='</nav><button class="enter244" data-action="academy244:'+w+'"><b>✦　六武极境 · '+styles244[w]+'</b><span>进阶演示　·　修行 '+completed244(s.academy244?.medals?.[w]||0)+'/5　›</span></button><div class="summary241"><div><b>'+routes241[w]+' · '+info.name+'</b><span>'+info.desc+'</span></div><div><b>熟练度 Lv.'+l+'　'+(max?'✦ '+titles[w]:n+' / '+floor(l+1))+'</b><div><i style="width:'+prog+'%"></i></div></div></div>'+
  '<div class="quad241">';
  for(const q of list)html+='<article><i class="seal241" style="--col:'+q.slot*100/3+'%"></i><div><b><kbd>'+label(s,codes241[q.slot])+'</kbd> '+q.name+'</b><small>冷却 '+cooldown(q,s)+' 秒　·　'+q.hits.length+' 段</small><p>'+q.desc+'</p></div></article>';
  html+='</div><div class="try241"><b>起手推荐　'+steps+'</b><span>'+label(s,"KeyK")+'　'+WEAPONS[w].skill+' / '+WEAPONS[w].ultimate+'　　'+label(s,"KeyY")+'　星穹斩</span></div>'+
@@ -79,16 +81,17 @@ export function hud241(g,label){
  }
  if(w===1)weaveKeys243(s,label);
  const weave=w===1?f.weave:null,key=weave?.prompt??weave?.next,dancing=key>=-1;
- on(el("attack"),"weave243",ready243(f,-1));
+ on(el("attack"),"weave243",ready243(f,-1)||ready244(f,-1));
  const m=f.resources[w],ready=m===info.max,c=f.cast;
  for(let i=0;i<info.max;i++)on(rail.children[i],"lit241",w===3?(f.markMask&(1<<i)):i<m);
  on(kbar,"full241",ready);
  text(count,m+"/"+info.max);
  const open=f.rhythm.window(c,g.p.attack,g.p.total,f.clock);
  on(kbar,"link242",dancing||open||g.p.link242>0);
- text(caption,dancing?"接 · "+label(s,key===-1?"KeyJ":codes241[key]):weave?.buffered?"已预输入":weave?.end>0?"绯影终舞":weave?.count?"连舞 ×"+weave.count:g.p.link242>0?"完美衔接":open?"✧ 接招":c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
+ const cue=hint244(f);
+ text(caption,cue?cue:dancing?"接 · "+label(s,key===-1?"KeyJ":codes241[key]):weave?.buffered?"已预输入":weave?.end>0?"绯影终舞":weave?.count?"连舞 ×"+weave.count:g.p.link242>0?"完美衔接":open?"✧ 接招":c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
  for(let i=0;i<4;i++){
-  const {b,cd,shade}=btns[i],id=w*4+i,link=ready243(f,i),rem=link?0:f.cd[id];
+  const {b,cd,shade}=btns[i],id=w*4+i,link=ready243(f,i)||ready244(f,i),rem=link?0:f.cd[id];
   on(b,"weave243",link);
   const ratio=c?.id===id&&c.holding?1-c.charge:rem/(f.span[id]||1);
   const angle=Math.ceil(ratio*72);

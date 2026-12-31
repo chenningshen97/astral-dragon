@@ -17,9 +17,11 @@ export const SPECS242 = [
   [.135,  164,2828, .39,  88, [ 330,  893, 1392, 2338, 3700]], // 元素崩坏
 ];
 export const STEM242 = ["air", "hit", "heavy"];
-const EXTRA242 = ["link", "sheath", "guard", "crest", "spark", "tension"];
+const EXTRA242 = ["link", "sheath", "guard", "crest", "spark", "tension",
+  "wisp","blood","plunge","bolt","petals","rift","rune","counter"];
 const DURATION = [.29,.23,.35,.52,.42,.57,.47,.48,.49,.66];
-const EXTRA_LENGTH = [.28,.24,.4,.38,.19,.33];
+const EXTRA_LENGTH = [.28,.24,.4,.38,.19,.33,
+  .241,.391,.716,.249,.543,.622,.39,.312];
 
 function noiseSource(seed) {
   return () => {
@@ -144,6 +146,78 @@ export function render242(stem, palette, variant) {
       data[first+j]+=amp*Math.sin(phase)*Math.min(1,j/36);
       speed*=fall;amp*=decay;
     }
+  }
+
+  // These gestures occupy a single voice, even during the eight thrusts
+  // of 百鸟朝凤. Their moving noise bands, contacts and room are all baked.
+  if(extra>=6){
+    switch(stem){
+      case "wisp": // inward rush, passage through the blade, glass scattering
+        wind(0,.077,524,4312,1.9,.6,.044);
+        wind(.034,.103,5310,779,1.1,.63,.011);
+        metal(.047,.13,.044,1.19); grain(.051,.122,17,2800,3400,.51,true);
+        break;
+      case "blood": // left/right cuts at different depths
+        wind(0,.128,5980,390,1.3,.92,.026);
+        grain(.029,.046,11,3180,3700,.64);metal(.031,.13,.052,.92);
+        wind(.065,.176,3820,140,1.16,.76,.022);
+        wind(.076,.21,835,121,1.22,.67,.029);
+        pulse(.096,137,.207,.52);
+        break;
+      case "plunge": // return stroke, pressure front, rolling distant thunder
+        for(const at of [0,.013,.047]){
+          wind(at,.069,6190,621,.77,.97,.001);
+          grain(at,.063,9,1850,4550,.76);
+        }
+        metal(.009,.136,.069,.83);
+        pulse(.012,95,.274,.85);
+        wind(.011,.43,641,83,.84,1.11,.044);
+        wind(.077,.47,220,67,.95,1.18,.054);
+        for(let i=0;i<8;i++){
+          const t=.107+i*.047+rnd()*.024;
+          wind(t,.112+rnd()*.085,195+rnd()*239,79,.79,.72-.065*i,.018);
+          grain(t,.056,6,185,1120,.34-i*.037);
+        }
+        break;
+      case "bolt": // short branch discharge; no repeated sub-bass in a flurry
+        for(let i=0;i<3;i++){
+          const t=i*(.014+rnd()*.019);
+          wind(t,.045,6680-i*871,823,.67,.97-i*.12,.0009);
+          grain(t,.027,7,2200,3920,.69);
+        }
+        wind(.013,.162,870,213,1.37,.8,.005);
+        pulse(.007,193,.081,.36);
+        break;
+      case "petals": // latch, brief pocket of air, then the delayed cut
+        metal(0,.22,.032);ring(.008,762,.041,.22);
+        wind(.035,.115,348,4803,2.1,.46,.084);
+        wind(.128,.193,5590,413,.84,.82,.009);
+        grain(.134,.234,31,1850,4955,.83,true);
+        pulse(.141,125,.229,.47);
+        metal(.137,.176,.126,.76);
+        break;
+      case "rift": // stone splitting, second fracture, a tail of falling shards
+        wind(0,.115,2190,140,.8,1.34,.002);
+        pulse(.005,86,.312,1.03);
+        wind(.017,.423,452,62,1.11,1.13,.022);
+        grain(.022,.265,47,366,2469,.86);
+        wind(.105,.105,2550,387,.8,.92,.003);
+        pulse(.108,119,.281,.88);
+        grain(.148,.416,50,232,1330,1.18,true);
+        break;
+      case "rune":
+        wind(0,.195,276,2090,1.64,.61,.08);
+        wind(.014,.217,3950,387,2.13,.45,.063);
+        metal(.076,.17,.077,1.25);grain(.069,.218,26,2600,4190,.75,true);
+        break;
+      case "counter": // a taut edge and a shorter, dissonant return collision
+        metal(0,.27,.072,1.09);metal(.006,.17,.042,.82);
+        wind(0,.079,4910,467,1.1,.91,.001);grain(.009,.17,13,1736,4150,.56,true);
+        pulse(.006,178,.082,.53);
+        break;
+    }
+    room(data,stem==="bolt"?.13:.286,stem==="rift"||stem==="plunge"?.245:.20);
+    return data;
   }
 
   if (extra>=0) {
@@ -284,7 +358,7 @@ export function render242(stem, palette, variant) {
 }
 
 export const KEYS242 = SPECS242.flatMap((_,i)=>STEM242.map(stem=>stem+i)).concat(EXTRA242);
-const detailPalettes=[0,4,2,0,4,5];
+const detailPalettes=[0,4,2,0,4,5, 0,1,2,8,4,5,9,4];
 function palette242(key){
   const index=EXTRA242.indexOf(key);
   return index<0 ? Number(key.slice(-1)) : detailPalettes[index];
@@ -386,7 +460,51 @@ function contact(w,slot,beat,crit,finish,o,meta,pan) {
   return cue;
 }
 
+// Elemental gestures in the order shown in the weapon book. The primary
+// body and later detail are distinct, so swapping the order sounds different
+// even when the recipe uses the same three elements. Layer two yields under
+// voice pressure; the initial contact is always the primary event.
+const magic244=[
+  ["heavy6","rift",.083,.93], ["heavy7","rune",.045,1.09],
+  ["heavy8","plunge",.074,1.07], ["heavy9","bolt",.024,.88],
+  ["rune","hit7",.086,1.13], ["hit8","heavy7",.099,.83],
+  ["hit6","heavy8",.053,1.16], ["hit7","hit6",.089,.91],
+  ["bolt","rune",.048,.89]
+];
+function extreme244(kind,n){
+  const i=n|0;
+  switch(kind){
+    case "sword":{
+      const cue=voice("wisp",.55,"sword244",.079,.90+.041*Math.min(6,Math.max(0,i)));
+      cue.pan=i%2?-.31:.31;cue.endPan=-cue.pan;return cue;
+    }
+    case "galaxy":return voice("rune",.79,"finish244",.28,.81);
+    case "blood":return voice("blood",.55,"blood244",.16,i>=30?.87:1.12);
+    case "moon":return voice("blood",.86,"finish244",.28,.75);
+    case "plunge":return voice("plunge",.81,"storm244",.23,.95);
+    case "thunder":return i===1?voice("plunge",.81,"storm244",.23,.95):
+      voice("bolt",.56,"bolt244",.054,1);
+    case "air":return voice("wisp",.45,"lift244",.115,.74);
+    case "magic":
+    case "overload":{
+      const plan=magic244[i];
+      if(!plan)return null;
+      const hot=kind==="overload";
+      const q=voice(plan[0],hot?.79:.67,hot?"over244":"spell244",.153,plan[3]);
+      q.layer=plan[1];q.offset=plan[2];q.mix=hot?.5:.37;
+      return q;
+    }
+    case "parry":return voice("counter",i===3?.75:.59,"counter244",.074,i===3?1.18:i===2?1.05:.88);
+    case "sakura":return voice("petals",.81,"finish244",.27,.97);
+    case "guard":return voice("counter",.73,"counter244",.128,.69);
+    case "quake":return voice(i>=4?"rift":"tension",i>=4?.73:.43,"quake244",.137,1.15-.07*i);
+    case "rift":return voice("rift",.93,"finish244",.34,.75);
+    default:return null;
+  }
+}
+
 export function planFoley242(type,o,d,crit,pan=0) {
+  if(type==="extreme244")return extreme244(o,d);
   if(type==="hit"){
     const m=o?.hitMeta;
     if(!m||!sources.has(o?.source||m.source))return null;

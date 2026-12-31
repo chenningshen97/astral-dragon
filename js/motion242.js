@@ -186,11 +186,14 @@ const staffInk=[3,4,5,4,5];
 const side=[-1,1,-1,1,1,1];
 // Draw a single blade, far hand and inlay in the same local frame as
 // the emitter. A live wardrobe/forge skin keeps its painted fittings.
-export function equipped242(c,sp,p,pose,k,id,pitch,len,pull,drawn,alpha,progress,lite,style,outfit){
+export function equipped242(c,sp,p,pose,k,id,pitch,len,pull,drawn,alpha,progress,lite,style,outfit,mastered=false){
  const g=bladePose(sp.sheet||"combat",sp.index);if(!g)return;
  const width=widths[k],pair=second242(sp);
  const gain=tuning242.blade,fx=tuning242.fx;
- const link=sat((p?.link242||0)/.18);
+ // Use the alpha contour baked from the weapon itself, including the
+ // mirrored offhand. A true link flash always wins over the medal rim.
+ const gild=mastered?gain*(lite?.14+.19*alpha:.24+.37*alpha):0;
+ const link=sat(max((p?.link242||0)/.18,gild));
  // Only a star-sword skin replaces the entire blade. On the five other
  // silhouettes the inlay is laid on once, in the articulated hand frame.
  const custom=k===0&&p&&pose?.n>=0&&(p.forge217?.skins?.[0]||outfit||p.relic219||p.wake219||style?.id&&style.id!=="frost");
@@ -265,10 +268,10 @@ export function equipped242(c,sp,p,pose,k,id,pitch,len,pull,drawn,alpha,progress
  c.restore();
 }
 
-export function hand242(c,image,sp,p,m,lite,style,outfit){
+export function hand242(c,image,sp,p,m,lite,style,outfit,mastered=false){
  const w=m.w;
  const id=w===3?staffInk[m.n]:baseInk[w];
  paintBody242(c,image,sp,m.pull,lite);
  const shown=w===4?windowed(m.phase,.14,.385,.72,.96):1;
- equipped242(c,sp,p,m,w,id,m.pitch,m.length,m.pull,shown,m.trail,m.glint,lite,style,outfit);
+ equipped242(c,sp,p,m,w,id,m.pitch,m.length,m.pull,shown,m.trail,m.glint,lite,style,outfit,mastered);
 }

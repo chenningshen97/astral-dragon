@@ -836,6 +836,9 @@ function playFoley242(cue) {
     else duckMusic(.7,.055,.2);
   }
   playBuffer(buffer,cue.gain,{pan,endPan:cue.endPan,pitchScale:cue.pitch,delay});
+  if(cue.layer){
+    playBuffer(nextStem(cue.layer),cue.mix,{priority:0,pan:-.16,endPan:.16,delay:cue.offset,pitchScale:1/cue.pitch});
+  }
   if(cue.key.startsWith("air")) {
     // A thin recorded edge under the moving airflow, without the punch
     // or metal clang of actual contact.

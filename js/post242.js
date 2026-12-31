@@ -52,6 +52,7 @@ function spar(g,m,s,dx,dy,r){
  g.s.hp=Math.max(hp,g.s.hp-(hp<2?2-hp:0));
  if(cast?.id===17&&!guarded&&cast.parried===2){
   s.perfect++;
+  if(s.flurry)s.rest=.16;
   s.result="精准镜返";
  }else if(cast?.id===17&&!guarded&&cast.parried){
   s.result="格挡成功 · 稍早";
@@ -87,12 +88,13 @@ export function stepPost242(g,m){
   s.wind=Math.max(0,s.wind-dt);
   if(s.wind<=0)spar(g,m,s,dx,dy,r);
  }else if((s.rest=Math.max(0,s.rest-dt))<=0&&r<=range242){
-  if(s.attempts&&g.arena.dojo241?.demo)return;
+  const repeat=s.flurry&&s.result==="精准镜返"&&s.perfect%3!==0;
+  if(s.attempts&&g.arena.dojo241?.demo&&!repeat)return;
   // Leave a usable I window for the next incoming slash without refilling CD.
   const w=g.p.ars.weapon;
-  if((w===4||w===5)&&g.flow241.cd[w*4+1]>wind242-.45)return;
+  if(!repeat&&(w===4||w===5)&&g.flow241.cd[w*4+1]>wind242-.45)return;
   s.angle=Math.atan2(dy,dx);
   s.side*=-1;
-  s.wind=wind242;
+  s.wind=repeat?.69:wind242;
  }
 }

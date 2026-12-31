@@ -39,12 +39,129 @@ const tracks=[
  [[0,8,4,-.15,-6,1.01,.18],[.19,8,19,-.19,-6,1.03,.23],[.33,10,12,.19,7,1,.19],[.43,11,0,.15,11,.88,.07],[.6,11,1,.11,6,.94,.11],[.84,4,0,.04,2,.98,.035],[1,4,0,0,0,1,0]]
 ];
 
+// A short chase leads with the shoulder, turns through the guard and
+// catches on the other foot. Its contacts still come from the U timeline.
+const pursuit244=[[0,4,0,0,0,1,0],[.15,13,1,-.09,-6,.93,-.2],
+ [.32,2,12,.13,7,.99,-.11],[.49,9,17,.09,3,.98,.18],
+ [.64,3,11,.12,8,.98,.07],[.81,11,0,.055,4,.93,-.06],[1,4,0,0,0,1,0]];
+
+// Spell gestures: vertical reach, staff sweep, balance, trailing cloth.
+// They can begin on any one of the three elemental animation tracks.
+const gestures244=[
+ [14,.22,.09,7], [6,-.31,-.067,8], [19,-.25,.06,11],
+ [22,.34,-.084,13], [12,-.42,-.052,9], [9,.12,-.093,5],
+ [17,.28,.09,10], [11,-.18,-.063,6], [21,-.34,.078,11]
+];
+function extremePose244(flow,a,o){
+ const x=flow.extreme,u=a.u;
+ if(a.pursuit244){
+  const across=windowed(u,.03,.28,.48,.82);
+  o.pull+=9*across;o.swing-=.21*across;
+ }else if(a.id===11){
+  // Fold the legs under the pole in flight. Both feet meet the ground
+  // on the first hit, then a small elbow recoil sells the aftershock.
+  const vault=windowed(u,.1,.33,.45,.56);
+  const ground=windowed(u,.49,.57,.6,.72);
+  const wave=windowed(u,.606,.69,.7,.82);
+  o.rise+=6*vault;
+  if(a.aerial244&&a.fromAir244){
+   const tuck=windowed(u,0,.12,.18,.4);
+   o.rise+=34*(1-ease(u,.095,.29));
+   o.tilt-=.085*tuck;o.swing-=.21*tuck;
+   if(u>.036&&u<.16)o.index=6;
+  }
+  if(a.special244){
+   const snap=windowed(u,.37,.5,.53,.67);
+   o.dx+=6*snap;o.tilt+=.059*snap;o.pull+=7*snap;
+  }
+  o.swing+=.23*ground-.17*vault-.16*wave;
+  o.tilt+=.055*ground-.044*vault-.037*wave;
+  o.sy-=.036*ground;o.pull+=5*wave;
+ }else if(a.w===2&&(a.aerial244||x?.thunder>0)){
+  const hang=windowed(u,.02,.22,.65,.97);
+  o.tilt+=(a.aerial244?-.055:.019)*hang;
+  o.swing+=.079*hang*(a.id===9?-1:1);
+  o.pull+=5*hang;o.dx+=2.4*o.trail;
+ }else if(a.w===3&&x?.over>0){
+  const gesture=gestures244[x.spell];
+  if(!gesture)return;
+  const spread=windowed(1.8-x.over,0,.082,.142,.44)*windowed(u,0,.082,.86,1);
+  o.rise+=gesture[0]*spread;o.swing+=gesture[1]*spread;
+  o.tilt+=gesture[2]*spread;o.pull+=gesture[3]*spread;
+ }else if(a.id===17&&a.parried&&x?.mirror>0){
+  const catchEdge=windowed(5-x.mirror,0,.05,.064,.25)*(1-ease(u,.78,1));
+  o.dx-=6*catchEdge;o.tilt-=.074*catchEdge;o.swing+=.19*catchEdge;
+ }else if(a.id===23&&a.holding&&x?.block>0){
+  const brace=windowed(.66-x.block,0,.08,.48,.66);
+  o.dx+=5*brace;o.tilt+=.082*brace;o.swing-=.23*brace;
+ }else if(a.special244&&!a.holding){
+  if(a.id===3){
+   const summon=windowed(u,.065,.32,.55,.79);
+   const cast=windowed(u,.56,.75,.79,.94);
+   o.rise+=18*summon;o.tilt+=.075*(cast-summon);
+   o.swing+=.25*(cast-summon);o.pull+=11*summon;
+  }else if(a.id===7){
+   const turn=windowed(u,.22,.34,.44,.54),kick=windowed(u,.49,.63,.7,.81);
+   o.dx-=6*turn;o.rise+=9*turn+10*kick;
+   o.tilt+=.091*(turn-kick);o.swing+=.28*(kick-turn);
+   o.pull+=6*kick;
+  }else if(a.id===19){
+   const gather=windowed(u,.03,.19,.34,.439);
+   const cross=windowed(u,.35,.445,.48,.62),catchBlade=windowed(u,.62,.77,.82,.96);
+   o.tilt+=.045*cross-.048*catchBlade;o.sy-=.034*gather;
+   o.dx+=6*(cross-gather);o.swing-=.21*cross;o.pull+=9*(cross-catchBlade);
+  }else if(a.id===23){
+   const load=windowed(u,0,.19,.23,.39),slam=windowed(u,.31,.43,.46,.57);
+   const rebound=windowed(u,.48,.58,.62,.76);
+   o.rise+=12*load;o.dx-=4*(load+rebound);
+   o.tilt+=.055*(slam-load-rebound);o.swing+=.19*(load-rebound);
+   o.pull+=6*(slam-load);o.sy=max(.815,o.sy-.023*slam);
+  }
+ }
+}
+
+// Carry altitude between casts and J without moving the collision anchor.
+// A fresh K only lifts enemies. Fast and cinematic K meet the floor at
+// their actual contact times; an airborne L owns the entire descent.
+const lean244=[-.016,.026,-.022,-.009,.015,.029];
+const extension244=[.108,.075,.119,.093,.064,.054];
+export function carry244(sp,flow,p,t,face,scale,idle){
+ const x=flow.extreme,w=flow.weapon,a=flow.cast;
+ let wing=0;
+ if(w===2&&a?.id!==11&&x.air>0){
+  const float=ease(flow.clock-(x.airStart??flow.clock-.16),0,.156)*ease(x.air,0,.226);
+  const high=(34+1.9*sin(t*6.3))*scale*float;
+  sp.lift=a?sp.lift+high:max(sp.lift,high);
+  wing=.17*float;
+ }else if(w===2&&!a&&p?.ars?.weapon===2&&p.cast>0&&!p.art&&
+  (p.enhanced||p.ars.skill?.weapon===2&&p.ars.skill.life>0)){
+  const u=p.enhanced?(.84-p.cast)/.59:p.ars.skill.age/.188;
+  const lift=windowed(u,0,.55,.63,1),dive=windowed(u,.52,.9,1.07,1.45);
+  sp.lift=max(sp.lift,scale*lift*(p.enhanced?77:29));
+  sp.tilt+=face*(.122*dive-.056*lift);
+  sp.squashY-=.038*windowed(u,.87,1,1.075,1.33);
+  wing=.18*lift;
+ }else if(w===3&&!a&&sp.motion<0&&x.spell>=0&&(x.over>1.36||x.echoTime>2.56)){
+  // A rune woven during a cooldown can complete without a casting cel.
+  const release=x.over>0?1.8-x.over:3-x.echoTime;
+  const bend=windowed(release,0,.12,.155,.44),gesture=gestures244[x.spell];
+  sp.lift+=bend*gesture[0]*.34*scale;sp.tilt+=face*bend*gesture[2]*.55;
+  wing=.13*bend;
+ }else if(!a&&x.cosmetic&&idle>0&&sp.motion<0&&w>=0&&w<6){
+  const inhale=sin(t*2.25+.39*w),stance=ease(idle,.095,.55);
+  sp.tilt+=face*stance*(lean244[w]+.005*inhale);
+  sp.squashY*=1+stance*(.005*inhale+(w===5?-.014:.005));
+  wing=extension244[w]*stance*(.81+.19*inhale);
+ }
+ return wing;
+}
+
 // The dive peaks before impact. The second damage beat is the ground wave.
 function clock(a,u){return a.id===11?(u<.57?u*.72/.57:.72+(u-.57)*.28/.43):u;}
 export function flowPose241(flow,t,out){
  const a=flow?.cast;
  if(!a){out.index=-1;out.rise=out.tilt=out.dx=out.dy=out.swing=0;out.sx=out.sy=1;out.charge=out.pull=out.trail=out.flash=0;return out;}
- const u=clock(a,sat(a.u)),track=tracks[a.id];
+ const u=clock(a,sat(a.u)),track=a.pursuit244?pursuit244:tracks[a.id];
  let i=1;while(i<track.length-1&&u>track[i][0])i++;
  const before=track[i-1],after=track[i],w=ease(u,before[0],after[0]),p=1-w;
  out.index=w<.5?before[1]:after[1];out.dx=p*before[4]+w*after[4];out.dy=0;
@@ -66,6 +183,7 @@ export function flowPose241(flow,t,out){
   out.index=cos(beat)<0?9:1;out.tilt+=.07*cos(beat);out.swing+=.14*sin(beat);
  }
  recoil242(a,out);
+ extremePose244(flow,a,out);
  return out;
 }
 // Retain authored cels above, articulate the wrist, recoil and cloth on
@@ -156,5 +274,5 @@ export function flowCell241(c,image,sp,flow,pose,lite,player){
  const drawn=a.id===19?windowed(a.u,.31,.435,.666,.81):1;
  const gain=a.holding?0:(pose.trail||0);
  const len=reach242(k)*(1+gain*.026);
- equipped242(c,sp,player,pose,k,id,angle,len,pose.pull||0,drawn,gain,pose.flash||0,lite);
+ equipped242(c,sp,player,pose,k,id,angle,len,pose.pull||0,drawn,gain,pose.flash||0,lite,null,null,flow.extreme?.cosmetic);
 }

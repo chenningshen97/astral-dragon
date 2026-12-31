@@ -1,3 +1,4 @@
+import {Extreme244} from "./extreme244.js";
 import {Weave243} from "./weave243.js";
 import {Rhythm242} from "./tempo242.js";
 import {skills241,meters241,level241,branch241} from "./flowData241.js";
@@ -7,12 +8,12 @@ const bladeTimes=[.25,.65], lastTimes=[.43,.62,.78], rainTimes=[.25,.30,.35,.40,
 const alive=m=>m&&m.hp>0&&!(m.phaseInv>0||m.spawnInv>0)&&!m.gone;
 export class Flow241{
  constructor(adapter){
-  this.a=adapter;this.rhythm=new Rhythm242();this.weave=new Weave243();
+  this.a=adapter;this.extreme=new Extreme244();this.rhythm=new Rhythm242();this.weave=new Weave243();
   this.cd=new Float64Array(24);this.span=new Float64Array(24);this.resources=new Uint8Array(6);
   this.buf={};this.hit={};this.guard={};this.reset();
  }
  reset(){
-  this.weave.reset();this.rhythm.reset();this.weapon=this.a.weapon();this.resources.fill(0);this.cd.fill(0);
+  this.extreme.reset();this.weave.reset();this.rhythm.reset();this.weapon=this.a.weapon();this.resources.fill(0);this.cd.fill(0);
   this.cast=this.echo=null;this.queue=-1;this.queuedRelease=false;
   this.clock=this.storm=this.stormX=this.stormY=this.flash=this.hitX=this.hitY=this.clone=this.blades=this.rush=this.stackTimer=this.soundGate=0;
   this.nextBlade=this.nextStorm=this.cloneWait=this.markMask=0;this.moveScale=1;this.reaction="";this.message=0;
@@ -28,7 +29,7 @@ export class Flow241{
   const w=this.a.weapon();
   if(w===this.weapon)return;
   this.cancel(true);this.echo=null;this.clone=this.blades=this.guard.end=0;
-  this.weave.reset(true);this.rhythm.reset(true);this.weapon=w;this.refresh();
+  this.extreme.reset(true);this.weave.reset(true);this.rhythm.reset(true);this.weapon=w;this.refresh();
  }
  gain(n=1){
   const w=this.weapon,cap=meters241[w].max;
@@ -40,7 +41,7 @@ export class Flow241{
  }
  dodge(){
   if(this.weapon===4){this.resources[4]=min(3,this.meter+1);this.notify("心眼 · 闪");}
-  else if(this.weapon===1)this.gain(2);
+  else if(this.weapon===1){this.gain(2);this.extreme.resume(this);}
  }
  notify(text){this.message=1.35;this.reaction=text;}
  defend(d,m){
@@ -48,9 +49,9 @@ export class Flow241{
   if(!(d>0))return d;
   const evading=!c?.dance243&&(c?.id===5&&c.u>.05&&c.u<.76||c?.id===4&&c.u<.48);
   if(evading||c?.id===19&&c.u>.31&&c.u<.55||c?.id===11&&c.u>.18&&c.u<.56)return 0;
-  if(c?.id===17&&c.age<.48){
+  if(c?.id===17&&c.age<.52){
    if(!c.parried){
-    c.parried=c.age<=.32?2:1;
+    this.extreme.parry(this,c);c.parried=c.age<=.32?2:1;
     this.resources[4]=min(3,this.meter+c.parried);
     if(c.parried===2)this.a.onCounter242?.();
     c.age=c.duration*.765;this.a.sound?.("flowParry",c.id);
@@ -60,6 +61,7 @@ export class Flow241{
    return 0;
   }
   if(this.weapon===5){
+   if(this.extreme.guard(this,c))return 0;
    this.gain(c?.id===21?2:1);
    if(c?.id===21&&c.u<.8){c.parried=1;this.a.sound?.("flowParry",21);return Math.round(d*.18);}
    if(this.guard.end>this.clock)return Math.round(d*.50);
@@ -89,20 +91,22 @@ export class Flow241{
  buffer(slot){
   this.queue=slot;this.until=this.clock+.19;this.queuedRelease=false;return true;
  }
- release(slot=3){
+ release(slot=3,auto=false){
   if(this.queue===slot)this.queuedRelease=true;
   const c=this.cast;
   if(!c||c.slot!==slot||!c.holding)return false;
+  if(!auto)this.extreme.onInput?.(5,this.clock);
   c.holding=false;c.age=c.u=0;this.moveScale=.12;
   c.stage=c.charge>=.95?3:c.charge>=.48?2:1;
+  this.extreme.release(this,c,auto);
   this.a.sound?.("release242",23);return true;
  }
- start(slot){
+ start(slot,variant=null){
   if(!Number.isInteger(slot)||slot<0||slot>3)return false;
   this.sync();const w=this.weapon,id=w*4+slot,q=skills241[id],old=this.cast;
   const linked=w===1&&this.weave.ticket===slot, dance=linked&&slot<2;
-  if((!dance&&this.cd[id]>.19)||old?.holding)return false;
-  if(!linked&&(this.cd[id]>0||!this.a.canCast()||old&&old.u<(old.slot===3?.89:.77)))return this.buffer(slot);
+  if((!variant&&!dance&&this.cd[id]>.19)||old?.holding)return false;
+  if(!variant&&!linked&&(this.cd[id]>0||!this.a.canCast()||old&&old.u<(old.slot===3?.89:.77)))return this.buffer(slot);
   this.refresh();const p=this.a.player(),c=this.buf,s=this.a.s;
   const m=this.target(p.x,p.y,max(226,q.reach+q.radius*.71));
   const aim=this.a.direction()||p.dir||p;
@@ -112,7 +116,7 @@ export class Flow241{
   const branch=slot===3?this.trait:0,emp=this.meter>=meters241[w].max&&(w===0||w===2||slot===3);
   const aug=branch241(s,w,0),boost=branch241(s,w,1);
   const cd=q.cd*(this.a.cooldown?.()||1)*(aug===1&&slot<=1?.83:1)*(boost===1&&slot===2?.8:1);
-  if(!dance)this.cd[id]=this.span[id]=cd;
+  if(!dance&&(!variant||variant==="air"&&!this.cd[id]))this.cd[id]=this.span[id]=cd;
   Object.assign(c,{w,slot,id,age:0,u:0,x:p.x,y:p.y,tx:p.x+dx*min(q.reach,m?len:q.reach),
    ty:p.y+dy*min(q.reach,m?len:q.reach),dx,dy,reach:q.reach,radius:q.radius*(branch===1&&[3,11,19,23].includes(id)?1.32:1),
    duration:dance?(slot===0?.31:.43):q.duration,hits:0,dance243:dance,bank243:linked&&slot===3?this.weave.count:0,paid243:false,empowered:emp,holding:id===23,charge:0,held:0,stage:1,branch,parried:0,
@@ -125,6 +129,8 @@ export class Flow241{
   if(emp&&w!==1&&w!==3){this.resources[w]=0;c.power*=w===4?1.56:w===5?1.39:1.23;}
   this.queue=-1;this.queuedRelease=false;this.echo=null;this.cast=c;
   this.moveScale=id===22?.65:w===3?.85:id===21?.31:id===23?.24:.1;
+  this.extreme.stats[w].casts++;
+  this.extreme.begin(this,c,variant,m);
   this.a.onStart?.(c);
   this.rhythm.start(this,slot,c.serial);
   if(id===21&&c.guardBonus>0)this.guard.end=this.clock+c.duration*.8+c.guardBonus;
@@ -134,6 +140,10 @@ export class Flow241{
   const id=c.id,u=c.u;
   if(id===7||id===23||id===17)return;
   let x=c.x,y=c.y,r=0;
+  if(c.pursuit244){
+   r=norm(u,.03,.71);
+   this.a.move(p.x+(c.tx-x)*(r-c.lastMove),p.y+(c.ty-y)*(r-c.lastMove));c.lastMove=r;return;
+  }
   if(id===0||id===16||id===19)r=c.reach*norm(u,id===19?.31:.11,id===19?.49:.69);
   else if(id===8){
    r=c.reach*norm(u,.07,.78);
@@ -144,7 +154,7 @@ export class Flow241{
    }
   }else if(id===4||id===11){
    r=norm(u,.05,id===4?.46:.57);
-   if(r!==c.lastMove)this.a.move(p.x+(c.tx-x)*(r-c.lastMove),p.y+(c.ty-y)*(r-c.lastMove));
+   if(r!==c.lastMove)this.a.move(p.x+(c.tx-x-c.setback244*c.dx)*(r-c.lastMove),p.y+(c.ty-y-c.setback244*c.dy)*(r-c.lastMove));
    c.lastMove=r;return;
   }else return;
   if(r!==c.lastMove)this.a.move(p.x+c.dx*(r-c.lastMove),p.y+c.dy*(r-c.lastMove));
@@ -175,6 +185,13 @@ export class Flow241{
   }
   if((merged&6)===6){m.exposed241=this.clock+5;this.notify("超导 · 破甲");}
   return 1.25;
+ }
+ // Extra strikes use the same boss gates and damage calculation as the weapon.
+ extra(m,power,w,slot,pressure,slow=0){
+  const h=this.hit;
+  h.extra244=h.passive242=true;h.stun=h.pull=h.lift=0;h.slow=slow;
+  h.critical=h.blast=false;h.breakPower=pressure;
+  this.a.strike(m,power,skills241[w*4+slot],h);h.extra244=false;
  }
  connect(m,c,power,passive=false){
   const boss=this.a.boss(m),id=c.id,p=this.a.player(),h=this.hit;
@@ -216,6 +233,7 @@ export class Flow241{
   }
   if(this.exposed(m))power*=1.18;
   if(this.a.strike(m,power,c,h)===false)return false;
+  if(!passive&&!m.hitMeta?.blocked)this.extreme.hit(this,m,c);
   if(last&&c.bank243&&!m.hitMeta?.blocked)this.weave.close(this,c);
   this.flash=.17;this.hitX=m.x;this.hitY=m.y;
   if(this.soundGate<=0){this.a.sound?.(last&&!passive&&c.slot===3?"flowHeavy":"flowHit",id);this.soundGate=.085;}
@@ -250,7 +268,9 @@ export class Flow241{
    const along=x*c.dx+y*c.dy,side=abs(x*c.dy-y*c.dx);
    const range=c.radius+min(42,m.r||18);
    let ok=hypot(vx,vy)<=range;
-   if(id===0||id===16||id===19||id===20||id===9||id===10)ok=along>=-36&&along<c.reach+33&&side<range;
+   if(c.pursuit244)ok=hypot(m.x-c.tx,m.y-c.ty)<154||hypot(vx,vy)<160;
+   else if(id===0||id===16||id===19||id===20||id===9||id===10)ok=along>=-36&&along<c.reach+33&&side<range;
+   else if(id===11&&c.setback244)ok=hypot(m.x-c.tx,m.y-c.ty)<=range&&hypot(vx,vy)<=range+c.setback244;
    else if(id===3||c.w===3)ok=hypot(m.x-c.tx,m.y-c.ty)<=range;
    else if(id===2)ok=hypot(x,y)<=c.reach&&along>0&&side<range;
    else if(id===8)ok=hypot(vx,vy)<range+71||along>0&&along<c.reach*c.u&&side<range;
@@ -275,7 +295,7 @@ export class Flow241{
  }
  step(dt){
   this.sync();this.clock+=dt;
-  this.rhythm.step(dt,this.a.player());this.weave.step(this,dt);
+  this.rhythm.step(dt,this.a.player());this.weave.step(this,dt);this.extreme.step(this,dt);
   const p=this.a.player();
   for(let i=0;i<24;i++)if(this.cd[i]>0)this.cd[i]=max(0,this.cd[i]-dt);
   this.flash=max(0,this.flash-dt);this.message=max(0,this.message-dt);
@@ -313,7 +333,7 @@ export class Flow241{
    if(prev<.48&&c.charge>=.48)this.a.sound?.("tier242",2);
    if(prev<.95&&c.charge>=.95)this.a.sound?.("tier242",3);
    c.u=c.charge*.15;
-   if(c.held>=1.4)this.release();
+   if(c.held>=1.4)this.release(3,true);
   }else if(c){
    c.age+=dt;c.u=clamp(c.age/c.duration);
    this.reposition(c,p);

@@ -1,6 +1,17 @@
-# 铃谷纪行 · 绯影连舞　2.4.3
+# 铃谷纪行 · 六武极境　2.4.4
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.3)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.3#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.3)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.4)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.4#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.4)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.4.4　六武极境
+
+[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.4)　·　[六武操作与法杖九式](docs/dojo241.md)　·　[天雷落地实拍](docs/thunder244.jpg)　·　[研修册](docs/academy244.jpg)
+
+按 **R → 六武极境**，可以看六种武器的实战示范，也可以直接进入手动练习。每把武器有五项挑战，完成后解锁称号、兵器光饰与展示动作。新增按键间隔记录和星龙连续挑战。
+
+- **长枪**　试剑按 T → 6，L 跃起挑飞，接 O 的八段连刺，再点 J 追击。L 或 K 命中后附雷 6 秒，直接攻击每段都引来一道天雷。首领免挑飞，仍可用雷击破韧。
+- **星剑、太刀、巨剑**　星剑突刺后点按普攻穿梭御剑。太刀架住来招可再架刀，三次反击后用 L 收尾。巨剑可蓄力架剑，按到自动重斩也能连段。
+- **法杖、双刀**　法杖用 U、I、O 编织九种法术，J 追加超载。双刀沿用 1.2 秒宽限与四键预输入，新增完美闪避续舞及长连段演出。
+- 三个存档分别保留修行记录。首次升级时沿用自动备份，已有备份的 2.4.3 存档另存为 `.pre244`。原有键位、装备和熟练度保留。
 
 ## 2.4.3　绯影连舞 · 接招放宽
 

@@ -44,7 +44,7 @@ export function title(start){
  <div class="night230"></div><div class="dust230" aria-hidden="true">${Array.from({length:26},(_,i)=>'<i style="left:'+i*37%100+'%;bottom:'+i*19%78+'%;animation-delay:-'+i*.57+'s"></i>').join("")}</div>
  <div class="tools230">${btn("sound",icon("sound"))}${btn("full",icon("full"))}</div>
  <section class="page230"></section>
- <footer><span>绯影连舞　·　Ver 2.4.3</span><span>↑ ↓　选择　　 Enter　确认　　 Esc　返回</span></footer>
+ <footer><span>六武极境　·　Ver 2.4.4</span><span>↑ ↓　选择　　 Enter　确认　　 Esc　返回</span></footer>
  <input type="file" accept=".json,application/json" hidden><output role="status" hidden></output>`;
  document.body.append(root);
  const find=q=>root.querySelector(q),page=find(".page230"),msg=find("output"),file=find("input");
