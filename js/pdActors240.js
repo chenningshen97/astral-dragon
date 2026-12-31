@@ -138,9 +138,14 @@ export function makeActors(api){
   // Primary attacks in the rail arena use the same cel exposure,
   // hand projection and weapon choreography as free exploration.
   const slash=attacking&&opt.slash242;
-  rig.hasFollowAtlas=!!(slash&&atlas.follow&&atlas.combat);
-  p.attack=0;p.ars.weapon=0;
-  if(rig.hasFollowAtlas){
+  rig.hasFollowAtlas=!!((slash||opt.sky250)&&atlas.follow&&atlas.combat);
+  p.attack=0;p.ars.weapon=0;p.follow=null;p.bossDive=false;
+  if(rig.hasFollowAtlas&&opt.sky250){
+   p.follow="execute";p.bossDive=true;p.airLift=0;p.ars.weapon=opt.flow241.weapon;
+   // Rail impact is at .37 s, map it onto the same contact cel as the world.
+   p.followAge=u<.4625?u*.50/.4625:.50+(u-.4625)*.32/.5375;
+   p.total=.82;p.attack=Math.max(.00001,p.total-p.followAge);
+  }else if(rig.hasFollowAtlas){
    p.total=slash.duration;p.attack=Math.max(.00001,slash.duration-slash.age);
    p.at242=slash.k===5?.51:.32;p.hit=!slash.hit;
    p.combo=slash.chain===0?4:slash.chain-1;p.ars.weapon=slash.k;

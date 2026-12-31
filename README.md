@@ -1,6 +1,16 @@
-# 铃谷纪行 · 绯刃流光　2.4.5
+# 铃谷纪行 · 万象神兵　2.5.0
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.5)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.5#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.5)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.5.0)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.5.0#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.5.0)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.5.0　万象神兵
+
+[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.5.0)　·　[六武进阶与试炼指南](docs/dojo241.md)　·　[六武特效分镜](docs/ascend250.jpg)　·　[神兵匣实拍](docs/relic250.jpg)
+
+- **六武进阶**　星剑攒十二柄飞剑，双刀连舞展开血月，长枪唤出贯穿雷龙，法杖追加三种禁咒，太刀借瞬身或架刀追斩，巨剑蓄力破阵。沿用原来的按键。按 **R** 阅读当前武器招式。
+- **野外战术**　普通及以上难度从 8 级起，在适用的野外遭遇中，法师会救援同伴，守卫挡路，幽灵绕到身后。星龙会根据距离和破部情况变招，破坏两个部位后会倒地一次。
+- **处决**　破韧后靠近按 **Y**。地面处决和星穹斩分别配了六套动作、光效与音效。减弱特效模式保留攻击轨迹和危险提示。
+- **试炼**　从上方链接进入，按 **T** 展开训练，选择「试炼」。四档难度可打专武考核、围猎战与首领三连战。伤害构成单列进阶技。
+- **神兵养成**　回到小镇打开「装备 → 万象神兵」。新旧存档都可领取初始两件稀有神兵，手动穿戴后才改变数值。十部位、六套装、七品质，可定向锻造、强化、精炼、洗练、镶嵌和幻化。三组方案能共用同一件神兵，引用中的物品不可回收。
 
 ## 2.4.5　绯刃流光
 

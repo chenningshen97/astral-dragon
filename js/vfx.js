@@ -262,6 +262,7 @@ export function bakeMoon() {
   bellPetal = petal.canvas;
 }
 
+const skyInk250=["#b782ff","#ff88bf","#92faff","#fe9bff","#d9c2ff","#ffaa44"];
 function beam(c, x, y, len, width, angle, rgb) {
   const img = beams.get(rgb) || beams.get("#ffbe36");
   if (!img || !(len > 0) || !(width > 0)) return;
@@ -838,7 +839,7 @@ export class StageFX {
       case "reverse":
       case "followCut": {
         if (o.bossDive) break;
-        if(type==="followCut"&&o.follow==="execute"&&o.ars?.weapon)break;
+        if(type==="followCut"&&o.follow==="execute"&&o.ars)break;
         if (type === "followCut" && o.follow === "air" && d === 3) {
           this.add("foot", x, o.y, .31, {zone:0, size:1.55});
           this.add("ring", x, o.y, .26, {r:128, hue:"#f3dca5"});
@@ -868,6 +869,7 @@ export class StageFX {
         this.scatter(x + (o.face||1)*23,y,4,"#ffe3a0",-1.42,83,"bell");
         break;
       case "ascend":
+        this.form250=o.ars?.weapon||0;
         if (!this.lite) this.ascendSlow = Math.max(this.ascendSlow, 0.14);
         this.add("ring", x, o.y, 0.34, { r: 112, hue: "#d9c2ff" });
         if (!this.lite) this.add("ring", x, o.y, 0.24, { r: 68, hue: "#fff3c4" });
@@ -875,6 +877,12 @@ export class StageFX {
         this.scatter(x, o.y - 2, 8, "#ffe79b", -1.57, 210, "bell");
         break;
       case "diveImpact":
+        if(this.form250>0){
+          const ink=skyInk250[this.form250];
+          this.add("ring",x,o.y,.32,{r:145,hue:ink});
+          this.scatter(x,o.y-8,this.lite?4:13,ink,-1.57,320,"shard",.1);
+          break;
+        }
         this.add("lunar", x, o.y, 0.235, { face: d });
         this.add("cross", x, o.y - 38, 0.24, { a: d < 0 ? 0.32 : -0.32, size: 225 });
         this.add("ring", x, o.y, 0.42, { r: 192, hue: "#c9a6ff" });
@@ -899,6 +907,12 @@ export class StageFX {
       case "rupture": {
         const isBoss = o.type === 3 || o.type === 8;
         if (!this.lite) this.add("crack", x, o.y, isBoss ? 0.56 : 0.44, { a: o.angle || 0, hue: "#ffdd93" });
+        const fans=!this.lite&&this.detail>.45;
+        if(fans){
+          // Two fans of armour chips peel away from the fracture.
+          const a=o.angle||0,ink=skyInk250[o.hitMeta?.form]||"#fff6cc";
+          for(let side=-1;side<=1;side+=2)this.scatter(x,y,4,ink,a+side*1.15,315,"shard",.09);
+        }
         if (isBoss) {
           this.lens242.follow(x,y,.44);
           // Boss poise-break cinematic beat: single-trigger 0.19s slow-mo (~34% speed),
@@ -909,7 +923,7 @@ export class StageFX {
           this.add("ring", x, o.y, 0.42, { r: 172, hue: "#ffe27a" });
           this.add("ring", x, o.y, 0.28, { r: 96, hue: "#fff6cc" });
           this.add("cross", x, y, 0.26, { a: -0.68, size: 174 });
-          this.scatter(x, y, 16, "#ffe896", o.angle != null ? o.angle : 0, 470, "shard", 0.14);
+          this.scatter(x, y, fans?8:16, "#ffe896", o.angle != null ? o.angle : 0, 470, "shard", 0.14);
           this.scatter(x, o.y - 10, 14, "#fff2b5", -1.57, 290, "bell");
           this.kick = Math.max(this.kick, 6.2 * this.shakeScale);
         } else {
@@ -1188,8 +1202,12 @@ export class StageFX {
           this.bossKillSlow = 0.4;
           this.bossFinishCam = 0.4;
           this.bossFinishTarget = { x: o.x, y: o.y - 40 };
-          this.zoom = this.lite ? 0 : 0.092;
-          this.dark = this.lite ? 0.12 : 0.6;
+          this.zoom = this.lite ? 0 : 0.082;
+          this.dark = this.lite ? 0.09 : 0.40;
+          if(!this.lite&&h){
+            this.lens242.follow(x,y,.36);
+            this.scatter(x,y,15,skyInk250[h.form]||"#ffe896",o.angle,410,"shard",.12);
+          }
           this.add("finish", x, y, 0.89, { size: o.size, face: o.face, mirror: o.type === 8 });
           this.scatter(x, y, 64, "#ffdd7a", null, 530);
         } else if(!specific) {
@@ -1837,7 +1855,7 @@ export class StageFX {
       t = p.followAge;
     const power = clamp((t - 0.06) / 0.28, 0, 1),
       fall = clamp((t - 0.34) / 0.16, 0, 1);
-    const face = p.face || 1;
+    const face = p.face || 1,w=p.ars?.weapon||0,ink=skyInk250[w];
     // 1. Aerial hover purple-gold weapon convergence right around Lumi's elevated blade grip.
     if (!this.lite && power > 0.05 && fall < 0.85) {
       const charge = power * (1 - fall * 0.72);
@@ -1847,7 +1865,7 @@ export class StageFX {
       c.translate(wx, wy);
       c.globalCompositeOperation = "lighter";
       c.globalAlpha = 0.72 * charge;
-      beam(c, 0, 0, 74 * charge, 6.5, -0.55 * face, "#b782ff");
+      beam(c, 0, 0, 74 * charge, 6.5, -0.55 * face, ink);
       beam(c, 0, 0, 56 * charge, 3.6, 0.95 * face, "#ffdf8c");
       for (let j = 0; j < 6; j++) {
         const a = j * 1.047 + t * 5.2;
@@ -1857,10 +1875,28 @@ export class StageFX {
           Math.cos(a) * distR,
           Math.sin(a) * distR * 0.65,
           3.2 + (j % 2) * 1.6,
-          j % 2 ? "#ffe896" : "#d9c2ff",
+          j % 2 ? "#ffe896" : ink,
         );
       }
       c.restore();
+    }
+    // Converging contrails follow the falling weapon, leaving the tip visible.
+    if(w){
+      c.save();c.translate(m.x-face*22,m.y-41);c.scale(face,1);
+      c.globalAlpha*=power*(this.lite?.28:.73);
+      const lanes=w===1?2:w===3?3:1;
+      const angle=w===4?.63:w===2?-.22:.04;
+      c.rotate(angle);
+      for(let i=0;i<lanes;i++){
+        c.save();
+        c.rotate((i-(lanes-1)*.5)*(w===1?.92:.54));
+        const height=125*(1-fall)+18;
+        beam(c,0,-height-54,115+70*fall,w===5?19:9,Math.PI/2,ink);
+        beam(c,0,-height-38,86+60*fall,2.3,Math.PI/2,"#ffffff");
+        crystal(c,0,-height,7+5*fall,ink);
+        c.restore();
+      }
+      c.restore();return;
     }
     // 2. Plunge vertical fading purple-gold slash streak + refined lunar cleave.
     c.save();

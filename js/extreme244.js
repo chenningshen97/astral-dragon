@@ -125,7 +125,7 @@ export class Extreme244{
     if(m){
      const s=this.stats[3];s.extra++;s.finish++;
      this.show(f,"overload",m,this.spell);this.enqueue(m,this.spell,2,1.12,177);
-     f.notify("超载 · "+spells244[this.spell][1]);
+     f.notify("超载 · "+spells244[this.spell][1]);f.ascend?.spell(f,m,this.spell);
     }
     return true;
    }
@@ -305,6 +305,7 @@ export class Extreme244{
     f.notify(this.heavy===3?"诸神陨落 · 再按重斩":"完美重斩 · "+this.heavy);
    }else this.heavyTime=this.heavy=0;
   }
+  f.ascend?.hit(f,m,c,source,first,last);
  }
  release(f,c,auto){
   const target=c.branch===2?.84:1.2;

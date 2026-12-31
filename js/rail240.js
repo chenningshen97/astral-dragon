@@ -1,3 +1,4 @@
+import {relicDrop250} from "./relic250.js";
 import {FIXED_DT,MAX_FRAME_DT} from "./perf.js";
 import {chapters,zones,speakers,errands,reads} from "./book240.js";
 import {limit,accept,nextGate,jobWhere,prize,build,chapterReady,narrate,decide,handIn,solve,puzzles,remap,hidden,goal} from "./railState240.js";
@@ -283,7 +284,11 @@ export class Rail240{
   const id=this.scene;this.sub=null;this.scene=null;
   this.open();this.locate();
   if(id==="hunt"){
-   if(won){this.award("clears");return this.checkChapter("boss");}
+   if(won){
+    this.award("clears");
+    this.say(relicDrop250(this.s,this.d.blade,true));this.save();
+    return this.checkChapter("boss");
+   }
    this.say("暂时撤回　·　空格闪避，倒地后按 Y 处决。");
   }
   if(id==="path"&&won)this.award("chests");

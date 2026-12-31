@@ -521,7 +521,45 @@ function extreme244(kind,n){
   }
 }
 
+// Advance cues reuse the worker bank. A short moving tell, a body landing
+// on the damage frame, then a quiet reflection in the other ear. The last
+// two stems are expendable under the existing mixer voice budget.
+// onset, body, tail, body delay, pitch, stereo start, tail delay
+const signature250=[
+ ["wisp","heavy0","link",.276,1.08,-.26,.51],
+ ["cross","blood","silk",.113,.94,.31,.275],
+ ["bolt","plunge","hit8",.17,1.07,-.15,.283],
+ ["air7","heavy7","rune",.18,.89,.21,.386],
+ ["sheath","petals","hit4",.08,1.04,.23,.248],
+ ["tension","heavy5","rift",.095,.85,-.075,.263]
+];
+const storm250=["air8","heavy8","bolt",.18,1.08,-.28,.364];
+const fire250=["air6","heavy6","rift",.18,.92,.13,.368];
+const coda250=["blood","cross","fall",.221,.89,-.31,.659];
+const finish250=[
+ ["air0","heavy0","wisp"],["silk","fall","blood"],
+ ["air2","plunge","bolt"],["rune","heavy9","spark"],
+ ["counter","heavy4","sheath"],["air5","rift","hit5"]
+];
+function ascensionCue250(type,w,n){
+ if(!Number.isInteger(w)||w<0||w>=6)return null;
+ const sky=type==="sky250",finish=sky||type==="execute250";
+ const plan=finish?finish250[w]:w===1&&n>=100?coda250:
+  w===3&&n===1?storm250:w===3&&n===2?fire250:signature250[w];
+ const pitch=finish?signature250[w][4]*(sky?.918:1.038):plan[4];
+ // Executions arrive on confirmed contact, so play their body first.
+ const q=voice(plan[finish?1:0],finish?.71:.55,type,finish?.36:.226,pitch);
+ q.heavy=true;q.finish=finish;
+ q.pan=finish?(sky?-.083:.27):plan[5];q.endPan=-.58*q.pan;
+ q.layer=plan[finish?0:1];q.mix=finish?.452:.491;
+ q.offset=sky?.127:finish?.079:w===0?.295:plan[3];
+ q.tail=plan[2];q.tailOffset=sky?.302:finish?.212:w===0?.295+.047*(Math.min(12,Math.max(4,n||0))-1):plan[6];
+ q.tailGain=finish?.29:.233;
+ return q;
+}
+
 export function planFoley242(type,o,d,crit,pan=0) {
+  if(type==="ascend250"||type==="execute250"||type==="sky250")return ascensionCue250(type,o,d);
   if(type==="extreme244")return extreme244(o,d);
   if(type==="hit"){
     const m=o?.hitMeta;

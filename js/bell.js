@@ -1,6 +1,7 @@
 import {academy244,record244} from "./academy244.js";
 import {book241,hud241} from "./flowHud241.js";
 import {choose241} from "./flowData241.js";
+import {relicPanel250,relicAction250,paintRelicSample250} from "./relicPanel250.js";
 import {dojo241} from "./dojo241.js";
 import {starAction220} from "./stars220.js";
 import {sunZone,sunLabel,sunPanel,sunAction} from "./sunBoss220.js";
@@ -1688,6 +1689,7 @@ function panel(id, key, fromRoad=false) {
       title = "沿途奇遇";
       body = echoPanel(s);
       break;
+    case "relic250":title="万象神兵";body=relicPanel250(s,key);break;
     case "forge217":
       title="六兵器工坊";
       body=forgePanel217(s,key?.form??game.p.ars.weapon,key?.skin,settings.reducedFx||view.vfx.lite);
@@ -1704,7 +1706,7 @@ function panel(id, key, fromRoad=false) {
       title="六兵精通";body=masteryPanel(s,key?.form??game.p.ars.weapon);break;
     case "gear":
       title = "龙裔装备";
-      body = '<button class="open217" data-action="school241">六武流派　·　研习与变招　›</button><button class="open217" data-action="mastery230">六兵精通　·　武技谱　›</button>'+renderGearPanel();
+      body = (game.arena?"":'<button class="open217" data-action="relic250">万象神兵　·　锻造与配装　›</button>')+'<button class="open217" data-action="school241">六武流派　·　研习与变招　›</button><button class="open217" data-action="mastery230">六兵精通　·　武技谱　›</button>'+renderGearPanel();
       break;
     case "fish0":
     case "fish1":
@@ -2015,7 +2017,7 @@ function panel(id, key, fromRoad=false) {
         break;
       }
       const isWaves = a.mode === "waves";
-      title = a.won ? "试剑完成" : "试剑结束";
+      title = dojo241.result(game) || (a.won ? "试剑完成" : "试剑结束");
       if (a.won && game.lastBossReport) {
         body =
           renderBossSummaryHtml(game.lastBossReport) +
@@ -2149,6 +2151,7 @@ function panel(id, key, fromRoad=false) {
     `<section class="dialog" role="dialog" aria-label="${title}"><header><h2>${title}</h2>${id === "ko" ? "" : '<button aria-label="关闭" data-action="close">×</button>'}</header>${body}</section>`,
   );
   if(id==="mastery230")paintMastery(popup,s);
+  if(id==="relic250")paintRelicSample250(popup,s);
   if(id==="forge217")paintStudio217(popup,s,settings.reducedFx||view.vfx.lite,assets);
 }
 
@@ -2156,6 +2159,12 @@ function act(id) {
   awaken();
   if (!id) return;
   if(prologue)return;
+  if(id==="relic250"&&!game.arena)return panel(id);
+  if(active==="relic250"&&id.startsWith("relic:")){
+    const key=relicAction250(game.s,id);
+    if(key.changed){game.refresh();save();fxAudio("flowReady",4*(game.p.ars.weapon||0));}
+    return panel("relic250",key);
+  }
   if(ready&&(id==="return230"||id==="load230")){
     save();
     if((outdated||writingFailed||intent.guest)&&!confirm("此进度未能保存。返回将丢失未保存进度。取消可先导出，仍要离开吗？"))return;

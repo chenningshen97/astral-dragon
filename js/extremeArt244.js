@@ -206,7 +206,7 @@ function orbit(c,f,x,y,t,lite,front,ratio){
   c.restore();
  }
  if(front)return;
- const count=w===0?(f.blades>0?0:g.swords):w===3?g.runes.length:w===4?g.parries:w===5?g.heavy:0;
+ const count=w===0?(f.blades>0||f.ascend?.stock>0?0:g.swords):w===3?g.runes.length:w===4?g.parries:w===5?g.heavy:0;
  if(!count&&!g.cosmetic)return;
  c.save();c.translate(x,y);c.scale(ratio,ratio);
  for(let i=0;i<count;i++){
@@ -546,12 +546,23 @@ function dispatch(c,e,u,front,lite,ratio,art){
   case "quake":case "rift":molten(c,e,u,lite,front,e.kind==="rift");break;
  }
 }
+// Keep the old timing and damage events but paint a single silhouette on an ascended cast.
+function subsumed250(f,e){
+ const pool=f.ascend?.fx;if(!pool)return false;
+ const k=e.kind,finale=k==="moon"&&e.n>=100;
+ const w=k==="galaxy"?0:finale||k==="blood"&&e.n>=50?1:k==="overload"?3:k==="sakura"?4:k==="quake"||k==="rift"?5:-1;
+ if(w<0)return false;
+ for(let i=0;i<pool.length;i++){
+  const v=pool[i];if(v.life>0&&v.kind===(finale?"coda":"art")&&v.w===w)return true;
+ }
+ return false;
+}
 export function drawExtreme244(c,f,x,y,t,lite,front,ratio,art,impact,trail){
  const pool=f.extreme.fx;
  const player=f.cast;
  orbit(c,f,x,y,t,lite,front,ratio);
  for(let i=0;i<pool.length;i++){
-  const e=pool[i];if(!(e.life>0))continue;
+  const e=pool[i];if(!(e.life>0)||subsumed250(f,e))continue;
   const strike=e.kind==="thunder";
   if(strike&&!front||front&&e.kind==="plunge")continue;
   // Every victim retains a sky strike. Only the newest four contacts need

@@ -390,6 +390,7 @@ export function advanceFollow(g, dt, st, x = 0, y = 0, held = false) {
       if(p.riposte219)o.executionReserved=false;
       else {clearBreak(o);o.stun=0.3;}
     } else if (!end && o !== m) continue;
+    if(execute)g.flow241?.ascend?.execute(g.flow241,o,!!p.bossDive);
     const power = p.riposte219?2.85:execute ? 3.6 : end ? p.vault221 ? 2.36 : 2.05 : 0.75;
     if (end && o.lift > 0) {
       o.lift = 0;

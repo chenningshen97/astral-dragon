@@ -143,6 +143,49 @@ function extremePose244(flow,a,o){
  }
 }
 
+// Secondary body accents use the effect clock, not the number of rendered
+// frames. They leave the authored contact cell and collision anchor intact.
+// Weapon: centre-of-mass lift, lean, wrist, extension, knee compression.
+const accents250=[
+ [9,-.038,-.19,6,.013],[6,.061,.21,5,.019],[3,.049,-.15,8,.035],
+ [12,-.067,.24,4,.012],[2,.081,-.27,9,.025],[0,.063,.18,5,.044]
+];
+const contact250=[.27,.19,.17,.18,.08,.095];
+function accent250(flow,o,sp,scale,face){
+ const pool=flow.ascend?.fx,weapon=flow.weapon;
+ if(!pool||weapon<0||weapon>=6)return 0;
+ let current=null;
+ for(let i=0;i<pool.length;i++){
+  const e=pool[i];
+  if(e.life>0&&e.w===weapon&&e.kind!=="flight"&&e.kind!=="parry"&&
+    (!current||current.seed<e.seed))current=e;
+ }
+ if(!current)return 0;
+ const t=current.max-current.life,sky=current.kind==="sky";
+ const contact=sky?.127:current.kind==="execute"?.079:contact250[weapon];
+ const charge=windowed(t,0,contact*.51,contact*.68,contact);
+ const snap=windowed(t,contact*.61,contact,contact+.034,contact+.19);
+ const recovery=windowed(t,contact+.06,contact+.15,contact+.17,contact+.3);
+ if(!(charge||snap||recovery))return 0;
+ const row=accents250[weapon];
+ const lift=(row[0]+(sky?9:0))*charge+.31*row[0]*recovery;
+ const tilt=row[1]*(snap-.64*charge-.38*recovery);
+ if(o){
+  const weight=windowed(flow.cast.u,.02,.14,.82,1);
+  o.rise+=lift*weight;
+  o.tilt+=tilt*weight;
+  o.sy=max(.815,o.sy-weight*snap*row[4]);
+  o.swing+=row[2]*(snap-.64*charge-.37*recovery)*weight;
+  o.pull+=row[3]*(snap-.47*charge)*weight;
+  o.dx+=row[3]*(snap*.39-recovery*.23)*weight;
+ }else{
+  sp.lift+=lift*scale;
+  sp.tilt+=face*tilt;
+  sp.squashY*=1-snap*row[4];
+ }
+ return .12*charge+.071*snap;
+}
+
 // Carry altitude between casts and J without moving the collision anchor.
 // A fresh K only lifts enemies. Fast and cinematic K meet the floor at
 // their actual contact times; an airborne L owns the entire descent.
@@ -176,6 +219,7 @@ export function carry244(sp,flow,p,t,face,scale,idle){
   sp.squashY*=1+stance*(.005*inhale+(w===5?-.014:.005));
   wing=extension244[w]*stance*(.81+.19*inhale);
  }
+ if(!a&&!p?.follow&&flow.ascend)wing+=accent250(flow,null,sp,scale,face);
  return wing;
 }
 
@@ -208,6 +252,7 @@ export function flowPose241(flow,t,out){
  }
  recoil242(a,out);
  extremePose244(flow,a,out);
+ if(flow.ascend&&!a.holding)accent250(flow,out);
  return out;
 }
 // Retain authored cels above, articulate the wrist, recoil and cloth on

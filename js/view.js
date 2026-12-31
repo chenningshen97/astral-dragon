@@ -1,3 +1,4 @@
+import {paint250} from "./tactics250.js";
 import {weaveSilk243,weaveCue243} from "./veil243.js";
 import {tuning242} from "./tempo242.js";
 import {reaction242} from "./impact212.js";
@@ -673,7 +674,8 @@ export class View {
     this.friendZoom=fx.lite?0:(this.friendZoom||0)+(closeUp-(this.friendZoom||0))*(1-Math.exp(-6*dt));
     const lens=fx.lens242, intensity=tuning242.shake;
     lens.update(p,game.flow241?.cast,dt,fx.lite||game.speaking2||fx.nightfall.running);
-    const focus=lens220(fx,p,lowQuality)+lens.zoom*intensity;
+    const finish=fx.bossFinishCam>0?Math.sin(Math.PI*Math.min(1,fx.bossFinishCam/.40)):0;
+    const focus=lens220(fx,p,lowQuality)+(lens.zoom+finish*.047)*intensity;
     this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom*intensity + focus + dive * 0.055 + this.friendZoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
@@ -1239,6 +1241,7 @@ export class View {
           continue;
         }
         const flying = o.type === 1 || o.type === 2 || o.type === 6;
+        paint250(this,o,game,fx.lite||lowQuality);
         if (o === p.focus && p.chain)
           this.circle(x, y, o.size * 0.38, null, "#ffd574bc", 2, 12);
         if (o.isElite && o.type !== 3 && o.type !== 8) {
@@ -1341,6 +1344,7 @@ export class View {
           }
         }
         c.save();
+        if(o.veil250>game.time&&!o.flash)c.globalAlpha*=fx.lite?.64:.22;
         const toss = (o.type === 1 || o.type === 4) && liftY > 0
           ? Math.min(1, liftY / 42) * (o.rollSide || 1) * (fx.lite ? .09 : .25) : 0;
         c.translate(x + tremorX + toss * 14, y - liftY + tremorY - rebound * 6);

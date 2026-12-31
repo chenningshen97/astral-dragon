@@ -1,3 +1,4 @@
+import {hint250} from "./ascend250.js";
 import {ready244,hint244} from "./extreme244.js";
 import {weaveSilk243,weaveCue243,ready243} from "./veil243.js";
 import {tuning242} from "./tempo242.js";
@@ -391,6 +392,7 @@ function avatar(c,q){
  else if(p.run>.06)action="walk";
  if(q.guard||q.shield)halo(c,1,x,y-75,123,.63);
  opt.flow241=q.flow241;
+ opt.sky250=!!(q.finisher&&api.img?.("follow")&&api.img?.("combat")&&api.img?.("blade240"));
  opt.slash242=action==="attack"&&q.slash&&api.img?.("follow")&&api.img?.("combat")&&api.img?.("blade240")?q.slash:null;
  opt.link242=p.link242;
  weaveSilk243(c,q.flow241,x,y,api.lite);
@@ -410,7 +412,7 @@ function avatar(c,q){
   ring(c,x,y-70,86,86,tint,3);
   sigil(c,x,y-70,94,1,q.guard?1:3,q.t*1.87);
  }
- if(q.finisher){
+ if(q.finisher&&!opt.sky250){
   const f=sin(PI*phase),strike=ease(phase,.34,.5);
   blade(c,q,q.blade,x+face*41,y-58-sin(opt.jump*PI)*56,183,-1.37+strike*2.39,face);
   c.save();c.globalAlpha*=f;slash(c,2,b.x,b.y-136,1.14,314*strike,true);c.restore();
@@ -530,7 +532,7 @@ function medal(c,q,x,i,tint,remaining,total,on,focus){
 function controls(c,q){
  const w=q.blade,tint=tones241[w],flow=q.flow241,m=meters241[w],r=rites[w];
  stone(c,18,690,281,104,night,"#9d927c",13);
- text(c,hint244(flow)||m.name+"  "+flow.meter+" / "+m.max,34,715,small,tint,"left");
+ text(c,hint250(flow)||hint244(flow)||m.name+"  "+flow.meter+" / "+m.max,34,715,small,tint,"left");
  const len=133/m.max;
  for(let j=0;j<m.max;j++)stone(c,149+len*j,704,len-3,7,j<flow.meter?flow.meter===m.max?gold:tint:"#455475",null,3);
  for(let i=0;i<6;i++){

@@ -842,7 +842,12 @@ function playFoley242(cue) {
   if(cue.layer){
     playBuffer(nextStem(cue.layer),cue.mix,{priority:0,pan:-.16,endPan:.16,delay:cue.offset,pitchScale:1/cue.pitch});
   }
-  if(cue.key.startsWith("air")) {
+  if(cue.tail){
+    playBuffer(nextStem(cue.tail),cue.tailGain,{
+      priority:0,pan:-pan,endPan:.3*pan,pitchScale:.96*cue.pitch,delay:cue.tailOffset
+    });
+  }
+  if(cue.key.startsWith("air")&&!cue.tail) {
     // A thin recorded edge under the moving airflow, without the punch
     // or metal clang of actual contact.
     const profile=coldEdge[Number(cue.key.slice(3))];

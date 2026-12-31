@@ -48,7 +48,7 @@ export function ground241(g){
    const st=g.stats241||stats(g.s),before=m.hp;
    meta.form=c.w;meta.slot241=c.slot;meta.weight=h.critical||h.breakPower>=2?4:c.slot===3?3:2;
    meta.break241=round(h.breakPower*(c.slot===3?12:9));meta.hitStun=h.stun;
-   meta.swingSerial=c.serial;meta.passive242=h.passive242;meta.extra244=!!h.extra244;
+   meta.swingSerial=c.serial;meta.passive242=h.passive242;meta.extra244=!!h.extra244;meta.ascend250=!!h.ascend250;
    meta.parry242=c.id===17?c.parried:0;meta.index242=c.hits;
    meta.delay242=c.id===19&&!h.passive242&&c.hits<c.beats.length?(c.beats[c.hits]-c.beats[c.hits-1])*c.duration:0;
    meta.accent241=h.passive242||!c.serial?0:c.hits===c.beats.length?2:c.hits===1?1:0;

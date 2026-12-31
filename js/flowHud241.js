@@ -1,3 +1,5 @@
+import {guide250} from "./guide250.js";
+import {hint250} from "./ascend250.js";
 import {ready244,hint244} from "./extreme244.js";
 import {styles244,completed244} from "./academyData244.js";
 import {weaveKeys243,ready243} from "./veil243.js";
@@ -11,6 +13,7 @@ const paths=[
  ["回环","O 冷却缩短 20%","追击","O、L 伤害提高 16%"]
 ];
 const combos=["UOIL","OUJL","IJOL","IOUL","IUOL","IUOL"];
+const head250=routes241.map((route,i)=>route+' · '+meters241[i].name);
 const pos=w=>[0,20,40,60,79.2,99][w];
 const floor=l=>Math.ceil((l-1)**2/2);
 const el=id=>document.getElementById(id);
@@ -43,7 +46,7 @@ export function book241(s,w,label,practice){
  '<div class="quad241">';
  for(const q of list)html+='<article><i class="seal241" style="--col:'+q.slot*100/3+'%"></i><div><b><kbd>'+label(s,codes241[q.slot])+'</kbd> '+q.name+'</b><small>冷却 '+cooldown(q,s)+' 秒　·　'+q.hits.length+' 段</small><p>'+q.desc+'</p></div></article>';
  html+='</div><div class="try241"><b>起手推荐　'+steps+'</b><span>'+label(s,"KeyK")+'　'+WEAPONS[w].skill+' / '+WEAPONS[w].ultimate+'　　'+label(s,"KeyY")+'　星穹斩</span></div>'+
- '<p class="tip242"><b>✧ 完美衔接</b>　命中后，武器栏亮金时点按普攻或下一式。接中可回能、增加评分与破韧。'+focus+'</p>'+weave+
+ guide250(s,w,label)+'<p class="tip242"><b>✧ 完美衔接</b>　命中后，武器栏亮金时点按普攻或下一式。接中可回能、增加评分与破韧。'+focus+'</p>'+weave+
  '<h3>招式研习 <small>'+ (practice?'试剑仅供预览，退出试剑后可选流派':'每行二选一 · 随时免费切换 · 实战命中可提升熟练度')+'</small></h3>';
  rank241.forEach((rank,k)=>{
   const choices=k===2?forms241[w]:paths[k],locked=l<rank;
@@ -69,7 +72,7 @@ export function hud241(g,label){
  if(prev!==f||w!==form||lv!==level||signature!==sig||kbar.dataset.skill!==String(g.stats241?.artCoolMult??1)){
   prev=f;form=w;level=lv;signature=sig;kbar.dataset.skill=String(g.stats241?.artCoolMult??1);
   const root=el("pad");root.style.setProperty("--tone",tones241[w]);root.style.setProperty("--row",pos(w)+"%");
-  tag.textContent=routes241[w]+' · '+info.name;
+  tag.textContent=head250[w];
   on(kbar,"crown241",lv===30);
   kbar.title="武学谱　"+label(s,"KeyR")+"　·　"+info.desc;
   rail.innerHTML="<i></i>".repeat(info.max);
@@ -89,7 +92,13 @@ export function hud241(g,label){
  text(count,m+"/"+info.max);
  const open=f.rhythm.window(c,g.p.attack,g.p.total,f.clock);
  on(kbar,"link242",dancing||open||g.p.link242>0);
- const cue=hint244(f);
+ const plus=hint250(f);
+ on(kbar,"empower250",!!plus||f.ascend?.glint>0);
+ // Keep the original chase count, thunder time and parry chain visible
+ // alongside the advanced meter. The next dual-blade input has priority.
+ const secondary=w===0||w===2||w===4?hint244(f):"";
+ text(tag,plus&&secondary?secondary:head250[w]);
+ const cue=dancing?"":plus||hint244(f);
  text(caption,cue?cue:dancing?"接 · "+label(s,key===-1?"KeyJ":codes241[key]):weave?.buffered?"已预输入":weave?.end>0?"绯影终舞":weave?.count?"连舞 ×"+weave.count:g.p.link242>0?"完美衔接":open?"✧ 接招":c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
  for(let i=0;i<4;i++){
   const {b,cd,shade}=btns[i],id=w*4+i,link=ready243(f,i)||ready244(f,i),rem=link?0:f.cd[id];

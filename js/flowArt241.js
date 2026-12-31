@@ -3,6 +3,7 @@ import {tuning242} from "./tempo242.js";
 import {flowPose241} from "./flowPose241.js";
 import {skills241} from "./flowData241.js";
 import {drawExtreme244} from "./extremeArt244.js";
+import {drawAscend250} from "./ascendArt250.js";
 export {flowPose241};
 const {sin,cos,PI,min,max,abs,atan2,hypot,floor,sqrt}=Math;
 // Shared stage scratch, overwritten for each draw. Never advance timers in draw().
@@ -10,11 +11,12 @@ let lite=false,scale=1;
 export function drawFlow241(c,flow,x,y,t,reduced,front=true,ratio=1){
  if(!flow)return;
  const legacy=flow.cast||flow.echo||flow.blades||flow.clone||flow.storm||flow.flash;
- if(!legacy&&!flow.extreme)return;
+ if(!legacy&&!flow.extreme&&!flow.ascend)return;
  lite=reduced||tuning242.lite;scale=ratio;
  c.save();c.globalAlpha*=min(1,tuning242.fx);c.lineCap="round";c.lineJoin="round";
  if(flow.extreme&&!front)drawExtreme244(c,flow,x,y,t,lite,false,ratio,ornament,impact,trail);
  if(legacy)layers(c,flow,x,y,t,front);
+ if(flow.ascend)drawAscend250(c,flow,x,y,t,lite,front,ratio,ornament,impact,trail);
  if(flow.extreme&&front)drawExtreme244(c,flow,x,y,t,lite,true,ratio,ornament,impact,trail);
  c.restore();
 }
@@ -222,6 +224,19 @@ function vortex(c,x,y,t,front,r,a){
  }
  c.restore();
 }
+// Volley and fault already carry a large casting layer. Crossfade that
+// layer under the advanced strike, keeping the original marker at its feet.
+function soften250(c,f,s,front){
+ if(!f.ascend?.fx||s.slot!==3||s.holding||s.w!==0&&s.w!==5)return;
+ const pool=f.ascend.fx;
+ for(let i=0;i<pool.length;i++){
+  const e=pool[i];
+  if(e.life>0&&e.kind==="art"&&e.w===s.w){
+   c.globalAlpha*=1-windowed(e.max-e.life,0,.08,e.max-.17,e.max)*(front?.42:.71);
+   break;
+  }
+ }
+}
 function layers(c,f,x,y,t,front){
  const s=f.cast||f.echo;
  if(f.blades>0)swords(c,f,x,y,t,front);
@@ -240,6 +255,7 @@ function layers(c,f,x,y,t,front){
  if(s){
   const u=s.u,tail=sat((s.age-s.duration)/.38),k=s.w===3?min(5,s.slot+3):baseInk[s.w];
   c.save();c.globalAlpha*=1-ease(tail,.07,1);
+  soften250(c,f,s,front);
   const p=u+tail*.34;
   if(!front&&s.empowered){
    seal(c,8,x,y,67+14*sin(p*PI),t*1.65,.64*windowed(p,0,.19,.73,1.06),8);

@@ -1,3 +1,4 @@
+import {relicState250,relicStats250} from "./relic250.js";
 import {normalize244} from "./academyData244.js";
 import {school241} from "./flowData241.js";
 import {railState} from "./railState240.js";
@@ -267,6 +268,7 @@ export function fresh() {
     festival: festivalState(),
     spring: springState(),
     nian: nianState(), spirits:spiritState(), ancient:ancientState(), sea:seaState(), isles:islandState(),stars220:starState220(),
+    relic250:relicState250(),
     academy244:normalize244(),school241:school241(),rail240:railState(),veil232:veilState(),journey230:journeyState(),mastery230:masteryState(),wild230:wildState(),hamlet230:hamletState(),
     snow222:snowState(),den222:denState(),frost222:frostState(),
     nursery221:nurseryState(),garden221:gardenState(),flight221:flightState(),wyrm221:wyrmState(),
@@ -277,7 +279,7 @@ export function fresh() {
 }
 
 export const stats = (s) => {
-  const gb = gearBonuses(s);
+  const gb = gearBonuses(s),rb = relicStats250(s);
   const db = dragonStatBonuses(s);
   const tb = talentBonuses(s);
   const useLegacy = !s.talentTree;
@@ -299,22 +301,22 @@ export const stats = (s) => {
     gb.atkFlat +
     db.atkFlat;
   const coolSub = useLegacy ? 0.6 * (s.talents?.[2] || 0) : tb.skillCoolFlat;
-  const rawCool = (6 - coolSub) * (1 - gb.cdrPct);
+  const rawCool = (6 - coolSub) * (1 - gb.cdrPct - rb.cool);
   return {
-    max: Math.round(baseMax * (1 + gb.hpPct + db.hpPct + tb.hpPct)),
-    atk: Math.round(baseAtk * (1 + gb.atkPct + db.atkPct)),
+    max: Math.round(baseMax * (1 + gb.hpPct + db.hpPct + tb.hpPct + rb.hp)),
+    atk: Math.round(baseAtk * (1 + gb.atkPct + db.atkPct + rb.atk)),
     cool: Math.max(1.6, Math.round(rawCool * 100) / 100),
     next: 50 + 22 * (s.level - 1),
     power:
       (s.pages.every(Boolean) ? 1.35 : 1) *
-      (1 + gb.skillPowerPct + tb.skillPowerPct),
-    critRate: Math.min(0.95, gb.critRate + db.critRate + tb.critRate),
-    critMult: 1.4 + tb.critMultBonus,
-    speedMult: 1 + gb.speedPct + db.speedPct,
+      (1 + gb.skillPowerPct + tb.skillPowerPct + rb.skill),
+    critRate: Math.min(0.95, gb.critRate + db.critRate + tb.critRate + rb.crit),
+    critMult: 1.4 + tb.critMultBonus + rb.critical,
+    speedMult: 1 + gb.speedPct + db.speedPct + rb.speed,
     dashCoolMult: Math.max(0.45, 1 - gb.cdrPct * 0.6 - tb.dashCdrPct),
-    artCoolMult: Math.max(0.55, 1 - gb.cdrPct * 0.5 - tb.artCdrPct),
+    artCoolMult: Math.max(0.55, 1 - gb.cdrPct * 0.5 - tb.artCdrPct - rb.cool),
     damageReducePct: tb.damageReducePct,
-    healMult: tb.healMult,
+    healMult: tb.healMult + rb.heal,
     energyGainMult: tb.energyGainMult,
     starfrost4: gb.starfrost4,
     moonwing4: gb.moonwing4,
@@ -448,6 +450,7 @@ export function preserveOriginal(storage, slot, raw) {
   else if(!old.rail240) suffix=".pre240";
   else if(!old.school241) suffix=".pre241";
   else if(!old.academy244) suffix=".pre244";
+  else if(!old.relic250) suffix=".pre250";
   else {
     for (const ver of ["150","130","157","158"]) {
       const name = root + ".pre" + ver;
@@ -483,7 +486,7 @@ export function needsMigration(raw) {
         !x.swordTrials ||
         !x.forge217 ||
         !x.soundscape ||
-        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.isles || !x.stars220 || !x.wyrm221 || !x.flight221 || !x.garden221 || !x.nursery221 || !x.journey230 || !x.mastery230 || !x.wild230 || !x.hamlet230 || !x.rail240 || !x.school241 || !x.academy244 || !x.veil232?.omens || !x.den222 || !x.frost222 || !x.snow222 || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
+        !x.hints || !x.cottage || !x.echoes || needsLifeUpgrade(x) || !x.spirits?.gear || !x.ancient || !x.sea || !x.isles || !x.stars220 || !x.wyrm221 || !x.flight221 || !x.garden221 || !x.nursery221 || !x.journey230 || !x.mastery230 || !x.wild230 || !x.hamlet230 || !x.rail240 || !x.school241 || !x.academy244 || !x.relic250 || !x.veil232?.omens || !x.den222 || !x.frost222 || !x.snow222 || !x.cottage?.refuge || !x.festival || !x.spring || !Number.isFinite(x.nian?.fullness) || !x.odyssey || !x.arsenal || !x.decor || !x.moments || !x.sky || !x.summer || !x.trail)
     );
   } catch {
     return false;
@@ -601,6 +604,7 @@ export function parseSave(raw) {
   x.trail=trailState(x.trail,x.sea.ride);
   x.odyssey=odysseyState(x.odyssey);
   x.arsenal=arsenalState(x.arsenal);
+  x.relic250=relicState250(x.relic250,x.arsenal.weapon);
   x.forge217=forgeState(x.forge217,x);
   x.moments=momentsState(x.moments);
   x.decor=decorState(x.decor);

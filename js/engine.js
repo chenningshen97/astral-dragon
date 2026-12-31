@@ -1,3 +1,6 @@
+import {spawn250,tactics250,read250,collapse250} from "./tactics250.js";
+import {relicDrop250} from "./relic250.js";
+import {direct250,factor250,drain250,ward250,armour250} from "./combat250.js";
 import {ground241,flowCommand241,flowStep241} from "./flowGround241.js";
 import {stepEve222} from "./iceAlly222.js";
 import {groundStrike230,masteryGain} from './mastery230.js';
@@ -655,6 +658,7 @@ export class Game {
       this.startBossReport(m);
     }
     crest222(this,m);
+    spawn250(this,m,mode,extra);
     this.mobs.push(m);
     return m;
   }
@@ -1043,6 +1047,7 @@ export class Game {
   restartArena() {
     const a = this.arena;
     if (!a) return false;
+    if(a.finished&&a.dojo241?.trial250?.mode)return a.dojo241.trial250.retry(this,a.dojo241);
     return a.lesson ? this.startLesson(a.lesson.id) : this.setArenaMode(a.mode);
   }
 
@@ -3333,6 +3338,12 @@ export class Game {
     if (o.type === 8 && (o.phaseInv > 0 || o.duel?.sun&&o.phase===3)) return;
     if(hitMeta?.slot241===undefined&&this.flow241.exposed(o))d=Math.round(d*1.18);
     if(source==="sword"&&this.p.ars.weapon===1&&(this.p.x-o.x)*(o.face||1)<0)d=Math.round(d*1.3);
+    const strike250=direct250(source,hitMeta),form250=hitMeta?.form??this.p.ars.weapon;
+    if(strike250){
+      const bonus=hitMeta?.extra244||form250===4&&hitMeta?.slot241===3||source==="starsword";
+      const factor=factor250(this.flow241,form250,crit,hitMeta?.slot241!=null||source==="nova"||source==="pierce",o.hp<o.max*.4,bonus);
+      if(factor!==1)d=Math.round(d*factor);
+    }
     if(this.run199)d=expeditionHit(this,o,d);
     if(o.duel?.world){
       d=encounterHit21(this,o,d,source,hitMeta);
@@ -3341,6 +3352,7 @@ export class Game {
     d=disciplineHit(this,o,source,d,hitMeta);
     d=duelHit(this,o,d,source,hitMeta);
     if(d>0)d=crownHit(this,o,d,source,hitMeta);
+    collapse250(this,o);
     const passiveDot = source === "burn";
     const heavySource =
       source === "parry" ||
@@ -3437,6 +3449,10 @@ export class Game {
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
     let shatteredCrest=false;
+    if(strike250&&realDmg&&!blockedFront&&o.type!==9&&this.arena?.mode!=="dummy"){
+      const heal=drain250(this.flow241,form250,realDmg);
+      if(heal)this.s.hp=Math.min(stats(this.s).max,this.s.hp+heal);
+    }
     if(realDmg&&!blockedFront){
       connect221(this,o,source,hitMeta);
       shatteredCrest=contact222(this,o,source,hitMeta);
@@ -3526,6 +3542,7 @@ export class Game {
       height: hitMeta?.height || 0,
       source,
     };
+    o.hitMeta.ascend250=!!hitMeta?.ascend250;
     o.hitMeta.passive242=!!hitMeta?.passive242;
     contact242(this,o,d,source,hitMeta);
     if(d>0&&!o.hitMeta.blocked&&!hitMeta?.passive242&&hitMeta?.slot241==null&&
@@ -3732,6 +3749,10 @@ export class Game {
       }
       return;
     }
+    // The ordinary reward path below already saves after the kill. Roll once,
+    // after training, sealed encounters and story-only opponents return.
+    const relic=o.isSplitChild||o.isMirrorClone?"":relicDrop250(s,this.p.ars.weapon,o.type===3||o.type===8,o.isElite);
+    if(relic&&o.type!==3&&o.type!==8)this.note(relic);
     if (o.type === 8) {
       // Dedicated Awakening Boss 「镜渊星影」 defeated
       for (const m of this.mobs) if (m.isMirrorClone) m.hp = 0;
@@ -3746,7 +3767,7 @@ export class Game {
         const node = AWAKENING_NODES[18];
         const rep = this.finalizeBossReport([
           "觉醒篇章推进",
-          "星界龙魂试炼达成",
+          "星界龙魂试炼达成",relic,
         ]);
         this.emit("talk", node.lines, () => {
           this.advanceAwakening(18);
@@ -3767,7 +3788,7 @@ export class Game {
           "龙魂核心 +2",
           "月华龙鳞 +1",
           "星辉结晶 +1",
-          dropped ? `装备「${dropped.name}」` : null, bonus219,
+          dropped ? `装备「${dropped.name}」` : null, bonus219,relic,
         ]);
         if (rep) this.emit("panel", "bossSummary", rep);
       }
@@ -3806,7 +3827,7 @@ export class Game {
         "星矿 +5",
         wasTrial ? "月华龙鳞 +1" : "星辉结晶 +2",
         wasTrial ? "龙魂核心 +1" : null,
-        dropped ? `装备「${dropped.name}」` : null, bonus219,
+        dropped ? `装备「${dropped.name}」` : null, bonus219,relic,
       ]);
       if (rep) this.emit("panel", "bossSummary", rep);
     } else {
@@ -4005,6 +4026,8 @@ export class Game {
     }
     const stHurt = stats(s);
     const tbHurt = stHurt.talents || {};
+    const armour=armour250(this.flow241),ward=ward250(this.flow241);
+    if(ward<1&&d>0)d=Math.max(1,Math.round(d*ward));
     if (tbHurt.damageReducePct > 0) {
       d = Math.max(1, Math.round(d * (1 - tbHurt.damageReducePct)));
     }
@@ -4057,7 +4080,9 @@ export class Game {
       this.save();
       return;
     }
-    this.flow241.extreme.hurt();this.flow241.weave.drop('受击');this.flow241.rhythm.reset(true);
+    if(!armour)this.flow241.extreme.hurt();
+    this.flow241.ascend.focus=0;
+    this.flow241.weave.drop('受击');this.flow241.rhythm.reset(true);
     interruptRating(p.rating);
     p.streak = 0;
     const prevPlayerHp = s.hp;
@@ -4105,11 +4130,11 @@ export class Game {
       p.attack = 0;
     }
     if (p.dodgeComboTimer || p.dashSlashTimer) clearDodge(p);
-    p.hitTimer = 0.24;
+    if(!armour)p.hitTimer = 0.24;
     if (attacker?.affixes?.includes("frostbite") || attacker?.frostbite) {
       p.slow = Math.max(p.slow || 0, 1.6);
     }
-    if (d >= Math.max(18, stats(s).max * 0.12)) p.knockbackTimer = 0.28;
+    if (!armour && d >= Math.max(18, stats(s).max * 0.12)) p.knockbackTimer = 0.28;
     this.emit("fx", "hurt", p, d);
     if (s.hp === 0) {
       if (this.nian) return finishNian(this,false);
@@ -4874,6 +4899,7 @@ export class Game {
     o.face = u.x > 0 ? -1 : 1;
     const step = o.speed * dt * (o.slow > 0 ? 0.45 : 1) * (affixFrenzy ? 1.35 : 1);
 
+    if(!boss&&tactics250(this,o,dt,u,d,step))return;
     if(!boss&&tactics221(this,o,dt,u,d,step))return;
 
     // Type 4: 月影狼 (flanking + charged 2-stage pounce + group slot awareness)
@@ -4962,6 +4988,7 @@ export class Game {
           mode = seq[o.cycle++ % seq.length];
         }
         mode=read221(this,o,mode,d);
+        mode=read250(this,o,mode,d);
         o.mode = mode;
         o.clawSeq = 0;
         o.rushChain = 0;
@@ -5819,7 +5846,8 @@ export class Game {
       }
     }
 
-    for (const o of this.mobs) if (o.hp > 0) this.enemy(o, dt);
+    const foeStep=this.flow241.ascend.still>0?dt*.30:dt;
+    for (const o of this.mobs) if (o.hp > 0) this.enemy(o, foeStep);
     for (const b of this.shots) {
       b.life -= dt;
       if (b.kind==="return220")returnTick220(this,b,dt);

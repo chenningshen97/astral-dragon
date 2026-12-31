@@ -1,5 +1,7 @@
 // Rail hunts run in the parent's fixed-step clock. Coordinates are contact
 // points on the floor; both warning art and hit tests read the same masks.
+import {relicStats250} from "./relic250.js";
+import {factor250,drain250,ward250,armour250} from "./combat250.js";
 import {pause242,pressure242,impactTime242,tuning242,Lens242} from "./tempo242.js";
 import {record244} from "./academyData244.js";
 import {Flow241} from "./flow241.js";
@@ -71,7 +73,8 @@ export class Hunt240{
   // turning late-game sets into a one-hit win. Story HP is never borrowed.
   const growth=log2(1+(this.level-1)/6);
   this.hp=this.max=round((fullLife[region]||fullLife[0])*this.diff.hpMult*(1+.092*growth));
-  this.vitality=this.life=round(154+growth*5);
+  this.gear250=relicStats250(api.s);
+  this.vitality=this.life=round((154+growth*5)*(1+this.gear250.hp));
   this.power=1+.10*growth;
   const plate=round((region===5?3050:2470+region*197)*this.diff.poiseMult*(1+.09*growth));
   this.limbs=this.info.parts.map((name,i)=>({name,x:this.b.x,y:this.b.y,
@@ -99,7 +102,8 @@ export class Hunt240{
    move:(x,y)=>{this.p.x=clamp(x,76,1364);this.p.y=clamp(y,337,683);this.target();},
    strike:(m,power,cast,effect)=>this.skillHit(power,cast,effect),
    sound:(kind,id,n)=>this.api.sound?.(kind,id,n),
-   heal:f=>{this.life=min(this.vitality,this.life+round(f*this.vitality));},
+   cooldown:()=>max(.55,1-this.gear250.cool),
+   heal:f=>{this.life=min(this.vitality,this.life+round(f*this.vitality*(1+this.gear250.heal)));},
    canCast:()=>this.canCast(),
    cut243:()=>{this.jBuffer242=0;this.wait=0;this.attack();},
    onStart:cast=>{
@@ -128,7 +132,7 @@ export class Hunt240{
   // land heavier hits. A launcher deals poise damage without moving a boss.
   const base=35+.25*rites[blade].base;
   const poise=min(4,max(.25,effect?.breakPower||1));
-  this.strike(base*power,this.aim,heavy,!effect?.extra244,poise,blade,true,cast,effect?.passive242);
+  this.strike(base*power,this.aim,heavy,!effect?.extra244,poise,blade,true,cast,effect?.passive242,effect?.critical);
   if(this.result!==null||this.lock)return;
   if(effect?.slow)this.slow=max(this.slow,min(2.4,effect.slow));
   if(effect?.stun&&!this.resist){
@@ -210,7 +214,7 @@ export class Hunt240{
   }
   if((code==="KeyF"||code==="KeyY")&&this.down){
    if(dist(p,b)>246)return this.note("靠近倒地的首领，按 Y 处决");
-   this.finisher=.8;this.down=0;this.art=this.slash=null;
+   this.flow241.cancel(true);this.finisher=.8;this.down=0;this.art=this.slash=null;
    this.fx=p.x;this.fy=p.y;this.doneHit=false;this.sound("ring219");return;
   }
   if(this.art)return;
@@ -278,7 +282,7 @@ export class Hunt240{
   this.result=ok;this.final=ok?1.1:1.48;this.clearCast();
   this.mark.hp=0;this.art=this.slash=null;this.blur();this.sound(ok?"level":"heart219");
  }
- strike(amount,item=this.aim,heavy=false,hero=false,poise=1,blade=this.blade,skill=false,cast=null,passive=false){
+ strike(amount,item=this.aim,heavy=false,hero=false,poise=1,blade=this.blade,skill=false,cast=null,passive=false,critical=false){
   if(this.result!==null||this.lock)return;
   const {s}=this.api,aim=item?.hp>0?item:this.b;
   const power=masteryFactor(s,blade,this.hp/this.max,dist(this.p,aim)>150,!!this.counter,heavy||skill,this.pair[0],this.life<this.vitality*.5);
@@ -286,6 +290,13 @@ export class Hunt240{
   const exposed=hero&&!skill&&this.flow241.exposed(this.mark);
   const hurt=this.down||this.finisher?1.5:this.openTime?1.22:1;
   let hit=round(amount*this.power*power*hurt*(this.brave?1.18:1)*(exposed?1.18:1));
+  const direct=hero&&!passive||passive&&cast?.slot===3||this.finisher&&this.doneHit&&heavy;
+  if(direct){
+   const gear=this.gear250,art=skill||!!this.art;
+   const proc=!critical&&gear.crit>0&&Math.random()<gear.crit;
+   const factor=factor250(this.flow241,blade,critical||proc,art,this.hp<this.max*.4,passive||blade===4&&cast?.slot===3);
+   hit=round(hit*factor*(1+gear.atk)*(art?1+gear.skill:1)*(proc?1.4+gear.critical:critical?1+gear.critical/1.4:1));
+  }
   const accent=cast&&!passive?(cast.hits===cast.beats.length?2:cast.hits===1?1:0):0;
   if(hero&&!passive){
    const meta=this.cue242;
@@ -322,6 +333,7 @@ export class Hunt240{
   }
   const limit=round(this.max*(1-this.stage/this.gate));
   hit=min(this.hp-limit,hit);this.hp-=hit;this.mark.hp=this.hp;
+  if(direct)this.life=min(this.vitality,this.life+drain250(this.flow241,blade,hit));
   this.flash=heavy?.134:.087;this.quake=max(this.quake,heavy?.09:.029);
 
   this.feedback(aim.x+((this.ni*43)%60-30),aim.y-95,hit,heavy?"#ffdd87":"#fff7df",heavy);
@@ -342,7 +354,7 @@ export class Hunt240{
   this.counter=1.65;this.energy=min(100,this.energy+(block?24:16));
   this.life=min(this.vitality,this.life+(block?12:7));
   this.hold=.056*tuning242.stop;this.inv=.36;
-  if(block)this.blocks++;
+  if(block){this.blocks++;this.flow241.ascend.perfect(this.flow241);}
   else this.flow241.dodge();
   this.callQilin();
   this.note(block?"星反　·　精准格挡":"瞬身　·　完美闪避",.93);
@@ -355,15 +367,17 @@ export class Hunt240{
    this.strike(119,this.aim,true);return false;
   }
   const amount=power*this.diff.atkMult*(this.shield?.47:1)*(this.art?.k===5?.55:1);
-  const barrier=this.flow241.cast?.id===21;
+  const barrier=this.flow241.cast?.id===21||armour250(this.flow241);
   const counter=this.flow241.cast?.id===17;
   const after=this.flow241.defend(amount,this.mark);
   if(after<=0){
    if(counter)this.perfect(true);
    return false;
   }
-  const dmg=max(1,round(after));
-  this.flow241.extreme.hurt();this.flow241.weave.drop("受击");this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
+  const dmg=max(1,round(after*ward250(this.flow241)));
+  if(!armour250(this.flow241))this.flow241.extreme.hurt();
+  this.flow241.ascend.focus=0;
+  this.flow241.weave.drop("受击");this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
   if(!pool&&this.cue==="snare"&&!barrier)this.root=.74;
   this.feedback(this.p.x,this.p.y-138,"−"+dmg,barrier?"#ffe59e":"#ff8e95",true);
   this.sound(barrier?"steel219":"heart219");if(!this.life)this.end(false);
@@ -499,7 +513,7 @@ export class Hunt240{
    else{dx=go.x-p.x;dy=go.y-p.y;}
   }
   if(r){dx/=r;dy/=r;}
-  const speed=this.root?0:(this.slash?225:331)*this.flow241.moveScale;
+  const speed=this.root?0:(this.slash?225:331)*this.flow241.moveScale*(1+this.gear250.speed);
   const q=1-Math.exp(-h*33);
   p.vx+=(dx*speed-p.vx)*q;p.vy+=(dy*speed-p.vy)*q;
   if(this.dodge){p.x+=this.dx*1040*h;p.y+=this.dy*1040*h;}
@@ -537,7 +551,7 @@ export class Hunt240{
      const critical=this.counter>0||a.chain===0||a.k===1&&Math.random()<this.flow241.meter*.022,pierce=a.k===2&&d>169;
      const back=a.k===1&&this.b.face*(this.p.x-this.b.x)<0;
      if(pierce||a.k!==2)this.flow241.gain(a.k===5?2:1);
-     this.strike(r.base*(a.boost245??1)*(critical?1.46:1)*(pierce?1.32:back?1.25:1),a.aim,critical,true,pierce?1.68:a.k===5?1.35:1);
+     this.strike(r.base*(a.boost245??1)*(critical?1.46:1)*(pierce?1.32:back?1.25:1),a.aim,critical,true,pierce?1.68:a.k===5?1.35:1,this.blade,false,null,false,critical);
      if(a.k===1)this.flow241.assist(this.mark,.42);
      this.counter=0;this.api.sound?.("strike242",a.k,a.chain,critical);
     }
@@ -620,6 +634,7 @@ export class Hunt240{
   if(finale.age>0)finale.age=max(0,finale.age-h);
   this.sparkStep(finale.age>.48&&tuning242.slow&&!this.api.lite?h*.32:h);
   if(this.result!==null){
+   this.flow241.ascend.fade(h);
    if(this.union){
     this.union.age+=h;
     if(this.union.age<this.union.duration)return;
@@ -637,7 +652,9 @@ export class Hunt240{
   if(this.hurtTimer>0)this.hurtTimer=max(0,this.hurtTimer-h);
   for(const a of this.limbs)if(a.flash>0)a.flash=max(0,a.flash-h);
   if(this.finisher){
+   this.flow241.ascend.fade(h);
    if(!this.doneHit&&this.finisher<.43){
+    this.flow241.ascend.execute(this.flow241,this.b,true);
     this.doneHit=true;this.inv=.8;this.quake=.18;this.sound("break219");
     this.executions++;this.life=min(this.vitality,this.life+14);this.strike(520,this.b,true);this.energy=min(100,this.energy+17);
    }
@@ -654,9 +671,10 @@ export class Hunt240{
    this.energy=0;this.duetCD=22;this.sound("nianFuse");return;
   }
   this.move(h);
-  if(this.lock)return;
+  if(this.lock){this.flow241.ascend.fade(h);return;}
   this.aimKeys();
   this.flow241.step(h);
+  if(this.flow241.ascend.still>0)this.pause=max(this.pause,.03);
   if(this.lock||this.result!==null)return;
   if(!this.wait&&!this.dodge&&!this.art&&!this.flow241.cast&&((this.keys.KeyJ||this.follow)&&!this.flow241.weave.count||this.jBuffer242))this.attack();
   this.hitsStep(h);

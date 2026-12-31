@@ -1,3 +1,4 @@
+import {Ascend250} from "./ascend250.js";
 import {Extreme244} from "./extreme244.js";
 import {Weave243,scale245} from "./weave243.js";
 import {Rhythm242} from "./tempo242.js";
@@ -8,12 +9,12 @@ const bladeTimes=[.25,.65], lastTimes=[.43,.62,.78], rainTimes=[.25,.30,.35,.40,
 const alive=m=>m&&m.hp>0&&!(m.phaseInv>0||m.spawnInv>0)&&!m.gone;
 export class Flow241{
  constructor(adapter){
-  this.a=adapter;this.extreme=new Extreme244();this.rhythm=new Rhythm242();this.weave=new Weave243();
+  this.a=adapter;this.ascend=new Ascend250();this.extreme=new Extreme244();this.rhythm=new Rhythm242();this.weave=new Weave243();
   this.cd=new Float64Array(24);this.span=new Float64Array(24);this.resources=new Uint8Array(6);
   this.buf={};this.hit={};this.guard={};this.reset();
  }
  reset(){
-  this.extreme.reset();this.weave.reset();this.rhythm.reset();this.weapon=this.a.weapon();this.resources.fill(0);this.cd.fill(0);
+  this.ascend.reset();this.extreme.reset();this.weave.reset();this.rhythm.reset();this.weapon=this.a.weapon();this.resources.fill(0);this.cd.fill(0);
   this.cast=this.echo=null;this.queue=-1;this.queuedRelease=false;
   this.clock=this.storm=this.stormX=this.stormY=this.flash=this.hitX=this.hitY=this.clone=this.blades=this.rush=this.stackTimer=this.soundGate=0;
   this.nextBlade=this.nextStorm=this.cloneWait=this.markMask=0;this.moveScale=1;this.reaction="";this.message=0;
@@ -29,7 +30,7 @@ export class Flow241{
   const w=this.a.weapon();
   if(w===this.weapon)return;
   this.cancel(true);this.echo=null;this.clone=this.blades=this.guard.end=0;
-  this.extreme.reset(true);this.weave.reset(true);this.rhythm.reset(true);this.weapon=w;this.refresh();
+  this.ascend.reset();this.extreme.reset(true);this.weave.reset(true);this.rhythm.reset(true);this.weapon=w;this.refresh();
  }
  gain(n=1){
   const w=this.weapon,cap=meters241[w].max;
@@ -40,6 +41,7 @@ export class Flow241{
   if(this.meter===cap&&before<cap)this.a.sound?.("flowReady",w*4);
  }
  dodge(){
+  this.ascend.perfect(this);
   if(this.weapon===4){this.resources[4]=min(3,this.meter+1);this.notify("心眼 · 闪");}
   else if(this.weapon===1){this.gain(2);this.extreme.resume(this);}
  }
@@ -51,7 +53,7 @@ export class Flow241{
   if(evading||c?.id===19&&c.u>.31&&c.u<.55||c?.id===11&&c.u>.18&&c.u<.56)return 0;
   if(c?.id===17&&c.age<.52){
    if(!c.parried){
-    this.extreme.parry(this,c);c.parried=c.age<=.32?2:1;
+    this.extreme.parry(this,c);this.ascend.ready(this);c.parried=c.age<=.32?2:1;
     this.resources[4]=min(3,this.meter+c.parried);
     if(c.parried===2)this.a.onCounter242?.();
     c.age=c.duration*.765;this.a.sound?.("flowParry",c.id);
@@ -189,11 +191,11 @@ export class Flow241{
   return 1.25;
  }
  // Extra strikes use the same boss gates and damage calculation as the weapon.
- extra(m,power,w,slot,pressure,slow=0){
+ extra(m,power,w,slot,pressure,slow=0,ascend250=false){
   const h=this.hit;
-  h.extra244=h.passive242=true;h.stun=h.pull=h.lift=0;h.slow=slow;
+  h.ascend250=ascend250;h.extra244=h.passive242=true;h.stun=h.pull=h.lift=0;h.slow=slow;
   h.critical=h.blast=false;h.breakPower=pressure;
-  this.a.strike(m,power,skills241[w*4+slot],h);h.extra244=false;
+  this.a.strike(m,power,skills241[w*4+slot],h);h.ascend250=h.extra244=false;
  }
  connect(m,c,power,passive=false){
   const boss=this.a.boss(m),id=c.id,p=this.a.player(),h=this.hit;
@@ -297,7 +299,7 @@ export class Flow241{
  }
  step(dt){
   this.sync();this.clock+=dt;
-  this.rhythm.step(dt,this.a.player());this.weave.step(this,dt);this.extreme.step(this,dt);
+  this.rhythm.step(dt,this.a.player());this.weave.step(this,dt);this.extreme.step(this,dt);this.ascend.step(this,dt);
   const p=this.a.player();
   for(let i=0;i<24;i++)if(this.cd[i]>0)this.cd[i]=max(0,this.cd[i]-dt);
   this.flash=max(0,this.flash-dt);this.message=max(0,this.message-dt);

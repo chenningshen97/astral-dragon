@@ -10,6 +10,7 @@ export * from "./academyData244.js";
 
 const units=["连追","连舞","落雷","法术","连返","重斩"],still=[.155,.43,.282,.195,.445,.195];
 
+import {lotus250} from "./guide250.js";
 export function academy244(s,w){
  if(!Number.isInteger(w)||w<0||w>=6)w=0;
  const a=normalize244(s.academy244),bits=a.medals[w],best=a.best[w],guide=guides244[w];
@@ -33,7 +34,7 @@ export function academy244(s,w){
      <span>兵器光饰　／　待机星辉　／　演武亮相</span>
     </section>
     <section class="ac-goals"><h3>${styles244[w]}<span>最高${units[w]}　${best.peak}</span></h3>
-    <ol>${goals}</ol><div class="ac-steps">${moves}</div>
+    <ol>${goals}</ol>${w===1?lotus250(s):""}<div class="ac-steps">${moves}</div>
     ${w===3?'<div class="ac-spells">'+spells.map(([seq,name])=>'<span>'+keys(seq)+name+'</span>').join('')+'</div>':""}
     </section>
    </div>
