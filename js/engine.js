@@ -4140,7 +4140,17 @@ export class Game {
     if (manualVec) p.dir = manualVec;
     const marked = counterMark(this);
     const rear = !manualVec && p.dashSlashTimer > 0 && !p.buff && behind222(this) && p.cross222;
-    const m = marked || rear || selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
+    let m = marked || rear || selectTarget(p, this.mobs, manualVec || p.dir, !!manualVec);
+    const returning=p.ars.weapon===1&&this.flow241.weave.ticket===-1;
+    if(returning&&!marked&&!rear){
+      // After a cross-through the movement key often still points away.
+      // A reachable, explicitly aimed new enemy takes precedence over a turn.
+      const last=this.flow241.weave.victim245;
+      const aimed=manualVec&&m&&!(m.spawnInv>0)&&!m.gone&&!(m.phaseInv>0)&&
+        dist(p,m)<=155&&visible(this.s.zone,p,m);
+      if(!aimed&&last?.hp>0&&!last.gone&&!(last.phaseInv>0||last.spawnInv>0)&&
+         this.mobs.includes(last)&&dist(p,last)<=205&&visible(this.s.zone,p,last))m=last;
+    }
     this.buf = 0;
     this.stop();
     cancelFollow(p);
@@ -4167,7 +4177,7 @@ export class Game {
     const dashSlash = p.dashSlashTimer > 0 && !p.buff;
     lock222(this,dashSlash,marked);
     p.combo = offset ? p.dodgeCombo + 1 : p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
-    if(p.ars.weapon===1&&this.flow241.weave.ticket===-1)p.combo=this.flow241.weave.side===0?0:2;
+    if(returning)p.combo=this.flow241.weave.side===0?0:2;
     clearDodge(p);
     const r = strikes[p.combo];
     const hadGrace = p.style.id === "bell" && !!p.bellGrace;
@@ -4195,6 +4205,10 @@ export class Game {
     p.aim = m && dist(p, m) > 0.01 ? toward(p, m) : { ...p.dir };
     p.preciseWindow = (r.buffer + (stSw.talents?.preciseWinBonus || 0)) / p.atkSpeed;
     p.step = computeLungeStep(p, m, r, this.s.zone, manualVec);
+    if(returning&&m&&dist(p,m)<=205&&visible(this.s.zone,p,m)){
+      // Use the existing collision-tested anticipation step. Never teleport.
+      p.step=Math.max(p.step,Math.min(78,dist(p,m)-112));
+    }
     if (dashSlash && p.step > 0) {
       p.step += 38;
       this.emit("fx", "dashSlash", p);
@@ -5419,7 +5433,8 @@ export class Game {
         // Leave a small cushion at contact as enemies close during anticipation.
         const gap = dist(p, p.focus) - sweetSpot(p.focus) + 1;
         step = Math.min(step, Math.max(0, gap));
-        if (x * p.aim.x + y * p.aim.y < -0.25) step = 0;
+        if (x * p.aim.x + y * p.aim.y < -0.25 &&
+            !(p.ars.weapon===1&&this.flow241.weave.armed===-1)) step = 0;
       }
       // A lateral input lets twin blades orbit without steering the player
       // automatically. Total travel per swing is bounded by the hit time.

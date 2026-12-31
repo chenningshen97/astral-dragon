@@ -812,6 +812,9 @@ function playFoley242(cue) {
   // A single heavy strike can touch an entire mob. Only one impact may
   // win this audio quantum; reflections do not add more voices.
   if (cue.residual && ctx.currentTime-(lastPlayed.bladeAir??-1)<.34) return true;
+  // A short J/U can reopen the gate while the last stroke is audible.
+  // Never block an earned hit with the low-priority input cue.
+  if (cue.tag==="weaveGate" && ctx.currentTime-(lastPlayed.weaveHit??-1)<.126) return true;
   if (!canPlay(cue.tag,cue.gap,cue.minor?0:2)) return true;
   // Build a left/right flurry instead of retriggering a full bass transient
   // on every contact. The last stroke always keeps the centred downbeat.

@@ -34,6 +34,7 @@ export function book241(s,w,label,practice){
  ][w];
  const weave=w===1?'<div class="dance243"><strong>绯影连舞</strong>　'+[..."UJIJU"].map(k=>'<kbd>'+label(s,'Key'+k)+'</kbd>').join(' › ')+' ↻　'+
   '按脚下提示依次点按。粉色就能提前按，变金后还有 1.2 秒。连得再长也一样。'+
+  '<p>每接中一招就增伤，10 接 +20%，20 接 +30%，50 接达到 +45%。终舞继承增伤。穿身后接普攻会就近回斩，菱形亮起表示已预输入。</p>'+
   '<p>鬼步与回旋交替，中间接一次普攻。连舞变招可在冷却中使用，没有无敌。每招都要命中，长按不会自动续连。接中四次后，按已冷却的 <kbd>'+label(s,"KeyL")+'</kbd> 施放绯影终舞。</p></div>':"";
  const info=meters241[w],list=skills241.slice(w*4,w*4+4);
  let html='<div class="book241" style="--tone:'+tones241[w]+';--row:'+pos(w)+'%"><nav>';

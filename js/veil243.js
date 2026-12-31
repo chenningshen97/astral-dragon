@@ -1,8 +1,9 @@
 // Show the next physical key, even while earlier inputs wait for contact.
 // Only the gold countdown runs against the player's time to respond.
-import {gem,glint,glow,stroke,oval,ring,sat,TAU} from "./flowInk241.js";
-import {tuning242} from "./tempo242.js";
-const {sin,cos,min,max,PI}=Math;
+import {gem,glint,stroke,oval,ring,sat} from "./flowInk241.js";
+import {bonus245} from "./weave243.js";
+const boostLabels=Array.from({length:51},(_,i)=>"增伤 +"+bonus245(i)+"%");
+const {min,max}=Math;
 const pink="#ff92ac",rose="#fe467a",wine="#531d40",gold="#ffdc84",pearl="#fff7db",ink="#15132afa";
 const defaults=["J","U","I","O","L"],keys=defaults.slice();
 let mapping=null;
@@ -19,61 +20,7 @@ export function ready243(f,slot){
  if(slot===3)return (a.canEnd??(key>=-1&&a.count>=4))&&f.cd[7]<=0;
  return key>=-1&&key===slot;
 }
-// Two swept ribbons, each with a silk underside and a sharp edge. They sit
-// behind the sprite, leaving her hands, blades and the enemies readable.
-function silk(c,reach,fall,w,edge){
- c.beginPath();c.moveTo(0,0);
- c.bezierCurveTo(reach*.42,w*2,reach*.78,-fall*.12,reach,-fall);
- c.bezierCurveTo(reach*.74,-fall*.10-w,reach*.43,-w,0,0);
- c.fillStyle=wine;c.fill();
- c.beginPath();c.moveTo(0,0);
- c.bezierCurveTo(reach*.48,w,reach*.78,-fall*.12,reach,-fall);
- c.bezierCurveTo(reach*.74,-fall*.10-w,reach*.43,-w,0,0);
- c.fillStyle=rose;c.fill();stroke(c,edge,1.15);
-}
-export function weaveSilk243(c,f,x,y,lite=false){
- const a=f?.weave;
- if(f?.weapon!==1||!a||!(a.end>0||a.flash>0||a.count>=4))return;
- const end=a.end>0,burst=sat(a.flash/.19),u=end?1-sat(a.end/.6):1-burst;
- const reach=min(8,a.count)*3+77,edge=a.count>=4||end?gold:pink;
- const t=f.clock;
- c.save();c.translate(x,y-17);
- c.globalAlpha*=min(1,tuning242.fx*tuning242.blade)*(end?sin(PI*Math.sqrt(u)):.35*sat(a.count/4)+.62*burst);
- if(lite)c.globalAlpha*=.69;
- if(end){
-  const r=1-(1-u)**3;
-  ring(c,0,10,39+r*139,12+r*35,gold,2.6*(1-u)+.2);
-  if(!lite){
-   glow(c,1,0,-29,159,.51,.77);
-   for(let j=0;j<12;j++){
-    const b=j*TAU/12+u*.5;
-    glint(c,cos(b)*r*163,sin(b)*r*82-44-u*40,j%2?5:10,j%2?pink:pearl);
-   }
-  }
- }
- for(let side=-1;side<=1;side+=2){
-  c.save();c.scale(side,1);
-  const flap=sin(t*7+side*.55)*7;
-  if(end){
-   const v=1-(1-u)**4;
-   c.rotate(-.21+u*.33);
-   silk(c,67+91*v,32+84*v,21,gold);
-   c.rotate(.39);
-   silk(c,47+74*v,18+44*v,13,pink);
-   if(!lite){c.rotate(.29);silk(c,40+59*v,17+22*v,7,pearl);}
-  }else{
-   const r=reach+27*u,h=46+flap+34*burst;
-   silk(c,r,h,5+burst*5,edge);
-   if(!lite){
-    c.rotate(.14);
-    silk(c,r*.88,h*.86,2+burst*3,pink);
-    glint(c,r*.88,h*-.86,3+5*burst,pearl);
-   }
-  }
-  c.restore();
- }
- c.restore();
-}
+export {silk245 as weaveSilk243} from "./silk245.js";
 function wing(c,color){
  c.beginPath();c.moveTo(0,-12);c.lineTo(50,-12);c.lineTo(63,0);
  c.lineTo(50,12);c.lineTo(0,12);c.closePath();
@@ -117,6 +64,22 @@ export function weaveCue243(c,f,x,y,ground=false,scale=1){
   c.font=k.length>1?word:keyFace;c.fillStyle=window?wine:pearl;
   c.fillText(k,0,.5,24);
   if(window){glint(c,0,-19,6,pearl);glint(c,0,19,5,pearl);}
+ }
+ // A small pennant records confirmed damage. The four diamonds only reflect
+ // queued inputs and cannot raise this number on their own.
+ const n=ending?a.last:a.count;
+ if(n>0&&!broken){
+  const cap=n>=50,line=cap?gold:n>=20?"#ffb990":pink;
+  c.translate(0,30);
+  c.beginPath();c.moveTo(-52,0);c.lineTo(-41,-9);c.lineTo(41,-9);c.lineTo(52,0);
+  c.lineTo(41,9);c.lineTo(-41,9);c.closePath();
+  c.fillStyle=ink;c.fill();stroke(c,line,.9);
+  c.font=metric;c.fillStyle=cap?gold:pearl;
+  c.fillText(boostLabels[min(n,50)],0,0,72);
+  for(let i=0;i<4;i++){
+   const x=(i<2?-1:1)*(i===1||i===2?41:52);
+   gem(c,x,0,i<a.buffered?4:2.5,i<a.buffered?gold:line,.75);
+  }
  }
  c.restore();
 }

@@ -39,10 +39,10 @@ export class Rhythm242 {
   this.bonus=this.wait===slot&&this.until>=f.clock;
   this.id=id;this.hit=false;this.wait=-2;
  }
- contact(f,id){
+ contact(f,id,m){
   if(id!==this.id||this.hit||!(id>=0))return false;
   this.hit=true;this.hitTime=f.clock;
-  const dance=f.weapon===1&&f.weave.contact(f,id);
+  const dance=f.weapon===1&&f.weave.contact(f,id,m);
   if(!this.bonus&&!dance)return false;
   this.bonus=false;this.total++;this.flare=.34;
   const p=f.a.player(),w=f.weapon;
@@ -63,12 +63,14 @@ export function contact242(g,m,d,src,input){
  const main=src==="sword"||src==="aircut"||src==="charge"||src==="execute"||src==="plunge"||src==="pierce"||
   src==="nova"||src==="parry"||src==="spell";
  h.direct242=main&&!input?.passive242&&d>0&&!h.blocked&&!m.phaseInv;
+ h.weave245=h.form===1&&!!f?.weave?.link&&h.swingSerial===f.rhythm.id&&
+  (h.direct242||src==="echo"&&h.beat>=0||src==="spell"&&h.passive242&&h.slot241===2);
  h.perfect242=input?.parry242===2;
  h.element242=h.form===3?(h.slot241??3):0;
  if(!h.direct242)return;
  const active=h.slot241!=null,blade=h.form;
  if(f&&blade===f.weapon&&(src==="sword"||active)&&input?.swingSerial!=null){
-  h.linked242=f.rhythm.contact(f,h.swingSerial);
+  h.linked242=f.rhythm.contact(f,h.swingSerial,m);
   if(h.linked242){
    p.energy=min(100,p.energy+6);g.addComboCharge(3);
   }
@@ -109,6 +111,8 @@ export function pressure242(w,src,h,distance,exposed=false){
 }
 export function impactTime242(meta,src,crit,legacy=0){
  if(!meta?.direct242)return meta?.passive242?0:legacy;
+ // One light tick on entry, a stronger beat on the closing hand.
+ if(meta.weave245&&meta.accent241===1)return 1/120;
  if(src==="execute"||src==="plunge")return max(legacy,pause242(meta.form,true));
  if(src==="sword"){
   const base=pause242(meta.form,meta.finisher||meta.counter,crit);

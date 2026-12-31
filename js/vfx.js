@@ -402,7 +402,9 @@ export class StageFX {
 
   reset() {
     this.adaptive221=false;this.pressure221=0;
-    while (this.items.length) this.free.push(this.items.pop());
+    while (this.items.length) {
+      const item=this.items.pop();item.target245=null;this.free.push(item);
+    }
     this.kick = 0;
     this.kickDir = { x: 1, y: 0 };
     this.zoom = 0;
@@ -601,6 +603,7 @@ export class StageFX {
   add(kind, x, y, life, data) {
     const e = this.free.pop() || this.items.shift();
     e.kind = kind;
+    e.target245 = null;
     e.form = 0;
     e.blocked = false;
     e.chargeTier = 0;
@@ -672,6 +675,27 @@ export class StageFX {
       heal: !!opts.heal,
       dot: !!opts.dot,
     });
+  }
+
+  // A single flurry reads as one rising subtotal. Match the victim AND swing
+  // so two overlapping enemies never share a number. Keep all combat events.
+  weaveNumber245(o,y,d,crit,serial) {
+    if(this.showHits===false)return;
+    let side=0;
+    for(let i=this.items.length-1;i>=0;i--){
+      const e=this.items[i];
+      if(e.kind!=="number"||e.target245!==o||e.left<=0)continue;
+      if(e.serial245===serial){
+        e.d+=d;e.crit ||= crit;
+        return e;
+      }
+      if(!side)side=-e.side245;
+    }
+    const e=this.addNumber(o.x,y,d,{crit});
+    e.serial245=serial;e.target245=o;e.side245=side||1;
+    e.life=e.left=.46;
+    e.x=o.x+e.side245*53;e.y=y-88;
+    return e;
   }
 
   scatter(x, y, n, hue, angle = null, force = 430, shape = "", linger = 0) {
@@ -938,7 +962,7 @@ export class StageFX {
                         ? 2.6
                         : 0;
             if(!hurt&&meta.direct242&&!this.lite&&!kickAmt)this.lens242.tap(o.angle||0,meta.form);
-            if (kickAmt > 0) this.kick = Math.max(this.kick, kickAmt * this.shakeScale);
+            if (kickAmt > 0) this.kick = Math.max(this.kick, kickAmt * this.shakeScale * (meta.weave245?.46:1));
             if (o.angle != null) {
               this.kickDir.x = Math.cos(o.angle);
               this.kickDir.y = Math.sin(o.angle);
@@ -956,9 +980,9 @@ export class StageFX {
                       : meta.weight===4 ? .018 : crit || meta.counter
                         ? 0.016
                         : 0;
-            if (zoomAmt > 0) this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt);
+            if (zoomAmt > 0) this.zoom = Math.max(this.zoom, this.lite ? 0 : zoomAmt*(meta.weave245?.4:1));
             if(!hurt&&!meta.blocked&&!this.lite&&!this.lowQuality&&this.shakeScale>0&&
-               (isExec||crit&&!this.focus220)){
+               (isExec||crit&&!meta.weave245&&!this.focus220)){
               this.focus220=isExec?.42:.205;this.final220=isExec;
               this.aimX220=x;this.aimY220=y;
             }
@@ -1095,7 +1119,8 @@ export class StageFX {
           if (o.tier.shock && (crit || heavyHit)) this.add("ring", x, y, 0.26, { r: 68, hue: w.hue });
         }
         if (!dot && !isExec) {
-          const life = weaponHit ? (returnEdge ? .13 : contactDuration(form, meta)) : .16;
+          const life = meta.weave245 ? (meta.passive242?.076:returnEdge?.094:.116)
+            : weaponHit ? (returnEdge ? .13 : contactDuration(form, meta)) : .16;
           const impact = this.add("impact", x, y, life);
           impact.form = form;
           impact.closeHit = weaponHit;
@@ -1111,7 +1136,7 @@ export class StageFX {
             impact.strongHit = heavyHit || meta.counter || meta.precise ||
               o.source === "spell" || o.source === "pierce";
             impact.chargeTier = meta.chargeTier || 0;
-            impact.secondaryHit = secondaryHit;
+            impact.secondaryHit = secondaryHit || !!(meta.weave245 && meta.passive242);
           }
         }
         if (groundHit && heavyHit && !isExec && !meta.blocked && this.detail >= 0.45) {
@@ -1138,7 +1163,8 @@ export class StageFX {
           }
           break;
         }
-        this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
+        if(!hurt&&meta.weave245)this.weaveNumber245(o,y,d,crit,meta.swingSerial);
+        else this.addNumber(o.x, y, d, { crit, hurt, pet, dot });
         if (!weaponHit && !dot && !meta.blocked) {
           this.scatter(
             x,
@@ -2406,7 +2432,7 @@ export class StageFX {
       const elastic = e.crit
         ? 1 + 0.56 * Math.sin(t * 18) * Math.exp(-5.5 * t)
         : 1 + 0.22 * Math.sin(t * 12) * Math.exp(-7 * t);
-      const baseSz = e.bolt244 ? 20 : e.crit
+      const baseSz = e.target245 ? (e.crit?25:21) : e.bolt244 ? 20 : e.crit
         ? 30
         : e.heal
           ? 23
@@ -2440,7 +2466,7 @@ export class StageFX {
     let alive = 0;
     for (const e of this.items) {
       if (e.left > 0) this.items[alive++] = e;
-      else this.free.push(e);
+      else {e.target245=null;this.free.push(e);}
     }
     this.items.length = alive;
   }

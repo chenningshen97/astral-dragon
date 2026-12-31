@@ -1790,7 +1790,7 @@ export class View {
     c.globalAlpha = 1;
     if(game.flow241?.weapon===1&&!p.follow&&!fx.nightfall.running&&!game.speaking2&&!game.ko){
       const size=clamp(1.08/this.scale,.83,1.35);
-      const cy=p.y+40+26*size<this.y+this.h-118/this.scale?p.y+40:p.y-168;
+      const cy=p.y+40+42*size<this.y+this.h-118/this.scale?p.y+40:p.y-184;
       weaveCue243(c,game.flow241,clamp(p.x,this.x+65*size,this.x+this.w-65*size),cy,true,size);
     }
     // Evolution Ceremony Banner Overlay (screen-space)

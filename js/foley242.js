@@ -18,10 +18,10 @@ export const SPECS242 = [
 ];
 export const STEM242 = ["air", "hit", "heavy"];
 const EXTRA242 = ["link", "sheath", "guard", "crest", "spark", "tension",
-  "wisp","blood","plunge","bolt","petals","rift","rune","counter"];
+  "wisp","blood","plunge","bolt","petals","rift","rune","counter","silk","cross","fall"];
 const DURATION = [.29,.23,.35,.52,.42,.57,.47,.48,.49,.66];
 const EXTRA_LENGTH = [.28,.24,.4,.38,.19,.33,
-  .241,.391,.716,.249,.543,.622,.39,.312];
+  .241,.391,.716,.249,.543,.622,.39,.312,.066,.095,.174];
 
 function noiseSource(seed) {
   return () => {
@@ -148,6 +148,24 @@ export function render242(stem, palette, variant) {
     }
   }
 
+  // A short brush against the first edge. Cross and fall each include
+  // both knives in one dry voice, leaving space for the actual hit.
+  if(stem==="silk"||stem==="cross"||stem==="fall"){
+    const end=stem==="fall", paired=stem!=="silk";
+    wind(0,.054,2480,521,1.26,.59,.002);
+    grain(.002,.018,4,928,1640,.34);
+    pulse(.002,(end?117:paired?169:236)*detune,end?.145:.062,paired?.38:.21);
+    if(paired){
+      wind(.015,end?.121:.064,1920,232,1.44,.68,.004);
+      grain(.018,.039,6,540,1230,.34);
+    }
+    if(end){
+      wind(.009,.141,523,109,1.62,.48,.009);
+      pulse(.019,91*detune,.154,.35);
+    }
+    room(data,end?.158:.061,end?.213:.171);
+    return data;
+  }
   // These gestures occupy a single voice, even during the eight thrusts
   // of 百鸟朝凤. Their moving noise bands, contacts and room are all baked.
   if(extra>=6){
@@ -358,7 +376,7 @@ export function render242(stem, palette, variant) {
 }
 
 export const KEYS242 = SPECS242.flatMap((_,i)=>STEM242.map(stem=>stem+i)).concat(EXTRA242);
-const detailPalettes=[0,4,2,0,4,5, 0,1,2,8,4,5,9,4];
+const detailPalettes=[0,4,2,0,4,5, 0,1,2,8,4,5,9,4, 1,1,1];
 function palette242(key){
   const index=EXTRA242.indexOf(key);
   return index<0 ? Number(key.slice(-1)) : detailPalettes[index];
@@ -550,10 +568,26 @@ export function planFoley242(type,o,d,crit,pan=0) {
   if(type==="release242")return airCue(5,.89,.75,1);
   if(type==="tier242")return voice("tension",o===3?.56:.44,"chargeRise",.11,o===3?1.18:1);
   if(type==="flowParry")return voice("guard",.79,"bladeParry",.085,o===17?1.17:.84);
-  // Quiet steel tick on the gate, followed by a brighter latch on confirmation.
-  if(type==="step243")return voice("spark",.27,"weaveGate",.06,o<0?1.17:.95);
-  if(type==="beat243")return voice(o%4?"link":"crest",o%4?.40:.54,"weaveHit",.064,.92+Math.min(12,o)*.028);
-  if(type==="coda243")return voice("sheath",.67,"weaveEnd",.22,.89);
+  if(type==="step243"){
+    const cue=voice("silk",.145,"weaveGate",.095,o<0?1.12:.96);
+    cue.minor=true;
+    return cue;
+  }
+  if(type==="beat243"){
+    const n=Math.max(1,o|0),heat=Math.min(1,n/50),pair=n%4===0;
+    // The four blood milestones already have their own bright flourish.
+    const crest=n===10||n===20||n===30||n===50;
+    const side=n&1?-1:1;
+    const cue=voice(pair?"cross":"silk",(.327+.125*heat+(pair?.069:0))*(crest?.64:1),
+      "weaveHit",.063,(pair?.95:1.035)+side*.039-.11*heat);
+    cue.pan=side*.156;
+    cue.endPan=pair?-.127*side:.032*side;
+    return cue;
+  }
+  if(type==="coda243"){
+    const heat=Math.min(1,Math.max(0,o|0)/50);
+    return voice("fall",.614+.116*heat,"weaveEnd",.22,.945-.094*heat);
+  }
   if(type==="link242")return voice("link",.45,"bladeLink",.125,1.06);
   if(type==="flowReady")return voice("crest",.29,"bladeFull",.18,.97);
   if(type==="sheathe"&&o?.ars?.weapon===4)return voice("sheath",.41,"bladeSheath",.155);

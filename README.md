@@ -1,6 +1,15 @@
-# 铃谷纪行 · 六武极境　2.4.4
+# 铃谷纪行 · 绯刃流光　2.4.5
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.4)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.4#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.4)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.5)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.5#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.5)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.4.5　绯刃流光
+
+[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.5)　·　[双刀练习](docs/dojo241.md#双刀--绯影连舞)　·　[试剑第 48 接](docs/weave245.jpg)
+
+按 **T → 5** 切到试剑双刀。按 **U** 穿身，再循环 **J → I → J → U**。穿身后可就近回斩，回旋扫到猎场印记边缘也能接 J 短步追击。粉色就能提前输入四键，亮金后仍有 **1.2 秒** 接招。
+
+- 每接中一招就增伤。**10 接 +20%，20 接 +30%，50 接 +45%**。50 接之后可以继续连，攻击加成封顶。四接起可按已冷却的 **L**，让终舞继承增伤。
+- 两条刀光随出手交替交叉，连得越久，金边越亮。回旋稳住脚步后再换手，第四接有双刃重音。脚下显示当前增伤，金色菱形记录排队的输入。同一招对同一敌人的连续伤害合并显示，实际命中、连击评级和战斗记录仍逐刀计算。
 
 ## 2.4.4　六武极境
 

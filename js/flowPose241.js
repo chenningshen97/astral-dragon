@@ -39,6 +39,29 @@ const tracks=[
  [[0,8,4,-.15,-6,1.01,.18],[.19,8,19,-.19,-6,1.03,.23],[.33,10,12,.19,7,1,.19],[.43,11,0,.15,11,.88,.07],[.6,11,1,.11,6,.94,.11],[.84,4,0,.04,2,.98,.035],[1,4,0,0,0,1,0]]
 ];
 
+// Linked U crosses close to the ground. I turns back over the other
+// shoulder. Settle early so a buffered J inherits a planted foot.
+const pass245=[
+ [0,4,0,0,0,1,0],[.18,13,0,-.046,-3,.95,.17],[.34,9,2,.049,1,.98,.095],
+ [.45,3,4,.158,8,1,-.29],[.53,3,3,.125,7,.99,-.1],[.60,10,2,.073,6,.976,.23],
+ [.74,11,0,.032,1,.966,.06],[.87,4,0,-.012,-.45,1.009,-.024],[1,4,0,0,0,1,0]
+];
+const wheel245=[
+ [0,4,0,0,0,1,0],[.11,13,0,.046,-2,.946,.21],[.25,9,4,.12,5,.98,-.21],
+ [.36,5,9,-.019,3,1.013,-.09],[.46,5,12,-.107,0,1.02,.27],
+ [.55,10,9,-.03,1,1,.121],[.66,3,1,.128,5,.957,-.25],
+ [.76,11,0,.052,1,.961,-.064],[.89,4,0,-.011,-.31,1.008,.02],[1,4,0,0,0,1,0]
+];
+// The last impact is at .85, not at the end of the recovery. Keep the
+// silhouette airborne for the sixth stroke, then compress at ground level.
+const coda245=[
+ [0,4,0,0,0,1,0],[.085,13,0,-.047,-4,.939,.25],[.16,3,3,.139,6,.98,-.22],
+ [.27,10,6,-.074,1,1,.24],[.38,9,10,.078,5,1,-.26],[.49,3,2,.121,3,.948,.21],
+ [.55,13,0,.062,-2,.927,.12],[.60,5,11,-.057,1,1.027,-.28],
+ [.71,7,38,-.177,1,1.012,.32],[.757,7,36,-.137,1,1.015,.29],
+ [.806,10,19,.094,5,1.038,-.04],[.85,11,0,.153,7,.916,-.31],
+ [.88,11,0,.118,5,.928,-.19],[.945,4,0,-.025,-1,1.013,.047],[1,4,0,0,0,1,0]
+];
 // A short chase leads with the shoulder, turns through the guard and
 // catches on the other foot. Its contacts still come from the U timeline.
 const pursuit244=[[0,4,0,0,0,1,0],[.15,13,1,-.09,-6,.93,-.2],
@@ -161,7 +184,8 @@ function clock(a,u){return a.id===11?(u<.57?u*.72/.57:.72+(u-.57)*.28/.43):u;}
 export function flowPose241(flow,t,out){
  const a=flow?.cast;
  if(!a){out.index=-1;out.rise=out.tilt=out.dx=out.dy=out.swing=0;out.sx=out.sy=1;out.charge=out.pull=out.trail=out.flash=0;return out;}
- const u=clock(a,sat(a.u)),track=a.pursuit244?pursuit244:tracks[a.id];
+ const u=clock(a,sat(a.u)),track=a.pursuit244?pursuit244:
+  a.dance243?(a.id===4?pass245:wheel245):a.id===7&&a.bank243?coda245:tracks[a.id];
  let i=1;while(i<track.length-1&&u>track[i][0])i++;
  const before=track[i-1],after=track[i],w=ease(u,before[0],after[0]),p=1-w;
  out.index=w<.5?before[1]:after[1];out.dx=p*before[4]+w*after[4];out.dy=0;
@@ -210,10 +234,13 @@ function recoil242(a,out){
  const b=1-ease(u,.87,1);
  const drive=(strike-.53*lead-.27*tail)*b;
  out.charge=a.id===23?sat(a.charge||0):0;
- out.dx+=weight[w]*drive;
- out.tilt+=drive*(w===3?-.048:w===5?.061:.044)*side;
+ // Linked attacks have authored left/right wrist arcs. The sign of the
+ // strongest hit flips mid-stroke, so only use its magnitude for recoil.
+ const dancing=a.dance243||a.id===7&&a.bank243;
+ out.dx+=(dancing?2:weight[w])*drive;
+ if(!dancing)out.tilt+=drive*(w===3?-.048:w===5?.061:.044)*side;
  out.sy=max(.828,out.sy-(w===5?.042:.019)*tail*b);
- out.swing+=flex[w]*side*drive;
+ if(!dancing)out.swing+=flex[w]*side*drive;
  out.trail=strike*b;out.flip=side;
  out.pull=14*(strike-.7*tail+.3*lead)*b;
  out.flash=sat((u-.1)*1.37);
@@ -221,22 +248,11 @@ function recoil242(a,out){
   // The hand conducting the descent is distinct from the last slam.
   out.rise+=1.65*tail*b;
   if(a.branch!==2&&u>.805&&u<.92)out.index=11;
- }else if(a.dance243){
-  // Cross low on the passing cut. Rise through the returning half turn.
-  const sweep=sin(PI*u),turn=sin(TAU*u);
-  if(a.id===4){
-   out.tilt+=.095*turn;out.dx+=6*sweep;out.swing-=.24*sweep;
-   out.sy-=.026*sweep;out.pull+=6*drive;
-  }else{
-   out.tilt-=.068*turn;out.rise+=4.7*sweep;
-   out.swing+=.26*turn;out.dx+=3.7*turn;
-  }
+ }else if(dancing){
+  const dive=a.id===7?windowed(u,.59,.7,.76,.85):0;
+  out.pull+=4*drive+11*dive;
+  out.sx=1-(out.sy-1)*.4;
  }else if(a.id===7){
-  if(a.bank243){
-   const drop=windowed(u,.62,.77,.81,.94);
-   out.rise+=18*drop;out.tilt-=.13*drop;out.pull+=10*drop;
-   out.sy-=.067*windowed(u,.82,.86,.89,.97);
-  }
   out.dx+=4.4*sin(u*TAU*4.69)*windowed(u,.11,.22,.75,.82);
   out.tilt+=side*.047*out.trail;
  }else if(a.id===11){

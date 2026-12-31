@@ -181,8 +181,10 @@ const readyTarget=(g,m)=>!!m&&ready(m)&&g.mobs.includes(m);
 export function formStrike(g,st){
   const p=g.p,w=p.ars.weapon,k=p.combo;
   const crit=p.buff>0||k===4||!!p.precise||(st.critRate>0&&Math.random()<st.critRate);
+  const dance=w===1?g.flow241?.weave:null;
   const value=st.atk*power[w][k]*(p.buff>0?2:p.precise?1.35:crit&&k!==4?st.critMult||1.4:1)*
-    (k===4?1+(st.talents?.finisherDmgBonus||0):1);
+    (k===4?1+(st.talents?.finisherDmgBonus||0):1)*
+    (dance&&dance.id===g.swingSerial?dance.boost245:1);
   const ang=atan2(p.aim.y,p.aim.x),serial=g.swingSerial;
   p.hit=false;
   g.emit("fx","formCut",p);

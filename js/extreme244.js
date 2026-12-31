@@ -199,7 +199,7 @@ export class Extreme244{
    c.power*=k===3?.86:1.08;
    this.show(f,"air",m||p,k);
   }
-  if(c.special244)c.power*=w===1?1.05:w===4?1.48:w===5?1.36:w===2?1.29:1.38;
+  if(c.special244&&w!==1)c.power*=w===4?1.48:w===5?1.36:w===2?1.29:1.38;
   if(w===3&&k<3){
    if(this.inscribed===k&&f.clock<=this.inscribedUntil)this.inscribed=-1;
    else c.rune244=k;
@@ -208,10 +208,7 @@ export class Extreme244{
   if(w===0&&c.special244)this.show(f,"galaxy",m||p,6);
   if(w===1&&c.special244)this.show(f,"moon",m||p,c.bank243);
   if(w===4&&c.special244)this.show(f,"sakura",m||p,3);
-  if(w===1&&c.dance243&&f.weave.count>=10){
-   if(f.weave.count>=20)f.clone=max(f.clone,1.05);
-   if(f.weave.count>=30)c.power*=1.06;
-  }
+  if(w===1&&c.dance243&&f.weave.count>=20)f.clone=max(f.clone,1.05);
  }
  rune(f,k){
   this.runes+=keys[k];this.runeTime=3;

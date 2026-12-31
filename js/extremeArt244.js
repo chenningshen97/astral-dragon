@@ -427,19 +427,26 @@ function crimson(c,e,u,lite,front,art,moon){
  c.translate(0,-64);
  if(!front){
   if(moon||n>=3){
-   stamp(c,art[moon?3:2],0,-41,u*.34,r*1.39,r*1.39,.72);
+   stamp(c,art[moon?3:2],0,-48,u*.23,r*1.31,r*1.31,moon?.68:.43);
    if(!art[2])ring(c,0,-41,r*.67,r*.67,ink[1][2],3.6);
   }
   if(!lite)for(let j=-1;j<=1;j+=2){
-   phantom(c,j>0?8:10,j*r*ease(u,0,.54),53,-j,114,j*.14,.41);
+   phantom(c,j>0?8:10,j*r*ease(u,0,.46),53,-j,114,j*.14,.27*ease(u,.02,.25));
   }
   glow(c,1,0,0,r,.54);
  }
  const j=front?1:-1;
  c.scale(j,1);
  if((moon||n>1)&&!lite)stamp(c,art[4],r*.69,-26,-.34+u*.63,r*.98,r*1.14,.63);
- arc(c,1,r,r*.39,-.71+u*1.74,58);
- if(moon)arc(c,8,r*.93,r*.33,-.61+u*1.71,32);
+ // Two slender crescents unfurl outwards, leaving the centre free for
+ // the turning pose. The foreground strand sits below the hands.
+ c.save();
+ c.translate(0,front?53:9);
+ c.globalAlpha*=lite?.45:.77;
+ const turn=-.49+ease(u,0,.92)*1.15;
+ arc(c,1,r,r*.30,turn,moon?22:13);
+ if(!lite||moon)arc(c,8,r*1.06,r*.36,turn-.21,moon?10:5);
+ c.restore();
  if(front&&!lite)shards(c,1,e.seed,u,r,13,false,true);
 }
 function iai(c,e,u,lite,front,final){
@@ -512,7 +519,7 @@ function painted(c,e,u,impact,trail){
  }else if(kind==="galaxy"){
   stamp(c,impact[0],0,-41,u*.42,214,214,windowed(u,.29,.43,.56,.92)*.76);
  }else if(kind==="moon"||kind==="blood"){
-  stamp(c,trail[1],0,-61,u*1.74-.71,kind==="moon"?376:219,67,.91*(1-u));
+  stamp(c,trail[1],0,-26,u*1.32-.58,kind==="moon"?335:203,33,.48*(1-u));
  }
 }
 function dispatch(c,e,u,front,lite,ratio,art){

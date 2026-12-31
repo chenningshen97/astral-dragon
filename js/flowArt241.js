@@ -193,7 +193,7 @@ function shadows(c,f,x,y,t,front){
  const jump=windowed(act,0,.071,.079,.135);
  const focus=f.flash>0&&f.weapon===1&&f.cloneWait>0;
  const r=73+5*sin(4*t)*d,xx=x+d*r,yy=y+d*17+4*sin(3.2*t+d);
- const end=f.clone<.28?ease(f.clone,0,.28):1;
+ const end=(f.clone<.28?ease(f.clone,0,.28):1)*(f.weave?.count>=20?(front?.33:.67):1);
  c.save();c.globalAlpha*=end;
  glow(c,1,xx,yy-h*.42,h*.78,.37);
  const cel=jump>.63?2:jump>.15?d>0?1:9:4;
@@ -252,7 +252,7 @@ function layers(c,f,x,y,t,front){
   }
   switch(s.w){
    case 0:stars(c,s,x,y,p,t,front);break;
-   case 1:crimson(c,s,x,y,p,t,front);break;
+   case 1:crimson(c,s,x,y,p,t,front,f.weave);break;
    case 2:lance(c,s,x,y,p,t,front);break;
    case 3:elements(c,s,x,y,p,t,front);break;
    case 4:moon(c,s,x,y,p,t,front);break;
@@ -361,18 +361,47 @@ function cross(c,k,x,y,rot,len,v,w=19,bend=0){
  cut(c,k,x-xx,y-yy,x+xx*z,y+yy*z,w*(1-v*.8),a,bend);
  if(!lite)flare(c,k,x+xx*z,y+yy*z,14,a,rot);
 }
-function crimson(c,s,x,y,p,t,front){
- const h=42*scale,d=s.dx<0?-1:1;
- if(s.dance243&&!front){
-  const a=windowed(p,.02,.21,.61,.95);
-  if(s.slot===0){
-   const turn=d*windowed(p,.01,.19,.45,.91);
-   cut(c,6,s.x,s.y-h*.54,x,y-h*1.15,9,a*.91,39*turn);
-   cut(c,1,s.x,s.y-h*1.24,x,y-h*.63,15,a,-45*turn);
+// While linked, leave room for the hand and the enemy wind-up. The two
+// strands of the dash bend round the player instead of crossing her face.
+function linkedCut(c,s,x,y,p,h,d,front,dance){
+ const heat=sat((dance?.count||0)/40);
+ if(!s.slot){
+  const a=windowed(p,.025,.22,.47,.91);
+  const bend=d*windowed(p,0,.175,.56,.97);
+  if(!front){
+   phantom(c,13,s.x,s.y,d,113*scale,-d*.12,.42*(1-ease(p,.04,.64)));
+   cut(c,1,s.x,s.y-h*1.22,x,y-h*.75,22+6*heat,a,-58*bend);
+   cut(c,heat>=.7?8:6,s.x,s.y-h*.58,x,y-h*1.27,9+3*heat,a*.87,49*bend);
+   if(!lite){
+    const u=ease(p,.15,.56);
+    const tipX=s.x+(x-s.x)*u,tipY=s.y+(y-s.y)*u-h*(1.22-.47*u)-116*bend*u*(1-u);
+    flare(c,1,tipX,tipY,8+4*heat,a,.45*d);
+   }
   }else{
-   orbitCut(c,6,x,y-h*.85,s.radius*.74,PI-p*TAU*1.66,false,a*.84,12,.25);
+   const tx=s.tx-s.dx*46,ty=s.ty-h-s.dy*46;
+   // The leading tips meet on the actual first and second contacts.
+   cross(c,1,tx,ty,.54*d,96+13*heat,(p-.355)/.55,19+heat*4,22);
+   cross(c,heat>=.4?8:6,tx,ty,-.77*d,98+16*heat,(p-.495)/.58,14+heat*4,-26);
+   scatter(c,1,tx,ty,(p-.45)*1.6,s.radius*.7,.77,7);
+  }
+ }else{
+  const a=windowed(p,.01,.18,.69,1.04);
+  const theta=d*(TAU*(p*1.23+.38*ease(p,.1,.78))+.24);
+  orbitCut(c,1,x,y-h,s.radius*.94,theta,front,a,17+6*heat,-d*.19);
+  orbitCut(c,heat>=.5?8:6,x,y-h-9,s.radius*.79,theta+PI,front,a*.91,12+4*heat,d*.24);
+  if(front){
+   scatter(c,1,x,y-h,(p-.26)*1.24,s.radius*.93,.42,9);
+   if(!lite){
+    const v=ease(p,.15,.84);
+    const phi=theta+1.03;
+    flare(c,8,x+s.radius*.87*cos(phi),y-h+s.radius*.39*sin(phi),8+heat*4,a*v,phi);
+   }
   }
  }
+}
+function crimson(c,s,x,y,p,t,front,dance){
+ const h=42*scale,d=s.dx<0?-1:1;
+ if(s.dance243)return linkedCut(c,s,x,y,p,h,d,front,dance);
  if(s.slot===0){
   if(!front){
    phantom(c,13,s.x,s.y,d,116*scale,-d*.11,.72*(1-ease(p,0,.86)));
@@ -422,10 +451,14 @@ function crimson(c,s,x,y,p,t,front){
     cross(c,i%2?9:1,s.tx,s.ty-h,.23+i*2.018,151,(p-beats[i]+.061)/.28,25,(i%2?1:-1)*34);
    const v=(p-.84)/.47;
    if(s.bank243){
-    const flare=windowed(p,.67,.81,.85,.978);
-    for(let i=0;i<(lite?2:5);i++){
-     const a=TAU*i/(lite?2:5)+p*1.69;
-     crescent(c,i%2?1:6,tx,ty,a,38+128*ease(p,.72,1),.87,1.53,13,flare*.89,i%2===0);
+    // Draw the curved rim first; split it along the final paired blades.
+    const bank=sat(s.bank243/50),arc=windowed(p,.63,.79,.849,.964);
+    const release=ease(p,.8,1.025);
+    for(let i=0;i<2;i++){
+     const a=PI*i+d*(.76+1.77*ease(p,.66,.97));
+     const r=68+39*bank+85*release;
+     crescent(c,i?8:1,tx,ty,a,r,.83,2.58,13+6*bank,arc*.8,i===0);
+     if(!lite&&bank>.48)crescent(c,i?6:8,tx,ty,a-.24*d,r+10,.83,1.91,4,arc*.66,i===0);
     }
    }
    const split=ease(p,.85,.937),off=16*split;

@@ -1,5 +1,5 @@
 import {Extreme244} from "./extreme244.js";
-import {Weave243} from "./weave243.js";
+import {Weave243,scale245} from "./weave243.js";
 import {Rhythm242} from "./tempo242.js";
 import {skills241,meters241,level241,branch241} from "./flowData241.js";
 const {min,max,hypot,abs}=Math, clamp=x=>max(0,min(1,x));
@@ -119,11 +119,13 @@ export class Flow241{
   if(!dance&&(!variant||variant==="air"&&!this.cd[id]))this.cd[id]=this.span[id]=cd;
   Object.assign(c,{w,slot,id,age:0,u:0,x:p.x,y:p.y,tx:p.x+dx*min(q.reach,m?len:q.reach),
    ty:p.y+dy*min(q.reach,m?len:q.reach),dx,dy,reach:q.reach,radius:q.radius*(branch===1&&[3,11,19,23].includes(id)?1.32:1),
-   duration:dance?(slot===0?.31:.43):q.duration,hits:0,dance243:dance,bank243:linked&&slot===3?this.weave.count:0,paid243:false,empowered:emp,holding:id===23,charge:0,held:0,stage:1,branch,parried:0,
+   duration:dance?(slot===0?.29:.40):q.duration,hits:0,dance243:dance,bank243:linked&&slot===3?this.weave.count:0,paid243:false,empowered:emp,holding:id===23,charge:0,held:0,stage:1,branch,parried:0,
    beats:id===3&&branch===1?rainTimes:id===3&&branch===2?giantTimes:id===19&&emp&&branch===2?lastTimes:q.hits,
    power:q.power*(this.level>=10?1.08:1)*(aug===2&&slot<2?1.18:1)*(boost===2&&slot>=2?1.16:1),
    guardBonus:0,scale:1,mask:0,linkBeat:0,energyBeat:0,vamp:false,lastMove:0});
-  if(dance)c.power*=slot===1?.76:.82;
+  // Snapshot the whole move, including delayed beats, before a finisher cashes out.
+  if(dance)c.power*=(slot===1?.76:.82)*scale245(this.weave.count+1);
+  if(c.bank243)c.power*=scale245(c.bank243);
   if(id===4&&m){c.tx=m.x+dx*48;c.ty=m.y+dy*48;}
   if(id===11&&!m){c.tx=p.x+dx*162;c.ty=p.y+dy*162;}
   if(emp&&w!==1&&w!==3){this.resources[w]=0;c.power*=w===4?1.56:w===5?1.39:1.23;}
