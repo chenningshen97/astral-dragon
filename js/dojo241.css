@@ -169,6 +169,12 @@ body:not(.sparring) #hud #dojo241{display:none!important}
  text-shadow:none;background:linear-gradient(#fff1c0,#efbd67);
 }
 #dojo241 .dj-guide button[aria-pressed=true]{background:#213f59;color:#ffecbe}
+#dojo241 .dj-twin div{gap:4px}
+#dojo241 .dj-twin div span{margin-right:auto;font-size:11px}
+#dojo241 .dj-twin button{padding:0 6px;font-size:12px}
+#dojo241 .dj-twin [data-dojo=dance]:not([aria-pressed=true]){
+ border-color:#ffb7c2;color:#541c3c;background:linear-gradient(#ffe4de,#ff96ac)
+}
 #dojo241 .dj-tail{
  font-size:11px;color:var(--dusk);padding-top:3px;
  border-top:1px solid var(--line);

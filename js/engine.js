@@ -4053,7 +4053,7 @@ export class Game {
       this.save();
       return;
     }
-    this.flow241.rhythm.reset(true);
+    this.flow241.weave.drop('受击');this.flow241.rhythm.reset(true);
     interruptRating(p.rating);
     p.streak = 0;
     const prevPlayerHp = s.hp;
@@ -4163,6 +4163,7 @@ export class Game {
     const dashSlash = p.dashSlashTimer > 0 && !p.buff;
     lock222(this,dashSlash,marked);
     p.combo = offset ? p.dodgeCombo + 1 : p.chain > 0 ? (p.combo + 1) % strikes.length : 0;
+    if(p.ars.weapon===1&&this.flow241.weave.ticket===-1)p.combo=this.flow241.weave.side===0?0:2;
     clearDodge(p);
     const r = strikes[p.combo];
     const hadGrace = p.style.id === "bell" && !!p.bellGrace;
@@ -5331,7 +5332,7 @@ export class Game {
       !p.charging &&
       !p.bufferDash &&
       !p.flying &&
-      !this.flow241.cast && (input.attack || this.buf > 0) &&
+      !this.flow241.cast && ((input.attack && !this.flow241.weave.count) || this.buf > 0) &&
       !p.dash &&
       !p.attack &&
       !p.cast

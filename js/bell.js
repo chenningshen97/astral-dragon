@@ -3367,7 +3367,7 @@ window.onkeyup = (e) => {
     game?.command("flowRelease", direction());
   }
 };
-window.onblur = ()=>{if(prologue)prologue.keys={};resetInput();pauseNian();};
+window.onblur = ()=>{game?.flow241?.weave.drop();if(prologue)prologue.keys={};resetInput();pauseNian();};
 window.onresize = () => {
   view.resize();
   inputCtrl.refreshLayoutCache();
@@ -3746,7 +3746,7 @@ function hud(force = false) {
     boss
       ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}:${boss.mode === "abyssFinisher" && boss.wind > 0 ? 1 : 0}:${boss.finisherWindow > 0 ? 1 : 0}:${Math.ceil(boss.poise)}:${!!boss.broken}`
       : -1,
-    a1 ? `${a1.mode || "waves"}:${game.mobs[0]?.post242 || ""}:${a1.wave || 0}:${a1.preview?.vfxStyle || ""}:${a1.preview?.rarity ?? 0}:${game.difficulty}` : 0,
+    a1 ? `${player.ars.weapon}:${a1.mode || "waves"}:${game.mobs[0]?.post242 || ""}:${a1.wave || 0}:${a1.preview?.vfxStyle || ""}:${a1.preview?.rarity ?? 0}:${game.difficulty}` : 0,
     sCur.bounties?.active
       ? `${sCur.bounties.active.id}:${sCur.bounties.active.progress}:${sCur.bounties.active.status}:${Math.ceil(sCur.bounties.active.timeLeft || 0)}`
       : "",
@@ -3893,7 +3893,7 @@ function hud(force = false) {
         r = RARITIES[a1.preview?.rarity] || RARITIES[0],
         modeId = a1.mode || "waves",
         modeDef = modeId==="dummy"&&game.mobs[0]?.guide242||ARENA_MODES[modeId]||ARENA_MODES.waves;
-      text("blade", lesson ? style.name + " · 换课 ›" : r.badge + " " + style.name + " · " + modeDef.name + " ›");
+      text("blade", lesson ? style.name + " · 换课 ›" : r.badge + " " + (player.ars.weapon ? weapon.name : style.name) + " · " + modeDef.name + " ›");
       el("blade").style.color = r.color;
       if (lesson) {
         const def = lessons.find(l => l.id === lesson.id);

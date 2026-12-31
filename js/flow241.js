@@ -1,3 +1,4 @@
+import {Weave243} from "./weave243.js";
 import {Rhythm242} from "./tempo242.js";
 import {skills241,meters241,level241,branch241} from "./flowData241.js";
 const {min,max,hypot,abs}=Math, clamp=x=>max(0,min(1,x));
@@ -6,12 +7,12 @@ const bladeTimes=[.25,.65], lastTimes=[.43,.62,.78], rainTimes=[.25,.30,.35,.40,
 const alive=m=>m&&m.hp>0&&!(m.phaseInv>0||m.spawnInv>0)&&!m.gone;
 export class Flow241{
  constructor(adapter){
-  this.a=adapter;this.rhythm=new Rhythm242();
+  this.a=adapter;this.rhythm=new Rhythm242();this.weave=new Weave243();
   this.cd=new Float64Array(24);this.span=new Float64Array(24);this.resources=new Uint8Array(6);
   this.buf={};this.hit={};this.guard={};this.reset();
  }
  reset(){
-  this.rhythm.reset();this.weapon=this.a.weapon();this.resources.fill(0);this.cd.fill(0);
+  this.weave.reset();this.rhythm.reset();this.weapon=this.a.weapon();this.resources.fill(0);this.cd.fill(0);
   this.cast=this.echo=null;this.queue=-1;this.queuedRelease=false;
   this.clock=this.storm=this.stormX=this.stormY=this.flash=this.hitX=this.hitY=this.clone=this.blades=this.rush=this.stackTimer=this.soundGate=0;
   this.nextBlade=this.nextStorm=this.cloneWait=this.markMask=0;this.moveScale=1;this.reaction="";this.message=0;
@@ -27,7 +28,7 @@ export class Flow241{
   const w=this.a.weapon();
   if(w===this.weapon)return;
   this.cancel(true);this.echo=null;this.clone=this.blades=this.guard.end=0;
-  this.rhythm.reset(true);this.weapon=w;this.refresh();
+  this.weave.reset(true);this.rhythm.reset(true);this.weapon=w;this.refresh();
  }
  gain(n=1){
   const w=this.weapon,cap=meters241[w].max;
@@ -45,7 +46,8 @@ export class Flow241{
  defend(d,m){
   const c=this.cast;
   if(!(d>0))return d;
-  if(c?.id===5&&c.u>.05&&c.u<.76||c?.id===4&&c.u<.48||c?.id===19&&c.u>.31&&c.u<.55||c?.id===11&&c.u>.18&&c.u<.56)return 0;
+  const evading=!c?.dance243&&(c?.id===5&&c.u>.05&&c.u<.76||c?.id===4&&c.u<.48);
+  if(evading||c?.id===19&&c.u>.31&&c.u<.55||c?.id===11&&c.u>.18&&c.u<.56)return 0;
   if(c?.id===17&&c.age<.48){
    if(!c.parried){
     c.parried=c.age<=.32?2:1;
@@ -98,8 +100,9 @@ export class Flow241{
  start(slot){
   if(!Number.isInteger(slot)||slot<0||slot>3)return false;
   this.sync();const w=this.weapon,id=w*4+slot,q=skills241[id],old=this.cast;
-  if(this.cd[id]>.19||old?.holding)return false;
-  if(this.cd[id]>0||!this.a.canCast()||old&&old.u<(old.slot===3?.89:.77))return this.buffer(slot);
+  const linked=w===1&&this.weave.ticket===slot, dance=linked&&slot<2;
+  if((!dance&&this.cd[id]>.19)||old?.holding)return false;
+  if(!linked&&(this.cd[id]>0||!this.a.canCast()||old&&old.u<(old.slot===3?.89:.77)))return this.buffer(slot);
   this.refresh();const p=this.a.player(),c=this.buf,s=this.a.s;
   const m=this.target(p.x,p.y,max(226,q.reach+q.radius*.71));
   const aim=this.a.direction()||p.dir||p;
@@ -109,13 +112,14 @@ export class Flow241{
   const branch=slot===3?this.trait:0,emp=this.meter>=meters241[w].max&&(w===0||w===2||slot===3);
   const aug=branch241(s,w,0),boost=branch241(s,w,1);
   const cd=q.cd*(this.a.cooldown?.()||1)*(aug===1&&slot<=1?.83:1)*(boost===1&&slot===2?.8:1);
-  this.cd[id]=this.span[id]=cd;
+  if(!dance)this.cd[id]=this.span[id]=cd;
   Object.assign(c,{w,slot,id,age:0,u:0,x:p.x,y:p.y,tx:p.x+dx*min(q.reach,m?len:q.reach),
    ty:p.y+dy*min(q.reach,m?len:q.reach),dx,dy,reach:q.reach,radius:q.radius*(branch===1&&[3,11,19,23].includes(id)?1.32:1),
-   duration:q.duration,hits:0,empowered:emp,holding:id===23,charge:0,held:0,stage:1,branch,parried:0,
+   duration:dance?(slot===0?.31:.43):q.duration,hits:0,dance243:dance,bank243:linked&&slot===3?this.weave.count:0,paid243:false,empowered:emp,holding:id===23,charge:0,held:0,stage:1,branch,parried:0,
    beats:id===3&&branch===1?rainTimes:id===3&&branch===2?giantTimes:id===19&&emp&&branch===2?lastTimes:q.hits,
    power:q.power*(this.level>=10?1.08:1)*(aug===2&&slot<2?1.18:1)*(boost===2&&slot>=2?1.16:1),
    guardBonus:0,scale:1,mask:0,linkBeat:0,energyBeat:0,vamp:false,lastMove:0});
+  if(dance)c.power*=slot===1?.76:.82;
   if(id===4&&m){c.tx=m.x+dx*48;c.ty=m.y+dy*48;}
   if(id===11&&!m){c.tx=p.x+dx*162;c.ty=p.y+dy*162;}
   if(emp&&w!==1&&w!==3){this.resources[w]=0;c.power*=w===4?1.56:w===5?1.39:1.23;}
@@ -182,10 +186,12 @@ export class Flow241{
    if(c.w===3)power*=this.mark(m,c,h);
    if(id===3&&c.branch===2)power*=9.1;
    if(c.w===1){
+    if(c.dance243)h.stun=0;
     if((p.x-m.x)*(m.face||1)<0)power*=1.3;
     if(Math.random()<this.meter*.022){h.critical=true;power*=1.42;}
     if(id===7&&last){
      power*=2.18;
+     if(c.bank243)power*=1.5+.075*min(8,c.bank243-4);
      if(c.branch===1&&!c.vamp){this.a.heal?.(.09);c.vamp=true;}
     }
    }
@@ -210,6 +216,7 @@ export class Flow241{
   }
   if(this.exposed(m))power*=1.18;
   if(this.a.strike(m,power,c,h)===false)return false;
+  if(last&&c.bank243&&!m.hitMeta?.blocked)this.weave.close(this,c);
   this.flash=.17;this.hitX=m.x;this.hitY=m.y;
   if(this.soundGate<=0){this.a.sound?.(last&&!passive&&c.slot===3?"flowHeavy":"flowHit",id);this.soundGate=.085;}
   if(!passive){
@@ -268,7 +275,7 @@ export class Flow241{
  }
  step(dt){
   this.sync();this.clock+=dt;
-  this.rhythm.step(dt,this.a.player());
+  this.rhythm.step(dt,this.a.player());this.weave.step(this,dt);
   const p=this.a.player();
   for(let i=0;i<24;i++)if(this.cd[i]>0)this.cd[i]=max(0,this.cd[i]-dt);
   this.flash=max(0,this.flash-dt);this.message=max(0,this.message-dt);

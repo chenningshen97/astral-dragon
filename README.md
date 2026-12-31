@@ -1,10 +1,21 @@
-# 铃谷纪行 · 兵锋共鸣　2.4.2
+# 铃谷纪行 · 绯影连舞　2.4.3
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.2)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.2#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.2)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.3)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.3#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.3)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.4.3　绯影连舞
+
+[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.3)　·　[双刀练习指南](docs/dojo241.md)　·　[第 10 接提示](docs/beat243.jpg)　·　[第 12 接收尾](docs/finish243.jpg)
+
+按 **T → 5** 选择双刀，点「连舞示范」。先看露弥脚下的下一键，**粉色准备，金色点按**。从 **U → J → I → J** 开始循环，也可以从 I 开始。按 **8** 复位，按 **9** 半速跟练。
+
+- 普通五段连击与四式武技依旧可用。打中起手后每接中一招记一次，分身、回刃和群体命中不额外计数。节拍窗口从 202 毫秒逐渐收紧到 105 毫秒，接数无上限。
+- 在金色窗口跟着提示出招，可使用冷却中的鬼步、回旋变招。变招没有无敌时间，普通技能冷却继续计时。按错节拍、空挥、受伤、换武、闪避会断连。
+- 接中四次后，可在任一金色窗口按已冷却的 **L** 发动「绯影终舞」。最后一刀的伤害相对普通 L 末击从 1.5 倍成长至 12 接时的 2.1 倍。继续挑战更长的连舞不会无限放大伤害。
+- 本场最高接数只在练习中记录，不写入冒险存档。
 
 ## 2.4.2　兵锋共鸣
 
-[进试剑场](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.2)　·　[六武器动作分镜](docs/poses242.jpg)　·　[试听六组兵器音效](docs/foley242.ogg)　·　[木桩和拆招指南](docs/dojo241.md)
+[进试剑场](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.3)　·　[六武器动作分镜](docs/poses242.jpg)　·　[试听六组兵器音效](docs/foley242.ogg)　·　[木桩和拆招指南](docs/dojo241.md)
 
 按 **T** 打开连招训练。先选太刀和「拆招」，红色扇面变金时按 **I**，观察反震和回刀。再换巨剑和「重甲」，长按 **L** 等第二次提示再松手，试试破甲后的追击。
 
@@ -17,7 +28,7 @@
 
 ## 2.4.1　六武流派
 
-[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.2)　·　[训练指南](docs/dojo241.md)　·　[24 招动作与特效分镜](docs/skills241.jpg)（按下表排列，每行从左到右为 U、I、O、L）
+[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.3)　·　[训练指南](docs/dojo241.md)　·　[24 招动作与特效分镜](docs/skills241.jpg)（按下表排列，每行从左到右为 U、I、O、L）
 
 **先选武器，再练一套招。** 在原野或试剑场按 R 打开武学谱，鼠标悬停在右下角图标上可看说明。每把武器第一次装备就能使用四式。J 普攻，空格闪避，K 武技，满龙息按 K 施放原武器必杀，破韧后按 Y 星穹斩。K 的基础冷却延长 15%，基础伤害提升 35%。切换武器保留各招冷却，不能靠换装刷新必杀。
 

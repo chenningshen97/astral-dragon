@@ -14,6 +14,11 @@ export function ground241(g){
   canCast:()=>!g.ko&&!g.arena?.finished&&!g.nian?.finished&&!g.crossing&&!g.traverse2&&!g.fusion218&&
    !p.follow&&!p.charging&&!p.cast&&!p.art&&!p.dash&&!p.flying&&!p.mounted&&!p.dragonForm&&!p.buddy?.pose&&
    (!p.attack||!p.hit||(p.total-p.attack)*(p.atkSpeed||1)>=(strikes[p.combo]?.cancel||.16)),
+  cut243(dir){
+   // The return cut changes hands, never launches or forces an aerial pursuit.
+   p.chain=0;p.hit=false;p.attack=0;p.timed=false;
+   g.swing(dir);
+  },
   move(x,y){
    const dx=x-p.x,dy=y-p.y,n=max(1,Math.ceil(hypot(dx,dy)/8));
    for(let j=0;j<n;j++)if(!move(g.s.zone,p,dx/n,dy/n))break;
@@ -88,7 +93,7 @@ export function flowStep241(g,dt,st){
  if(f.cast){p.peace=0;p.drawn=1;}
  if(!g.arena&&!g.nian&&!g.ko&&!g.run199&&!g.trial&&!g.evoTrial&&!g.parade&&!g.room2&&g.s.spirits?.resonance===100&&g.s.spirits.active>=0&&
     !f.cast&&!p.buddy?.pose&&!p.follow&&!p.cast&&!p.art&&!p.dash&&!p.attack&&!p.charging&&!p.mounted&&!p.flying&&
-    !g.traverse2&&!g.crossing&&g.time>=(g.unionCheck241||0)){
+    !g.traverse2&&!g.crossing&&!f.weave.count&&g.time>=(g.unionCheck241||0)){
   g.unionCheck241=g.time+.8;
   if(g.mobs.some(m=>m.hp>0&&hypot(m.x-p.x,m.y-p.y)<410)&&beginFusion(g,st,g.lite241))g.unionCheck241=g.time+22;
  }
@@ -102,8 +107,13 @@ export function flowCommand241(g,name,dir){
   if(p.mounted||p.flying){g.note("落地、下骑后使用六武技");return false;}
   if(dir&&hypot(dir.x,dir.y)>.12)p.dir=dir;
   const slot=+name[4];
+  if(f.weapon===1&&f.weave.press(f,slot,dir))return true;
   if(f.cd[f.weapon*4+slot]<=.19)f.rhythm.press(f,slot,p.attack,p.total);
   return f.start(slot);
+ }
+ if(f.weapon===1){
+  if(name==="attack"&&f.weave.press(f,-1,dir))return true;
+  if(name==="skill"||name==="ultimate"||name==="dash"||name==="execute"||name==="rise"||name==="chargeStart")f.weave.drop();
  }
  if(name==="skill"||name==="ultimate"){
   if(g.kLock241>0)return false;

@@ -103,7 +103,22 @@ function recoil242(a,out){
   // The hand conducting the descent is distinct from the last slam.
   out.rise+=1.65*tail*b;
   if(a.branch!==2&&u>.805&&u<.92)out.index=11;
+ }else if(a.dance243){
+  // Cross low on the passing cut. Rise through the returning half turn.
+  const sweep=sin(PI*u),turn=sin(TAU*u);
+  if(a.id===4){
+   out.tilt+=.095*turn;out.dx+=6*sweep;out.swing-=.24*sweep;
+   out.sy-=.026*sweep;out.pull+=6*drive;
+  }else{
+   out.tilt-=.068*turn;out.rise+=4.7*sweep;
+   out.swing+=.26*turn;out.dx+=3.7*turn;
+  }
  }else if(a.id===7){
+  if(a.bank243){
+   const drop=windowed(u,.62,.77,.81,.94);
+   out.rise+=18*drop;out.tilt-=.13*drop;out.pull+=10*drop;
+   out.sy-=.067*windowed(u,.82,.86,.89,.97);
+  }
   out.dx+=4.4*sin(u*TAU*4.69)*windowed(u,.11,.22,.75,.82);
   out.tilt+=side*.047*out.trail;
  }else if(a.id===11){

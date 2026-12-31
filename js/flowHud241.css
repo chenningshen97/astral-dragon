@@ -90,3 +90,8 @@
 #hud #pad #flowMeter241.link242 #caption241{color:#fff1a9;text-shadow:0 0 6px #ec8735}
 .book241 .tip242{margin:5px 0 8px;color:#ccd8fa;font-size:13px;line-height:1.55}
 .book241 .tip242 b{color:#ffdb8a}
+#hud #top~#pad .action.weave243{border-color:#fff7c7;box-shadow:0 0 0 2px #ffdf89,0 0 15px #ff4479,inset 0 0 12px #fff6be}
+#hud #top~#pad .action.weave243 kbd{color:#401733;background:#ffe5a2;border-color:#fff0c5;text-shadow:none}
+.book241 .dance243{margin:8px 0 12px;padding:10px 14px;border:1px solid #ff97ab57;border-radius:12px 4px;background:linear-gradient(100deg,#b32a5929,#401c410a);font-size:14px;line-height:1.7}
+.book241 .dance243 strong{color:#ffa8bf}
+.book241 .dance243 p{margin:4px 0 0;color:#e2dbed}

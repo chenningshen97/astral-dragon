@@ -358,6 +358,16 @@ function cross(c,k,x,y,rot,len,v,w=19,bend=0){
 }
 function crimson(c,s,x,y,p,t,front){
  const h=42*scale,d=s.dx<0?-1:1;
+ if(s.dance243&&!front){
+  const a=windowed(p,.02,.21,.61,.95);
+  if(s.slot===0){
+   const turn=d*windowed(p,.01,.19,.45,.91);
+   cut(c,6,s.x,s.y-h*.54,x,y-h*1.15,9,a*.91,39*turn);
+   cut(c,1,s.x,s.y-h*1.24,x,y-h*.63,15,a,-45*turn);
+  }else{
+   orbitCut(c,6,x,y-h*.85,s.radius*.74,PI-p*TAU*1.66,false,a*.84,12,.25);
+  }
+ }
  if(s.slot===0){
   if(!front){
    phantom(c,13,s.x,s.y,d,116*scale,-d*.11,.72*(1-ease(p,0,.86)));
@@ -406,6 +416,13 @@ function crimson(c,s,x,y,p,t,front){
    for(let i=0;i<beats.length-1;i++)
     cross(c,i%2?9:1,s.tx,s.ty-h,.23+i*2.018,151,(p-beats[i]+.061)/.28,25,(i%2?1:-1)*34);
    const v=(p-.84)/.47;
+   if(s.bank243){
+    const flare=windowed(p,.67,.81,.85,.978);
+    for(let i=0;i<(lite?2:5);i++){
+     const a=TAU*i/(lite?2:5)+p*1.69;
+     crescent(c,i%2?1:6,tx,ty,a,38+128*ease(p,.72,1),.87,1.53,13,flare*.89,i%2===0);
+    }
+   }
    const split=ease(p,.85,.937),off=16*split;
    cross(c,1,tx+off,ty+12,.46*d,199,(p-.735)/.47,31,16);
    cross(c,8,tx-off,ty+12,-.92*d,159,(p-.785)/.36,17);

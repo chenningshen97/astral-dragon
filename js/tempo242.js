@@ -35,13 +35,15 @@ export class Rhythm242 {
   this.wait=slot;this.until=f.clock+.205;
  }
  start(f,slot,id){
+  if(f.weapon===1)f.weave.start(slot,id);
   this.bonus=this.wait===slot&&this.until>=f.clock;
   this.id=id;this.hit=false;this.wait=-2;
  }
  contact(f,id){
   if(id!==this.id||this.hit||!(id>=0))return false;
   this.hit=true;this.hitTime=f.clock;
-  if(!this.bonus)return false;
+  const dance=f.weapon===1&&f.weave.contact(f,id);
+  if(!this.bonus&&!dance)return false;
   this.bonus=false;this.total++;this.flare=.34;
   const p=f.a.player(),w=f.weapon;
   p.link242=.34;
@@ -50,7 +52,7 @@ export class Rhythm242 {
    for(const m of f.a.targets())if(f.marked(m))m.markUntil241+=1.2;
   }else if(w===4)f.resources[4]=min(3,f.resources[4]+1);
   else f.gain(1);
-  f.a.sound?.("link242",w);
+  if(!dance)f.a.sound?.("link242",w);
   return true;
  }
 }

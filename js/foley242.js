@@ -432,6 +432,10 @@ export function planFoley242(type,o,d,crit,pan=0) {
   if(type==="release242")return airCue(5,.89,.75,1);
   if(type==="tier242")return voice("tension",o===3?.56:.44,"chargeRise",.11,o===3?1.18:1);
   if(type==="flowParry")return voice("guard",.79,"bladeParry",.085,o===17?1.17:.84);
+  // Quiet steel tick on the gate, followed by a brighter latch on confirmation.
+  if(type==="step243")return voice("spark",.27,"weaveGate",.06,o<0?1.17:.95);
+  if(type==="beat243")return voice(o%4?"link":"crest",o%4?.40:.54,"weaveHit",.064,.92+Math.min(12,o)*.028);
+  if(type==="coda243")return voice("sheath",.67,"weaveEnd",.22,.89);
   if(type==="link242")return voice("link",.45,"bladeLink",.125,1.06);
   if(type==="flowReady")return voice("crest",.29,"bladeFull",.18,.97);
   if(type==="sheathe"&&o?.ars?.weapon===4)return voice("sheath",.41,"bladeSheath",.155);

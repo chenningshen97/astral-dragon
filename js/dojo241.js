@@ -13,6 +13,8 @@ const modeHints = ["无限生命，可挑空与破韧","普通怪，清场后补
 const variants=Object.keys(postTypes);
 const trainingLabels=["重甲","浮空","拆招"];
 const keys = "UIOLJ";
+const danceGuide = ["UJIJ","穿身起舞","亮时点按","换边回旋","接回鬼步"];
+const danceDemo = danceGuide[0].repeat(2)+"L";
 const primary = 24, finisher = 25, execution = 26, support = 27;
 const labels = [...skills241.map(s=>s.name),"普攻追击","K · 必杀","星穹斩","协同与余伤"];
 export const drills241 = [
@@ -74,18 +76,30 @@ export class Drill241 {
   this.lastCrit=false;
   this.ledger.fill(0);
   this.total=0;
+  const keepDance=this.dance&&g.p.ars.weapon===1;
   this.setWeapon(g.p.ars.weapon);
+  this.dance=!!keepDance;
  }
  setWeapon(w){
   this.form=w;
   this.stage=0;
   this.count=0;
   this.demo=false;
+  this.dance=false;
+  this.lastBlade=this.danceStep=0;
+  this.closedDance=false;
   this.wait=0;
   this.ttl=0;
   this.release=0;
  }
  cast(slot){
+  if(this.dance){
+   if(slot===0||slot===1){
+    this.lastBlade=slot;
+    this.closedDance=false;
+   }
+   return;
+  }
   const k=keys[slot];
   if(!k)return;
   const line=drills241[this.form][0];
@@ -154,12 +168,13 @@ export class Drill241 {
   }
   return entries.sort((a,b)=>b.amount-a.amount);
  }
- beginDemo(g){
+ beginDemo(g,dance=false){
   if(!free(g.arena))return;
   // Run on a dummy, at half speed, via the very same commands as the player.
   // This starts a new parse and cannot change wave or challenge records.
   if(!g.setArenaMode("dummy"))return;
   this.reset(g);
+  this.dance=dance;
   this.demo=true;
   this.wait=.38;
   // A defender needs a genuine incoming attack; an idle target only shows
@@ -173,6 +188,31 @@ export class Drill241 {
   this.page="guide";
   this.expanded=true;
  }
+ // Wait for a fresh contact before each key. A slow frame, a queued key or
+ // a missed slash must never advance the demonstration on a timer alone.
+ showDance(g,f){
+  const w=f.weave,i=this.danceStep;
+  if((this.ttl+=FIXED_DT)>1.8){
+   this.demo=false;
+   g.note("连舞中断 · 按 8 重置或再看一次");
+   return;
+  }
+  if(!i){
+   if((this.wait-=FIXED_DT)>0)return;
+  }else if(i===danceDemo.length){
+   if(w.end>0&&w.last>=7)this.closedDance=true;
+   if(this.closedDance&&!f.cast){
+    this.demo=false;
+    g.note("绯影终舞 · 按 8 重置，试试自己连");
+   }
+   return;
+  }else if(!w.open||w.count!==i-1||w.phase<w.gate+(1-w.gate)*.45)return;
+  const k=danceDemo[i],slot=k==="J"?-1:keys.indexOf(k);
+  if(i&&slot!==3&&w.next!==slot)return;
+  this.danceStep++;
+  this.ttl=0;
+  g.command(slot===-1?"attack":"flow"+slot);
+ }
  tick(g){
   if(this.stats!==g.arena.stats)this.reset(g);
   if(this.form!==g.p.ars.weapon)this.setWeapon(g.p.ars.weapon);
@@ -183,6 +223,7 @@ export class Drill241 {
   if(this.active&&!(g.p.streak>0))this.active=null;
   if(g.arena.mode==="dummy"&&g.mobs[0]?.post242)stepPost242(g,g.mobs[0]);
   if(!this.demo)return;
+  if(this.dance)return this.showDance(g,f);
   if(this.release>0){
    this.release-=FIXED_DT;
    if(this.release<=0)g.command("flowRelease");
@@ -266,11 +307,14 @@ function change(g,op){
    else d.reset(g);
   }
  }else if(op==="clear"){
+  g.flow241.weave.reset();
   g.resetArenaStats();
   d.reset(g);
- }else if(op==="demo"){
-  if(d.demo){g.setArenaMode("dummy");d.reset(g);}
-  else d.beginDemo(g);
+ }else if(op==="demo"||op==="dance"){
+  const dance=op==="dance";
+  if(dance&&d.form!==1)return false;
+  if(d.demo&&d.dance===dance){g.setArenaMode("dummy");d.reset(g);}
+  else d.beginDemo(g,dance);
  }else if(commands.includes(op)){
   if(d.demo){g.setArenaMode("dummy");d.reset(g);}
   g.command(op);
@@ -318,7 +362,8 @@ function mount(g,hud){
       <div class="dj-tabs">${control("guide","连招拆解")}${control("damage","伤害构成")}${control("history","连击记录")}</div>
       <div class="dj-guide">
        <ol>${'<li><kbd></kbd><b></b><span></span></li>'.repeat(4)}</ol>
-       <div><span></span>${control("demo","","从木桩起点半速演示一次连招，重置目标与统计")}</div>
+       <div><span></span>${control("demo","","从木桩起点半速演示一次连招，重置目标与统计")}
+       ${control("dance","连舞示范","双刀专属 · 半速演示两轮绯影连舞，重置目标与统计")}</div>
       </div>
       <div class="dj-chart" hidden></div>
       <div class="dj-history" hidden>
@@ -345,6 +390,7 @@ function mount(g,hud){
  return {
   g,root,buttons,invite:q(".dj-invite"),frame:q(".dj-frame"),head:q(".dj-head strong"),
   elapsed:q(".dj-head small"),numbers:root.querySelectorAll(".dj-stats b"),
+  tail:q(".dj-tail span"),
   steps:root.querySelectorAll(".dj-guide li"),message:q(".dj-guide div span"),
   body:q(".dj-body"),guide:q(".dj-guide"),chart:q(".dj-chart"),
   cue:q(".dj-cue"),history:q(".dj-history"),records:q(".dj-list").children,best:q(".dj-lead strong"),
@@ -373,7 +419,7 @@ function mapControls(ui){
  ui.weapon=-1;
 }
 function fillGuide(ui,d){
- const w=d.form,lesson=drills241[w];
+ const w=d.form,lesson=d.dance?danceGuide:drills241[w];
  for(let i=0;i<4;i++){
   const k=lesson[0][i], li=ui.steps[i];
   const move=skills241[w*4+keys.indexOf(k)];
@@ -382,7 +428,11 @@ function fillGuide(ui,d){
   text(li.children[2],lesson[i+1]);
   li.title=k==="J"?"普攻命中后进入下一步":move.desc;
  }
- text(ui.head,WEAPONS[w].name+" · "+routes241[w]);
+ text(ui.head,WEAPONS[w].name+" · "+(d.dance?"绯影连舞":routes241[w]));
+ hidden(ui.buttons.dance,w!==1);
+ ui.guide.classList.toggle("dj-twin",w===1);
+ ui.dance=d.dance;
+ ui.stage=-1;
  ui.root.style.setProperty("--tone",tones241[w]);
  ui.weapon=w;
 }
@@ -470,10 +520,24 @@ function cue(ui,g,d,m){
  }else if(m?.post242==="aerial"){
   prompt=m.launch>0?"按 "+label(g.s,"KeyJ")+" 追空":"延长浮空 · 挑飞后追击";
   badge=m.lift>0?"高度 "+Math.round(m.lift):"";
+ }else if(d.dance&&m?.isDummy){
+  const w=g.flow241.weave;
+  if(w.next!==-2){
+   prompt=w.open?"现在点按":"等按键亮起";
+   prompt+=" "+label(g.s,w.next===-1?"KeyJ":w.next===0?"KeyU":"KeyI");
+   if(w.open)state="ready";
+  }else if(finishDance(g,d))prompt="绯影终舞 · 按 "+label(g.s,"Digit8")+" 复位";
+  else if(w.armed!==-2)prompt="等待命中";
+  else if(w.fade>0){prompt=w.reason+" · 重新起手";state="alert";}
+  else prompt="按 "+label(g.s,"KeyU")+" 或 "+label(g.s,"KeyI")+" 起手";
+  badge=(finishDance(g,d)?w.last:w.count)+" 接";
  }
  if(node.dataset.state!==state)node.dataset.state=state;
  text(node.firstChild,prompt);
  text(node.lastChild,badge);
+}
+function finishDance(g,d){
+ return g.flow241.cast?.bank243>0||g.flow241.weave.end>0||d.closedDance;
 }
 let ui=null;
 function update(g){
@@ -498,7 +562,7 @@ function update(g){
   text(ui.numbers[5],d.hits?d.critRate.toFixed(1)+"%":"—");
   ui.numbers[5].title=d.crits+" 暴击 / "+d.hits+" 次有效命中";
  }
- if(ui.weapon!==d.form)fillGuide(ui,d);
+ if(ui.weapon!==d.form||ui.dance!==d.dance)fillGuide(ui,d);
  if(ui.body.hidden===d.expanded){
   ui.body.hidden=!d.expanded;
   b.fold.firstChild.nodeValue=d.expanded?"收起 ":"展开 ";
@@ -508,6 +572,8 @@ function update(g){
  for(const k of modes)active(b[k],k===mode);
  for(const k of variants)active(b[k],k===mode);
  cue(ui,g,d,target);
+ const weave=g.flow241.weave;
+ text(ui.tail,d.form===1?"连舞最高 "+weave.best+" 接 · 4 接按 "+label(g.s,"KeyL")+" 收尾":"设置可调整顿帧、镜头与刀光");
  for(let i=0;i<commands.length;i++)active(b[commands[i]],i===d.form);
  active(b.free,d.unlimited);
  active(b.slow,d.slow);
@@ -519,13 +585,20 @@ function update(g){
  hidden(ui.guide,d.page!=="guide");
  if(!ui.history.hidden)return history(ui,d);
  if(!ui.chart.hidden)return chart(ui,d);
- if(ui.stage!==d.stage){
-  ui.stage=d.stage;
-  for(let i=0;i<4;i++)ui.steps[i].className=i<d.stage?"done":i===d.stage?"next":"";
+ let stage=d.stage;
+ if(d.dance){
+  const key=weave.armed!==-2?weave.armed:weave.next;
+  stage=key===-1?d.lastBlade*2+1:key===1?2:key===0?0:finishDance(g,d)?4:0;
  }
- active(b.demo,d.demo);
- text(b.demo,d.demo?"停止示范":"观看示范");
- text(ui.message,d.demo?"半速演示中":d.stage===4?"连招完成 × "+d.count:"跟练 "+d.stage+" / 4");
+ if(ui.stage!==stage){
+  ui.stage=stage;
+  for(let i=0;i<4;i++)ui.steps[i].className=i<stage?"done":i===stage?"next":"";
+ }
+ active(b.demo,d.demo&&!d.dance);
+ active(b.dance,d.demo&&d.dance);
+ text(b.demo,d.demo&&!d.dance?"停止示范":d.dance?"普通示范":"观看示范");
+ text(b.dance,d.demo&&d.dance?"停止连舞":"连舞示范");
+ text(ui.message,d.demo?"半速演示中":d.dance?"亮时点按":d.stage===4?"连招完成 × "+d.count:"跟练 "+d.stage+" / 4");
 }
 
 export const dojo241={

@@ -1,3 +1,4 @@
+import {weaveSilk243,weaveCue243} from "./veil243.js";
 import {tuning242} from "./tempo242.js";
 import {reaction242} from "./impact212.js";
 import {prepareFlow241,drawFlow241} from "./flowArt241.js";
@@ -932,6 +933,7 @@ export class View {
     if (foreground) people.push(p);
     drawResonance(c,p,t,game.cub,fx.lite||lowQuality);
     drawArms(c,p,fx.lite||lowQuality,true);
+    weaveSilk243(c,game.flow241,p.x,p.y,fx.lite||lowQuality);
     drawFlow241(c,game.flow241,p.x,p.y,t,fx.lite||lowQuality,false);
     for (const o of people) {
       const { x, y } = o;
@@ -1786,6 +1788,11 @@ export class View {
       }
     }
     c.globalAlpha = 1;
+    if(game.flow241?.weapon===1&&!p.follow&&!fx.nightfall.running&&!game.speaking2&&!game.ko){
+      const size=clamp(1.08/this.scale,.83,1.35);
+      const cy=p.y+40+26*size<this.y+this.h-118/this.scale?p.y+40:p.y-168;
+      weaveCue243(c,game.flow241,clamp(p.x,this.x+65*size,this.x+this.w-65*size),cy,true,size);
+    }
     // Evolution Ceremony Banner Overlay (screen-space)
     if (fx.evolutionBanner) {
       const eb = fx.evolutionBanner;

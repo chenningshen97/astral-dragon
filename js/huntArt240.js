@@ -1,3 +1,4 @@
+import {weaveSilk243,weaveCue243,ready243} from "./veil243.js";
 import {tuning242} from "./tempo242.js";
 import {flourish242,linkSpark242} from "./impact212.js";
 import {poseAtlas,puppet,gleamSpot} from "./huntMarionette240.js";
@@ -16,7 +17,7 @@ const twins=Object.freeze({shadow:false}),ascend=Object.freeze({tier:3,shadow:fa
 const labels=["青龙","白虎","朱雀","玄武"];
 const buffs=["汲泉","聚鸣","添焰","守心"];
 const buttons=["J","U","I","O","L","K","空格","Y"];
-const links=["U · O · I · L","O · U · J · L","I · J · O · L","I · O · U · L","I · U · O · L","I · U · O · 长按 L"];
+const links=["U · O · I · L","U · J · I · J · U  ↻","I · J · O · L","I · O · U · L","I · U · O · L","I · U · O · 长按 L"];
 const phase=["","初鸣","回烬","倾城","终焉"];
 const textGold="bold 22px STKaiti,KaiTi,'Noto Serif CJK SC',serif";
 const small="bold 17px system-ui",normal="bold 19px system-ui",tiny="bold 15px system-ui";
@@ -391,6 +392,7 @@ function avatar(c,q){
  opt.flow241=q.flow241;
  opt.slash242=action==="attack"&&q.slash&&api.img?.("follow")&&api.img?.("combat")&&api.img?.("blade240")?q.slash:null;
  opt.link242=p.link242;
+ weaveSilk243(c,q.flow241,x,y,api.lite);
  drawFlow241(c,q.flow241,x,y,q.t,api.lite,false,1.20);
  api.hero(c,x,y,142,face,action,phase,opt);
  drawFlow241(c,q.flow241,x,y,q.t,api.lite,true,1.20);
@@ -555,6 +557,10 @@ function controls(c,q){
   }else{
    caption=q.down&&!ready?"靠近首领":"星穹斩";total=1;sec=ready?0:1;tone=gold;on=!!(ready||q.finisher);
   }
+  if(w===1&&i<=4&&ready243(flow,i-1)){
+   on=true;tone=gold;sec=0;
+   caption=i===4?"绯影终舞":i===0?"接 · 普攻":"接 · "+caption;
+  }
   if(on||focus)stone(c,x-63,695,126,94,"#3b3f63b5",focus?gold:tone,11);
   medal(c,q,x,i,tone,sec,total,on,focus);
   text(c,caption,x,786,small,on?gold:sec?mist:pearl);
@@ -593,6 +599,9 @@ export function drawHunt(c,q){
   c.save();c.translate(q.b.x,q.b.y-125);flourish242(c,q.fade242,1-q.fade242.age/.85,q.api.lite);c.restore();
  }
  if(q.pause&&q.result===null)for(let i=-3;i<4;i++)spike(c,q.b.x+i*52,q.b.y+22,(120+29*cos(i*2))*sat(q.pause*4),i*.16);
+ if(q.blade===1&&q.result===null&&!q.union&&!q.finisher&&!q.art){
+  weaveCue243(c,q.flow241,q.p.x,q.p.y>607?q.p.y-179:q.p.y+43,false,1.1);
+ }
  if(q.walk)ring(c,q.walk.x,q.walk.y,18+4*sin(q.t*7),8,gold,2.2);
  c.restore();
  if(q.union){

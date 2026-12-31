@@ -100,6 +100,7 @@ export class Hunt240{
    sound:(kind,id)=>this.api.sound?.(kind,id),
    heal:f=>{this.life=min(this.vitality,this.life+round(f*this.vitality));},
    canCast:()=>this.canCast(),
+   cut243:()=>{this.jBuffer242=0;this.wait=0;this.attack();},
    onStart:cast=>{
     cast.serial=++this.serial242;this.castAim=this.aim;this.slash=null;this.wait=0;
     if(abs(cast.dx)>.02)this.p.face=cast.dx<0?-1:1;
@@ -113,7 +114,7 @@ export class Hunt240{
  blur(){
   this.follow=false;this.walk=null;this.jBuffer242=0;this.keys=Object.create(null);
   this.pointerCode=null;this.hoverId=-1;
-  this.flow241.release(3);
+  this.flow241.weave.drop();this.flow241.release(3);
  }
  canCast(){
   return this.result===null&&!this.dodge&&!this.finisher&&!this.art&&!this.lock&&!this.union;
@@ -140,6 +141,7 @@ export class Hunt240{
  }
  useSlot(i){
   this.aimKeys();this.target();
+  if(this.blade===1&&this.flow241.weave.press(this.flow241,i))return true;
   if(this.flow241.cd[this.blade*4+i]<=.19)this.flow241.rhythm.press(this.flow241,i,this.wait,this.slash?.duration||0);
   return this.flow241.start(i);
  }
@@ -171,6 +173,7 @@ export class Hunt240{
    return;
   }
   const {p,b}=this;
+  if(code==="Space"||code==="KeyK"||code==="KeyF"||code==="KeyY")this.flow241.weave.drop();
   if(code==="Space"&&!this.dashCD){
    if(!this.flow241.cancel(false))return;
    this.evade=.255;this.dangerOnDash=false;
@@ -188,6 +191,7 @@ export class Hunt240{
   if(this.dodge)return;
   if(code==="KeyJ"){
    const f=this.flow241;
+   if(this.blade===1&&f.weave.press(f,-1))return;
    f.rhythm.press(f,-1,this.wait,this.slash?.duration||0);
    if(f.cast&&!f.cast.holding&&f.cast.u>=(f.cast.slot===3?.87:.76)&&f.cast.hits===f.cast.beats.length)f.cancel(true);
    if(this.wait>0&&this.wait<=.16||f.cast&&!f.cast.holding&&f.cast.duration-f.cast.age<=.16)this.jBuffer242=.19;
@@ -312,7 +316,7 @@ export class Hunt240{
   this.spray(aim.x,aim.y-37,heavy?16:5,heavy?"#ffdc8b":"#b4f5ff");
   if(this.hp===0)return this.end(true);
   if(this.hp<=limit){
-   this.stage++;this.cycle=0;this.clearCast();this.lock=.57;this.next=.76;
+   this.flow241.weave.drop();this.stage++;this.cycle=0;this.clearCast();this.lock=.57;this.next=.76;
    this.life=min(this.vitality,this.life+12);this.quake=.12;
    this.note("第 "+this.stage+" 阶段　·　星轨回响，生命 +12",1.35);
    this.sound("surf219");
@@ -347,7 +351,7 @@ export class Hunt240{
    return false;
   }
   const dmg=max(1,round(after));
-  this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
+  this.flow241.weave.drop("受击");this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
   if(!pool&&this.cue==="snare"&&!barrier)this.root=.74;
   this.feedback(this.p.x,this.p.y-138,"−"+dmg,barrier?"#ffe59e":"#ff8e95",true);
   this.sound(barrier?"steel219":"heart219");if(!this.life)this.end(false);
@@ -626,7 +630,7 @@ export class Hunt240{
    for(const a of this.limbs)a.hp=a.max;
    this.note("星甲重铸　·　再破金色印记");
   }
-  if(this.energy>=100&&!this.duetCD&&!this.cue&&!this.down&&!this.art&&!this.slash&&!this.dodge&&!this.lock&&!this.flow241.cast){
+  if(this.energy>=100&&!this.flow241.weave.count&&!this.duetCD&&!this.cue&&!this.down&&!this.art&&!this.slash&&!this.dodge&&!this.lock&&!this.flow241.cast){
    this.union={age:0,hit:0,duration:this.api.lite?1.1:2.18};
    this.energy=0;this.duetCD=22;this.sound("nianFuse");return;
   }
@@ -635,7 +639,7 @@ export class Hunt240{
   this.aimKeys();
   this.flow241.step(h);
   if(this.lock||this.result!==null)return;
-  if(!this.wait&&!this.dodge&&!this.art&&!this.flow241.cast&&(this.keys.KeyJ||this.follow||this.jBuffer242))this.attack();
+  if(!this.wait&&!this.dodge&&!this.art&&!this.flow241.cast&&((this.keys.KeyJ||this.follow)&&!this.flow241.weave.count||this.jBuffer242))this.attack();
   this.hitsStep(h);
   if(this.result!==null||this.lock)return;
   this.companions(h);
