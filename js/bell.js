@@ -993,7 +993,7 @@ function close() {
     history.replaceState(history.state,"",location.pathname+location.search);
   if(active==="roads211"){
     roam=null;
-    if(["#world","#overland"].includes(location.hash))history.replaceState(history.state,"",location.pathname+location.search);
+    if(["#world","#overland","#rail"].includes(location.hash))history.replaceState(history.state,"",location.pathname+location.search);
   }
   if(active==="river21"){
     river=null;
@@ -1469,7 +1469,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "万物有灵　2.3.2",
+      "星轨归乡　2.4.0",
       intent.guest?"临时试玩 · 请导出进度":"自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1608,7 +1608,7 @@ function openRoad(start,mode,dest){
     sunBoss(){act("sunboss:enter");},
     seaBoss(){act("tideboss:enter");},
     eclipse(){act("eclipse:enter");},
-    ...cloudEnv(),lite:settings.reducedFx||view.vfx.lite,sound:fxAudio,
+    ...cloudEnv(),difficulty:settings.difficulty,lite:settings.reducedFx||view.vfx.lite,sound:fxAudio,
     back(local){
       s.trail.position=null;save();close();hud(true);
       if(local)act("atlas");
@@ -3324,7 +3324,7 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => {
   if(prologue)delete prologue.keys[e.code];
-  if(roam)delete roam.keys[e.code];
+  if(roam){delete roam.keys[e.code];roam.extra?.up240?.(e.code);}
   if(river)delete river.keys[e.code];
   spring?.release(e.code);
   festival?.release(e.code);
@@ -4188,6 +4188,10 @@ function openShowcaseLink() {
   }
   if(link==="#spirits"&&ready&&!active&&!game.arena&&!scene.running&&!game.ko)return act("sp:open");
   if(link==="#mirror"&&ready&&!active&&!game.arena&&!scene.running&&!game.ko)return act("mirror:enter");
+  if(ready&&!active&&link==="#rail"){
+    history.replaceState(history.state,"",location.pathname+location.search);
+    return openRoad(s.trail.position||ports.heaven,"rail");
+  }
   if (ready&&!active&&(link==="#world"||link==="#overland"||link==="#hanabi"||link==="#diary"))return act(link.slice(1));
   if ((link !== "#echoes" && link !== "#moonrise" && link !== "#wings" && link !== "#photo" && link !== "#festival" && link !== "#spring" && link !== "#nian" && link !== "#bond" && link !== "#atlas" && link !== "#memories" && link !== "#onsen" && !homeLinks.has(link)) || !ready || game.arena || scene.running ||
       game.p.attack || (active && active !== "hero")) return;
@@ -4199,7 +4203,7 @@ window.addEventListener("hashchange", openShowcaseLink);
 
 function resume230(){
   if(active||!ready)return;
-  if(s.journey230.intro<5){
+  if(s.journey230.intro<5&&!s.rail240.inside&&intent.route!=="visit:rail"){
     resetInput();scene.film.pause();active="prologue230";
     prologue=new Prologue(s,assets,settings.reducedFx||view.vfx.lite,fxAudio,save,()=>{
       prologue=null;active="";resetInput();hud(true);save();
@@ -4209,12 +4213,15 @@ function resume230(){
     const dest=intent.route.slice(6);
     intent.route="";
     s.isles.inside=s.sea.inside=s.ancient.inside=s.garden221.inside=s.wild230.inside=s.den222.inside=s.hamlet230.inside=s.snow222.inside=false;
+    s.rail240.inside=false;
     if(dest==="sea")return openRoad(ports.coast,"sea");
     if(dest==="ancient")return openRoad(ports.ancient,"ancient");
+    if(dest==="rail")return openRoad(ports.heaven,"rail");
     if(dest==="world")return act("world");
     openRoad(ports.heaven,"isles");
     if(dest!=="isles")roam?.skyExtra(dest);
   }
+  else if(s.rail240.inside)openRoad(s.trail.position||ports.heaven,"rail");
   else if(s.isles?.inside)openRoad(ports.heaven,"walk");
   else if(s.sea?.inside)openRoad(ports.coast,"walk");
   else if(s.ancient?.inside)openRoad(ports.ancient,"walk");
@@ -4238,10 +4245,13 @@ async function run() {
     panel("settings");
   }
   ready = true;
-  if(intent.slot||(!active&&!location.hash&&s.journey230.intro<5))resume230();
+  if(!active&&!intent.slot&&location.hash&&location.hash!=="#rail")s.rail240.inside=false;
+  if(!active&&location.hash==="#rail")openShowcaseLink();
+  else if(intent.slot||(!active&&!location.hash&&s.journey230.intro<5))resume230();
   else if (location.pathname.endsWith("/battle.html") && !active) act("spar");
   else if(!active&&location.hash==="#cloud")act("sky:book");
   else if(!active&&!location.hash&&!location.pathname.endsWith("play.html"))resume230();
+  else if(!active&&!location.hash&&s.rail240.inside)openRoad(s.trail.position||ports.heaven,"rail");
   else if(!active&&!location.hash&&s.trail.position)act("overland");
   else openShowcaseLink();
   // Warm only this save's weapon. Loading a clip never blocks entering the world.

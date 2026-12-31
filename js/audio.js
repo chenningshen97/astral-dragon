@@ -782,6 +782,27 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
 
+  // Short foley layers use the existing game limiter and volume controls.
+  if(type==="railStep"){
+    if(canPlay(type,.114,0)){
+      sweep(380+Math.random()*180,85,.086,.062,0,.8);
+      if(o===1||o===4||d)sweep(d?4900:2450,680,.155,.043,.033,.48);
+    }
+    return;
+  }
+  if(type==="railWind"){
+    if(canPlay(type,3.6,0)){
+      sweep(d?2750:o===2?98:350,d?1540:o===3?520:170,4.83,d?.052:.035,0,.36);
+      if(o===0||o===1)sweep(2150,3500,.21,.018,.54,4.2);
+    }
+    return;
+  }
+  if(type==="railTrain"){
+    sweep(118,2020,1.6,.12,0,.5);
+    for(let i=0;i<6;i++)sweep(530,100,.145,.12,.33+i*.49,.59);
+    sound(470,1.14,.042,1.06,.13,"triangle");
+    return;
+  }
   if(type==="heart219"){
     if(canPlay(type,.52,1)){
       sound(76,.11,.047,.49);sound(67,.14,.031,.62,.143);

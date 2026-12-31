@@ -1,3 +1,4 @@
+import {Rail240} from "./rail240.js";
 import {Veil232} from "./veil232.js";
 import {Hidden232} from "./hidden232.js";
 import {legends,need232} from "./covenant232.js";
@@ -60,7 +61,7 @@ const help="滚轮缩放　·　拖动查看　·　右键立路标";
 function template(){
  return `<div id="road211" role="dialog" aria-label="铃谷行旅图">
  <header><div class="mapHeading"><b>铃谷行旅图</b><small id="rCount"></small></div>
- <nav>${btn("layer0","铃谷原野")}${btn("layer1","云海六境")}${btn("skyChart","浮空群岛")}</nav>
+ <nav>${btn("layer0","铃谷原野")}${btn("layer1","云海六境")}${btn("skyChart","浮空群岛")}${btn("rail","星落大陆　T","railLink")}</nav>
  <div class="rTools">${btn("walk","漫步　空格")}${btn("local","区域详图")}${btn("exit",cross,"endR")}</div></header>
  <div id="land211"><canvas id="terrain211"></canvas><div id="names211"></div></div>
  <div id="card211"><canvas id="portrait211" width="540" height="260"></canvas>
@@ -120,6 +121,7 @@ export class Overland211{
   if(sea)this.enterSea(mode);
   if(gate)this.enterAncient(mode==="abyss");
   if(dest)this.navigate(dest);
+  if(mode==="rail")this.rail();
   this.tick(0);
  }
  paintWander217(c,mini){this.wander.paint(c,mini);this.veil.paint(c,mini);}
@@ -379,7 +381,13 @@ export class Overland211{
   if(o.id==="ancient")return this.enterAncient();
   this.env.enter(o);
  }
+ rail(){
+  if(this.extra||this.ancient||this.sea||this.heaven||this.veil.busy||this.wander.mode)return;
+  this.blur();this.stop();this.root.dataset.mode="rail";
+  this.extra=new Rail240(this);
+ }
  click(key){
+  if(key==="rail")return this.rail();
   if(this.extra)return key.startsWith("extra:")&&this.extra.click(key.slice(6));
   if(this.heaven)return key.startsWith("air:")&&this.heaven.click(key.slice(4));
   if(key==="skyChart")return this.s.isles.visited?this.enterSky("chart"):this.navigate(ports.heaven);
@@ -447,6 +455,7 @@ export class Overland211{
   if(this.ancient)return this.ancient.key(k,repeat);
   if(this.wander.mode){if(!repeat)this.wander.key(k);return;}
   if(this.veil.busy){if(!repeat)this.veil.key(k);return;}
+  if(k==="KeyT"){if(!repeat)this.rail();return;}
   if(k==="KeyH"){if(!repeat)this.veil.show();return;}
   if(k==="KeyG"){if(!repeat)this.wander.book();return;}
   this.keys[k]=true;

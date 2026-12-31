@@ -1,0 +1,76 @@
+#road211[data-mode=rail]>:not(#rail240){display:none!important}
+#road211>header nav button{padding-inline:clamp(9px,1vw,22px);letter-spacing:0}
+#road211>header nav button.railLink{color:#ffe19b}
+#rail240{position:absolute;inset:0;isolation:isolate;background:#111a2e;overflow:hidden;--glass:linear-gradient(117deg,#0b1b32f7,#1d324be8);--gilt:#ffdc98;--muted:#c4d9e5;--rose:#ffdaba;color:#fff6dc;font:500 clamp(12px,min(1.23vw,2.17vh),24px)/1.55 system-ui,sans-serif}
+#rail240 *{box-sizing:border-box}
+#rail240 canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78dvh);height:min(100dvh,56.25vw);display:block;cursor:crosshair;touch-action:none}
+#rail240 :is(h2,p,small,em,b){margin:0;padding:0;line-height:1.55;font-style:normal}
+#rail240 h2{font:700 1.64em/1.45 var(--serif);letter-spacing:.07em;color:#fff1cf}
+#rail240 p{font-size:1em;color:#f1f6ff;white-space:pre-line}
+#rail240 small{font:550 .85em/1.55 system-ui;color:var(--muted);letter-spacing:.045em}
+#rail240 button{font:600 .98em/1.4 system-ui;height:auto;min-height:2.62em;padding:.55em 1.02em;gap:.63em;border:1px solid #f9dc9880;box-shadow:inset 0 0 0 2px #bceeff0b,0 .13em .4em #020c1c47;background:var(--glass);border-radius:.5em 1.25em .5em 1.25em;color:#ffefce;transition:border-color .12s,filter .12s;white-space:normal}
+#rail240 button:hover,#rail240 button:focus-visible{border-color:#ffde98;filter:brightness(1.22)}
+#rail240 kbd{position:static;inset:auto;transform:none;display:inline-block;text-align:center;font:700 .85em/1.5 system-ui;vertical-align:middle;padding:0 .38em;min-width:1.65em;border-radius:.3em;border:1px solid #a5bcd583;background:#091129aa;color:#fff3cf;box-shadow:0 .12em #061631}
+#rail240 button.br,#rail240 button.selected{background:linear-gradient(176deg,#fff5d3,#f1c77e);color:#302335;border-color:#fff2b8;box-shadow:inset 0 0 0 2px #ffdf994d,0 .18em .5em #1b123861}
+#rail240 button.selected small{color:#373154}
+#rail240 button.br kbd{background:#574531}
+#rail240 .railHud{position:absolute;inset:0;pointer-events:none}
+#rail240 .railHud button{pointer-events:auto}
+#rail240 :is(.rNav,.rQuick,.rAct,.rPlace,.rMission){position:absolute;display:flex;gap:.45em;align-items:center}
+#rail240 :is(.rPlace,.rNav){top:3%}
+#rail240 :is(.rPlace,.rMission,.rQuick){left:2%}
+#rail240 :is(.rNav,.rAct){right:2%}
+#rail240 :is(.rAct,.rQuick){bottom:3%}
+#rail240 .rPlace{display:block;background:var(--glass);border:1px solid #f0d592a1;border-radius:.5em 2em .65em 2em;padding:.56em 2.15em .56em 1.42em;box-shadow:inset 0 0 0 3px #d4b58315,0 .15em .55em #0b113353}
+#rail240 .rPlace small{color:var(--rose)}
+#rail240 .rMission{top:calc(3% + 5.7em);max-width:24em}
+#rail240 .rMission button{border:0;background:linear-gradient(90deg,#0b1b33e8,#182537d9 82%,#1a223708);border-left:2px solid var(--rose);border-radius:0;box-shadow:none;text-align:left;padding:.5em 1.55em .5em .9em;gap:1.15em}
+#rail240 .rMission small{font-size:.92em;color:var(--gilt)}
+#rail240 .rMission p{font-size:.91em;color:#f2f5ff}
+#rail240 .rAct small,#rail240 .sayR{color:#fff5dc;background:#0d1f34dc;border-radius:2em;padding:.5em 1.1em}
+#rail240 .rAct .br{font-size:1.13em;padding-inline:1.7em}
+#rail240 .sayR{position:absolute;left:50%;top:14%;transform:translate(-50%);border:1px solid #ffe4a485;pointer-events:none;font-size:1em;text-align:center;white-space:pre-line}
+#rail240 .sheetR{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0713266e;backdrop-filter:blur(6px);padding:2%}
+#rail240:is([data-page=photo],[data-page=story],[data-page=intro],[data-page=finale],[data-page=coach]) .sheetR{background:none;backdrop-filter:none;pointer-events:none;align-items:end}
+#rail240 .sheetR button{pointer-events:auto}
+#rail240.lens[data-page=photo] .lensR{display:none}
+#rail240 :is(.lensR,.waitR,.rCaption,.folioR){padding:1.7em 2.1em;border:1px solid #f7d59ea6;box-shadow:inset 0 0 0 4px #ffc8700c,inset 0 0 0 5px #ffe2b01f,0 .3em 1.9em #040a29a3;border-radius:.62em 2em .7em 2em;background:radial-gradient(ellipse at right top,#28526740,transparent 60%),linear-gradient(130deg,#101e35fc,#1c2743fa)}
+#rail240 .folioR{width:min(52em,95vw);max-height:91dvh;overflow:auto;display:flex;flex-direction:column;gap:1.05em}
+#rail240 .folioR>*{flex:none}
+#rail240 :is(.rrow,.lensR){display:flex;align-items:center;gap:.7em;flex-wrap:wrap}
+#rail240 .rtop{justify-content:space-between;padding-bottom:.8em;border-bottom:1px solid #f2cd842e}
+#rail240 .rtop small,#rail240 .bright,#rail240 .rCaption small{color:var(--gilt)}
+#rail240 .rCaption{max-width:65em;width:95%;display:flex;align-items:center;gap:1.5em;padding:1.25em 2.15em;background:linear-gradient(115deg,#0b192ff5,#131d39eb);position:relative}
+#rail240 .rCaption>div:first-of-type{flex:1}
+#rail240 .rCaption h2{font-size:1.45em;line-height:1.6}
+#rail240 .rCaption p{font:550 1.1em/1.72 var(--serif)}
+#rail240 .rCaption aside{width:10em;height:10em;background:url(../art/folk240.webp) 0 0/400% 200%;margin:-4em -.6em -.4em -1.6em;flex:none}
+#rail240 .lensR{padding:.65em .85em}
+#rail240 :is(.stopsR,.memoriesR,.bindR,.weaponsR,.keysR){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.68em}
+#rail240 .bindR{grid-template-columns:1fr 1fr}
+#rail240 :is(.keysR,.weaponsR){grid-template-columns:repeat(6,minmax(0,1fr))}
+#rail240 .stopsR button{border-radius:.6em;overflow:hidden;position:relative;height:9.5em;padding:0}
+#rail240 .stopsR img,#rail240 .stopsR span{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#rail240 .stopsR span{display:flex;flex-direction:column;align-items:start;justify-content:end;padding:.8em 1em;background:linear-gradient(0deg,#0b1635fb,transparent 88%)}
+#rail240 .stopsR span b{color:#fff5d9;font:650 1.3em var(--serif)}
+#rail240 .stopsR span small{color:#fff0b5;margin-bottom:.25em}
+#rail240 .stopsR .selected{outline:2px solid #ffd886;outline-offset:2px}
+#rail240 .stopsR kbd{position:absolute;top:.58em;left:.6em;z-index:1}
+#rail240 .memoriesR button{font-size:.94em;justify-content:start}
+#rail240 .memoriesR small{font-family:Georgia,serif}
+#rail240 .fog{opacity:.54}
+#rail240 .chooseR{display:grid;gap:.46em}
+#rail240 .chooseR button{justify-content:flex-start;min-height:3.22em;gap:1em;text-align:left}
+#rail240 .chooseR em{margin-left:auto;font-size:.87em}
+#rail240 .worksR p{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #f2cd842e;padding:.56em .4em}
+#rail240 .weaponsR button{flex-direction:column;padding:.54em .25em}
+#rail240 .weaponsR span{width:5.7em;height:5.7em;background:url(../art/blade240.webp) 0 0/300% 200%}
+@media (max-width:1350px){
+ #road211>header nav button{font-size:14px;padding:0 9px}
+ #road211>header nav{position:static;transform:none}
+}
+@media (max-aspect-ratio:4/3){
+ #rail240 .rQuick,#rail240 .rAct{gap:.2em;font-size:.85em}
+ #rail240 .rAct small{display:none}
+ #rail240 .rMission{max-width:18em}
+}

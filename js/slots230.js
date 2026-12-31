@@ -9,6 +9,7 @@ const zones = ["铃兰小镇","萤火月林","沉星王庭","风铃海湾","青�
 const shrines=["月下妖精村","深海龙宫","失落天空城","冰封古龙墓"];
 const chapters=["没有声音的早晨","林间的回响","向黎明许愿","风吹过铃谷"];
 export function place(s) {
+ if (s.rail240?.inside) return "星落大陆 · "+(["樱铃古城","翡翠巨森","赤焰龙谷","月影沼泽","流沙王国","星陨圣城"][s.rail240.area]||"星轨车站");
  if (s.journey230?.intro<5) return "序章 · 月林";
  if (s.wild230?.inside) return shrines[s.wild230.site]||"四方秘境";
  if (s.hamlet230?.inside) return "云麦牧场";
@@ -31,7 +32,7 @@ export function preview(raw,i) {
   if(s.version!==1 || !Number.isInteger(s.zone)|| !zones[s.zone] || !Number.isInteger(s.level) ||
     !Number.isInteger(s.stage)||s.stage<0||s.stage>11||!Array.isArray(s.fish)) throw Error();
   const j=s.journey230, time=Number.isSafeInteger(j?.savedAt)&&j.savedAt>0&&j.savedAt<864e13?j.savedAt:0;
-  return {i,raw,valid:true,level:s.level,place:place(s),prologue:j?.intro<5,chapter:j?.intro<5?"消失的第十三声":chapters[s.stage<4?0:s.stage<7?1:s.stage<10?2:3],
+  return {i,raw,valid:true,level:s.level,place:place(s),prologue:!s.rail240?.inside&&j?.intro<5,chapter:s.rail240?.inside?"星轨归乡":j?.intro<5?"消失的第十三声":chapters[s.stage<4?0:s.stage<7?1:s.stage<10?2:3],
     played:duration(Number.isFinite(j?.seconds)?j.seconds:s.clock),time};
  } catch {return {i,raw,broken:true};}
 }

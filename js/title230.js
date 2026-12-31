@@ -18,6 +18,7 @@ const stamp=t=>t?new Date(t).toLocaleString("zh-CN",{year:"numeric",month:"2-dig
 const select=(id,name,list,value)=>'<label>'+name+'<select data-opt="'+id+'">'+Object.entries(list).map(([v,k])=>'<option value="'+v+'" '+(v===value?"selected":"")+'>'+(k.label||k.name||k)+'</option>').join("")+'</select></label>';
 const opt=(id,label,value)=>'<label>'+label+'<input data-opt="'+id+'" type="range" min="0" max="1" step="0.05" value="'+value+'"></label>';
 const destinations=[
+ ["rail","星轨归乡","sakura240"],
  ["wild","四方秘境","vale230"],["hamlet","云麦牧场","hamlet230"],["home","浮空家园","cover221"],
  ["isles","浮空群岛","cover220"],["sea","月光浅滩","cover219"],["ancient","龙眠古境","grove218"],
  ["snow","永冬雪域","cover222"],["den","云栖小屋","denRoom222"],["frost","霜龙演练","frostBack222"],
@@ -43,7 +44,7 @@ export function title(start){
  <div class="night230"></div><div class="dust230" aria-hidden="true">${Array.from({length:26},(_,i)=>'<i style="left:'+i*37%100+'%;bottom:'+i*19%78+'%;animation-delay:-'+i*.57+'s"></i>').join("")}</div>
  <div class="tools230">${btn("sound",icon("sound"))}${btn("full",icon("full"))}</div>
  <section class="page230"></section>
- <footer><span>万物有灵　·　Ver 2.3.2</span><span>↑ ↓　选择　　 Enter　确认　　 Esc　返回</span></footer>
+ <footer><span>星轨归乡　·　Ver 2.4.0</span><span>↑ ↓　选择　　 Enter　确认　　 Esc　返回</span></footer>
  <input type="file" accept=".json,application/json" hidden><output role="status" hidden></output>`;
  document.body.append(root);
  const find=q=>root.querySelector(q),page=find(".page230"),msg=find("output"),file=find("input");
