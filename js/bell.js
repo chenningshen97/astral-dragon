@@ -504,6 +504,7 @@ function drawHeroStage(dt) {
   previewRig.draw(ctx, cssW * 0.5, cssH * 0.89, heroDrawOpts);
 }
 
+import {apply242} from "./tempo242.js";
 let settings = loadSettings();
 const pacer = new FramePacer(settings.fpsMode, settings.quality);
 let storyGame = null;
@@ -513,6 +514,7 @@ installLongPressGuard(document);
 
 function applySettingsToRuntime(persist = true) {
   if (persist) settings = saveSettings(settings);
+  apply242(settings);
   pacer.configure(settings.fpsMode, settings.quality);
   view.vfx.showHits=settings.showHits;
   view.applyQuality(settings.quality, settings.reducedFx, settings.shake);
@@ -1474,7 +1476,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "六武流派　2.4.1",
+      "兵锋共鸣　2.4.2",
       intent.guest?"临时试玩 · 请导出进度":"自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1502,7 +1504,11 @@ function renderSettingsPanel() {
     row(9,"伤害数字","隐藏敌人头顶的数字，仍保留自身受伤和恢复提示。",
       btn("toggleHits",settings.showHits?"显示":"隐藏"),
     ) +
-    `<div class="section-h">摇杆与操作手感（独立保存）</div>` +
+    '<div class="section-h">兵锋共鸣　·　战斗手感</div>' +
+    row(7,"战斗慢镜头","控制精准反击、破韧和首领终结。减弱特效会优先关闭慢镜头。",btn("slow242",settings.combatSlow?"开启":"关闭"))+
+    [["hitPause","命中顿帧",0,1.2],["bladeLight","刀光亮度",.4,1.4],["battleFx","战斗特效",.35,1.2],["shake","镜头震动",0,1]].map(([key,label,min,max])=>
+      `<div class="row"><div><b>${label} (${Math.round(settings[key]*100)}%)</b></div><input aria-label="${label}" class="ctrl-range" type="range" min="${min}" max="${max}" step="0.05" value="${settings[key]}" data-setting="${key}"></div>`).join("")+
+    '<div class="section-h">操作与输入</div>' +
     row(
       7,
       "命中振动",
@@ -1520,7 +1526,6 @@ function renderSettingsPanel() {
     `<div class="row"><div><b>摇杆死区 (${Math.round(settings.deadzone * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.03" max="0.06" step="0.005" value="${settings.deadzone}" data-setting="deadzone"></div>` +
     `<div class="row"><div><b>转向灵敏度 (${Math.round(settings.sensitivity * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.7" max="1.4" step="0.05" value="${settings.sensitivity}" data-setting="sensitivity"></div>` +
     `<div class="row"><div><b>技能按键大小 (${Math.round(settings.btnSize * 100)}%)</b></div><input class="ctrl-range" type="range" min="0.85" max="1.25" step="0.05" value="${settings.btnSize}" data-setting="btnSize"></div>` +
-    `<div class="row"><div><b>震屏强度 (${Math.round(settings.shake * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.1" value="${settings.shake}" data-setting="shake"></div>` +
     `<div class="row"><div><b>攻击输入缓冲 (${settings.attackBufferMs}ms)</b></div><input class="ctrl-range" type="range" min="100" max="150" step="5" value="${settings.attackBufferMs}" data-setting="attackBufferMs"></div>` +
     options(btn("resetSettings", "恢复默认操作设置")) +
     `<div class="section-h">本地存档位</div>` +
@@ -1943,7 +1948,7 @@ function panel(id, key, fromRoad=false) {
         "点击地面移动，点击角色、地标或宝箱自动走近互动。左下支持浮动/固定双模式摇杆，支持三指同时移动、连斩与放技能。",
         "J 五段连斩，U I O L 释放兵器专属四式。K 满龙息施放必杀，Y 星穹斩，空格闪避，H 喝药。",
         "V 飞行探索，F8 拜访灵兽庭。可在设置调整世界难度、画质、帧率（最高 120 FPS）、特效与声音。",
-        "星庭试剑点左上武器名可切换武器、品质、难度、四类训练目标（含无限血木桩与实时 DPS）及「风起 / 镜闪 / 断星」三项剑技试炼。",
+        "星庭试剑点左上武器名可切换武器、品质、难度、训练目标（T 进入拆招与木桩训练）及「风起 / 镜闪 / 断星」三项剑技试炼。",
       ]
         .map((x) => "<p>" + x + "</p>")
         .join("");
@@ -2425,6 +2430,12 @@ function act(id) {
   }
 
   // Settings & FPS actions
+  if (id === "slow242") {
+    settings.combatSlow = !settings.combatSlow;
+    applySettingsToRuntime(true);
+    panel(active);
+    return;
+  }
   if (id === "haptic") {
     settings.haptics = !settings.haptics;
     applySettingsToRuntime(true);
@@ -3735,7 +3746,7 @@ function hud(force = false) {
     boss
       ? `${boss.type}:${Math.round((boss.hp / boss.max) * 100)}:${boss.phase || 1}:${boss.nightSeal ? 1 : 0}:${boss.coresLeft || 0}:${boss.coreShield ? 1 : 0}:${boss.finisherReady ? 1 : 0}:${boss.mode === "abyssFinisher" && boss.wind > 0 ? 1 : 0}:${boss.finisherWindow > 0 ? 1 : 0}:${Math.ceil(boss.poise)}:${!!boss.broken}`
       : -1,
-    a1 ? `${a1.mode || "waves"}:${a1.wave || 0}:${a1.preview?.vfxStyle || ""}:${a1.preview?.rarity ?? 0}:${game.difficulty}` : 0,
+    a1 ? `${a1.mode || "waves"}:${game.mobs[0]?.post242 || ""}:${a1.wave || 0}:${a1.preview?.vfxStyle || ""}:${a1.preview?.rarity ?? 0}:${game.difficulty}` : 0,
     sCur.bounties?.active
       ? `${sCur.bounties.active.id}:${sCur.bounties.active.progress}:${sCur.bounties.active.status}:${Math.ceil(sCur.bounties.active.timeLeft || 0)}`
       : "",
@@ -3881,7 +3892,7 @@ function hud(force = false) {
       const style = weaponStyle(a1.preview),
         r = RARITIES[a1.preview?.rarity] || RARITIES[0],
         modeId = a1.mode || "waves",
-        modeDef = ARENA_MODES[modeId] || ARENA_MODES.waves;
+        modeDef = modeId==="dummy"&&game.mobs[0]?.guide242||ARENA_MODES[modeId]||ARENA_MODES.waves;
       text("blade", lesson ? style.name + " · 换课 ›" : r.badge + " " + style.name + " · " + modeDef.name + " ›");
       el("blade").style.color = r.color;
       if (lesson) {
@@ -3896,7 +3907,7 @@ function hud(force = false) {
       } else {
         text("chapter", "试剑训练 · " + modeDef.name);
         text("objective", modeId === "dummy"
-          ? "无限血木桩 · 支持挑空/破韧/冻结"
+          ? modeDef.hint242 || "无限血木桩 · 支持挑空/破韧/冻结"
           : modeId === "boss"
             ? "四阶段噬音星龙实战演练"
             : modeId === "elite"

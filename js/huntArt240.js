@@ -1,3 +1,5 @@
+import {tuning242} from "./tempo242.js";
+import {flourish242,linkSpark242} from "./impact212.js";
 import {poseAtlas,puppet,gleamSpot} from "./huntMarionette240.js";
 import {prepareFlow241,drawFlow241} from "./flowArt241.js";
 import {skills241,meters241,tones241} from "./flowData241.js";
@@ -264,9 +266,9 @@ function sword(c,q,k,x,y,face,u){
 function normalStrike(c,q){
  const {p,slash:s}=q,k=s.k,u=s.age/s.duration,face=s.flip;
  const x=p.x+face*41,y=p.y-58;
- sword(c,q,k,x,y,face,u);
+ if(!q.artwork.hero.slash242)sword(c,q,k,x,y,face,u);
  const tx=s.aim.x,ty=s.aim.y-51;
- const w=s.chain===0?1.39:1,alpha=sin(sat((u-.14)/.85)*PI);
+ const w=s.chain===0?1.39:1,alpha=sin(sat((u-.14)/.85)*PI)*sat(tuning242.fx*tuning242.blade);
  const angle=atan2(ty-y,tx-x);
  if(k===3){
   const speed=ease(u,.06,.42),cx=x+speed*(tx-x),cy=y+speed*(ty-y);
@@ -387,6 +389,8 @@ function avatar(c,q){
  else if(p.run>.06)action="walk";
  if(q.guard||q.shield)halo(c,1,x,y-75,123,.63);
  opt.flow241=q.flow241;
+ opt.slash242=action==="attack"&&q.slash&&api.img?.("follow")&&api.img?.("combat")&&api.img?.("blade240")?q.slash:null;
+ opt.link242=p.link242;
  drawFlow241(c,q.flow241,x,y,q.t,api.lite,false,1.20);
  api.hero(c,x,y,142,face,action,phase,opt);
  drawFlow241(c,q.flow241,x,y,q.t,api.lite,true,1.20);
@@ -573,10 +577,21 @@ export function drawHunt(c,q){
  c.save();c.lineJoin="round";c.lineCap="round";c.textBaseline="alphabetic";
  if(q.artwork.veil)c.drawImage(q.artwork.veil,0,0,1440,810);
  c.save();
- if(!q.api.lite&&q.quake&&q.result===null)c.translate(sin(q.t*131)*q.quake*22,cos(q.t*117)*q.quake*16);
+ if(!q.api.lite&&tuning242.shake){
+  const lens=q.cine242,r=tuning242.shake,z=1+lens.zoom*r;
+  c.translate(720,405);c.scale(z,z);
+  c.translate(-720+(lens.kx-lens.x)*r,-405+(lens.ky-lens.y)*r);
+  if(q.quake&&q.result===null)c.translate(sin(q.t*131)*q.quake*22*r,cos(q.t*117)*q.quake*16*r);
+ }
  warnings(c,q);
  if(q.domain)domain(c,q);
  beast(c,q);spill(c,q);pet(c,q,0);pet(c,q,1);avatar(c,q);particles(c,q);
+ if(q.p.link242>0&&q.result===null){
+  c.save();c.translate(q.aim.x,q.aim.y-56);linkSpark242(c,1-q.p.link242/.34);c.restore();
+ }
+ if(q.fade242.age>0){
+  c.save();c.translate(q.b.x,q.b.y-125);flourish242(c,q.fade242,1-q.fade242.age/.85,q.api.lite);c.restore();
+ }
  if(q.pause&&q.result===null)for(let i=-3;i<4;i++)spike(c,q.b.x+i*52,q.b.y+22,(120+29*cos(i*2))*sat(q.pause*4),i*.16);
  if(q.walk)ring(c,q.walk.x,q.walk.y,18+4*sin(q.t*7),8,gold,2.2);
  c.restore();

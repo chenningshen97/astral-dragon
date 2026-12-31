@@ -82,6 +82,7 @@ export function defaultSettings() {
     deadzone: 0.05,
     sensitivity: 1.0,
     btnSize: 1.0,
+    hitPause: 1, bladeLight: 1, battleFx: 1, combatSlow: true,
     shake: 1.0,
     haptics: true,
     showHits: true,
@@ -122,6 +123,10 @@ export function sanitizeSettings(raw) {
     deadzone: clampNum(Number(raw.deadzone), 0.03, 0.06, base.deadzone),
     sensitivity: clampNum(Number(raw.sensitivity), 0.7, 1.4, base.sensitivity),
     btnSize: clampNum(Number(raw.btnSize), 0.85, 1.25, base.btnSize),
+    hitPause: clampNum(Number(raw.hitPause), 0, 1.2, base.hitPause),
+    bladeLight: clampNum(Number(raw.bladeLight), .4, 1.4, base.bladeLight),
+    battleFx: clampNum(Number(raw.battleFx), .35, 1.2, base.battleFx),
+    combatSlow: typeof raw.combatSlow === "boolean" ? raw.combatSlow : base.combatSlow,
     shake: clampNum(Number(raw.shake), 0, 1.0, base.shake),
     attackBufferMs: Math.round(
       clampNum(Number(raw.attackBufferMs), 100, 150, base.attackBufferMs),

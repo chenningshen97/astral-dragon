@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':198d56ac742a74';
+const name = 'bellvale:' + self.registration.scope + ':88ec616b2c4882';
 const files = [
   "./battle.html",
   "./index.html",
@@ -418,6 +418,7 @@ const files = [
   "./js/flowHud241.js",
   "./js/flowInk241.js",
   "./js/flowPose241.js",
+  "./js/foley242.js",
   "./js/forge217.css",
   "./js/forge217.js",
   "./js/forgeArt217.js",
@@ -500,6 +501,7 @@ const files = [
   "./js/moments.js",
   "./js/moonrise.js",
   "./js/motion.js",
+  "./js/motion242.js",
   "./js/museum2.css",
   "./js/museum2.js",
   "./js/nian.css",
@@ -536,6 +538,7 @@ const files = [
   "./js/perf.js",
   "./js/photo.js",
   "./js/poolCourt231.js",
+  "./js/post242.js",
   "./js/prologue230.js",
   "./js/prologueArt230.js",
   "./js/rail240.css",
@@ -610,6 +613,7 @@ const files = [
   "./js/swordWave.js",
   "./js/tailor21.css",
   "./js/talents.js",
+  "./js/tempo242.js",
   "./js/tender218.js",
   "./js/terrace.js",
   "./js/tideAlly219.js",

@@ -1,5 +1,7 @@
+import {tuning242} from "./tempo242.js";
+import {reaction242} from "./impact212.js";
 import {prepareFlow241,drawFlow241} from "./flowArt241.js";
-import {bakeDummy241,drawDummy241} from "./dummy241.js";
+import {bakeDummy241,drawDummy241,postField242} from "./dummy241.js";
 import {bakeWoodwind} from "./woodwind232.js";
 import {canEve,paintEve222} from "./iceAlly222.js";
 import {returnLight220,paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
@@ -662,14 +664,16 @@ export class View {
     for (const m of game.mobs) {
       if (m.hitJitter > 0) m.hitJitter = fx.lite ? 0 : Math.min(m.hitJitter, this.freeze);
     }
-    const dive = p.bossDive && !fx.lite
-      ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1)) : 0;
+    const dive = p.bossDive && !fx.lite && tuning242.shake
+      ? Math.sin(Math.PI*clamp(p.followAge/p.total,0,1))*tuning242.shake : 0;
     // Include the charge lane, its two end points and the floor markers.
     const framing = (sunZone(game)||tideZone(game)||huntZone(game))?Math.max(innerWidth/W,innerHeight/H,Math.min(this.baseScale,innerWidth/1220,innerHeight/739)):game.nian ? Math.max(innerWidth/W,innerHeight/H) : this.baseScale;
     const closeUp=game.care218?.38:p.buddy?.pose==="hug"?.37:p.buddy?.pose==="cover"?.17:0;
     this.friendZoom=fx.lite?0:(this.friendZoom||0)+(closeUp-(this.friendZoom||0))*(1-Math.exp(-6*dt));
-    const focus=lens220(fx,p,lowQuality);
-    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom + focus + dive * 0.055 + this.friendZoom));
+    const lens=fx.lens242, intensity=tuning242.shake;
+    lens.update(p,game.flow241?.cast,dt,fx.lite||game.speaking2||fx.nightfall.running);
+    const focus=lens220(fx,p,lowQuality)+lens.zoom*intensity;
+    this.scale = framing * (1 + (fx.lite ? 0 : fx.zoom*intensity + focus + dive * 0.055 + this.friendZoom));
     this.w = innerWidth / this.scale;
     this.h = innerHeight / this.scale;
     const priority = this.opening = pursueTarget(game);
@@ -678,22 +682,22 @@ export class View {
     const bossCam = game.mobs.find((m) => m.type === 3 || m.type === 8);
     const lead = bossCam ? clamp((bossCam.y - p.y) * 0.44, -118, 70) : 0;
     const camGoalX =
-      fx.bossFinishCam > 0 && fx.bossFinishTarget
+      intensity && fx.bossFinishCam > 0 && fx.bossFinishTarget
         ? p.x + (fx.bossFinishTarget.x - p.x) * 0.42
-        : fx.execCam > 0 && fx.execTarget
+        : intensity && fx.execCam > 0 && fx.execTarget
           ? p.x + (fx.execTarget.x - p.x) * 0.28
           : p.x;
     const camGoalY =
-      fx.bossFinishCam > 0 && fx.bossFinishTarget
+      intensity && fx.bossFinishCam > 0 && fx.bossFinishTarget
         ? p.y - 46 + (fx.bossFinishTarget.y - (p.y - 46)) * 0.42
-        : fx.execCam > 0 && fx.execTarget
+        : intensity && fx.execCam > 0 && fx.execTarget
           ? p.y - 46 + (fx.execTarget.y - (p.y - 46)) * 0.28
           : p.y - 46 + lead;
     if (!this.center) this.center = { x: camGoalX, y: camGoalY };
     const portrait=game.speaking2&&!fx.lite;
     const a = 1 - Math.exp(-(portrait?5:fx.bossFinishCam > 0 ? 9 : 14) * dt);
-    this.center.x += (camGoalX + (dive ? (p.followTarget.x-p.x)*.36*dive : 0) - this.center.x) * a;
-    this.center.y += (camGoalY - dive*45 + (portrait?this.h*.09:0) - this.center.y) * a;
+    this.center.x += (camGoalX + lens.x*intensity + (dive ? (p.followTarget.x-p.x)*.36*dive : 0) - this.center.x) * a;
+    this.center.y += (camGoalY + lens.y*intensity - dive*45 + (portrait?this.h*.09:0) - this.center.y) * a;
     this.x = clamp(this.center.x + fx.panX220 - this.w / 2, 0, W - this.w);
     this.y = clamp(this.center.y + fx.panY220 - this.h / 2, 0, H - this.h);
     const f = this.dpr * this.scale;
@@ -709,7 +713,7 @@ export class View {
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
     c.filter = "none";
-    c.setTransform(f, 0, 0, f, f * (-this.x + sx), f * (-this.y + sy));
+    c.setTransform(f, 0, 0, f, f * (-this.x + sx+lens.kx*intensity), f * (-this.y + sy+lens.ky*intensity));
     // The middle of the cut-in is opaque. Advance existing effects, but skip
     // map, character and particle draws that would immediately be covered.
     if (fx.nightfall.coversWorld) {
@@ -1156,6 +1160,7 @@ export class View {
           const dRecoil = (o.recoil || 0) * Math.min(1.5, 0.72 + (o.recoilWeight || 1) * 0.22);
           const dPress = Math.min(0.32, dRecoil * 0.72 + (o.landing || 0));
           const dBend = (o.pushX || 0) * dRecoil * 1.45 + (o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0);
+          if(o.post242)postField242(c,o,x,y,t,fx.lite||lowQuality);
           this.circle(x, y, 36, "#ffd87822", "#ffe394aa", 2, 13);
           c.save();
           c.translate(x, y - dLift);
@@ -1170,6 +1175,7 @@ export class View {
             this.circle(x, y - dLift - 48, 30, "#ffffffcc", "", 0, 34);
             c.restore();
           }
+          reaction242(c,o,x,y-dLift-46,game.time,fx.lite||lowQuality);
           if (o === priority && o.launch > 0) {
             fx.airCue(c, x + (x < p.x ? -1 : 1) * 52, y - dLift - 52);
           }
@@ -1189,7 +1195,7 @@ export class View {
           } else if (o.frostStacks > 0) {
             this.text("❄" + o.frostStacks, x, y - dLift - o.size - 40, 14, "#9cf3ff");
           }
-          this.text("∞ 星庭木桩", x, y - o.size - 16 - dLift, 13.5, "#ffe894");
+          this.text(o.title242||"∞ 星庭木桩", x, y - o.size - 16 - dLift, 13.5, "#ffe894");
           continue;
         }
         if(o.duel?.seal219){paintPillar(this,o,x,y,t,game);continue;}
@@ -1307,7 +1313,7 @@ export class View {
         const slump = kneel * (fx.lite ? .03 : .102 + (o.parts?.mail===0?.033:0));
         const press = Math.min(
           0.42,
-          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly + slimeWindSquash - rebound * .085 + kneel * .15,
+          recoil * (o.type === 0 ? 1.55 : 0.72) + (o.landing || 0) * weight + jelly + slimeWindSquash - rebound * .085 + kneel * .15 + (o.crush242>game.time?(o.crush242-game.time)*.39:0),
         );
         const brokenSway = isGiant ? (o.face || 1) * kneel * .095 : o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0;
         const bend = (o.pushX || 0) * recoil * (isGiant ? 0.45 : 1.55) + brokenSway;
@@ -1440,6 +1446,7 @@ export class View {
           }
           c.restore();
         }
+        reaction242(c,o,x,y-liftY-o.size*.48,game.time,fx.lite||lowQuality);
         if(o===mark || o===priority || o===execT) {
           const r=18+2*Math.sin(t*11);
           c.save();

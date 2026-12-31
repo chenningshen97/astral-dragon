@@ -1,7 +1,8 @@
 import {lootFlight218} from "./field218.js";
 import {paintRelic217} from "./forgeArt217.js";
 import { silk, bakeSilk } from "./silk212.js";
-import { contactDuration, paintContact } from "./impact212.js";
+import {Lens242,tuning242,impactTime242} from "./tempo242.js";
+import { contactDuration, paintContact, linkSpark242, flourish242 } from "./impact212.js";
 import { starfall, tintFor } from "./bladeLight.js";
 import { bakeNightfall, paintRelease } from "./nightfall215.js";
 import { WEAPONS } from "./arsenal.js";
@@ -393,6 +394,7 @@ export class StageFX {
     this.particleScale = 1.0;
     this.adaptive221=false;this.pressure221=0;
     this.shakeScale = 1.0;
+    this.lens242=new Lens242();
     this.stops = new Float64Array(32 * 3);
     this.nightfall = new Nightfall();
     this.reset();
@@ -418,6 +420,7 @@ export class StageFX {
     this.breakBanner = null;
     this.refract = 0;
     this.stopCount = this.stopHead = this.hitStopAccum = 0;
+    this.lens242.reset();
     this.lastCamSwing = -1;
     this.clock = 0;
     this.parryLeft = this.parryFrames = 0;
@@ -578,6 +581,7 @@ export class StageFX {
   get timeScale() {
     if (this.nightfall.running && this.nightfall.film.active)
       return this.nightfall.duration / IMPACT;
+    if (!tuning242.slow) return this.nightfall.running ? .42 : 1;
     if (this.bossKillSlow > 0) return 0.25;
     if (this.breakSlow > 0) return 0.34;
     if (this.dodgeSlow > 0) {
@@ -591,7 +595,7 @@ export class StageFX {
   }
 
   get detail() {
-    return this.lite ? 0.26 : this.particleScale * (this.adaptive221 ? .70 : 1);
+    return (this.lite ? .26 : this.particleScale * (this.adaptive221 ? .70 : 1))*tuning242.fx;
   }
 
   add(kind, x, y, life, data) {
@@ -620,7 +624,10 @@ export class StageFX {
         if (this.stops[((this.stopHead + i) % 32) * 3 + 2] === swingSerial) return 0;
       }
     }
-    const grant = Math.min(sec, 0.115 - this.hitStopAccum);
+    // A fully-charged impact may use all 15 ticks on a clean window.
+    // Rapid hits still share a single 115 ms budget.
+    const cap=sec>=.125&&this.stopCount===0?.125:.115;
+    const grant = Math.min(sec*tuning242.stop, cap - this.hitStopAccum);
     if (grant <= 0.004) return 0;
     const slot = ((this.stopHead + this.stopCount++) % 32) * 3;
     this.stops[slot] = this.clock + 0.36;
@@ -668,7 +675,7 @@ export class StageFX {
   }
 
   scatter(x, y, n, hue, angle = null, force = 430, shape = "", linger = 0) {
-    let count = Math.round(n * this.particleScale * (this.lite ? 0.5 : 1) * (this.adaptive221?.63:1));
+    let count = Math.round(n * tuning242.fx * this.particleScale * (this.lite ? 0.5 : 1) * (this.adaptive221?.63:1));
     if (count < 1 && n > 0) count = 1;
     for (let i = 0; i < count; i++) {
       const p = this.pool[this.cursor++ % this.pool.length],
@@ -710,6 +717,10 @@ export class StageFX {
       y = o.y - (o.size || 116) * 0.45 - (o.lift || o.airLift || 0)
         - contact * Math.sin(o.angle || 0);
     switch (type) {
+      case "focus242":
+        if(!this.lite&&tuning242.slow)this._manualSlow=Math.max(this._manualSlow,.166);
+        this.lens242.follow(x,y,.23);
+        break;
       case "step": {
         const surface = crit || (d === 3 ? "water" : d === 2 ? "snow" : d === 1 ? "grass" : "stone");
         const foot = this.add(
@@ -750,7 +761,7 @@ export class StageFX {
         });
         this.scatter(x, y, counter ? 24 : 7, "#8cffe4", null, 300, "night");
         if (counter) {
-          view.freeze = Math.max(view.freeze, 0.076);
+          view.freeze = Math.max(view.freeze, 0.076*tuning242.stop);
           if (!this.lite) {
             this.parryLeft = 0.024;
             this.parryFrames = 2;
@@ -847,7 +858,7 @@ export class StageFX {
         this.add("crack", x, o.y, 0.64, { a: d < 0 ? Math.PI : 0, hue: "#ffe1a0", vertical: true });
         this.scatter(x, o.y - 8, 16, "#cab5ab", -1.57, 340, "stone");
         this.scatter(x, o.y - 16, 16, "#e8d6ff", -1.57, 426, "night");
-        this.triggerDragonSweep(x, o.y - 72, Math.PI * 0.5);
+        // The confirmed execution hit supplies the weapon-specific finishing stroke.
         break;
       case "pursue":
         this.scatter(x, o.y, 10, "#a7eeff", -1.57, 178, "bell");
@@ -865,6 +876,7 @@ export class StageFX {
         const isBoss = o.type === 3 || o.type === 8;
         if (!this.lite) this.add("crack", x, o.y, isBoss ? 0.56 : 0.44, { a: o.angle || 0, hue: "#ffdd93" });
         if (isBoss) {
+          this.lens242.follow(x,y,.44);
           // Boss poise-break cinematic beat: single-trigger 0.19s slow-mo (~34% speed),
           // ground golden burst, 16 directional crystal shards, subtle edge vignette & gold emblem.
           this.breakSlow = Math.max(this.breakSlow, 0.19);
@@ -899,7 +911,8 @@ export class StageFX {
           !pet &&
           !dot &&
           (meta.finisher || meta.chargeTier >= 2 || isExec || isPlunge);
-        if (!pet && !dot) {
+        if(meta.linked242&&!hurt)this.add("link242",x,y,.305);
+        if (!pet && !dot && !meta.passive242 && !(meta.slot241!=null&&!meta.accent241)) {
           // Deduplicate primary camera kick/zoom when one swing hits multiple targets
           const camSerial =
             !hurt && meta.swingSerial != null
@@ -924,6 +937,7 @@ export class StageFX {
                       : meta.weight===4 ? 3.4 : crit || meta.counter
                         ? 2.6
                         : 0;
+            if(!hurt&&meta.direct242&&!this.lite&&!kickAmt)this.lens242.tap(o.angle||0,meta.form);
             if (kickAmt > 0) this.kick = Math.max(this.kick, kickAmt * this.shakeScale);
             if (o.angle != null) {
               this.kickDir.x = Math.cos(o.angle);
@@ -958,7 +972,7 @@ export class StageFX {
           } else {
             // Give only the first and closing contacts of a flurry weight. The
             // existing per-swing and 360 ms guards deduplicate multi-target hits.
-            const stopSec = meta.slot241!=null ? flowStop241(meta,o.source) : computeHitStop({
+            const fallback = meta.slot241!=null ? flowStop241(meta,o.source) : computeHitStop({
               source: o.source || "sword",
               crit,
               finisher: !!meta.finisher,
@@ -968,6 +982,7 @@ export class StageFX {
               weight: meta.weight || 1,
               heavyBlade: !!meta.heavyBlade,
             });
+            const stopSec=impactTime242(meta,o.source,crit,fallback);
             this.applyHitStop(
               view,
               meta.blocked?stopSec:Math.max(stopSec,meta.edgeCue===3?.063:
@@ -976,7 +991,7 @@ export class StageFX {
                 ? meta.swingSerial + (o.source === "return" ? 0.5 : meta.accent241===2?.25:0)
                 : -1,
             );
-            if (stopSec >= 0.07 && !meta.blocked && view.freeze > 0 && !this.lite) {
+            if (stopSec >= 0.066 && !meta.blocked && view.freeze > 0 && !this.lite) {
               o.hitJitter = view.freeze;
               o.jitterAngle = o.angle || 0;
             }
@@ -1015,6 +1030,12 @@ export class StageFX {
           this.scatter(x, y, 8, "#ff9f43", (o.angle || 0) + Math.PI, 360, "");
         }
         if(isExec&&meta.form){
+          // A lethal strike already emits this mark on defeat.
+          if(o.hp>0&&!meta.blocked){
+            const seal=this.add("flourish242",x,y,.44);
+            seal.size=o.size||100;seal.form=meta.form;seal.angle=o.angle||0;
+            seal.element242=meta.element242;seal.grand242=true;
+          }
           const hue=WEAPONS[meta.form]?.color||"#ffe39b";
           this.scatter(x,y,meta.form===5?17:11,hue,o.angle||0,420,"shard",.09);
           if(meta.form===5)this.add("crack",x,o.y,.48,{a:o.angle||0,hue,vertical:true});
@@ -1119,9 +1140,11 @@ export class StageFX {
         }
         break;
       }
-      case "pop":
-        if (o.type === 3 || o.type === 8) {
-          view.freeze = Math.max(view.freeze, 0.12);
+      case "pop": {
+        const boss=o.type===3||o.type===8, h=o.hitMeta;
+        const specific=h&&(h.direct242||o.source==="echo"&&h.beat>=0||o.source==="swordwave"||h.passive242);
+        if (boss) {
+          view.freeze = Math.max(view.freeze, 0.12*tuning242.stop);
           this.bossKillSlow = 0.4;
           this.bossFinishCam = 0.4;
           this.bossFinishTarget = { x: o.x, y: o.y - 40 };
@@ -1129,7 +1152,7 @@ export class StageFX {
           this.dark = this.lite ? 0.12 : 0.6;
           this.add("finish", x, y, 0.89, { size: o.size, face: o.face, mirror: o.type === 8 });
           this.scatter(x, y, 64, "#ffdd7a", null, 530);
-        } else {
+        } else if(!specific) {
           const id = o.deathStyle || o.blade?.id || "night";
           const w = styles.find(s => s.id === id) || styles[3];
           if (id === "frost") {
@@ -1146,8 +1169,20 @@ export class StageFX {
             this.scatter(x,y,15,"#a4afff",null,302,"night",.16);
           }
         }
-        if (o.type !== 3 && o.type !== 8) this.add("death", x, y, 0.48, { size: o.size, sprite: o.sprite, face: o.face || 1, style: o.deathStyle });
+        if(!boss){
+          const e=this.add("death",x,y,specific?.39:.48);
+          e.size=o.size;e.sprite=o.sprite;e.face=o.face||1;e.style=specific?null:o.deathStyle;
+          e.exit242=specific?h.form:-1;e.angle=o.angle||0;
+        }
+        if(specific){
+          const grand=boss||!!o.elite||!!o.isElite||!!o.affixes?.length||o.type===5;
+          const e=this.add("flourish242",x,y,grand?.69:h.form===4?.46:.35);
+          e.size=o.size||100;e.form=h.form;e.angle=o.angle||0;
+          e.element242=h.element242;e.grand242=grand;
+          if(h.form===5&&!this.lite)this.add("crack",x,o.y,.49,{a:e.angle,hue:"#ffa455"});
+        }
         break;
+      }
       case "orb":
         this.spawnOrbs(o, d, o.type === 3 ? 12 : 5);
         break;
@@ -1198,7 +1233,7 @@ export class StageFX {
         this.kick = (full ? 15 : 9) * this.shakeScale;
         this.zoom = 0.082;
         this.light = this.lite ? 0 : full ? .085 : .045;
-        view.freeze = full ? 0.064 : 0.032;
+        view.freeze = (full ? 0.064 : 0.032)*tuning242.stop;
         this.scatter(x, y, form ? 38 : full ? 76 : 17, form ? WEAPONS[form].color : "#ffd883", null, 880);
         break;
       }
@@ -1294,7 +1329,7 @@ export class StageFX {
         this.add("ring", x, o.y, 0.36, { r: 158, hue: "#88ecff" });
         this.add("impact", x, y, 0.22, { crit: true, angle: 0.4, style: styles[0] });
         this.scatter(x, y, 30, "#a8f4ff", null, 560, "frost");
-        view.freeze = Math.max(view.freeze, 0.042);
+        view.freeze = Math.max(view.freeze, 0.042*tuning242.stop);
         this.kick = Math.max(this.kick, 6.5 * this.shakeScale);
         this.zoom = Math.max(this.zoom, 0.036);
         break;
@@ -1302,7 +1337,7 @@ export class StageFX {
         this.add("ring", x, o.y, 0.36, { r: 118, hue: "#7ceeff" });
         this.add("impact", x, y, 0.22, { crit: true, angle: 0.9 });
         this.scatter(x, y, 26, "#8df4ff", null, 480, "frost");
-        view.freeze = Math.max(view.freeze, 0.045);
+        view.freeze = Math.max(view.freeze, 0.045*tuning242.stop);
         this.kick = Math.max(this.kick, 6 * this.shakeScale);
         break;
       case "interrupt":
@@ -1348,7 +1383,7 @@ export class StageFX {
         this.add("ring", x, o.y, 0.48, { r: 220, hue: "#ffe174" });
         this.add("ring", x, o.y, 0.36, { r: 145, hue: "#a96bff" });
         this.scatter(x, y, 34, "#ffec8c", null, 520);
-        view.freeze = Math.max(view.freeze, 0.055);
+        view.freeze = Math.max(view.freeze, 0.055*tuning242.stop);
         this.zoom = Math.max(this.zoom, this.lite ? 0 : 0.055);
         this.kick = Math.max(this.kick, 8.5 * this.shakeScale);
         break;
@@ -1857,7 +1892,12 @@ export class StageFX {
       c.save();
       c.translate(e.x, e.y);
       c.globalAlpha = Math.min(1, 1.6 * (1 - t)) * (this.lite ? 0.66 : 1);
-      if (e.kind === "iaido" || e.kind === "precision") {
+      if(e.kind==="flourish242"){
+        c.globalAlpha*=Math.min(1,tuning242.fx);
+        flourish242(c,e,t,this.lite||this.detail<.55||this.items.length>62);
+      }else if(e.kind==="link242"){
+        linkSpark242(c,t);
+      }else if (e.kind === "iaido" || e.kind === "precision") {
         const finish = e.kind === "iaido";
         const len = (finish ? 310 : 166) * Math.min(1, (1 - t) * 4.5);
         if (finish && focalMask && !this.lite) {
@@ -2122,7 +2162,9 @@ export class StageFX {
           c.save();
           c.globalAlpha = (1 - t / 0.65) * 0.72;
           if(!this.lite){
-            const u=t/.65,fall=Math.min(1,u*1.72);
+            const u=t/.65,fall=e.exit242===4?Math.max(0,(u-.34)*1.5):Math.min(1,u*1.72);
+            if(e.exit242===2)c.translate(Math.cos(e.angle)*e.size*fall*.71,Math.sin(e.angle)*e.size*fall*.71);
+            if(e.exit242===5)c.scale(1+.13*fall,1-.48*fall);
             const side=-(e.face||1),impact=Math.sin(Math.PI*fall);
             c.translate(side*e.size*.32*fall,e.size*(.18*fall*fall-.17*impact));
             c.rotate(side*(.47*fall-.09*impact));
@@ -2152,7 +2194,7 @@ export class StageFX {
           }
           c.restore();
         }
-        c.globalAlpha *= e.style ? .39 : .75;
+        c.globalAlpha *= e.exit242>=0?.14:e.style ? .39 : .75;
         stamp(c, img, 3, 0, 0, e.size * (0.85 + 0.75 * q), e.size * (0.85 + 0.75 * q), q * 0.33);
       }
       c.restore();

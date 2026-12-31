@@ -88,7 +88,7 @@ export function makeActors(api){
  for(const id of PACK_ART)atlas[id]=api.img(id);
  atlas.greeting=waveCel(atlas.care221);
  const kirin=bakeKirin(atlas.qilin240,atlas.ride219),shade=canopy(atlas.lumi);
- const mount=mount219(),p={x:0,y:0,face:1,drawn:0,ars:{weapon:0},attack:0,cast:0,dash:0,hitTimer:0,combo:0,buff:0};
+ const mount=mount219(),p={x:0,y:0,face:1,drawn:0,ars:{weapon:0,skill:{life:0}},attack:0,cast:0,dash:0,hitTimer:0,combo:0,buff:0};
  resetTravel(p);
  const rig=new LumiRig(),climate={weather:"clear",phase:"day"};
  const look={player:p,atlas,drawShadow:true,scale:1,face:1,lite:!!api.lite,outfit:api.s?.life?.outfit,appearance:api.s?.dragon?.appearance||1};
@@ -135,13 +135,24 @@ export function makeActors(api){
    p.dir.x=face;p.dir.y=0;p.gait.phase=.14+.49*ramp(u,.12,.4);
    p.gait.speed=.82;p.gait.turn=0;p.brake=0;
   }
+  // Primary attacks in the rail arena use the same cel exposure,
+  // hand projection and weapon choreography as free exploration.
+  const slash=attacking&&opt.slash242;
+  rig.hasFollowAtlas=!!(slash&&atlas.follow&&atlas.combat);
+  p.attack=0;p.ars.weapon=0;
+  if(rig.hasFollowAtlas){
+   p.total=slash.duration;p.attack=Math.max(.00001,slash.duration-slash.age);
+   p.at242=slash.k===5?.51:.32;p.hit=!slash.hit;
+   p.combo=slash.chain===0?4:slash.chain-1;p.ars.weapon=slash.k;
+  }
+  p.link242=opt.link242||0;
   p.cast=motion==="cast"||pose===5?.42:0;
   p.hitTimer=motion==="hurt"?.18:0;
   climate.weather=opt.rain?"rain":opt.cold?"snow":"clear";climate.lite=lite;
   look.drawShadow=opt.shadow!==false&&!air;look.face=face;look.scale=h/109;look.lite=lite;
   rig.update(p,dt,look.appearance,true,-1,false,climate);
   const sp=rig.sprite;
-  if(attacking){
+  if(attacking&&!rig.hasFollowAtlas){
    const pull=ramp(u,0,.18)-ramp(u,.18,.35),thrust=ramp(u,.14,.35)-ramp(u,.4,1);
    sp.tilt+=face*(-.135*pull+.075*thrust);sp.squashY-=.059*pull;
   }

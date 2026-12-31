@@ -5,10 +5,13 @@ import {WEAPONS} from "./arsenal.js";
 import {FIXED_DT} from "./perf.js";
 import {label} from "./cloud2.js";
 import {displayKey} from "./sky2.js";
+import {postTypes,setupPost242,stepPost242,timing242,range242,wind242} from "./post242.js";
 
 const modes = ["dummy","normal","elite","boss"];
 const modeLabels = ["木桩","普通","精英","星龙"];
 const modeHints = ["无限生命，可挑空与破韧","普通怪，清场后补充","晶甲守卫与变异精英","噬音星龙，四阶段演练"];
+const variants=Object.keys(postTypes);
+const trainingLabels=["重甲","浮空","拆招"];
 const keys = "UIOLJ";
 const primary = 24, finisher = 25, execution = 26, support = 27;
 const labels = [...skills241.map(s=>s.name),"普攻追击","K · 必杀","星穹斩","协同与余伤"];
@@ -37,6 +40,11 @@ function bucket(source,info,weapon) {
  }
 }
 
+// Match the same streak as Game.damage / markHit. Secondary damage stays
+// in the total and source chart, but does not extend the player's chain.
+const counts=(source)=>source!=="pet"&&source!=="burn"&&source!=="return"&&source!=="wall";
+const newRecord=()=>({id:0,start:0,span:0,hits:0,damage:0,crits:0,best:0,links:0,sequence:new Uint8Array(10),moves:0,last:-1});
+const historySize=8;
 function wipeCooldowns(g) {
  g.flow241?.cd?.fill(0);
  g.p.ars.skillCd=g.p.skill=g.kLock241=0;
@@ -50,10 +58,20 @@ export class Drill241 {
   this.page="guide";
   this.expanded=true;
   this.ledger=new Float64Array(labels.length);
+  this.history=Array.from({length:historySize},newRecord);
   this.reset(g);
  }
  reset(g){
+  if(this.demo&&this.release>0&&g.flow241.cast?.holding)g.flow241.cancel(true);
   this.stats=g.arena.stats;
+  this.round=(this.round||0)+1;
+  this.player=g.p;
+  this.previousLinks=g.flow241.rhythm.total;
+  const watch=g.mobs[0]?.watch242;
+  if(watch)watch.attempts=watch.perfect=watch.message=0;
+  this.active=null;
+  this.hits=this.crits=this.serial=this.bestDamage=this.lastHit=0;
+  this.lastCrit=false;
   this.ledger.fill(0);
   this.total=0;
   this.setWeapon(g.p.ars.weapon);
@@ -88,13 +106,45 @@ export class Drill241 {
    }
   }
  }
- hit(d,source,info){
+ hit(d,source,info,crit=false){
   if(!(d>0) || !Number.isFinite(d))return;
   const i=bucket(source,info,this.form);
   this.ledger[i]+=d;
   this.total+=d;
+  this.lastHit=d;
+  this.lastCrit=!!crit;
+  if(counts(source)){
+   this.hits++;
+   if(crit)this.crits++;
+   const sec=this.stats.combatTime;
+   if(!this.active||!(this.player.streak>0)){
+    const combo=this.active=this.history[this.serial%historySize];
+    combo.id=++this.serial;
+    combo.start=sec;
+    combo.hits=combo.crits=combo.damage=combo.best=combo.links=0;
+    combo.moves=0;
+    combo.last=-1;
+   }
+   const combo=this.active;
+   combo.hits++;
+   combo.damage+=d;
+   combo.span=sec-combo.start;
+   combo.best=Math.max(d,combo.best);
+   if(combo.last!==i){
+    if(combo.moves<combo.sequence.length)combo.sequence[combo.moves]=i;
+    combo.last=i;
+    combo.moves++;
+   }
+   if(crit)combo.crits++;
+   if(combo.damage>this.bestDamage)this.bestDamage=combo.damage;
+  }
   if(i===primary && (source==="sword" || source==="aircut" || source==="plunge") &&
     drills241[this.form][0][this.stage]==="J")this.cast(4);
+ }
+ get critRate(){return this.hits?100*this.crits/this.hits:0;}
+ record(n){
+  if(n<0||n>=Math.min(this.serial,historySize))return null;
+  return this.history[(this.serial-1-n)%historySize];
  }
  summary(){
   const entries=[];
@@ -112,6 +162,14 @@ export class Drill241 {
   this.reset(g);
   this.demo=true;
   this.wait=.38;
+  // A defender needs a genuine incoming attack; an idle target only shows
+  // the neutral swing. Start I shortly before the first telegraphed impact.
+  const m=g.mobs[0];
+  if(this.form===2)setupPost242(m,"aerial");
+  if(this.form===4||this.form===5){
+   setupPost242(m,"sentry");
+   this.wait=m.watch242.rest+wind242-.22;
+  }
   this.page="guide";
   this.expanded=true;
  }
@@ -119,13 +177,23 @@ export class Drill241 {
   if(this.stats!==g.arena.stats)this.reset(g);
   if(this.form!==g.p.ars.weapon)this.setWeapon(g.p.ars.weapon);
   if(this.unlimited)wipeCooldowns(g);
+  const f=g.flow241;
+  if(this.active&&f.rhythm.total>this.previousLinks)this.active.links+=f.rhythm.total-this.previousLinks;
+  this.previousLinks=f.rhythm.total;
+  if(this.active&&!(g.p.streak>0))this.active=null;
+  if(g.arena.mode==="dummy"&&g.mobs[0]?.post242)stepPost242(g,g.mobs[0]);
   if(!this.demo)return;
   if(this.release>0){
    this.release-=FIXED_DT;
    if(this.release<=0)g.command("flowRelease");
   }
   this.wait-=FIXED_DT;
-  if(this.wait>0)return;
+  // Teach the same golden follow-through that live input uses. Never cut
+  // off the last hit, interrupt the final recovery, or skip the J pursuit.
+  const c=f.cast;
+  const link=this.stage>0&&this.stage<4&&c?.u>=.83&&c.hits===c.beats.length&&
+   f.rhythm.window(c,g.p.attack,g.p.total,f.clock);
+  if(this.wait>0&&!link)return;
   if(this.stage===4){
    this.demo=false;
    g.note("示范结束 · 试试自己连一遍");
@@ -184,14 +252,16 @@ function change(g,op){
  }
  const d=getDrill(g);
  if(op==="fold")d.expanded=!d.expanded;
- else if(op==="guide"||op==="damage"){d.page=op;d.expanded=true;}
+ else if(op==="guide"||op==="damage"||op==="history"){d.page=op;d.expanded=true;}
  else if(op==="free"){
   d.unlimited=!d.unlimited;
   if(d.unlimited)wipeCooldowns(g);
  }else if(op==="slow")d.slow=!d.slow;
- else if(op==="reset"||modes.includes(op)||op==="waves"){
-  const to=op==="reset"?g.arena.mode:op;
-  if(g.setArenaMode(to)){
+ else if(op==="reset"||modes.includes(op)||variants.includes(op)||op==="waves"){
+  const to=op==="reset"?(g.mobs[0]?.post242||g.arena.mode):op;
+  const variant=variants.includes(to);
+  if(g.setArenaMode(variant?"dummy":to)){
+   if(variant)setupPost242(g.mobs[0],to);
    if(to==="waves")retire(g.arena);
    else d.reset(g);
   }
@@ -227,10 +297,16 @@ function mount(g,hud){
      </div>
      <div class="dj-stats">
       <div>秒伤<b>0</b></div><div>总伤害<b>0</b></div><div>最高连击<b>0</b></div>
-      ${control("clear","归零","只清空伤害及连击统计")}
+      <div>本次伤害<b>0</b></div><div>单次最高<b>0</b></div><div>暴击率<b>0%</b></div>
+      ${control("clear","归零","清空所有统计记录，保留当前目标与技能冷却")}
      </div>
      <div class="dj-body">
-      <div class="dj-target">${modes.map((m,i)=>control(m,modeLabels[i],modeHints[i])).join("")}</div>
+      <div class="dj-target">
+       ${control("dummy","木桩",modeHints[0])}
+       ${variants.map((m,i)=>control(m,trainingLabels[i],postTypes[m].hint242)).join("")}
+       ${modes.map((m,i)=>i?control(m,modeLabels[i],modeHints[i]):"").join("")}
+      </div>
+      <div class="dj-cue"><span></span><strong></strong></div>
       <div class="dj-blades">${WEAPONS.map((w,i)=>control(commands[i],
        `<i style="background-position:${i%3*50}% ${i<3?0:100}%"></i>${w.name}<kbd></kbd>`,
        w.name+" · "+routes241[i])).join("")}</div>
@@ -239,13 +315,20 @@ function mount(g,hud){
         ${buttonKey("slow","半速","9","以半速练习，秒伤按游戏内时间统计")}
         ${buttonKey("reset","重置","8","目标复位，生命、星力、冷却与统计重置")}
       </div>
-      <div class="dj-tabs">${control("guide","连招拆解")}${control("damage","伤害构成")}</div>
+      <div class="dj-tabs">${control("guide","连招拆解")}${control("damage","伤害构成")}${control("history","连击记录")}</div>
       <div class="dj-guide">
        <ol>${'<li><kbd></kbd><b></b><span></span></li>'.repeat(4)}</ol>
        <div><span></span>${control("demo","","从木桩起点半速演示一次连招，重置目标与统计")}</div>
       </div>
       <div class="dj-chart" hidden></div>
-      <div class="dj-tail">自由练习 · 无奖励 ${control("waves","返回三波 ›","重开经典三波试剑，关闭辅助")}</div>
+      <div class="dj-history" hidden>
+       <div class="dj-lead">单套最高伤害 <strong>0</strong></div>
+       <div class="dj-list">
+        <span>连续命中后，可查看最近八套记录</span>
+        ${'<div hidden><strong></strong><span></span><b></b><small></small><em></em></div>'.repeat(historySize)}
+       </div>
+      </div>
+      <div class="dj-tail" title="自由练习不消耗存档资源，也不会发放奖励。"><span>设置可调整顿帧、镜头与刀光</span> ${control("waves","返回三波 ›","重开经典三波试剑，关闭辅助")}</div>
      </div>
    </div>`;
  const q=s=>root.querySelector(s);
@@ -264,6 +347,7 @@ function mount(g,hud){
   elapsed:q(".dj-head small"),numbers:root.querySelectorAll(".dj-stats b"),
   steps:root.querySelectorAll(".dj-guide li"),message:q(".dj-guide div span"),
   body:q(".dj-body"),guide:q(".dj-guide"),chart:q(".dj-chart"),
+  cue:q(".dj-cue"),history:q(".dj-history"),records:q(".dj-list").children,best:q(".dj-lead strong"),
   weapon:-1,stage:-1,lastTotal:-1,lastDrill:null
  };
 }
@@ -303,7 +387,8 @@ function fillGuide(ui,d){
  ui.weapon=w;
 }
 function chart(ui,d){
- if(d===ui.lastDrill&&d.total===ui.lastTotal)return;
+ if(d===ui.lastDrill&&d.round===ui.chartRound&&d.total===ui.lastTotal)return;
+ ui.chartRound=d.round;
  ui.lastTotal=d.total;
  ui.lastDrill=d;
  const rows=d.summary();
@@ -329,6 +414,67 @@ function chart(ui,d){
   col[3].style.backgroundColor=tones241[r.id>>2]||"#ffe49b";
  }
 }
+function history(ui,d){
+ const same=d===ui.lastHistory&&ui.historyRound===d.round&&d.serial===ui.serial;
+ if(same&&d.total===ui.historyTotal&&d.active===ui.chain&&ui.comboLinks===d.active?.links)return;
+ ui.historyRound=d.round;
+ ui.comboLinks=d.active?.links;
+ ui.lastHistory=d;
+ ui.serial=d.serial;
+ ui.historyTotal=d.total;
+ ui.chain=d.active;
+ text(ui.best,d.bestDamage);
+ const list=ui.records;
+ hidden(list[0],d.serial>0);
+ // Once archived, a row never changes until a new chain moves it down.
+ for(let i=0;i<(same?1:historySize);i++){
+  const row=list[i+1],record=d.record(i);
+  hidden(row,!record);
+  if(!record)continue;
+  const cell=row.children;
+  const live=record===d.active;
+  row.classList.toggle("live",live);
+  text(cell[0],live?"进行中":"#"+record.id);
+  text(cell[1],record.hits+" 连击"+(record.links?"  ✦ "+record.links:""));
+  text(cell[2],Math.round(record.damage));
+  const n=Math.min(record.moves,record.sequence.length);
+  let route=labels[record.sequence[0]];
+  for(let j=1;j<n;j++)route+=" → "+labels[record.sequence[j]];
+  if(record.moves>n)route+=" …";
+  text(cell[3],route);
+  text(cell[4],record.crits+" 暴击 · "+record.span.toFixed(1)+"s");
+  row.title=route+"\n完美衔接 "+record.links+" 次 · 单次最高 "+Math.round(record.best)+" · 暴击率 "+(record.crits*100/record.hits).toFixed(1)+"%";
+ }
+}
+function cue(ui,g,d,m){
+ const node=ui.cue,watch=m?.watch242;
+ let prompt=m?.guide242?.hint242||modeHints[modes.indexOf(g.arena.mode)],badge="",state="normal";
+ if(watch){
+  badge="精准 "+watch.perfect+"/"+watch.attempts;
+  if(watch.message>0)prompt=watch.result;
+  else if(m.broken>0||m.frozen>0||m.stun>0)prompt="机偶已被打断";
+  else if(watch.wind>0){
+   if(watch.wind>timing242){
+    prompt="红扇预警 · 等待金光";
+    state="alert";
+   }else{
+    state="ready";
+    prompt=d.form===4?"按 "+label(g.s,"KeyI")+" 精准反击":d.form===5?"按 "+label(g.s,"KeyI")+" 架剑防御":"闪避或换太刀反击";
+   }
+  }else if(Math.hypot(g.p.x-m.x,g.p.y-m.y)>range242)prompt="靠近机偶，练习拆招";
+  else if(d.form!==4)prompt="换太刀，练精准反击";
+  else prompt="扇面转金时按 "+label(g.s,"KeyI");
+ }else if(m?.post242==="armor"){
+  prompt=m.broken>0?"重甲已破 · 全力输出":"重甲减伤 45% · 不可挑空";
+  badge=m.broken>0?"破绽":"韧 "+Math.ceil(m.poise);
+ }else if(m?.post242==="aerial"){
+  prompt=m.launch>0?"按 "+label(g.s,"KeyJ")+" 追空":"延长浮空 · 挑飞后追击";
+  badge=m.lift>0?"高度 "+Math.round(m.lift):"";
+ }
+ if(node.dataset.state!==state)node.dataset.state=state;
+ text(node.firstChild,prompt);
+ text(node.lastChild,badge);
+}
 let ui=null;
 function update(g){
  const d=getDrill(g);
@@ -343,9 +489,14 @@ function update(g){
  text(ui.numbers[0],stats.dps);
  text(ui.numbers[1],stats.totalDamage);
  text(ui.numbers[2],stats.maxCombo);
- if(ui.maxHit!==stats.maxHit){
-  ui.numbers[1].title="单次最高伤害 "+stats.maxHit;
-  ui.maxHit=stats.maxHit;
+ text(ui.numbers[3],Math.round(d.lastHit));
+ ui.numbers[3].classList.toggle("crit",d.lastCrit);
+ text(ui.numbers[4],stats.maxHit);
+ if(ui.hits!==d.hits||ui.crits!==d.crits){
+  ui.hits=d.hits;
+  ui.crits=d.crits;
+  text(ui.numbers[5],d.hits?d.critRate.toFixed(1)+"%":"—");
+  ui.numbers[5].title=d.crits+" 暴击 / "+d.hits+" 次有效命中";
  }
  if(ui.weapon!==d.form)fillGuide(ui,d);
  if(ui.body.hidden===d.expanded){
@@ -353,14 +504,20 @@ function update(g){
   b.fold.firstChild.nodeValue=d.expanded?"收起 ":"展开 ";
  }
  if(!d.expanded)return;
- for(const k of modes)active(b[k],k===g.arena.mode);
+ const target=g.mobs[0],mode=target?.post242||g.arena.mode;
+ for(const k of modes)active(b[k],k===mode);
+ for(const k of variants)active(b[k],k===mode);
+ cue(ui,g,d,target);
  for(let i=0;i<commands.length;i++)active(b[commands[i]],i===d.form);
  active(b.free,d.unlimited);
  active(b.slow,d.slow);
  active(b.guide,d.page==="guide");
  active(b.damage,d.page==="damage");
  hidden(ui.chart,d.page!=="damage");
- hidden(ui.guide,!ui.chart.hidden);
+ active(b.history,d.page==="history");
+ hidden(ui.history,d.page!=="history");
+ hidden(ui.guide,d.page!=="guide");
+ if(!ui.history.hidden)return history(ui,d);
  if(!ui.chart.hidden)return chart(ui,d);
  if(ui.stage!==d.stage){
   ui.stage=d.stage;

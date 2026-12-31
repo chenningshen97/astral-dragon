@@ -1,4 +1,5 @@
 // Impact state lives on combatants, never in the save. Times are simulation seconds.
+import { pressure242 } from "./tempo242.js";
 import { dist, move, walk } from "./world.js";
 export const AIR_BEATS = [0.095, 0.215, 0.345, 0.56];
 export const AIR_DURATION = 0.76;
@@ -112,6 +113,11 @@ export function applyPoise(g, m, blocked) {
   if (!m.poiseMax || m.resist || m.broken || sealed(m)) return;
   let n = breakForce(m.source, m.hitMeta);
   if (!n) return;
+  if(!blocked&&m.hitMeta?.direct242){
+    const h=m.hitMeta;
+    if(giant(m))n*=pressure242(h.form,m.source,h,dist(g.p,m),g.flow241?.exposed(m));
+    else if(h.linked242&&!h.precise)n*=1.2;
+  }
   if (blocked) n *= 0.45;
   else if(m.hitMeta?.edgeCue===3)n+=11;
   else if(m.hitMeta?.crestBreak)n+=12;
@@ -125,6 +131,7 @@ export function applyPoise(g, m, blocked) {
   m.executionReserved = false;
   m.broken = m.brokenMax = giant(m) ? 2.0 : 1.8;
   m.breakFlash = giant(m) ? 0.45 : 0.24;
+  if (giant(m)) m.weak242 = g.time + .26;
   m.stun = Math.max(m.stun, m.broken);
   m.wind = m.rush = m.retreat = m.pounce = 0;
   m.safeZone = null;

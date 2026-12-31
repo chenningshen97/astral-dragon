@@ -150,18 +150,19 @@ export function rate(r, source, action, meta) {
     move === "sword"
       ? Math.max(0.1, 1 - r.repeats * 0.2)
       : Math.max(0.45, 1 - r.repeats * 0.15);
-  const earned = (values[move] + variety) * decay * bonus;
+  const earned = (values[move] + variety) * decay * bonus+(meta?.linked242?6:0);
   const before = r.points;
   // A held ground combo can maintain a high grade but cannot earn S by itself.
   setPoints(
     r,
     r.points +
-      (move === "sword"
+      (move === "sword"&&!meta?.linked242
         ? Math.min(earned, Math.max(0, 40 - r.points))
         : earned),
   );
   const applied = Math.round((r.points - before) * 10) / 10;
   const tags = [];
+  if(meta?.linked242)tags.push("完美衔接");
   if (variety > 0) tags.push("招式变化");
   if (bonus > 1) tags.push("连续无伤");
   // Merge consecutive basic attacks to avoid UI spam while displaying exact real delta.

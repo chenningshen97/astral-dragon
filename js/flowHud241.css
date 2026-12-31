@@ -86,3 +86,7 @@
 .book241 footer{font-size:.92em;color:#c9d2ef;text-align:center;margin-top:14px}
 @media(max-width:1030px){.quad241,.path241{gap:5px}.quad241 article{padding:7px;gap:8px}.path241 button{gap:7px;padding:6px}.quad241 small{display:block;margin:0}}
 @media(max-width:700px){.quad241{grid-template-columns:1fr}.summary241,.try241,.path241 button{display:grid;gap:5px}.book241 nav{grid-template-columns:repeat(3,1fr)}}
+#hud #pad #flowMeter241.link242{border-color:#fff1aa;box-shadow:inset 0 0 12px #ffbc4140,0 0 7px #ffc85f99}
+#hud #pad #flowMeter241.link242 #caption241{color:#fff1a9;text-shadow:0 0 6px #ec8735}
+.book241 .tip242{margin:5px 0 8px;color:#ccd8fa;font-size:13px;line-height:1.55}
+.book241 .tip242 b{color:#ffdb8a}

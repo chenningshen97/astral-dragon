@@ -5,7 +5,7 @@ import {move} from "./world.js";
 import {beginFusion} from "./pact218.js";
 import {strikes,clearDodge} from "./combat.js";
 const {min,max,hypot,round}=Math;
-const boss=m=>giant(m)||m.type===7||!!m.duel?.boss;
+const boss=m=>m.post242==="armor"||m.post242==="sentry"||giant(m)||m.type===7||!!m.duel?.boss;
 export function ground241(g){
  const p=g.p,meta={};
  g.kLock241=0;g.kSpan241=0;g.stats241=null;
@@ -19,6 +19,7 @@ export function ground241(g){
    for(let j=0;j<n;j++)if(!move(g.s.zone,p,dx/n,dy/n))break;
   },
   cooldown:()=>(g.stats241||stats(g.s)).artCoolMult,
+  onCounter242:()=>g.emit("fx","focus242",p),
   sound:(kind,id)=>g.emit("flow241",kind,id),
   heal(rate){const st=stats(g.s);g.s.hp=min(st.max,g.s.hp+round(st.max*rate));},
   onStart(c){
@@ -42,11 +43,13 @@ export function ground241(g){
    const st=g.stats241||stats(g.s),before=m.hp;
    meta.form=c.w;meta.slot241=c.slot;meta.weight=h.critical||h.breakPower>=2?4:c.slot===3?3:2;
    meta.break241=round(h.breakPower*(c.slot===3?12:9));meta.hitStun=h.stun;
-   meta.swingSerial=c.serial;
-   meta.accent241=!c.serial?0:c.hits===c.beats.length?2:c.hits===1?1:0;
+   meta.swingSerial=c.serial;meta.passive242=h.passive242;
+   meta.parry242=c.id===17?c.parried:0;meta.index242=c.hits;
+   meta.delay242=c.id===19&&!h.passive242&&c.hits<c.beats.length?(c.beats[c.hits]-c.beats[c.hits-1])*c.duration:0;
+   meta.accent241=h.passive242||!c.serial?0:c.hits===c.beats.length?2:c.hits===1?1:0;
    meta.chargeTier=c.id===23?c.stage:0;
    meta.timed241=c.id===23&&c.held>=(c.branch===2?.84:1.2)&&c.held<(c.branch===2?1:1.36);
-   meta.finisher=!!(c.slot===3&&c.beats&&c.hits===c.beats.length);
+   meta.finisher=!!(!h.passive242&&c.slot===3&&c.beats&&c.hits===c.beats.length);
    meta.knockMult=h.pull?0:meta.finisher?.8:.09;
    const crit=h.critical||Math.random()<(st.critRate||0);
    g.damage(m,max(1,round(st.atk*st.power*power*(crit&&!h.critical?(st.critMult||1.4):1))),crit,
@@ -67,7 +70,7 @@ export function ground241(g){
      }
     }
    }
-   if(c.serial&&c.energyBeat!==c.hits){
+   if(!h.passive242&&c.serial&&c.energyBeat!==c.hits){
     c.energyBeat=c.hits;
     g.addComboCharge(2);
     const bonus=c.id===23&&meta.finisher?(st.talents?.finisherEnergy||0):0;
@@ -98,7 +101,9 @@ export function flowCommand241(g,name,dir){
   if(g.echo2?.seal>0&&!(name==="flow1"&&p.ars.weapon>=4)){g.note("封术中 · 可用普攻、招架或闪避");return false;}
   if(p.mounted||p.flying){g.note("落地、下骑后使用六武技");return false;}
   if(dir&&hypot(dir.x,dir.y)>.12)p.dir=dir;
-  return f.start(+name[4]);
+  const slot=+name[4];
+  if(f.cd[f.weapon*4+slot]<=.19)f.rhythm.press(f,slot,p.attack,p.total);
+  return f.start(slot);
  }
  if(name==="skill"||name==="ultimate"){
   if(g.kLock241>0)return false;
@@ -106,10 +111,22 @@ export function flowCommand241(g,name,dir){
   if(f.cast&&(!p.skill||p.energy>=100))f.cancel(true);
   if(f.cast)return false;
  }
+ if(name==="attack")f.rhythm.press(f,-1,p.attack,p.total);
  if(!f.cast)return;
  if(name==="attack"&&f.cast.u>=.53&&f.cast.id===9){f.cancel(true);return;}
  if(name==="execute"&&f.cast.u>.55){f.cancel(true);return;}
  if(name==="dash"&&((p.dashCharges||0)>0||p.cool<=0))return f.cancel()?undefined:false;
- if(name==="attack"){if(f.cast.duration-f.cast.age<.16)g.buf=.2;return false;}
+ if(name==="attack"){
+  const c=f.cast;
+  if(!c.holding&&c.u>=(c.slot===3?.87:.75)&&c.hits===c.beats.length){
+   f.cancel(true);g.buf=.18;return true;
+  }
+  if(!c.holding&&c.duration-c.age<=.2)g.buf=.22;
+  return false;
+ }
+ if(name?.startsWith("weapon")&&f.cast.slot!==3&&f.cast.u>.8&&f.cast.hits===f.cast.beats.length&&
+    f.rhythm.hit&&/^weapon[0-5]$/.test(name)&&+name[6]!==f.weapon&&g.p.ars.switchCd<=0&&!g.arena?.lesson){
+  f.cancel(true);p.ars.linkWindow=.45;return;
+ }
  if(name==="dash"||name==="rise"||name==="fly"||name==="ride"||name==="pair"||name==="chargeStart"||name?.startsWith("weapon"))return false;
 }

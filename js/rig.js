@@ -1,3 +1,4 @@
+import {hand242,motion242} from "./motion242.js";
 import {flowCell241,flowPose241} from "./flowPose241.js";
 import {Flow232} from "./living232.js";
 import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
@@ -1231,7 +1232,7 @@ export class LumiRig {
     this.wings = new WingRig();
     this.silkLeft = new Streamer(-1);
     this.silkRight = new Streamer(1);
-    this.action241={};this.cel241={};
+    this.action241={};this.cel241={};this.stroke242={};this.cutting242=false;
     this.sprite = {
       sheet: "lumi",
       index: 4,
@@ -1285,6 +1286,7 @@ export class LumiRig {
   }
 
   reset() {
+    this.cutting242=false;
     this.state = "Idle";
     this.prevState = "Idle";
     this.stateTime = 0;
@@ -1490,6 +1492,7 @@ export class LumiRig {
     this.acting.weather=climate?.weather||"clear";
     this.acting.sun=climate?.phase==="day"&&this.acting.weather==="clear";
     stance222(p,sp,this.time,quiet,!!climate?.lite);
+    this.cutting242=this.hasFollowAtlas&&motion242(sp,p,this.stroke242);
     this.acting.update(p,sp,h,this.time,this.state,isQuietIdle && sp.motion<0,gesture,actionProgress);
     this.flow232.step(p,h,travel,isQuietIdle,climate,this.time);
     this.flow232.perform(p,sp,this.acting,this.time,quiet&&sp.row==="front"&&!p.drawn);
@@ -1909,7 +1912,8 @@ export class LumiRig {
         (this.state === "Idle" || this.state === "Blink" || this.state === "Stop" || this.state === "Interact");
       if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
       const loose = !lite && drawLooseEnds(c,image,this,sp,silhouettes[sp.index]);
-      if(tech)flowCell241(c,image,sp,flow,cue,lite);
+      if(tech)flowCell241(c,image,sp,flow,cue,lite,opts.player);
+      else if(this.cutting242)hand242(c,image,sp,opts.player,this.stroke242,lite,weaponStyle,opts.outfit?.weapon);
       else drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon, drawn);
       if (loose) c.restore();
       if (planted) {
@@ -1963,7 +1967,7 @@ export class LumiRig {
       c.restore();
     }
     // Keep the equipped weapon mote on the projected point of the longer blade.
-    if (weaponStyle && (sp.fx === "attack" || sp.fx === "chargeAttack" || sp.fx === "counter")) {
+    if (!this.cutting242 && weaponStyle && (sp.fx === "attack" || sp.fx === "chargeAttack" || sp.fx === "counter")) {
       c.save();
       c.globalCompositeOperation = "lighter";
       c.globalAlpha *= 0.45;

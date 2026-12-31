@@ -21,6 +21,14 @@ export function book241(s,w,label,practice){
  const l=level241(s,w),n=s.forge217?.hits?.[w]||0,max=l===30;
  const prog=max?100:Math.min(100,Math.round(100*(n-floor(l))/(floor(l+1)-floor(l))));
  const steps=[...combos[w]].map(k=>'<kbd>'+label(s,'Key'+k)+'</kbd>').join(' › ');
+ const focus=[
+  "连击末段会放出月牙剑气，连续命中可稳定削韧。",
+  "贴身交替切入，绕到背后增伤。分身可追击破绽。",
+  "保持枪尖距离，尖端命中能额外削韧。首领免挑飞。",
+  "冰雷破甲，三印引爆。完美衔接让前三式冷却各缩短 0.55 秒。",
+  "架势前 0.32 秒精准反击，收刀时引爆斩痕。",
+  "按住末式，听两次蓄力提示再松手，重击破甲。"
+ ][w];
  const info=meters241[w],list=skills241.slice(w*4,w*4+4);
  let html='<div class="book241" style="--tone:'+tones241[w]+';--row:'+pos(w)+'%"><nav>';
  WEAPONS.forEach((v,i)=>{html+='<button data-action="school241:'+i+'" aria-pressed="'+(i===w)+'">'+v.name+'</button>';});
@@ -28,6 +36,7 @@ export function book241(s,w,label,practice){
  '<div class="quad241">';
  for(const q of list)html+='<article><i class="seal241" style="--col:'+q.slot*100/3+'%"></i><div><b><kbd>'+label(s,codes241[q.slot])+'</kbd> '+q.name+'</b><small>冷却 '+cooldown(q,s)+' 秒　·　'+q.hits.length+' 段</small><p>'+q.desc+'</p></div></article>';
  html+='</div><div class="try241"><b>起手推荐　'+steps+'</b><span>'+label(s,"KeyK")+'　'+WEAPONS[w].skill+' / '+WEAPONS[w].ultimate+'　　'+label(s,"KeyY")+'　星穹斩</span></div>'+
+ '<p class="tip242"><b>✧ 完美衔接</b>　命中后，武器栏亮金时点按普攻或下一式。接中可回能、增加评分与破韧。'+focus+'</p>'+
  '<h3>招式研习 <small>'+ (practice?'试剑仅供预览，退出试剑后可选流派':'每行二选一 · 随时免费切换 · 实战命中可提升熟练度')+'</small></h3>';
  rank241.forEach((rank,k)=>{
   const choices=k===2?forms241[w]:paths[k],locked=l<rank;
@@ -68,7 +77,9 @@ export function hud241(g,label){
  for(let i=0;i<info.max;i++)on(rail.children[i],"lit241",w===3?(f.markMask&(1<<i)):i<m);
  on(kbar,"full241",ready);
  text(count,m+"/"+info.max);
- text(caption,c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
+ const open=f.rhythm.window(c,g.p.attack,g.p.total,f.clock);
+ on(kbar,"link242",open||g.p.link242>0);
+ text(caption,g.p.link242>0?"完美衔接":open?"✧ 接招":c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
  for(let i=0;i<4;i++){
   const {b,cd,shade}=btns[i],id=w*4+i,rem=f.cd[id];
   const ratio=c?.id===id&&c.holding?1-c.charge:rem/(f.span[id]||1);

@@ -1,4 +1,6 @@
-// Multi-layered WebAudio combat sound engine (v1.5.3「剑影交响」).
+// The 2.4.2 weapon bank and the existing recorded surface bank share one
+// capped WebAudio mixer. Stems are built outside the render loop.
+import { warm242, planFoley242, KEYS242, VARIANTS242 } from "./foley242.js";
 // - Pre-decoded CC0 recorded foley AudioBuffer bank under art/audio/*.mp3 (67 clips).
 // - Zero simple sine/triangle beeps for primary attacks or hits.
 // - Non-repeating random variant rotation, 0.96~1.04 pitch jitter, ±6% gain jitter.
@@ -105,6 +107,8 @@ let preloadStarted = false;
 let decodedCount = 0;
 let totalSamples = 0;
 const decodedBank = new Map();
+const bank242 = Object.create(null);
+const variant242 = Object.create(null);
 const lastVariant = Object.create(null);
 const lastPlayed = Object.create(null);
 
@@ -184,6 +188,8 @@ export function getSfxVolume() {
 export function getAudioStats() {
   return {
     loaded: decodedCount,
+    weaponStems: KEYS242.reduce((n,k)=>n+(bank242[k]?.length||0),0),
+    weaponStemTotal: KEYS242.length * VARIANTS242,
     total: totalSamples || Object.values(COMBAT_AUDIO_MANIFEST).reduce((a, b) => a + b.length, 0),
     activeVoices,
     maxVoices: MAX_VOICES,
@@ -257,6 +263,7 @@ function ensureGraph() {
     master.connect(compressor);
     compressor.connect(ctx.destination);
 
+    warm242(ctx,bank242);
     preloadCombatSamples(ctx);
 
     fetch(new URL("../art/impacts.wav", import.meta.url))
@@ -292,7 +299,7 @@ function canPlay(tag, minGap = 0.025, priority = 1) {
   if (priority <= 0 && activeVoices >= SUPPORT_VOICE_LIMIT) return false;
   if (activeVoices >= MAX_VOICES) return false;
   const now = ctx.currentTime;
-  if (tag && now - (lastPlayed[tag] || -1) < minGap) return false;
+  if (tag && now - (lastPlayed[tag] ?? -1) < minGap) return false;
   if (tag) lastPlayed[tag] = now;
   return true;
 }
@@ -326,13 +333,15 @@ function playLegacySlot(slot, gain, pitch = 1, pan = 0) {
 }
 
 function playSample(category, gain = 0.72, opts = {}) {
+  const file = pickVariant(category);
+  return playBuffer(file ? decodedBank.get(file) : null,gain,opts);
+}
+
+function playBuffer(buffer,gain,opts) {
   const { delay = 0, pan = 0, pitchScale = 1, priority = 1 } = opts;
-  if (!on || !ctx || document.hidden) return false;
+  if (!buffer || !on || !ctx || document.hidden) return false;
   if (priority <= 0 && activeVoices >= SUPPORT_VOICE_LIMIT) return false;
   if (activeVoices >= MAX_VOICES) return false;
-  const file = pickVariant(category);
-  const buffer = file ? decodedBank.get(file) : null;
-  if (!buffer) return false;
 
   const src = ctx.createBufferSource();
   const amp = ctx.createGain();
@@ -345,6 +354,11 @@ function playSample(category, gain = 0.72, opts = {}) {
   if (typeof ctx.createStereoPanner === "function" && Math.abs(pan) > 0.015) {
     const panner = ctx.createStereoPanner();
     panner.pan.value = Math.max(-0.65, Math.min(0.65, pan));
+    if (Number.isFinite(opts.endPan)) {
+      const begin = ctx.currentTime + delay;
+      panner.pan.setValueAtTime(panner.pan.value, begin);
+      panner.pan.linearRampToValueAtTime(opts.endPan, begin + Math.min(.18, buffer.duration*.55));
+    }
     amp.connect(panner);
     tail = panner;
   }
@@ -779,28 +793,76 @@ export function planCombatAudio(type, o, d, crit, originX = listenerX) {
   return null;
 }
 
+function nextStem(key) {
+  const pool = bank242[key];
+  if (!pool?.length) return null;
+  const prev = variant242[key];
+  let index = Math.floor(Math.random()*pool.length);
+  if (prev===index && pool.length>1) {
+    index=(index+1+Math.floor(Math.random()*(pool.length-1)))%pool.length;
+  }
+  variant242[key]=index;
+  return pool[index];
+}
+
+let sliceIndex=0;
+const slicePitch=[.91,1.05,.98,1.16,.95,1.22];
+const coldEdge=["whoosh_light","slash_mid","thrust",null,"fx_sheathe","whoosh_heavy"];
+function playFoley242(cue) {
+  // A single heavy strike can touch an entire mob. Only one impact may
+  // win this audio quantum; reflections do not add more voices.
+  if (cue.residual && ctx.currentTime-(lastPlayed.bladeAir??-1)<.34) return true;
+  if (!canPlay(cue.tag,cue.gap,cue.minor?0:2)) return true;
+  // Build a left/right flurry instead of retriggering a full bass transient
+  // on every contact. The last stroke always keeps the centred downbeat.
+  let pan=cue.pan||0;
+  const delay=cue.delay||0;
+  if(cue.flurry){
+    sliceIndex=(sliceIndex+1)%slicePitch.length;
+    cue.pitch*=slicePitch[sliceIndex];
+    pan=pan*.67+(sliceIndex&1?-.14:.14);
+    cue.endPan=pan+(sliceIndex&1?.14:-.14);
+  }
+  const buffer=nextStem(cue.key);
+  if (!buffer) {
+    // A very early attack can arrive before the first worker packet.
+    const cold=cue.surface || (cue.key.startsWith("air")?"whoosh_light":
+      cue.key==="sheath"?"fx_sheathe":cue.key==="tension"?"whoosh_heavy":"fx_parry");
+    playSample(cold,cue.gain*.72,{pan,pitchScale:cue.pitch});
+    return true;
+  }
+  if (cue.heavy) {
+    if (cue.finish) duckMusic(.47,.14,.36);
+    else duckMusic(.7,.055,.2);
+  }
+  playBuffer(buffer,cue.gain,{pan,endPan:cue.endPan,pitchScale:cue.pitch,delay});
+  if(cue.key.startsWith("air")) {
+    // A thin recorded edge under the moving airflow, without the punch
+    // or metal clang of actual contact.
+    const profile=coldEdge[Number(cue.key.slice(3))];
+    if(profile)playSample(profile,.197,{pan,priority:0,pitchScale:cue.pitch,duration:.172});
+  }
+  if(cue.flurry&&cue.air) {
+    playBuffer(nextStem(cue.air),.27,{pan,endPan:cue.endPan,pitchScale:cue.pitch,priority:0});
+  }
+  if(cue.detail==="sheath"){
+    // Delayed iai detonation: the tsuba and collar click just before
+    // the cut opens. Do not schedule anything if the slash was cancelled.
+    playBuffer(nextStem("sheath"),.95,{pan});
+  } else if(cue.detail==="spark"){
+    playBuffer(nextStem("spark"),.37,{pan,priority:0,delay:.006});
+  }
+  if(cue.surface&&!cue.minor) {
+    // Mix the recorded contact material quietly beneath the weapon model.
+    playSample(cue.surface,cue.finish?.206:.167,{pan,priority:0,delay,duration:.148});
+  }
+  return true;
+}
+
 export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
-
-  // Short foley layers use the existing game limiter and volume controls.
-  if(type==="flowCast"||type==="flowHeavy"||type==="flowReady"||type==="flowHit"||type==="flowParry"){
-    if(!canPlay(type,type==="flowHit"?.08:.058,0))return;
-    const id=Number(o)||0,w=id>>2,k=id&3;
-    if(type==="flowReady"){playSample("fx_bell",.26,{pitchScale:1.17});return;}
-    if(type==="flowParry"){playSample("fx_parry",.76);playSample("fx_bell",.26,{delay:.07});return;}
-    const pitch=[1.04,1.22,.94,1.13,1,.75][w]-.028*k;
-    if(type==="flowCast"){
-      const cut=["thrust","spin","fx_air","fx_air","whoosh_light","spin","fx_void","whoosh_light","thrust","slash_mid","thrust","whoosh_heavy","fx_flame","fx_ice","fx_void","fx_air","slash_mid","fx_bell","spin","fx_air","whoosh_heavy","fx_parry","spin","fx_flame"][id];
-      playSample(cut,.53,{pitchScale:pitch});
-      if(k===3||w===3)playSample(w===5?"fx_rupture":w===4?"thrust":"fx_bell",.24,{pitchScale:pitch,delay:.08});
-    }else if(type==="flowHit"){
-      playSample(w===2?"thrust":w===1?"slash_mid":"hit_normal",.42,{pitchScale:pitch});
-    }else{
-      playSample(w===5||w===2?"fx_slam":w===3?"fx_void":"hit_crit",.55,{pitchScale:pitch});
-      playSample(w===4?"slash_mid":w===0?"fx_ice":"fx_rupture",.32,{pitchScale:pitch,delay:.035});
-    }
-    return;
-  }
+  const cue=planFoley242(type,o,d,crit,computeStereoPan(o?.x));
+  if(cue)return playFoley242(cue);
   if(type==="railStep"){
     if(canPlay(type,.114,0)){
       sweep(380+Math.random()*180,85,.086,.062,0,.8);

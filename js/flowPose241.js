@@ -1,5 +1,8 @@
-import {blade,baseInk,glint,glow,ink,TAU,ease,sat} from "./flowInk241.js";
-const {sin,cos,atan2}=Math;
+import {baseInk,TAU,ease,sat,windowed} from "./flowInk241.js";
+import {skills241} from "./flowData241.js";
+import {bladePose} from "./heldBlade.js";
+import {equipped242,paintBody242,correctPitch242,reach242} from "./motion242.js";
+const {sin,cos,PI,max,min}=Math;
 // Pose tracks in normalized attack time. An exposed drawing changes on the
 // beat, but center of mass, grip pitch, launch and recoil move continuously.
 // [beat, cel, vertical displacement, bank, horizontal weight, stretch, wrist]
@@ -40,7 +43,7 @@ const tracks=[
 function clock(a,u){return a.id===11?(u<.57?u*.72/.57:.72+(u-.57)*.28/.43):u;}
 export function flowPose241(flow,t,out){
  const a=flow?.cast;
- if(!a){out.index=-1;out.rise=out.tilt=out.dx=out.dy=out.swing=0;out.sx=out.sy=1;return out;}
+ if(!a){out.index=-1;out.rise=out.tilt=out.dx=out.dy=out.swing=0;out.sx=out.sy=1;out.charge=out.pull=out.trail=out.flash=0;return out;}
  const u=clock(a,sat(a.u)),track=tracks[a.id];
  let i=1;while(i<track.length-1&&u>track[i][0])i++;
  const before=track[i-1],after=track[i],w=ease(u,before[0],after[0]),p=1-w;
@@ -51,7 +54,9 @@ export function flowPose241(flow,t,out){
  if(a.holding){
   const h=sat((a.held??a.age)/.23);
   out.index=h<.63?4:8;out.rise=0;out.tilt=-.12*h;
-  out.dx=-6*h;out.sy=.94+.04*h;out.swing=.13+.045*sin(t*5.3);
+  const heat=sat(a.charge||0);
+  out.dx=-(6+3*heat)*h;out.sy=.95-.044*heat*h;out.swing=.11+.17*heat+.018*sin(t*5.3);
+  out.tilt=(.031-.154*h)-.046*heat;out.sx=1.01+.016*heat;
  }else if(a.id===10&&u>.12&&u<.78){
   const beat=(u-.16)*TAU/.08;
   out.index=cos(beat)<-.32?1:2;out.dx+=cos(beat)*6;
@@ -60,44 +65,81 @@ export function flowPose241(flow,t,out){
   const beat=u*TAU/.256;
   out.index=cos(beat)<0?9:1;out.tilt+=.07*cos(beat);out.swing+=.14*sin(beat);
  }
+ recoil242(a,out);
  return out;
 }
-// Guard sockets in the original 314-unit atlas. No duplicate wings, sword,
-// hand or tail is ever drawn. Each clip follows the baked steel to its tip.
-const grips=[
- [116,167,17,205],[223,171,311,160],[249,171,329,164],[206,232,292,270],
- [197,258,285,276],[222,155,292,90],[197,70,251,8],[187,23,111,9],
- [133,56,45,100],[225,109,301,98],[200,206,276,275],[194,258,294,279],
- [96,170,18,201],[107,191,15,223],[156,119,156,25]
-].map(([x,y,b,d])=>({x,y,a:atan2(d-y,b-x),len:Math.hypot(b-x,d-y)}));
-const lengths=[177,138,267,202,208,223],widths=[.87,.82,.65,.85,.92,1.01];
-export function flowCell241(c,image,sp,flow,pose,lite){
- const n=sp.index,w=image.width/4,h=image.height/4,a=flow.cast,k=a.w;
- const g=grips[n];
- c.save();
- if(g){
-  // A reversed subpath omits the short steel between the fingers and tip.
-  c.beginPath();c.rect(n===3?21:0,0,n===3?293:314,314);
-  c.save();c.translate(g.x,g.y);c.rotate(g.a);
-  c.moveTo(-1,-10);c.lineTo(g.len*.72,-12);c.lineTo(g.len+5,0);c.lineTo(g.len*.72,12);
-  c.lineTo(-1,10);c.closePath();c.restore();c.clip("evenodd");
+// Retain authored cels above, articulate the wrist, recoil and cloth on
+// the actual contact schedule (including branch-specific and delayed hits).
+const flex=[.23,.33,.16,.25,.19,.29],weight=[2.6,4.8,6,-3.5,2.2,5.9];
+function recoil242(a,out){
+ const w=a.w,u=a.u;
+ let strike=0,tail=0,lead=0,side=1;
+ if(!a.holding){
+  const beats=a.beats||skills241[a.id].hits;
+  const quick=w===1||a.id===10||a.id===18,span=quick?.091:.18;
+  for(let i=0;i<beats.length;i++){
+   const offset=u-beats[i];
+   if(offset<-.11||offset>.26)continue;
+   lead=max(lead,windowed(offset,-.103,-.057,-.033,0));
+   const drive=windowed(offset,-.066,0,.009,span);
+   if(drive>strike){
+    strike=drive;side=(w===1||a.id===18)&&i%2===0?-1:1;
+   }
+   tail=max(tail,windowed(offset,.01,.076,.089,span*1.41));
+  }
  }
- c.drawImage(image,(n%4)*w,((n/4)|0)*h,w,h,0,0,314,314);c.restore();
+ // Fading the envelope keeps the last recoil pinned to the rest pose.
+ const b=1-ease(u,.87,1);
+ const drive=(strike-.53*lead-.27*tail)*b;
+ out.charge=a.id===23?sat(a.charge||0):0;
+ out.dx+=weight[w]*drive;
+ out.tilt+=drive*(w===3?-.048:w===5?.061:.044)*side;
+ out.sy=max(.828,out.sy-(w===5?.042:.019)*tail*b);
+ out.swing+=flex[w]*side*drive;
+ out.trail=strike*b;out.flip=side;
+ out.pull=14*(strike-.7*tail+.3*lead)*b;
+ out.flash=sat((u-.1)*1.37);
+ if(a.id===3){
+  // The hand conducting the descent is distinct from the last slam.
+  out.rise+=1.65*tail*b;
+  if(a.branch!==2&&u>.805&&u<.92)out.index=11;
+ }else if(a.id===7){
+  out.dx+=4.4*sin(u*TAU*4.69)*windowed(u,.11,.22,.75,.82);
+  out.tilt+=side*.047*out.trail;
+ }else if(a.id===11){
+  out.swing+=.14*windowed(u,.35,.5,.55,.7);
+  out.pull+=11*windowed(u,.35,.56,.62,.8);
+ }else if(w===3){
+  const arc=sin(u*PI)*sin(TAU*u+.8);
+  out.swing+=.31*arc;
+  out.pull-=13*arc;
+  out.tilt-=.052*arc;
+ }else if(a.id===19){
+  out.tilt+=.133*windowed(u,0,.18,.23,.43);
+  if(u>.58&&u<.8)out.index=u<.677?3:4;
+  out.dx-=3*windowed(u,.5,.67,.79,.88);
+ }else if(a.id===23){
+  const h=out.charge;
+  if(a.holding){
+   out.pull=-6*h+2.6*sin(TAU*(a.held||0));
+  }else{
+   const drag=windowed(u,0,.06,.23,.41),whip=windowed(u,.25,.42,.49,.68);
+   out.tilt-=.055*h*drag;
+   out.rise+=7*h*drag;out.dx+=4*h*(whip-drag);
+   out.pull+=9*h*(whip-drag);
+   out.swing+=.15*h*(drag-whip);
+  }
+ }
+}
+
+export function flowCell241(c,image,sp,flow,pose,lite,player){
+ const a=flow.cast,k=a.w,g=bladePose("combat",sp.index);
+ paintBody242(c,image,sp,pose.pull,lite);
  if(!g)return;
- const id=k===3?(a.slot===0?3:a.slot===1?4:5):baseInk[k],len=lengths[k];
- const swing=g.a+pose.swing;
- // Offset the second short blade behind the primary one during a scissor.
- if(k===1)blade(c,1,g.x-9,g.y+2,swing-.52,len*.82,true,.8);
- const drawn=k===4&&a.slot===3?1-ease(a.u,.66,.81):1;
- if(drawn<1){
-  c.save();c.translate(g.x,g.y);c.rotate(swing);
-  c.beginPath();c.rect(-7,-100,20+len*drawn,200);c.clip();
-  blade(c,k,0,0,0,len,true,widths[k]);c.restore();
- }else blade(c,k,g.x,g.y,swing,len,true,widths[k]);
- if(!lite){
-  const r=len*drawn*(k===3?.78:.94);
-  const x=g.x+cos(swing)*r,y=g.y+sin(swing)*r;
-  glow(c,id,x,y,k===3?86:52,.54);
-  glint(c,x,y,(a.empowered?23:11)*(1+.28*cos(19*a.age)),ink[id][3]);
- }
+ const id=k===3?min(5,a.slot+3):baseInk[k];
+ const angle=correctPitch242(sp.index,k,g.angle,pose.swing,pose.tilt||0);
+ const drawn=a.id===19?windowed(a.u,.31,.435,.666,.81):1;
+ const gain=a.holding?0:(pose.trail||0);
+ const len=reach242(k)*(1+gain*.026);
+ equipped242(c,sp,player,pose,k,id,angle,len,pose.pull||0,drawn,gain,pose.flash||0,lite);
 }

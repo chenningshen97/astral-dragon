@@ -1,10 +1,23 @@
-# 铃谷纪行 · 六武流派　2.4.1
+# 铃谷纪行 · 兵锋共鸣　2.4.2
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.1)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.1#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.1)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.4.2)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.4.2#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.4.2)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.4.2　兵锋共鸣
+
+[进试剑场](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.2)　·　[六武器动作分镜](docs/poses242.jpg)　·　[试听六组兵器音效](docs/foley242.ogg)　·　[木桩和拆招指南](docs/dojo241.md)
+
+按 **T** 打开连招训练。先选太刀和「拆招」，红色扇面变金时按 **I**，观察反震和回刀。再换巨剑和「重甲」，长按 **L** 等第二次提示再松手，试试破甲后的追击。
+
+- **完美衔接**　打中目标后，等武器栏出现「✧ 接招」，点按 J 或下一招武技。接招命中可获得星力、武器资源或元素印记延时，提升评分与削韧。空挥、按住自动连击、分身余伤都不能反复领奖。
+- **兵器轻重**　星剑第三击旋身、末击放波，双刀可配合横移绕身，长枪用枪尖破势，法杖叠印引爆，太刀收鞘时斩痕绽开，巨剑蓄力分段震地。命中顿帧按武器和招式区分，同一挥同时扫中多个敌人不会累加时长。
+- **受击与收招**　敌人的偏转、硬直、破甲和倒地表现随来招而变。首领破韧后有弱点提示，可按 Y 接星穹斩。不同武器各有击败演出。
+- **设置**　可单独调整命中顿帧、镜头震动、刀光亮度、战斗特效，还能关闭战斗慢镜头。练习时可按 9 放慢示范，按 0 切换无冷却。
+
+动作图取自游戏画布的选定时点。22 秒试听按星剑、双刀、长枪、法杖、太刀、巨剑的顺序离线渲染，依次展示空挥、普攻、暴击和 L，法杖另含三种元素。
 
 ## 2.4.1　六武流派
 
-[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.1)　·　[训练指南](docs/dojo241.md)　·　[24 招动作与特效分镜](docs/skills241.jpg)（按下表排列，每行从左到右为 U、I、O、L）
+[去星庭试剑](https://chenningshen97.github.io/astral-dragon/battle.html?v=2.4.2)　·　[训练指南](docs/dojo241.md)　·　[24 招动作与特效分镜](docs/skills241.jpg)（按下表排列，每行从左到右为 U、I、O、L）
 
 **先选武器，再练一套招。** 在原野或试剑场按 R 打开武学谱，鼠标悬停在右下角图标上可看说明。每把武器第一次装备就能使用四式。J 普攻，空格闪避，K 武技，满龙息按 K 施放原武器必杀，破韧后按 Y 星穹斩。K 的基础冷却延长 15%，基础伤害提升 35%。切换武器保留各招冷却，不能靠换装刷新必杀。
 

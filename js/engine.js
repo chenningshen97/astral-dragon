@@ -28,6 +28,7 @@ import { settleResident, tickResidents, snowTrail, stepInSnow } from "./resident
 import { lessons, setupLesson, tickLesson, recordLessonHit, tutorTurn } from "./trials.js";
 import { makeFormation, updateFormation } from "./starBlades.js";
 import { newRating, rate, tickRating, interruptRating, rewardStyle, tickWeapon } from "./resonance.js";
+import {contact242} from "./tempo242.js";
 import {brace, applyPoise, updateReaction, giant, actionable, executable, pursueTarget, startFollow, advanceFollow, extendAir, counterMark, cancelFollow, clearBreak, visible, RETURN_TIME} from "./impact.js";
 import {
   DEFAULT_DIFFICULTY,
@@ -3430,6 +3431,8 @@ export class Game {
     // The tutor keeps a live hurtbox without any kills, loot or phase skips.
     if(o.duel?.boss && o.phase<3)d=Math.min(d,Math.max(1,o.hp-Math.floor(o.max*(o.phase===1?.65:.3))));
     if(o.duel?.tide&&o.phase===3)d=Math.min(d,Math.max(0,o.hp-Math.floor(o.max*.12)));
+    const fixedPost=o.post242==="armor"||o.post242==="sentry";
+    if(o.post242==="armor"&&!(o.broken>0)&&d>0)d=Math.max(1,Math.round(d*.55));
     const prevHp = Math.max(0, o.hp);
     if (!o.tutor) o.hp -= d;
     const realDmg = o.tutor ? 0 : Math.min(prevHp, Math.max(0, d));
@@ -3448,7 +3451,7 @@ export class Game {
       if (source === "execute") this.bossReport.executions++;
     }
     if (this.arena?.stats && d > 0) {
-      this.arena.dojo241?.hit(d,source,hitMeta);
+      this.arena.dojo241?.hit(d,source,hitMeta,crit);
       const stA = this.arena.stats;
       stA.started = true;
       stA.totalDamage += d;
@@ -3496,7 +3499,7 @@ export class Game {
         o.tremor = Math.max(o.tremor || 0, crit || wt >= 3 ? 0.14 : 0.085);
       }
     }
-    if (lift > 0 && !giant(o) && o.type !== 7 && !blockedFront) {
+    if (!fixedPost && lift > 0 && !giant(o) && o.type !== 7 && !blockedFront) {
       o.liftV = Math.max(o.liftV || 0, lift * (o.type===5 ? 6 : 11));
     }
     o.blade =
@@ -3523,6 +3526,8 @@ export class Game {
       height: hitMeta?.height || 0,
       source,
     };
+    o.hitMeta.passive242=!!hitMeta?.passive242;
+    contact242(this,o,d,source,hitMeta);
     if (source === "swordwave") {
       o.hitMeta.waveStyle = hitMeta?.waveStyle;
       o.hitMeta.waveAngle = hitMeta?.waveAngle;
@@ -3533,7 +3538,7 @@ export class Game {
       const serial = source === "frost" ? this.waveSerial : source === "pierce" ? this.artSerial
         : source === "spell" || source === "nova" || source === "breath" || source === "foxCombo"
           ? this.time : o.hitMeta.swingSerial;
-      rate(this.p.rating, source, serial, o.hitMeta);
+      if(!hitMeta?.passive242)rate(this.p.rating, source, serial, o.hitMeta);
       this.syncBossStats();
       this.checkRatingHints();
     }
@@ -3556,7 +3561,7 @@ export class Game {
         if (o.finisherWeakHp <= 0) this.interruptBossFinisher(o, true);
       }
     }
-    if (o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
+    if (!fixedPost && o.hp>0 && !blockedFront && source==="sword" && hitMeta?.beat===1 && !giant(o) && o.type!==7) {
       const rising=this.p.riseSerial219===o.hitMeta.swingSerial;
       o.launch = rising?.64:.46;
       if(rising){o.liftV=Math.max(o.liftV||0,320);o.stun=Math.max(.35,o.stun||0);}
@@ -3577,7 +3582,7 @@ export class Game {
     }
 
     const u = toward(this.p, o);
-    if (!giant(o) && o.type !== 7 && !support && !secondary && !blockedFront) {
+    if (!fixedPost && !giant(o) && o.type !== 7 && !support && !secondary && !blockedFront) {
       const kMult = hitMeta?.knockMult ?? 1;
       if (source === "charge") {
         o.knock = (crit ? 460 : 280) * (hitMeta?.chargeTier === 3 ? 1.15 : 1);
@@ -3586,6 +3591,11 @@ export class Game {
       } else {
         o.knock = (crit ? 325 : 106) * kMult;
       }
+      if(o.hitMeta.form===5&&o.hitMeta.finisher&&o.hitMeta.direct242&&source!=="plunge"&&source!=="execute"){
+        o.knock=Math.max(o.knock,hitMeta?.chargeTier===3?515:370);
+        o.liftV=Math.max(o.liftV||0,hitMeta?.chargeTier===3?232:137);
+      }
+      if(o.seal242>this.time)o.knock=0;
       if (o.type===5) o.knock *= .64;
       if (o.type===0) o.knock *= 1.16;
       o.force = u;
@@ -4043,6 +4053,7 @@ export class Game {
       this.save();
       return;
     }
+    this.flow241.rhythm.reset(true);
     interruptRating(p.rating);
     p.streak = 0;
     const prevPlayerHp = s.hp;
@@ -4184,6 +4195,7 @@ export class Game {
       this.emit("fx", "dashSlash", p);
     }
     adaptSwing(this);
+    this.flow241.rhythm.start(this.flow241,-1,this.swingSerial);
     if (Math.abs(p.aim.x) > 0.1) p.face = Math.sign(p.aim.x);
     p.hit = true;
     p.spinReturned = false;
@@ -5404,6 +5416,13 @@ export class Game {
         step = Math.min(step, Math.max(0, gap));
         if (x * p.aim.x + y * p.aim.y < -0.25) step = 0;
       }
+      // A lateral input lets twin blades orbit without steering the player
+      // automatically. Total travel per swing is bounded by the hit time.
+      if(p.ars.weapon===1&&p.focus?.hp>0&&dist(p,p.focus)<152&&p.combo<4){
+        const side=x*(-p.aim.y)+y*p.aim.x;
+        const tangent=side*(v-u)*18;
+        if(Math.abs(side)>.31)move(s.zone,p,-p.aim.y*tangent,p.aim.x*tangent);
+      }
       // Substep even the fastest dash thrust. Stop at a wall instead of sliding along it.
       while (step > 0) {
         const delta = Math.min(5, step);
@@ -5485,6 +5504,8 @@ export class Game {
       const wId = p.style?.id || "frost";
       const bellPiercing = wId === "bell" && p.bellDance > 0;
       const wide = strike.aoe || strike.finisher;
+      // The innate finishing wave extends reach. Only a learned wave can hit twice.
+      const extension = strike.finisher && !(st.talents?.swordWaveMult > 0) ? new Set() : null;
       const reachBoost = (st.starfrost4 ? 22 : 0) + (bellPiercing ? 26 : 0);
       this.emit("fx", "cut", p);
       for (const o of this.mobs) {
@@ -5503,6 +5524,7 @@ export class Game {
           angleOk && visible(s.zone, p, o)
         ) {
           connected = true;
+          extension?.add(o);
           const critChance=st.critRate+(p.ars.weapon===1?this.flow241.meter*.022:0);
           const gearCrit = critChance>0 && Math.random()<critChance;
           const critical =
@@ -5590,7 +5612,7 @@ export class Game {
         this.launchStarSwords(st);
       }
       // Sword Talent: Sword Wave Diffusion (sw_wave) on combo 3/4/5
-      if (p.combo >= 2 && st.talents?.swordWaveMult > 0) {
+      if ((p.combo >= 2 && st.talents?.swordWaveMult > 0) || (strike.finisher && !p.ars.weapon && !p.dragonForm)) {
         this.shots.push({
           kind: "swordwave",
           x: p.x + p.aim.x * 26,
@@ -5599,12 +5621,12 @@ export class Game {
           vy: p.aim.y * SWORD_WAVE_SPEED,
           life: SWORD_WAVE_LIFE,
           // The wave keeps its release palette even if the player changes weapons.
-          waveStyle: p.style,
+          form:0,waveStyle: p.style,
           waveAngle: Math.atan2(p.aim.y, p.aim.x),
           waveRank: p.tier?.rank ?? 0,
           waveBeat: p.combo,
-          d: Math.max(6, Math.round(st.atk * st.talents.swordWaveMult * st.power)),
-          hitIds: new Set(),
+          d: Math.max(6, Math.round(st.atk * (st.talents?.swordWaveMult || .33) * st.power)),
+          hitIds: extension || new Set(),
         });
       }
       // Sword Capstone: Myriad Swords Return to Stars (sw_myriad)

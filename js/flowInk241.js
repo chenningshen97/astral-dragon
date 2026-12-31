@@ -18,7 +18,7 @@ export const ink=[
  ["#53273e","#c87929","#ffd168","#fffbd4"],
  ["#241049","#612393","#ad71d4","#ffb8f4"]
 ];
-const halo=[],swatches=[],weapons=[];
+const halo=[],swatches=[],weapons=[],aureoles=[];
 let source=null,performer=null;
 // Native grip and tip anchors, in the six weapon cells.
 const mounts=[
@@ -65,6 +65,13 @@ export function prepareFlow241(blade,combat){
   }
   c.drawImage(blade,w*(i%3),h*(i<3?0:1),w,h,0,0,512,512);
   weapons[i]=c.canvas;
+  // Prebake a fine gold wire around the cutout. The empty centre preserves
+  // the inlay and the red tassel when a perfect link catches the light.
+  const edge=sheet(560,232);
+  for(let j=0;j<8;j++)edge.drawImage(c.canvas,5*Math.cos(j*PI/4),5*Math.sin(j*PI/4));
+  edge.globalCompositeOperation="source-in";edge.fillStyle="#ffdd85";edge.fillRect(0,0,560,232);
+  edge.globalCompositeOperation="destination-out";edge.drawImage(c.canvas,0,0);
+  aureoles[i]=edge.canvas;
  }
 }
 export function glow(c,k,x,y,r,strength,thin=1){
@@ -103,13 +110,14 @@ export function ray(c,k,x,y,a,len,w){
  c.restore();
 }
 // A held weapon keeps the original illustrated fist.
-export function blade(c,i,x,y,angle,len,held=false,wide=1){
+export function blade(c,i,x,y,angle,len,held=false,wide=1,link=0){
  const tex=weapons[i];
  if(!tex||len<1)return;
  const s=len/322;
  c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s*wide);
  if(held)c.drawImage(tex,157,0,403,232,-3,-116,403,232);
  else c.drawImage(tex,-160,-116);
+ if(link>.01){c.globalAlpha*=sat(link);c.drawImage(aureoles[i],157,0,403,232,-3,-116,403,232);}
  c.restore();
 }
 export function phantom(c,index,x,y,sign,h,angle,alpha){

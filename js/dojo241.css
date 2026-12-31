@@ -88,9 +88,33 @@ body:not(.sparring) #hud #dojo241{display:none!important}
  overflow-wrap:anywhere;
 }
 #dojo241 .dj-stats div:first-child b{color:var(--tone)}
+#dojo241 .dj-stats div:nth-child(3n+1){padding-left:3px}
+#dojo241 .dj-stats b.crit{color:#ffb974}
+#dojo241 .dj-stats button{
+ grid-area:1/4/3/5;
+ border:1px solid var(--line);border-radius:5px;
+ min-height:30px;padding:0 5px;background:#fff0bf05;
+}
+#dojo241 .dj-stats button:hover{color:white;border-color:var(--edge)}
 #dojo241 .dj-body{display:grid;gap:var(--gap);margin-top:var(--gap)}
 #dojo241 .dj-target,#dojo241 .dj-blades,#dojo241 .dj-tools,#dojo241 .dj-tabs{
  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+}
+#dojo241 .dj-target{grid-template-columns:repeat(7,1fr);gap:3px}
+#dojo241 .dj-target button{font-size:12px;padding:0 1px;letter-spacing:.4px}
+#dojo241 .dj-target button:nth-child(-n+4){border-color:#a4f5ff4d}
+#dojo241 .dj-target button[aria-pressed=true]{border-color:var(--tone)}
+#dojo241 .dj-cue{
+ position:relative;display:flex;justify-content:space-between;align-items:center;gap:2px;
+ color:var(--dusk);font-size:12px;padding:2px 5px;min-height:19px;
+ border-left:2px solid var(--tone);margin-top:calc(var(--gap) * -.3);
+ background:linear-gradient(90deg,#6388bc26,transparent);
+}
+#dojo241 .dj-cue strong{color:var(--tone);font-variant-numeric:tabular-nums}
+#dojo241 .dj-cue[data-state=alert]{color:#ffc0ba;border-color:#ff8074}
+#dojo241 .dj-cue[data-state=ready]{
+ color:#ffe78f;border-color:#ffdb89;
+ background:linear-gradient(90deg,#c3773666,transparent);
 }
 #dojo241 .dj-blades{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
 #dojo241 .dj-blades button{
@@ -110,7 +134,7 @@ body:not(.sparring) #hud #dojo241{display:none!important}
  background:#151735e0;
 }
 #dojo241 .dj-tools{grid-template-columns:1.22fr 1fr 1fr}
-#dojo241 .dj-tabs{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+#dojo241 .dj-tabs{grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
 #dojo241 .dj-tabs button{
  background:transparent;box-shadow:none;border:none;border-radius:0;
  border-bottom:2px solid transparent;
@@ -161,13 +185,58 @@ body:not(.sparring) #hud #dojo241{display:none!important}
 }
 #dojo241 .dj-chart em{text-align:right;font-style:normal;color:var(--dusk)}
 #dojo241 .dj-chart i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px}
+#dojo241 .dj-history{font-size:12px;line-height:1.4;color:var(--dusk)}
+#dojo241 .dj-history .dj-lead{
+ display:flex;justify-content:space-between;align-items:center;
+ height:24px;padding:0 6px;border-radius:4px;
+ background:linear-gradient(92deg,#96683942,#2e25435f);color:#ffe2a2;
+}
+#dojo241 .dj-lead strong{font-size:15px;letter-spacing:.6px}
+#dojo241 .dj-list{
+ display:grid;grid-auto-rows:min-content;
+ height:calc(5 * var(--row) + var(--gap) - 23px);
+ overflow:auto;scrollbar-width:thin;scrollbar-color:#ada0cb8f transparent;
+ overscroll-behavior:contain;
+}
+#dojo241 .dj-list>span{padding:26px 0;text-align:center}
+#dojo241 .dj-list>div{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
+ gap:1px 6px;padding:3px 5px;border-bottom:1px solid #fff1d230;
+}
+#dojo241 .dj-list>div.live{background:linear-gradient(96deg,#69deff16,transparent)}
+#dojo241 .dj-list .live strong{color:var(--tone)}
+#dojo241 .dj-list small{
+ min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ font-size:11px;grid-column:1/-1;grid-row:2;
+}
+#dojo241 .dj-list b{grid-area:1/4;overflow-wrap:anywhere;text-align:right;color:var(--pearl);font-size:14px}
+#dojo241 .dj-list em{grid-area:1/3;font-style:normal;font-size:11px;text-align:right}
+#dojo241 .dj-list>div span{overflow-wrap:anywhere;line-height:1.2}
+@media(min-height:746px) and (max-height:790px){
+ #dojo241{--gap:6px;--row:26px}
+}
+@media(max-width:1180px){
+ #dojo241 .dj-frame{padding:var(--gap) 8px}
+ #dojo241 .dj-tail{font-size:10px}
+ #dojo241 .dj-target button{font-size:11px;letter-spacing:0}
+ #dojo241 .dj-tabs button{padding:0 2px;font-size:12px}
+}
 @media(max-height:745px){
  #dojo241{--gap:5px;--row:25px}
+ #dojo241 .dj-history .dj-list{height:106px}
  #dojo241 .dj-blades i{max-width:32px}
 }
 @media(max-height:655px){
  #dojo241{--gap:4px;--row:22px;font-size:12px}
  #dojo241 .dj-chart>div{padding-block:2px 5px}
+ #dojo241 .dj-history .dj-list{height:93px}
+ #dojo241 .dj-stats{font-size:10px;line-height:1.26}
+ #dojo241 .dj-stats b{font-size:12px}
+ #dojo241 .dj-guide li{padding-block:0}
+ #dojo241 .dj-cue{min-height:17px;font-size:11px;padding-block:0}
+ #dojo241 .dj-tools button{padding:0 2px}
+ #dojo241 .dj-tail{padding-top:0}
+ #dojo241 .dj-tail button{min-height:18px}
  #dojo241 .dj-blades i{max-width:27px}
  #dojo241 .dj-guide kbd{font-size:11px}
 }
