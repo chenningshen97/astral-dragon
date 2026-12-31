@@ -1,5 +1,5 @@
-// A metronome tied to simulation time. The same aperture closes on the timing
-// gate in both arenas, including when a hit stop freezes the combat clock.
+// Show the next physical key, even while earlier inputs wait for contact.
+// Only the gold countdown runs against the player's time to respond.
 import {gem,glint,glow,stroke,oval,ring,sat,TAU} from "./flowInk241.js";
 import {tuning242} from "./tempo242.js";
 const {sin,cos,min,max,PI}=Math;
@@ -14,8 +14,10 @@ export function weaveKeys243(s,label){
  }
 }
 export function ready243(f,slot){
- const a=f.weave;
- return f.weapon===1&&!!a?.open&&a.next>=-1&&(a.next===slot||slot===3&&a.count>=4&&f.cd[7]<=0);
+ const a=f.weave,key=a?.prompt??a?.next;
+ if(f.weapon!==1||!a)return false;
+ if(slot===3)return (a.canEnd??(key>=-1&&a.count>=4))&&f.cd[7]<=0;
+ return key>=-1&&key===slot;
 }
 // Two swept ribbons, each with a silk underside and a sharp edge. They sit
 // behind the sprite, leaving her hands, blades and the enemies readable.
@@ -81,10 +83,11 @@ const metric="bold 12px system-ui",keyFace="bold 20px system-ui",word="bold 14px
 export function weaveCue243(c,f,x,y,ground=false,scale=1){
  const a=f?.weave;
  if(f?.weapon!==1||!a)return;
- const show=a.next>=-1,ending=a.end>0,broken=!show&&a.fade>0&&a.last>0&&a.reason;
- if(!show&&!ending&&!broken&&!a.count)return;
- const map=ground?keys:defaults,window=show&&a.open;
- const ready=show&&a.count>=4&&f.cd[7]<=0;
+ const key=a.prompt??a.next,show=key>=-1,queued=!show&&a.buffered>0;
+ const ending=a.end>0,broken=!show&&!queued&&a.fade>0&&a.last>0&&a.reason;
+ if(!show&&!queued&&!ending&&!broken&&!a.count)return;
+ const map=ground?keys:defaults,window=show&&a.open&&!a.buffered;
+ const ready=ready243(f,3);
  const edge=window||ending?gold:pink;
  c.save();c.translate(x,y);c.scale(scale,scale);
  c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";
@@ -92,10 +95,10 @@ export function weaveCue243(c,f,x,y,ground=false,scale=1){
   if(!ending&&broken)c.globalAlpha*=sat(a.fade*4);
   for(let i=0;i<2;i++){wing(c,edge);c.scale(-1,1);}
   c.font=word;c.fillStyle=ending?gold:broken?pink:pearl;
-  c.fillText(ending?"绯影终舞 ×"+a.last:broken?a.reason+" · "+a.last+" 连":"连舞 ×"+a.count,0,0,106);
+  c.fillText(ending?"绯影终舞 ×"+a.last:queued?(ready?map[4]+" 可收尾":"已预输入"):broken?a.reason+" · "+a.last+" 连":"连舞 ×"+a.count,0,0,106);
  }else{
-  const k=map[a.next+1],r=sat(a.phase),gate=sat(a.gate);
-  const beat=window?1-sat((r-gate)/max(.001,1-gate)):1-sat(r/max(.001,gate));
+  const k=map[key+1];
+  const beat=window?1-sat((a.phase-a.gate)/max(.001,1-a.gate)):1;
   for(let i=0;i<2;i++){
    wing(c,edge);
    const d=22+29*beat;
@@ -106,7 +109,7 @@ export function weaveCue243(c,f,x,y,ground=false,scale=1){
   c.font=metric;c.fillStyle=pearl;
   c.fillText(a.count?"×"+a.count:"起手",-37,0,29);
   c.fillStyle=ready?gold:window?pearl:pink;
-  c.fillText(ready?map[4]+" 终":window?"接":"候",37,0,30);
+  c.fillText(ready?map[4]+" 终":window?"接":"可按",37,0,30);
   oval(c,0,0,20,20,ink);
   ring(c,0,0,18,18,edge,1.25);
   gem(c,0,0,20,window?gold:wine,1);

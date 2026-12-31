@@ -13,7 +13,7 @@ const modeHints = ["无限生命，可挑空与破韧","普通怪，清场后补
 const variants=Object.keys(postTypes);
 const trainingLabels=["重甲","浮空","拆招"];
 const keys = "UIOLJ";
-const danceGuide = ["UJIJ","穿身起舞","亮时点按","换边回旋","接回鬼步"];
+const danceGuide = ["UJIJ","穿身起舞","可提前按","换边回旋","接回鬼步"];
 const danceDemo = danceGuide[0].repeat(2)+"L";
 const primary = 24, finisher = 25, execution = 26, support = 27;
 const labels = [...skills241.map(s=>s.name),"普攻追击","K · 必杀","星穹斩","协同与余伤"];
@@ -206,7 +206,7 @@ export class Drill241 {
     g.note("绯影终舞 · 按 8 重置，试试自己连");
    }
    return;
-  }else if(!w.open||w.count!==i-1||w.phase<w.gate+(1-w.gate)*.45)return;
+  }else if(!w.open||w.count!==i-1||w.elapsed<w.gate*w.duration+.075)return;
   const k=danceDemo[i],slot=k==="J"?-1:keys.indexOf(k);
   if(i&&slot!==3&&w.next!==slot)return;
   this.danceStep++;
@@ -521,11 +521,13 @@ function cue(ui,g,d,m){
   prompt=m.launch>0?"按 "+label(g.s,"KeyJ")+" 追空":"延长浮空 · 挑飞后追击";
   badge=m.lift>0?"高度 "+Math.round(m.lift):"";
  }else if(d.dance&&m?.isDummy){
-  const w=g.flow241.weave;
-  if(w.next!==-2){
-   prompt=w.open?"现在点按":"等按键亮起";
-   prompt+=" "+label(g.s,w.next===-1?"KeyJ":w.next===0?"KeyU":"KeyI");
-   if(w.open)state="ready";
+  const w=g.flow241.weave,key=w.prompt??w.next;
+  if(key>=-1){
+   prompt=d.demo&&d.danceStep===danceDemo.length-1?"收尾 "+label(g.s,"KeyL"):
+    (w.open?"接 ":"可提前按 ")+label(g.s,key===-1?"KeyJ":key===0?"KeyU":"KeyI");
+   state="ready";
+  }else if(w.buffered){
+   prompt=w.canEnd&&g.flow241.cd[7]<=0?"可按 "+label(g.s,"KeyL")+" 收尾":"已预输入";
   }else if(finishDance(g,d))prompt="绯影终舞 · 按 "+label(g.s,"Digit8")+" 复位";
   else if(w.armed!==-2)prompt="等待命中";
   else if(w.fade>0){prompt=w.reason+" · 重新起手";state="alert";}
@@ -587,8 +589,10 @@ function update(g){
  if(!ui.chart.hidden)return chart(ui,d);
  let stage=d.stage;
  if(d.dance){
-  const key=weave.armed!==-2?weave.armed:weave.next;
-  stage=key===-1?d.lastBlade*2+1:key===1?2:key===0?0:finishDance(g,d)?4:0;
+  const key=weave.prompt??weave.next;
+  // Each buffered U or I switches which J comes next in the four-key guide.
+  const blade=(d.lastBlade+Math.ceil((weave.buffered||0)/2))%2;
+  stage=key===-1?blade*2+1:key===1?2:key===0?0:finishDance(g,d)||weave.buffered?4:0;
  }
  if(ui.stage!==stage){
   ui.stage=stage;
@@ -598,7 +602,7 @@ function update(g){
  active(b.dance,d.demo&&d.dance);
  text(b.demo,d.demo&&!d.dance?"停止示范":d.dance?"普通示范":"观看示范");
  text(b.dance,d.demo&&d.dance?"停止连舞":"连舞示范");
- text(ui.message,d.demo?"半速演示中":d.dance?"亮时点按":d.stage===4?"连招完成 × "+d.count:"跟练 "+d.stage+" / 4");
+ text(ui.message,d.demo?"半速演示中":d.dance?"按序点按":d.stage===4?"连招完成 × "+d.count:"跟练 "+d.stage+" / 4");
 }
 
 export const dojo241={

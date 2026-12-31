@@ -31,8 +31,8 @@ export function book241(s,w,label,practice){
   "按住末式，听两次蓄力提示再松手，重击破甲。"
  ][w];
  const weave=w===1?'<div class="dance243"><strong>绯影连舞</strong>　'+[..."UJIJU"].map(k=>'<kbd>'+label(s,'Key'+k)+'</kbd>').join(' › ')+' ↻　'+
-  '每次命中后，等脚下按键变金再点按。鬼步与回旋交替，中间各接一次普攻。'+
-  '<p>亮金时可接冷却中的指定招式，但连舞变招没有无敌。接中四次后，亮金时可按 <kbd>'+label(s,"KeyL")+'</kbd> 施放绯影终舞，需终式冷却完毕。提前按、长按或挥空都无法续连。</p></div>':"";
+  '按脚下提示依次点按。粉色就能提前按，变金后还有 1.2 秒。连得再长也一样。'+
+  '<p>鬼步与回旋交替，中间接一次普攻。连舞变招可在冷却中使用，没有无敌。每招都要命中，长按不会自动续连。接中四次后，按已冷却的 <kbd>'+label(s,"KeyL")+'</kbd> 施放绯影终舞。</p></div>':"";
  const info=meters241[w],list=skills241.slice(w*4,w*4+4);
  let html='<div class="book241" style="--tone:'+tones241[w]+';--row:'+pos(w)+'%"><nav>';
  WEAPONS.forEach((v,i)=>{html+='<button data-action="school241:'+i+'" aria-pressed="'+(i===w)+'">'+v.name+'</button>';});
@@ -78,15 +78,15 @@ export function hud241(g,label){
   el("skill").title=WEAPONS[w].skill+"　·　龙息满时施放「"+WEAPONS[w].ultimate+"」";
  }
  if(w===1)weaveKeys243(s,label);
- const weave=w===1?f.weave:null,dancing=weave?.next>=-1;
+ const weave=w===1?f.weave:null,key=weave?.prompt??weave?.next,dancing=key>=-1;
  on(el("attack"),"weave243",ready243(f,-1));
  const m=f.resources[w],ready=m===info.max,c=f.cast;
  for(let i=0;i<info.max;i++)on(rail.children[i],"lit241",w===3?(f.markMask&(1<<i)):i<m);
  on(kbar,"full241",ready);
  text(count,m+"/"+info.max);
  const open=f.rhythm.window(c,g.p.attack,g.p.total,f.clock);
- on(kbar,"link242",dancing?weave.open:open||g.p.link242>0);
- text(caption,weave?.end>0?"绯影终舞":dancing?(weave.open?"接 · ":"候 · ")+label(s,weave.next===-1?"KeyJ":codes241[weave.next]):weave?.count?"连舞 ×"+weave.count:g.p.link242>0?"完美衔接":open?"✧ 接招":c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
+ on(kbar,"link242",dancing||open||g.p.link242>0);
+ text(caption,dancing?"接 · "+label(s,key===-1?"KeyJ":codes241[key]):weave?.buffered?"已预输入":weave?.end>0?"绯影终舞":weave?.count?"连舞 ×"+weave.count:g.p.link242>0?"完美衔接":open?"✧ 接招":c?.holding?"蓄力 "+Math.floor(c.charge*100)+"%":f.message>0?f.reaction:c?skills241[c.id].name:lv===30?titles[w]:"武学谱");
  for(let i=0;i<4;i++){
   const {b,cd,shade}=btns[i],id=w*4+i,link=ready243(f,i),rem=link?0:f.cd[id];
   on(b,"weave243",link);

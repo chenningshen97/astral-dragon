@@ -20,7 +20,7 @@ function field(){
  return {g,f,d,m,sounds,step,gate,press};
 }
 
-test("绯影连舞 · 双向起手，连过百次也不强制终止，判定窗口有下限",()=>{
+test("绯影连舞 · 双向起手，连过百次也不强制终止，每次可接招时间固定 1.2 秒",()=>{
  for(const start of [0,1]){
   const {f,d,step,gate,press,sounds}=field();
   press(start);
@@ -28,7 +28,7 @@ test("绯影连舞 · 双向起手，连过百次也不强制终止，判定窗�
   for(let i=0;i<=101;i++){
    const k=gate();
    assert.equal(d.count,i);assert.equal(k,i%2?(start+((i+1)>>1))%2:-1);
-   assert.ok(d.duration*(1-d.gate)>=.104);
+   assert.ok(Math.abs(d.duration*(1-d.gate)-1.2)<1e-8);
    step(i%7);assert.ok(d.open);
    if(i===4)assert.ok(f.cd[4+start]<opener&&f.cd[4+start]>0);
    if(i===101)break;
@@ -52,30 +52,27 @@ test("绯影连舞 · 双向起手，连过百次也不强制终止，判定窗�
  }
 });
 
-test("连舞只认新按键和本体命中，分身、长按、空挥与连按不能代打",()=>{
+test("连舞只认新按键和本体命中，分身、长按、空挥不能代打，先按的有效键只记一次",()=>{
  const a=field();a.f.clone=4;a.press(0);a.step(260,true);
  assert.equal(a.d.best,0);
  const b=field();b.m.x+=630;b.press(0);b.step(90);
  assert.equal(b.d.next,-2);assert.equal(b.d.count,0);
- const c=field();c.press(0);c.press(-1);c.step(90);assert.equal(c.d.best,0);
+ const c=field();c.press(0);c.press(-1);c.step(90);assert.equal(c.d.best,1);
  const h=field();h.press(0);h.press(h.gate());h.press(1);h.step(80);
- assert.equal(h.d.best,0);
+ assert.equal(h.d.best,2);
  const r=field();r.press(0);r.press(r.gate());r.gate();
  r.press(1);r.m.x+=620;r.step(100);assert.equal(r.d.reason,"落空");assert.equal(r.d.count,0);
 });
 
-test("太早、错键、超时、受击、换武和闪避都会断连，不改变正常冷却",()=>{
- for(const reason of ["早了","错键","慢了","受击","换武","闪避"]){
+test("错键、超时、受击、换武和闪避都会断连，不改变正常冷却",()=>{
+ for(const reason of ["错键","慢了","受击","换武","闪避"]){
   const {g,f,d,step,gate,press}=field();
   press(0);press(gate());
-  if(reason==="早了"){
-   step(6);assert.ok(!d.open);
-  }else gate();
+  gate();
   assert.equal(d.count,1);
   switch(reason){
-   case "早了":press(1);break;
    case "错键":press(0);break;
-   case "慢了":step(40);break;
+   case "慢了":step(151);break;
    case "受击":g.p.inv=0;g.hurt(8);break;
    case "换武":step(5);g.command("weapon0");step(1);break;
    case "闪避":g.command("dash");break;
@@ -143,4 +140,75 @@ test("双刀终击加成从四接起算，十二接封顶，普通 L 伤害不�
  assert.equal(hit(4),2.18*1.5);
  assert.equal(hit(12),2.18*2.1);
  assert.equal(hit(900),hit(12));
+});
+
+test("双向起手未命中前可先按一整轮和终舞，四接必须依次实际命中",()=>{
+ for(const start of [0,1]){
+  const {f,d,press,step,sounds}=field();
+  press(start);
+  for(const k of [-1,1-start,-1,start]){
+   assert.equal(d.prompt,k);
+   assert.ok(!d.canEnd);
+   press(k);
+  }
+  assert.equal(d.buffered,4);assert.equal(d.prompt,-2);
+  assert.ok(d.canEnd);press(3);
+  assert.equal(d.count,0);assert.equal(f.cd[7],0);
+  assert.ok(!d.canEnd);
+  for(let i=0;i<220&&!f.cast?.bank243;i++)step(1);
+  assert.equal(f.cast?.bank243,4);assert.equal(d.best,4);
+  assert.equal(d.buffered,0);assert.equal(d.prompt,-2);
+  step(154);
+  assert.equal(sounds.filter(s=>s==="beat243").length,4);
+  assert.equal(sounds.filter(s=>s==="coda243").length,1);
+  assert.ok(f.cd[7]>0);assert.equal(d.last,4);
+ }
+});
+
+test("快慢混按，收招前、接招后等 1.1 秒或轮换节奏都能继续",()=>{
+ const {press,step,d,gate}=field();
+ press(0);
+ for(let i=0;i<32;i++){
+  for(let n=0;n<85&&(d.armed!==-2||d.buffered);n++)step(1);
+  assert.equal(d.count,i);
+  const key=d.prompt;
+  assert.equal(key,[-1,1,-1,0][i%4]);
+  if(i%3===0){assert.ok(!d.open);}
+  else {gate();step(i%3===1?132:46);}
+  press(key);
+ }
+ gate();assert.equal(d.best,32);
+});
+
+test("未命中、挨打、取消或输错后，排队的输入和末击不能自行出手",()=>{
+ for(const reason of ["空挥","受击","取消","错键"]){
+  const {g,m,press,d,step,f}=field();
+  if(reason==="空挥")m.x+=620;
+  press(0);press(-1);press(1);
+  if(reason==="错键")press(0);
+  else{
+   press(-1);press(0);press(3);
+   if(reason==="受击"){step(19);g.p.inv=0;g.hurt(12);}
+   if(reason==="取消")g.command("dash");
+  }
+  step(250);
+  assert.equal(d.best,0,reason);assert.equal(d.buffered,0,reason);
+  assert.equal(f.cd[7],0,reason);assert.equal(d.prompt,-2,reason);
+ }
+});
+
+test("星轨猎场同样接收提前输入，失焦时清除待执行指令",()=>{
+ const h=new Hunt240(2,{s:{level:13,hp:78,forge217:{hits:[0,0,0,0,0,0]}},
+  d:{blade:1,pair:[0,1],hatched:0},difficulty:"hard"});
+ h.p.x=723;h.p.y=455;h.next=h.petTimer=99;h.target();
+ const d=h.flow241.weave;
+ const tap=code=>{h.key(code,true);h.key(code,false);};
+ for(const c of "UJIJU")tap("Key"+c);
+ assert.equal(d.buffered,4);
+ for(let n=0;n<250&&d.count<4;n++)h.step(FIXED_DT);
+ assert.equal(d.count,4);
+ tap("KeyJ");tap("KeyI");h.blur();
+ assert.equal(d.buffered,0);
+ for(let n=0;n<120;n++)h.step(FIXED_DT);
+ assert.equal(d.best,4);assert.equal(d.count,0);
 });

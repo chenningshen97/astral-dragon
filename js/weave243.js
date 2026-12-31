@@ -1,13 +1,30 @@
 // 绯影连舞. A permission belongs to one key-down and one subsequent contact.
 // -2 = idle, -1 = J, 0 = U, 1 = I, 3 = L. All clocks use combat time.
-const idle=-2;
+const idle=-2, pattern=[0,-1,1,-1], reserve=pattern.length;
+const grace=1.2; // Seconds of combat time AFTER the previous strike can be cancelled.
 export class Weave243 {
- constructor(){this.reset();}
+ constructor(){
+  // One whole cycle of manual input plus an optional finisher. Never store
+  // mutable movement input from the player past the frame of a key-down.
+  this.keys=Array.from({length:reserve+1},()=>({slot:idle,x:0,y:0}));
+  this.reset();
+ }
+ get prompt(){
+  if(this.ending||this.buffered>=reserve||this.armed===idle&&this.next===idle)return idle;
+  return pattern[(this.cursor+this.buffered)%reserve];
+ }
+ get canEnd(){
+  return !this.ending&&(this.armed!==idle||this.next!==idle)&&
+   this.count+this.buffered+(this.armed!==idle&&this.link?1:0)>=4;
+ }
+ clearKeys(){
+  this.buffered=this.head=this.cursor=0;this.ending=false;
+ }
  reset(keepBest=false){
   if(!keepBest)this.best=0;
   this.count=this.last=this.end=this.fade=this.flash=0;
   this.reason="";
-  this.disarm();
+  this.clearKeys();this.disarm();
  }
  disarm(){
   this.next=this.armed=this.ticket=idle;
@@ -18,7 +35,7 @@ export class Weave243 {
   if(this.count>0){
    this.reason=reason;this.fade=.8;this.last=this.count;
   }
-  this.count=0;this.flash=0;this.disarm();
+  this.count=0;this.flash=0;this.clearKeys();this.disarm();
  }
  step(f,dt){
   this.flash=Math.max(0,this.flash-dt);
@@ -34,8 +51,9 @@ export class Weave243 {
   if(this.phase>1){this.drop("慢了");return;}
   if(!this.open&&this.phase>=this.gate){
    this.open=true;
-   f.a.sound?.("step243",this.next);
+   if(!this.buffered)f.a.sound?.("step243",this.next);
   }
+  if(this.open&&this.buffered)this.play(f);
  }
  // Called from the shared swing serial allocator, including automatic attacks.
  start(slot,id){
@@ -43,6 +61,7 @@ export class Weave243 {
   if(!link)this.drop("断招");
   this.ticket=idle;
   if(slot===3||!link&&slot!==0&&slot!==1)return false;
+  this.cursor=link?(this.cursor+1)%reserve:slot===0?1:3;
   this.armed=slot;this.link=link;this.id=id;
   this.timeout=slot===1?.59:.35;
   return link;
@@ -62,37 +81,47 @@ export class Weave243 {
   // Telegraph immediately. Don't let an early cancel cut off the last blade.
   const c=prev>=0?f.cast:null;
   const lead=c?Math.max(.10,c.duration*(c.beats[c.beats.length-1]+.03-c.u)):.085;
-  const window=Math.max(.105,.202-.009*this.count);
-  this.duration=lead+window;
+  this.duration=lead+grace;
   this.gate=lead/this.duration;
   return earned;
  }
- // No stored discount, no cooldown refund and no re-use of the normal i-frames.
- // A failed input falls back to the ordinary command / buffer.
+ // Validate input order now, but award no hit, cooldown bypass or finisher
+ // until the preceding attack actually connects and completes its last cut.
  press(f,slot,dir){
-  if(this.armed!==idle){this.drop("早了");return false;}
-  if(this.next===idle)return false;
-  const finish=slot===3&&this.count>=4&&f.cd[7]<=0;
-  if(!this.open||slot!==this.next&&!finish){
-   this.drop(!this.open?"早了":"错键");return false;
+  if(this.armed===idle&&this.next===idle)return false;
+  if(this.ending)return true;
+  const finish=slot===3&&this.canEnd&&f.cd[7]<=0;
+  if(!finish&&this.buffered===reserve&&slot>=-1&&slot<=1)return true;
+  if(!finish&&slot!==this.prompt){
+   this.drop("错键");return false;
   }
-  if(!f.a.canCast()){this.drop();return false;}
+  const key=this.keys[(this.head+this.buffered)%this.keys.length];
+  key.slot=slot;key.x=dir?.x||0;key.y=dir?.y||0;
+  this.buffered++;this.ending=finish;
+  f.queue=-1;
+  if(this.open)this.play(f);
+  return true;
+ }
+ play(f){
+  if(!f.a.canCast())return;
+  const key=this.keys[this.head],slot=key.slot,finish=slot===3;
+  if(finish?this.count<4||f.cd[7]>0:slot!==this.next){this.drop();return;}
   const bank=this.count;
+  this.head=(this.head+1)%this.keys.length;this.buffered--;
   this.disarm();
   this.ticket=slot;
-  f.queue=-1;
   if(slot===-1){
    f.cancel(true);
-   f.a.cut243(dir);
+   f.a.cut243(key.x||key.y?key:null);
    if(this.ticket!==idle)this.drop("落空");
   }else{
-   if(!f.start(slot)){this.drop("落空");return false;}
+   if(!f.start(slot)){this.drop("落空");return;}
    if(finish){
+    this.clearKeys();
     this.last=bank;this.count=this.flash=this.fade=0;
     this.reason="";
    }
   }
-  return true;
  }
  close(f,c){
   if(!c.bank243||c.paid243)return;
