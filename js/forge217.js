@@ -52,13 +52,18 @@ export function bindForge(g){
 }
 export function creditStrike(g,dmg,src,meta){
   if(!(dmg>0)||g.arena||g.nian||!meta||!Number.isSafeInteger(meta.swingSerial)
-      ||(src!=="sword"&&src!=="aircut"&&src!=="plunge"&&src!=="charge"))return;
+      ||(src!=="sword"&&src!=="aircut"&&src!=="plunge"&&src!=="charge"&&meta?.slot241===undefined))return;
   const p=g.p,n=meta.swingSerial,w=meta.form??p.ars.weapon;
   if(!valid(w,6)||n<=0||p.counted217[n&15]===n)return;
   p.counted217[n&15]=n;
   const hits=p.forge217.hits;
   if(hits[w]>=999999)return;
   const count=++hits[w];
+  if(count===8||count===41||count===98||count===181||count===421){
+    const rank=1+Math.floor(Math.sqrt(count*2));
+    g.note(WEAPONS[w].name+" · 熟练度 Lv."+rank+"　"+(rank===30?"解锁专属称号":rank===10?"四式威力提升":"武学谱可研习新分支"));
+    g.save();
+  }
   if(ranks230.includes(count)){
     g.note(WEAPONS[w].name+' · 解锁精通第 '+(ranks230.indexOf(count)+1)+' 层，去装备页选武技');
     g.save();

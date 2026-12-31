@@ -1,0 +1,88 @@
+/* Keep battle controls inside the desktop dock, with an intrinsic tooltip
+   anchored to the entire deck so it also fits on the right-most ability. */
+#hud #top~#pad :is(#guard,#frost,#pierce,#avatar,#breath,#combo){display:none!important}
+#hud #top~#pad{--tone:#85eaff;--row:0%;overflow:visible;gap:clamp(5px,.58vw,11px)}
+#hud #top~#pad .rune241{
+ overflow:visible;cursor:pointer;background:#121a37;border-radius:50%;
+ border:1px solid #efcd83;box-shadow:0 0 0 2px #16172d,0 3px 7px #02091dd4;
+}
+.seal241{
+ background:center / 400% 600% no-repeat url(../art/arts241.webp);
+ background-position:var(--col) var(--row);border-radius:50%;display:block;
+}
+#hud #pad .rune241 i.seal241{position:absolute;inset:0;width:auto;height:auto;pointer-events:none;transform:none}
+#hud #top~#pad :is(.rune241 u,#mark241){
+ position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:conic-gradient(#080e29cf var(--dark,0deg),transparent 0);
+}
+#hud #top~#pad .rune241 strong{pointer-events:none;text-shadow:0 1px 4px #050415}
+#hud #top~#pad .rune241.wait241 i{filter:saturate(.64)}
+#hud #top~#pad .rune241.boost241,
+#hud #top~#pad .rune241.cast241{box-shadow:0 0 0 1px #fff8c7,0 0 13px var(--tone)}
+#hud #top~#pad .rune241.cast241 {translate:0 -3px}
+#hud #top~#pad .rune241.cast241 u{opacity:.32}
+#hud #pad #flowMeter241{
+ position:absolute;bottom:calc(100% + 7px);right:0;pointer-events:auto;
+ width:max-content;display:flex;align-items:center;gap:9px;
+ font:600 clamp(12px,.9vw,16px)/1.4 system-ui;
+ background:linear-gradient(110deg,#14182bf2,#202544eb);color:#fff0c5;
+ padding:5px 10px 5px 15px;border-radius:18px 4px 12px 4px;
+ border:1px solid #edd19693;box-shadow:inset 0 0 0 2px #fff1bf0a,0 2px 8px #161c3155;
+}
+#hud #top~#pad #flowMeter241 kbd,.book241 kbd{
+ position:static;transform:none;display:inline-block;min-width:1.55em;text-align:center;
+ border:1px solid #ffeab485;padding:0 .25em;border-radius:5px;color:#fff2c9;
+ font:600 13px/1.5 system-ui;background:#c7c8ff0d;
+}
+#hud #pad #flowMeter241:hover{border-color:var(--tone)}
+#hud #pad #flowMeter241 em{font:inherit;color:var(--tone)}
+#hud #pad #flowMeter241.crown241{border:1px solid #ffd993;box-shadow:0 0 6px #ffc94269,inset 0 0 12px #ffe68933}
+#flowMeter241.crown241 #tag241:before{content:"✦ ";color:#ffe499}
+#rail241{display:flex;gap:3px;align-items:center}
+#rail241 i{width:clamp(6px,.53vw,10px);aspect-ratio:1;background:#0d1630;transform:rotate(45deg);border:1px solid #aaaed9a6}
+#rail241 i.lit241{background:var(--tone);border-color:#fff9d2bd}
+.full241 #rail241 i{box-shadow:0 0 7px var(--tone)}
+#hud #pad .rune241 .tip241{
+ position:absolute;bottom:calc(100% + 64px);right:-30px;border:1px solid #eccf996b;
+ background:linear-gradient(120deg,#21294dfc,#101329fa);pointer-events:none;
+ width:255px;color:#f6e3b2;text-align:left;font:500 13px/1.6 system-ui;
+ padding:13px 16px;border-radius:12px 3px;box-shadow:0 6px 20px #111a3569;
+ display:none;z-index:3;
+}
+#hud #pad .tip241 b{font-size:16px;color:var(--tone)}
+#hud #pad .tip241 p{margin:4px 0;color:#fff}
+#hud #pad .tip241 small{font-size:12px;color:#c8d6f0}
+#hud #pad .rune241:is(:hover,:focus-visible) .tip241{display:block}
+#hud #fusion218{pointer-events:none}
+#hud #top~#pad #execute.action{bottom:calc(100% + 46px)}
+#popup.school241 .dialog{width:min(920px,94vw);max-height:94dvh;padding:18px 26px;scrollbar-width:thin}
+#popup.school241 .dialog header{margin:0 0 12px;padding-bottom:10px}
+.book241{font:500 clamp(14px,1.03vw,17px)/1.5 system-ui;color:#e1e6fa}
+.book241 b{color:#fff1cb}
+.book241 nav,.path241{display:grid;gap:8px}
+.book241 nav{grid-template-columns:repeat(6,1fr)}
+.book241 button{padding:8px;color:#e6edff;background:#0d13309c;border:1px solid #bbc6ed3d;border-radius:9px;font:inherit}
+.book241 button:enabled:hover{border-color:var(--tone)}
+.book241 button[aria-pressed=true]{color:var(--tone);border-color:var(--tone);box-shadow:inset 0 0 21px color-mix(in srgb,var(--tone) 16%,transparent);background:#293457}
+.book241 button[aria-pressed=true] b,.book241 h3{color:var(--tone)}
+.book241 button:disabled{opacity:.72}
+.summary241,.try241,.quad241 article,.path241 button{display:flex;align-items:center;gap:14px}
+.summary241,.try241{justify-content:space-between;padding:14px 3px}
+.summary241>div:first-child{display:grid;gap:2px}
+.summary241 b{color:var(--tone);font-size:1.07em}
+.summary241>div:last-child{min-width:29%}
+.summary241 div div{margin-top:5px;border-radius:6px;height:5px;background:#0a102d;overflow:hidden}
+.summary241 i{display:block;height:100%;background:linear-gradient(90deg,var(--tone),#ffefb2)}
+.quad241{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quad241 article{background:linear-gradient(105deg,#ffffff0f,#8f9bd606);border:1px solid #a5b5fb32;padding:12px;border-radius:14px 5px}
+.quad241 .seal241{width:clamp(50px,8vh,78px);aspect-ratio:1;flex:none;box-shadow:0 0 0 1px #e9cd84aa}
+.quad241 p{margin:3px 0 0}
+.quad241 small{display:inline-block;color:#c2cae4;margin-left:.9em}
+.book241 h3{font-size:1.1em;margin:0;padding-top:10px;border-top:1px solid #9ea8cc4d}
+.book241 h3 small{margin-left:15px;color:#bfcbe8;font-weight:400}
+.path241{grid-template-columns:55px repeat(2,1fr);align-items:center;margin-top:8px}
+.path241 button{padding:9px 13px;font-size:.97em;text-align:left}
+.path241 button b{white-space:nowrap}
+.book241 footer{font-size:.92em;color:#c9d2ef;text-align:center;margin-top:14px}
+@media(max-width:1030px){.quad241,.path241{gap:5px}.quad241 article{padding:7px;gap:8px}.path241 button{gap:7px;padding:6px}.quad241 small{display:block;margin:0}}
+@media(max-width:700px){.quad241{grid-template-columns:1fr}.summary241,.try241,.path241 button{display:grid;gap:5px}.book241 nav{grid-template-columns:repeat(3,1fr)}}

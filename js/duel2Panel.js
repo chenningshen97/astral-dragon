@@ -20,7 +20,7 @@ const worlds=b=>"<div class='d2-bosses'>"+WORLD21.map(([name,art,rule],j)=>{
     "<small>"+art+"　/　"+(mark?"已破":"待挑战")+"</small><h3>"+name+"</h3><span>"+rule+"</span>"+
     "<small>图谱 · "+relics[4+j%2][0]+"</small>"+ button("world:"+j,"迎战 · "+MODES[b.rank])+
     "<small>"+(wins?wins+" 胜　最快 "+(fastest/100).toFixed(2)+" 秒":"首次胜利 · 额外奖励 50%")+"</small></div>";
-}).join("")+"</div>"+hint("在任一云岛迎战。按 [ 换太刀，K 迎击，受击前 0.175 秒纳刀可反制。按 ] 换巨剑，K 砸地，L 蓄力减伤。U 精准格挡可弹回远程攻击。");
+}).join("")+"</div>"+hint("在任一云岛迎战。按 [ 换太刀，K 迎击，受击前 0.175 秒纳刀可反制。按 ] 换巨剑，K 砸地，L 蓄力减伤。太刀 I 精准格挡可弹回远程攻击。");
 const heroes=b=>"<div class='d2-bosses'>"+LORDS.map(([name,art,rule],i)=>{
   const won=b.bosses&(1<<i);
   const records=won?b.wins[i]+" 胜　最快 "+(b.best[i]/100).toFixed(2)+" 秒　"+(b.marks[i]&(1<<b.rank)?"已破":"未破"):"随故事开启";
@@ -35,7 +35,7 @@ const branch=b=>"<div class='d2-branches'>"+TREES.map(([name,ele,...moves],i)=>{
   return "<div class='d2-school "+(sel?"d2-on":"")+"'><small>"+WEAPONS[w].name+"  /  "+ele+"系</small>"+
     "<h3>"+name+"</h3><ol>"+moves.map((m,j)=>"<li class='"+(j<n?"d2-known":"")+"'>"+m+"</li>").join("")+
     "</ol><div>"+button("select:"+i,sel?"已选用":"选用","",sel)+button("learn:"+i,n===3?"已圆满":"研习 · "+cost+" 墨","",b.ink<cost||n===3)+"</div></div>";
-}).join("")+"</div>"+hint("每件武器激活一个流派，先研习再生效。四秒内用不同元素命中，触发融霜、雷缚、扩散或蚀月。满段蓄力时在金环亮起后立即松开 L，获得 40% 额外伤害。");
+}).join("")+"</div>"+hint("每件武器激活一个流派，先研习再生效。四秒内用不同元素命中，触发融霜、雷缚、扩散或蚀月。巨剑按住 L，在满蓄后 0.16 秒内松开，获得 40% 额外伤害。");
 const trials=b=>"<div class='d2-trials'>"+
   "<section><small>已突破 "+b.floor+" / 100</small><h3>无尽星塔</h3><span>每十层由一位首领镇守。每五层获得图谱与装备，胜利后保留层数。</span>"+
   button("tower",b.floor===100?"星塔之巅":"挑战第 "+(b.floor+1)+" 层","",b.floor===100)+"</section>"+

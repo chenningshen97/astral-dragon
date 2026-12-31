@@ -31,7 +31,7 @@ function page218(s,i,page,key){
     }).join("")+'</div><small>'+(v.owned?"灵饰可同时佩戴，点亮后其他神兽也能使用。":"结缘后可佩戴，先去古境寻找灵饰吧。")+'</small>';
  }
  return '<h3>'+m.name+'</h3><div class="spLead"><b>'+m.mark+'</b><span>'+f.name+' × 露弥</span></div>'+
- '<div class="spPower"><h4>合体技<small>共鸣满时按 '+key+'</small></h4><p>'+m.note+'</p></div>'+
+ '<div class="spPower"><h4>合体技<small>共鸣满时自动施放</small></h4><p>'+m.note+'</p></div>'+
  row("当前共鸣",q.resonance+" / 100")+'<div class="spMeter"><i style="width:'+q.resonance+'%"></i></div>'+
  '<p>实战命中、完美闪避和灵技均可积累共鸣。合体技演出期间，战场时间暂停。</p>'+
  cmd('short',q.short?'战斗演出 · 精简':'战斗演出 · 完整')+
@@ -48,11 +48,11 @@ function detail(s,id,tier,key){
   '<div class="spPower"><h4>'+f.move+'<small>'+f.cd+' 秒</small></h4><p>'+names[tier]+'　'+f.art[tier]+(s.veil232?.evolved&1<<id?'<small>✦ '+legends[id].title+' · '+legends[id].boon+'</small>':'')+'</p></div>'+
   row(owned?(full?"灵契圆满":rank===2?"灵契":"灵契 · 下一阶 "+names[rank+1]):free?"初次相遇":"结缘进度",free?"任选一只":now+" / "+target)+
   '<div class="spMeter"><i style="width:'+min(100,100*now/(target||1))+'%"></i></div>'+
-  '<p>'+(owned?'同行、击败梦魇和照料都能增加灵契。<br>灵技 '+key+' 手动释放，试炼与试剑中休息。':
+  '<p>'+(owned?'同行、击败梦魇和照料都能增加灵契。<br>灵技可自动释放，试炼与试剑中休息。':
    free?'第一次结缘无需消耗。之后可通过同行与奇遇，陆续结识另外三只。':'每点灵契计 1 点进度，每种原野奇遇首次收录额外增加 25 点。结缘不扣进度。')+'</p>'+
   (owned?'<div class="spBtns">'+cmd("pet",v.pet>0?"摸头 "+Math.ceil(v.pet)+"s":full?"摸摸头":"摸摸头　+5","",v.pet>0)+
      cmd("feed",full?"已饱足":v.food>0?"进食 "+Math.ceil(v.food)+"s":"喂花　+15","",v.food>0||s.flowers<=limit||full)+
-     cmd("auto",q.auto?"灵技 · 自动":"灵技 · 手动")+cmd("skin","外观 · "+names[stageArt(v)],"",!rank)+'</div>'+
+     cmd("auto",q.auto?"灵技 · 自动":"灵技 · 休息")+cmd("skin","外观 · "+names[stageArt(v)],"",!rank)+'</div>'+
      '<small>铃光花 × '+s.flowers+'　'+(limit?"主线保留两朵":"每次喂食消耗一朵")+'</small>'+
      cmd("follow",withMe?"回庭休息":"携手同行","spPrimary"):
      cmd("pact",score>=need?"结缘同行":"还差 "+(need-score)+" 点结缘进度","spPrimary",score<need));

@@ -539,7 +539,7 @@ export function renderCompanionHub(s, uiState) {
         <div class="combo-copy">
           <div class="echo-head">
             <b style="color:${prof.hue}">✦ 双人合击 · ${prof.combo.name}</b>
-            <span class="rpg-crest ${comboReady ? "gold" : ""}">${comboReady ? "已解锁 · N 键释放" : `羁绊 Lv.${prof.combo.unlockBond} 解锁`}</span>
+            <span class="rpg-crest ${comboReady ? "gold" : ""}">${comboReady ? "已解锁 · 自动合击" : `羁绊 Lv.${prof.combo.unlockBond} 解锁`}</span>
           </div>
           <small>${prof.combo.desc}</small>
         </div>

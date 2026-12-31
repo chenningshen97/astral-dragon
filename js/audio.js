@@ -783,6 +783,24 @@ export function fxAudio(type, o, d, crit) {
   if (!on || !ctx || document.hidden) return;
 
   // Short foley layers use the existing game limiter and volume controls.
+  if(type==="flowCast"||type==="flowHeavy"||type==="flowReady"||type==="flowHit"||type==="flowParry"){
+    if(!canPlay(type,type==="flowHit"?.08:.058,0))return;
+    const id=Number(o)||0,w=id>>2,k=id&3;
+    if(type==="flowReady"){playSample("fx_bell",.26,{pitchScale:1.17});return;}
+    if(type==="flowParry"){playSample("fx_parry",.76);playSample("fx_bell",.26,{delay:.07});return;}
+    const pitch=[1.04,1.22,.94,1.13,1,.75][w]-.028*k;
+    if(type==="flowCast"){
+      const cut=["thrust","spin","fx_air","fx_air","whoosh_light","spin","fx_void","whoosh_light","thrust","slash_mid","thrust","whoosh_heavy","fx_flame","fx_ice","fx_void","fx_air","slash_mid","fx_bell","spin","fx_air","whoosh_heavy","fx_parry","spin","fx_flame"][id];
+      playSample(cut,.53,{pitchScale:pitch});
+      if(k===3||w===3)playSample(w===5?"fx_rupture":w===4?"thrust":"fx_bell",.24,{pitchScale:pitch,delay:.08});
+    }else if(type==="flowHit"){
+      playSample(w===2?"thrust":w===1?"slash_mid":"hit_normal",.42,{pitchScale:pitch});
+    }else{
+      playSample(w===5||w===2?"fx_slam":w===3?"fx_void":"hit_crit",.55,{pitchScale:pitch});
+      playSample(w===4?"slash_mid":w===0?"fx_ice":"fx_rupture",.32,{pitchScale:pitch,delay:.035});
+    }
+    return;
+  }
   if(type==="railStep"){
     if(canPlay(type,.114,0)){
       sweep(380+Math.random()*180,85,.086,.062,0,.8);

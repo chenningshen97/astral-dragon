@@ -68,6 +68,7 @@ function clearField(g){
   p.queuedArt=p.focus=p.counterTarget=p.launchTarget=p.art=null;
   p.flying=p.charging=p.enhanced=p.hit=p.returnPending=false;
   p.ars=initArms(g.s);p.buddy.burst=null;
+  g.flow241?.reset();g.kLock241=g.kSpan241=p.skill=0;
   g.echo2=tape();
 }
 function roll(rng,n){return min(n-1,floor(rng()*n));}

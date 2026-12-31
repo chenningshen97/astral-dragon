@@ -33,9 +33,10 @@ function bloom(p,kind,x,y,span,angle=0,size=1,weapon=paintId(p.ars.weapon),pulse
   return v;
 }
 export function equipForm(g,w){
+  if(g.flow241?.cast)return false;
   const p=g.p,a=p.ars;
   if(!Number.isInteger(w)||!WEAPONS[w]||p.dragonForm||p.charging||p.cast||p.art||p.bossDive||p.follow==="execute")return false;
-  if(g.arena?.lesson){g.note("试炼使用星剑，离开后恢复武器");return false;}
+  if(g.arena?.lesson){g.note("试炼使用指定武器，离开后恢复武器");return false;}
   if(w===a.weapon){a.queue=-1;return false;}
   if((p.hit&&p.attack)||a.switchCd>0){a.queue=w;return true;}
   const air=p.follow==="air";
@@ -51,6 +52,7 @@ export function equipForm(g,w){
     if(!air)p.chain=max(p.chain,.36);
   } else {a.link=0;p.chain=0;}
   a.queue=-1;a.weapon=w;a.switchCd=.22;a.flip=.32;
+  g.flow241?.sync();
   p.drawn=1;p.peace=0;
   if(!g.arena&&!g.nian){
     g.s.arsenal=arsenalState(a);
@@ -249,11 +251,11 @@ export function beginTechnique(g,w,st,dir){
     p.counterAnim=0;
     b.counter=0;
   }else if(w!==6)p.inv=max(p.inv,w===3?.18:.32);
-  p.skill=a.skillCd=w===4?4:st.cool;
+  p.skill=a.skillCd=g.kSpan241=(w===4?4:st.cool)*1.15;
   b.weapon=w;b.age=0;b.index=0;b.span=b.life=w===3?1.86:w===2?.48:w===6?.86:.59;
   b.x=w===3&&m?m.x:p.x;b.y=w===3&&m?m.y:p.y;
   b.dx=aim.x;b.dy=aim.y;
-  b.dmg=st.atk*st.power*(w===4&&a.evolve>0?1.38:1);
+  b.dmg=1.35*st.atk*st.power*(w===4&&a.evolve>0?1.38:1);
   g.swingSerial++;
   g.note(w===4?"踏焰冲击":WEAPONS[p.ars.weapon].skill);
   g.emit("fx",w===4?"bellCall":"formCut",p);

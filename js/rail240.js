@@ -25,7 +25,7 @@ const parcels=[
  [707,757,1003,666,1473,918], [590,555,1003,819,1565,943],
  [640,638,1030,887,1352,526], [656,813,1018,619,1379,718]
 ];
-const required=[...new Set([...PACK_ART,"folk240","post240","express240","story240","coach240","blade240","boss240","decor240","denGifts222"])];
+const required=[...new Set([...PACK_ART,"arts241","folk240","post240","express240","story240","coach240","blade240","boss240","decor240","denGifts222"])];
 export function stations(d){
  const i=d.area,r=zones[i],a=coords[i],b=1<<i,out=[];
  const add=(kind,title,x,y,size,art,npc)=>{out.push({kind,title,x,y,size,art,npc});};
@@ -88,6 +88,13 @@ export class Rail240{
   this.root.addEventListener("click",e=>{const a=e.target.closest("[data-rail]");if(a){e.stopPropagation();this.click(a.dataset.rail);}});
   this.view.onpointerdown=e=>{if(e.button===0){this.view.setPointerCapture?.(e.pointerId);this.point(e,true);}};
   this.view.onpointerup=e=>this.point(e,false);
+  this.view.onpointermove=e=>{
+   if(this.mode==="play"&&this.scene==="hunt"){
+    const r=this.view.getBoundingClientRect();
+    this.sub?.hover?.((e.clientX-r.left)*1440/r.width,(e.clientY-r.top)*810/r.height);
+   }
+  };
+  this.view.onpointerleave=()=>this.sub?.hover?.(-1,-1);
   this.view.onpointercancel=()=>this.blur();
   this.view.onwheel=e=>{if(this.photo){e.preventDefault();this.zoom=limit(this.zoom-e.deltaY*.001,1,1.68);}};
   this.need([...required,zones[this.d.area][1]],()=>{
@@ -248,7 +255,7 @@ export class Rail240{
  point(e,down){
   if(!this.ready||this.loading)return;
   const rect=this.view.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*1440,y=(e.clientY-rect.top)/rect.height*810;
-  if(this.sub){if(this.mode==="play"&&(down||this.scene!=="hunt"))this.sub.pointer?.(x,y,down);return;}
+  if(this.sub){if(this.mode==="play")this.sub.pointer?.(x,y,down);return;}
   if(this.photo){if(down)this.pose.pose=(this.pose.pose+1)%6;return;}
   if(!down||this.mode!=="field")return;
   this.itinerary=null;this.route=null;
@@ -277,7 +284,7 @@ export class Rail240{
   this.open();this.locate();
   if(id==="hunt"){
    if(won){this.award("clears");return this.checkChapter("boss");}
-   this.say("暂时撤回　·　U 招架，倒地后按 F 处决。");
+   this.say("暂时撤回　·　空格闪避，倒地后按 Y 处决。");
   }
   if(id==="path"&&won)this.award("chests");
   this.save();

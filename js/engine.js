@@ -1,3 +1,4 @@
+import {ground241,flowCommand241,flowStep241} from "./flowGround241.js";
 import {stepEve222} from "./iceAlly222.js";
 import {groundStrike230,masteryGain} from './mastery230.js';
 import {echo230,dash222,behind222,crest222,contact222,edge222,lock222} from "./melee222.js";
@@ -338,6 +339,7 @@ export class Game {
     };
     initFighter(this.p);
     this.p.ars=initArms(s);
+    this.flow241=ground241(this);this.unionCheck241=0;
     setupDepth(this);this.tideAlly=this.sunAlly=null;
     this.strides217=null;this.spirit=null;
     this.fusion218=this.care218=null;this.gain218=this.shield218=this.guard218=0;
@@ -1032,7 +1034,8 @@ export class Game {
     this.arena.preview = preview;
     this.onWeaponChange();
     setupLesson(this, def);
-    this.p.ars=initArms({});
+    this.p.ars=initArms(id==="mirror"?{arsenal:{weapon:4}}:{});
+    this.flow241.reset();
     return true;
   }
 
@@ -1071,6 +1074,7 @@ export class Game {
   resetArenaPosition() {
     const p = this.p;
     p.ars=initArms({arsenal:p.ars});
+    this.flow241.reset();this.kLock241=this.kSpan241=p.skill=p.bufferSkill=p.cool=p.dashRecharge=0;
     p.rise219=p.reflection219=0;p.mirror219=null;
     setupDepth(this);
     p.finishPose = false;
@@ -1389,7 +1393,7 @@ export class Game {
     this.emit("fx", "loot", this.p);
     if (res.newlyUnlockedCombo) {
       const cname = COMPANION_PROFILES[petIdx].combo.name;
-      this.note(`✦ 羁绊突破！解锁双人合击「${cname}」（N 键）`);
+      this.note(`✦ 羁绊突破！解锁双人合击「${cname}」（自动合击）`);
     } else {
       this.note(res.reaction);
     }
@@ -2706,6 +2710,8 @@ export class Game {
     const p = this.p;
     if (this.ko || this.arena?.finished || this.nian?.finished) return;
     if(this.traverse2||this.crossing||duelBlocked(this,name))return false;
+    const flowResult=flowCommand241(this,name,dir);
+    if(flowResult!==undefined)return flowResult;
     if(name==="partnerCombo"&&this.s.sky?.saga?.party>=0&&!this.arena&&!this.nian)return partyCombo(this);
     if(name==="ride"||name==="pair"||name==="cuddle"){
       const accepted=commandCub(this,name,stats(this.s));
@@ -3041,7 +3047,9 @@ export class Game {
         p.energy = Math.min(100, p.energy + stNow.talents.reflowEnergy);
       }
       if (stNow.talents?.enchantMult > 0) p.enchantTimer = 6.0;
-      p.skill = stats(this.s).cool;
+      p.skill = this.kSpan241 = stats(this.s).cool*1.15;
+      // Free sparring allows another charged film if the player refills the gauge.
+      if(p.enhanced&&!this.arena)this.kLock241=p.skill;
       p.inv = Math.max(p.inv, p.enhanced ? 0.85 : 0.48);
       p.cast = p.enhanced ? 0.84 : 0.415;
       p.pulse = p.enhanced ? 0.59 : 0.155;
@@ -3145,7 +3153,7 @@ export class Game {
         if (!firstHit) firstHit = o;
         this.damage(
           o,
-          Math.round(st.atk * (full ? 8.4 : 4.8) * st.power * harmMult),
+          Math.round(st.atk * 1.35 * (full ? 8.4 : 4.8) * st.power * harmMult),
           true,
           full ? "nova" : "spell",
         );
@@ -3204,7 +3212,8 @@ export class Game {
       const inArc = tier === 3 ? dot > -0.25 : dot > 0.05;
       if (dist(p, o) < reach + o.size * 0.25 && inArc) {
         connected = true;
-        const gearCrit = st.critRate > 0 && Math.random() < st.critRate;
+        const critChance=st.critRate+(p.ars.weapon===1?this.flow241.meter*.022:0);
+          const gearCrit = critChance>0 && Math.random()<critChance;
         const critical = tier >= 2 || p.buff > 0 || gearCrit;
         const dmg = Math.round(
           st.atk *
@@ -3321,6 +3330,8 @@ export class Game {
     if (o.hp <= 0 || this.nian?.finished) return;
     if (o.type === 3 && o.phaseInv > 0) return;
     if (o.type === 8 && (o.phaseInv > 0 || o.duel?.sun&&o.phase===3)) return;
+    if(hitMeta?.slot241===undefined&&this.flow241.exposed(o))d=Math.round(d*1.18);
+    if(source==="sword"&&this.p.ars.weapon===1&&(this.p.x-o.x)*(o.face||1)<0)d=Math.round(d*1.3);
     if(this.run199)d=expeditionHit(this,o,d);
     if(o.duel?.world){
       d=encounterHit21(this,o,d,source,hitMeta);
@@ -3429,6 +3440,7 @@ export class Game {
     }
     if(realDmg&&o.duel?.mirror)recordMirror(this,o,source,hitMeta);
     creditStrike(this,realDmg,source,hitMeta);
+    if(realDmg&&source==="sword"&&!blockedFront&&(this.p.ars.weapon!==2||dist(this.p,o)>132))this.flow241.gain();
     if(realDmg)gainBond(this,source,crit,!blockedFront&&echo230(this,o));
     if(realDmg&&o.hp<=0)earnStar220(this,o);
     if (this.bossReport && !this.bossReport.finalized && (o.type === 3 || o.type === 8) && realDmg > 0) {
@@ -3436,6 +3448,7 @@ export class Game {
       if (source === "execute") this.bossReport.executions++;
     }
     if (this.arena?.stats && d > 0) {
+      this.arena.dojo241?.hit(d,source,hitMeta);
       const stA = this.arena.stats;
       stA.started = true;
       stA.totalDamage += d;
@@ -3493,6 +3506,7 @@ export class Game {
     o.tier = this.p.tier;
     const heavyBlade = this.p.style?.id === "flame" || hitMeta?.form===5;
     o.hitMeta = {
+      break241:hitMeta?.break241,slot241:hitMeta?.slot241,accent241:hitMeta?.accent241,
       swingSerial: hitMeta?.swingSerial ?? this.swingSerial,
       weight: hitMeta?.weight ?? (crit ? 3 : 1),
       finisher: !!hitMeta?.finisher,
@@ -3842,6 +3856,17 @@ export class Game {
     }
   }
 
+  returnBlade241(attacker){
+    const p=this.p,st=stats(this.s);
+    p.starGuard=.42;p.inv=Math.max(p.inv,.35);p.energy=Math.min(100,p.energy+24);
+    rate(p.rating,"parry",this.swingSerial);
+    if(this.bossReport&&!this.bossReport.finalized)this.bossReport.parries++;
+    this.syncBossStats();this.checkRatingHints();
+    rewardGuard(p);mirrorReady(this,attacker);
+    if(!sendBack220(this,attacker,st))reflect21(this,attacker,arts.guard.range+(st.talents?.parryRangeBonus||0));
+    this.emit("fx","parry",p);
+  }
+
   hurt(d, attacker = null) {
     const p = this.p,
       s = this.s;
@@ -3854,8 +3879,9 @@ export class Game {
         p.counterTarget = attacker && this.mobs.includes(attacker) ? attacker : null;
         p.energy = Math.min(100, p.energy + 32 + (st.moonwing4 ? 15 : 0));
         p.perfect = 0.65;
-        perfect220(this);
+        perfect220(this);this.flow241.dodge();
         p.skill = Math.max(0, p.skill - 3);
+        this.kLock241=Math.min(this.kLock241,p.skill);
         if (this.activeWeaponStyle().id === "bell") p.bellGrace = true;
         this.addAvatarCharge(15);
         rate(p.rating, "perfect", this.time);
@@ -3879,6 +3905,10 @@ export class Game {
       }
       return;
     }
+    const stance=this.flow241.cast,waiting=stance?.id===17&&!stance.parried;
+    d=this.flow241.defend(d,attacker);
+    if(waiting&&stance.parried===2)this.returnBlade241(attacker);
+    if(d<=0)return;
     const draw=p.ars.skill;
     if(draw.weapon===5&&draw.life>0&&draw.age<=.175&&!draw.counter&&!p.dash){
       draw.counter=1;
@@ -4142,7 +4172,7 @@ export class Game {
       }
     }
     const stSw = stats(this.s);
-    p.atkSpeed = weaponSpeedScale(p.style.id, p.bellDance) * (1 + (stSw.talents?.atkSpeedBonus || 0));
+    p.atkSpeed = this.flow241.haste * weaponSpeedScale(p.style.id, p.bellDance) * (1 + (stSw.talents?.atkSpeedBonus || 0));
     p.attack = p.total = r.span / p.atkSpeed;
     p.chain = p.total + 0.46;
     p.focus = m;
@@ -4697,10 +4727,14 @@ export class Game {
           o.nightSeal = false;
           this.emit("fx", "breath", o);
           const inSafe = o.safeZone && dist(p, o.safeZone) <= o.safeZone.r;
-          const parried =
+          const stance=this.flow241.cast;
+          const deflect=stance?.id===17&&!stance.parried&&stance.age<=.32;
+          const parried = deflect||
             p.shield > arts.guard.duration + (stats(this.s).talents?.shieldDurBonus || 0) - arts.guard.parry + 1e-9;
           if (inSafe || parried) {
-            if (parried) {
+            if(deflect){
+              this.flow241.defend(o.dmg,o);this.returnBlade241(o);
+            }else if (parried) {
               p.shield = 0;
               p.inv = 0.4;
               p.energy = Math.min(100, p.energy + 24);
@@ -5120,6 +5154,17 @@ export class Game {
       p.dashEligible = false;
     }
     const stTick = stats(s);
+    flowStep241(this,dt,stTick);
+    if(this.fusion218)return;
+    if(!this.arena&&!this.parade&&!this.nian&&!this.ko&&!this.traverse2&&!this.crossing&&
+      !this.flow241.cast&&!p.comboCool&&!p.follow&&!p.dash&&!p.attack&&!p.cast&&!p.mounted&&!p.flying&&
+      !this.echo2?.seal&&p.comboCharge>=60){
+      const j=s.sky.saga.party;
+      if(p.comboCharge>=(j>=0&&(s.sky.saga.bond[j]||0)<40?60:100)&&this.mobs.some(m=>m.hp>0&&dist(m,p)<290)){
+        if(j>=0)partyCombo(this);
+        else if(isComboUnlocked(s,s.pet||0))this.triggerPartnerCombo();
+      }
+    }
     tickDepth(this,dt,stTick);
     advance220(this,dt,stTick);
     tickForms(this,dt,stTick);
@@ -5274,7 +5319,7 @@ export class Game {
       !p.charging &&
       !p.bufferDash &&
       !p.flying &&
-      (input.attack || this.buf > 0) &&
+      !this.flow241.cast && (input.attack || this.buf > 0) &&
       !p.dash &&
       !p.attack &&
       !p.cast
@@ -5303,6 +5348,7 @@ export class Game {
             (p.mounted ? (this.path.length?1.32:p.buddy.air>0?1.9:1.54) : p.flying ? 1.26 : p.dragonForm > 0 ? 1.25 : 1)) *
       (p.slow > 0 ? 0.72 : 1) * (this.duel?.lord?.duel?.dream > 0 ? .76 : 1) *
       (this.duel?.kind==="sun"&&this.duel.lord.phase===3?1.52:1);
+    speed*=this.flow241.moveScale;
     const enchant=this.duel?.lord?.duel;
     if(enchant?.charm>0&&!p.dash){
       const pull=toward(p,this.duel.lord);
@@ -5457,7 +5503,8 @@ export class Game {
           angleOk && visible(s.zone, p, o)
         ) {
           connected = true;
-          const gearCrit = st.critRate > 0 && Math.random() < st.critRate;
+          const critChance=st.critRate+(p.ars.weapon===1?this.flow241.meter*.022:0);
+          const gearCrit = critChance>0 && Math.random()<critChance;
           const critical =
             strike.finisher || p.buff > 0 || p.precise || gearCrit;
           let dmg = Math.round(
@@ -5488,6 +5535,7 @@ export class Game {
             hitStun: strike.hitStun || 0.14,
             knockMult: strike.knockMult || 1,
           });
+          this.flow241.assist(o);
           // Sword Talent: Sunder Blade (sw_sunder)
           if (st.talents?.sunderBonus > 0 && o.hp > 0) {
             o.sunder = 4.5;

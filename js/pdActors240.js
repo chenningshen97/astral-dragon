@@ -156,6 +156,7 @@ export function makeActors(api){
    c.fillStyle="#ffcf77";c.fillRect(-3,-271,4,276);
    c.drawImage(shade,-300,-320);c.restore();
   }
+  look.flow241=opt.flow241;
   rig.draw(c,x,y,look);
   if(opt.cold&&!lite){
    const v=t*.68%1;

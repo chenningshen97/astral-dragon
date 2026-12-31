@@ -1,6 +1,6 @@
 // One poll from the active screen's frame. Release all simulated keys on
 // disconnect and on a lost window, including triggers held across menus.
-const codes=["KeyF","Space","KeyJ","KeyK","KeyU","KeyO","KeyH","KeyR","KeyM","Escape","ShiftLeft","KeyN","KeyW","KeyS","KeyA","KeyD"];
+const codes=["KeyF","Space","KeyJ","KeyK","KeyU","KeyO","KeyI","KeyL","KeyM","Escape","ShiftLeft","KeyY","KeyW","KeyS","KeyA","KeyD"];
 export function padState(p) {
  if(!p)return 0;
  let mask=0;

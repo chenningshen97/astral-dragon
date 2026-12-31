@@ -1,0 +1,115 @@
+import {Flow241} from "./flow241.js";
+import {stats} from "./story.js";
+import {giant} from "./impact.js";
+import {move} from "./world.js";
+import {beginFusion} from "./pact218.js";
+import {strikes,clearDodge} from "./combat.js";
+const {min,max,hypot,round}=Math;
+const boss=m=>giant(m)||m.type===7||!!m.duel?.boss;
+export function ground241(g){
+ const p=g.p,meta={};
+ g.kLock241=0;g.kSpan241=0;g.stats241=null;
+ return new Flow241({
+  s:g.s,player:()=>p,weapon:()=>p.ars.weapon,targets:()=>g.mobs,boss,direction:()=>p.dir,
+  canCast:()=>!g.ko&&!g.arena?.finished&&!g.nian?.finished&&!g.crossing&&!g.traverse2&&!g.fusion218&&
+   !p.follow&&!p.charging&&!p.cast&&!p.art&&!p.dash&&!p.flying&&!p.mounted&&!p.dragonForm&&!p.buddy?.pose&&
+   (!p.attack||!p.hit||(p.total-p.attack)*(p.atkSpeed||1)>=(strikes[p.combo]?.cancel||.16)),
+  move(x,y){
+   const dx=x-p.x,dy=y-p.y,n=max(1,Math.ceil(hypot(dx,dy)/8));
+   for(let j=0;j<n;j++)if(!move(g.s.zone,p,dx/n,dy/n))break;
+  },
+  cooldown:()=>(g.stats241||stats(g.s)).artCoolMult,
+  sound:(kind,id)=>g.emit("flow241",kind,id),
+  heal(rate){const st=stats(g.s);g.s.hp=min(st.max,g.s.hp+round(st.max*rate));},
+  onStart(c){
+   g.stop();clearDodge(p);
+   const st=stats(g.s),b=st.talents;
+   g.stats241=st;
+   p.energy=min(100,p.energy+(b?.reflowEnergy||0));
+   if(c.id===21&&b?.shieldAbsorbPct>0)p.absorbShield=max(p.absorbShield||0,round(st.max*b.shieldAbsorbPct));
+   if(c.id===21)c.guardBonus=b?.shieldDurBonus||0;
+   if(b?.enchantMult>0)p.enchantTimer=6;
+   if(c.slot===3)c.power*=1+(b?.avatarExtendSec||0)*.05;
+   if(c.id===23)c.power*=1+(b?.finisherDmgBonus||0);
+   p.vx=p.vy=p.attack=p.bufferSkill=p.chain=g.buf=0;p.queuedArt=p.attackAimDir=null;
+   p.hit=p.timed=p.returnPending=false;p.drawn=1;p.peace=0;
+   p.aim={x:c.dx,y:c.dy};if(Math.abs(c.dx)>.1)p.face=Math.sign(c.dx);
+   c.serial=++g.swingSerial;
+   g.arena?.dojo241?.cast(c.slot);
+  },
+  strike(m,power,c,h){
+   if(!m.hp||m.phaseInv>0||m.coreShield&&m.type!==3)return false;
+   const st=g.stats241||stats(g.s),before=m.hp;
+   meta.form=c.w;meta.slot241=c.slot;meta.weight=h.critical||h.breakPower>=2?4:c.slot===3?3:2;
+   meta.break241=round(h.breakPower*(c.slot===3?12:9));meta.hitStun=h.stun;
+   meta.swingSerial=c.serial;
+   meta.accent241=!c.serial?0:c.hits===c.beats.length?2:c.hits===1?1:0;
+   meta.chargeTier=c.id===23?c.stage:0;
+   meta.timed241=c.id===23&&c.held>=(c.branch===2?.84:1.2)&&c.held<(c.branch===2?1:1.36);
+   meta.finisher=!!(c.slot===3&&c.beats&&c.hits===c.beats.length);
+   meta.knockMult=h.pull?0:meta.finisher?.8:.09;
+   const crit=h.critical||Math.random()<(st.critRate||0);
+   g.damage(m,max(1,round(st.atk*st.power*power*(crit&&!h.critical?(st.critMult||1.4):1))),crit,
+    c.id===17&&c.parried?"parry":"spell",h.lift,meta);
+   if(m.hp===before&&!m.tutor&&m.type!==9&&g.arena?.mode!=="dummy")return false;
+   if(m.hp>0&&!m.hitMeta?.blocked){
+    if(h.slow)m.slow=max(m.slow||0,h.slow);
+    if(!boss(m)){
+     if(h.pull){
+      const r=hypot(m.x-p.x,m.y-p.y)||1;m.knock=0;
+      for(let i=0;i<h.pull;i+=6)move(g.s.zone,m,(p.x-m.x)*6/r,(p.y-m.y)*6/r);
+     }
+     if(c.id===13&&h.stun)m.frozen=max(m.frozen||0,h.stun);
+     if(h.lift){
+      p.combo=1;
+      m.launch=.74;m.stun=max(.52,m.stun||0);m.liftV=max(m.liftV||0,335);
+      if(!p.launchTarget?.launch||hypot(p.x-m.x,p.y-m.y)<hypot(p.x-p.launchTarget.x,p.y-p.launchTarget.y))p.launchTarget=m;
+     }
+    }
+   }
+   if(c.serial&&c.energyBeat!==c.hits){
+    c.energyBeat=c.hits;
+    g.addComboCharge(2);
+    const bonus=c.id===23&&meta.finisher?(st.talents?.finisherEnergy||0):0;
+    p.energy=min(100,p.energy+bonus+round((c.slot===3?2:4)*(st.energyGainMult||1)*(st.talents?.avatarChargeMult||1)));
+    if(c.id===13)g.triggerStarburst(m,st);
+   }
+   return true;
+  }
+ });
+}
+export function flowStep241(g,dt,st){
+ const f=g.flow241,p=g.p;
+ g.stats241=st;g.kLock241=min(p.skill,max(0,g.kLock241-dt));
+ f.step(dt);
+ if(f.cast){p.peace=0;p.drawn=1;}
+ if(!g.arena&&!g.nian&&!g.ko&&!g.run199&&!g.trial&&!g.evoTrial&&!g.parade&&!g.room2&&g.s.spirits?.resonance===100&&g.s.spirits.active>=0&&
+    !f.cast&&!p.buddy?.pose&&!p.follow&&!p.cast&&!p.art&&!p.dash&&!p.attack&&!p.charging&&!p.mounted&&!p.flying&&
+    !g.traverse2&&!g.crossing&&g.time>=(g.unionCheck241||0)){
+  g.unionCheck241=g.time+.8;
+  if(g.mobs.some(m=>m.hp>0&&hypot(m.x-p.x,m.y-p.y)<410)&&beginFusion(g,st,g.lite241))g.unionCheck241=g.time+22;
+ }
+}
+export function flowCommand241(g,name,dir){
+ const f=g.flow241,p=g.p;
+ if(name==="flowRelease")return f.release();
+ if(name==="flowAbort"){if(f.cast?.holding)f.cancel(true);if(f.queue===3)f.queue=-1;return;}
+ if(/^flow[0-3]$/.test(name)){
+  if(g.echo2?.seal>0&&!(name==="flow1"&&p.ars.weapon>=4)){g.note("封术中 · 可用普攻、招架或闪避");return false;}
+  if(p.mounted||p.flying){g.note("落地、下骑后使用六武技");return false;}
+  if(dir&&hypot(dir.x,dir.y)>.12)p.dir=dir;
+  return f.start(+name[4]);
+ }
+ if(name==="skill"||name==="ultimate"){
+  if(g.kLock241>0)return false;
+  if(f.cast&&f.cast.u<.76)return false;
+  if(f.cast&&(!p.skill||p.energy>=100))f.cancel(true);
+  if(f.cast)return false;
+ }
+ if(!f.cast)return;
+ if(name==="attack"&&f.cast.u>=.53&&f.cast.id===9){f.cancel(true);return;}
+ if(name==="execute"&&f.cast.u>.55){f.cancel(true);return;}
+ if(name==="dash"&&((p.dashCharges||0)>0||p.cool<=0))return f.cancel()?undefined:false;
+ if(name==="attack"){if(f.cast.duration-f.cast.age<.16)g.buf=.2;return false;}
+ if(name==="dash"||name==="rise"||name==="fly"||name==="ride"||name==="pair"||name==="chargeStart"||name?.startsWith("weapon"))return false;
+}

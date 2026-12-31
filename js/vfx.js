@@ -903,7 +903,7 @@ export class StageFX {
           // Deduplicate primary camera kick/zoom when one swing hits multiple targets
           const camSerial =
             !hurt && meta.swingSerial != null
-              ? meta.swingSerial + (o.source === "return" ? 0.5 : 0)
+              ? meta.swingSerial + (o.source === "return" ? 0.5 : meta.accent241===2?.25:0)
               : -1;
           const camFresh = hurt || camSerial < 0 || camSerial !== this.lastCamSwing;
           if (camFresh && !hurt && camSerial >= 0) this.lastCamSwing = camSerial;
@@ -956,7 +956,9 @@ export class StageFX {
           if (hurt) {
             this.applyHitStop(view, 0.038, -1);
           } else {
-            const stopSec = computeHitStop({
+            // Give only the first and closing contacts of a flurry weight. The
+            // existing per-swing and 360 ms guards deduplicate multi-target hits.
+            const stopSec = meta.slot241!=null ? flowStop241(meta,o.source) : computeHitStop({
               source: o.source || "sword",
               crit,
               finisher: !!meta.finisher,
@@ -971,7 +973,7 @@ export class StageFX {
               meta.blocked?stopSec:Math.max(stopSec,meta.edgeCue===3?.063:
                 meta.crestBreak?.069:o.source==="sword"&&meta.form===5?.049:meta.edgeCue===1?.034:0),
               meta.swingSerial != null
-                ? meta.swingSerial + (o.source === "return" ? 0.5 : 0)
+                ? meta.swingSerial + (o.source === "return" ? 0.5 : meta.accent241===2?.25:0)
                 : -1,
             );
             if (stopSec >= 0.07 && !meta.blocked && view.freeze > 0 && !this.lite) {
@@ -2460,4 +2462,13 @@ export class StageFX {
     if (this.nightfall.running)
       drawNightfall(v, art, beam, shade, this.nightfall.t);
   }
+}
+
+const endStops241=[.037,.027,.045,.023,.052,.064];
+export function flowStop241(meta,source){
+ if(!meta.accent241||meta.blocked)return 0;
+ if(source==="parry")return .068;
+ if(meta.chargeTier===3&&meta.accent241===1)return .078;
+ if(meta.accent241===2)return endStops241[meta.form]*(meta.finisher?1:.65);
+ return meta.form===5?.032:meta.form===1?.011:.016;
 }

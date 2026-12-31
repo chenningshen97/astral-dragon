@@ -1,4 +1,6 @@
 import {poseAtlas,puppet,gleamSpot} from "./huntMarionette240.js";
+import {prepareFlow241,drawFlow241} from "./flowArt241.js";
+import {skills241,meters241,tones241} from "./flowData241.js";
 import {rites,commands} from "./hunt240.js";
 import {paintDuet,ink,gem,ring,halo,sigil,bolt,spike,sat,ease,tones} from "./huntUnion240.js";
 import {slash} from "./unionPolish231.js";
@@ -11,7 +13,8 @@ const maskDash=[9,5],clearDash=[];
 const twins=Object.freeze({shadow:false}),ascend=Object.freeze({tier:3,shadow:false});
 const labels=["青龙","白虎","朱雀","玄武"];
 const buffs=["汲泉","聚鸣","添焰","守心"];
-const buttons=["J","K","U","空格","F","R","V"];
+const buttons=["J","U","I","O","L","K","空格","Y"];
+const links=["U · O · I · L","O · U · J · L","I · J · O · L","I · O · U · L","I · U · O · L","I · U · O · 长按 L"];
 const phase=["","初鸣","回烬","倾城","终焉"];
 const textGold="bold 22px STKaiti,KaiTi,'Noto Serif CJK SC',serif";
 const small="bold 17px system-ui",normal="bold 19px system-ui",tiny="bold 15px system-ui";
@@ -58,6 +61,7 @@ function veil(){
  c.fillStyle=top;c.fillRect(0,0,720,405);stampCache.set(doc,el);return el;
 }
 export function prepareHunt(api,id){
+ prepareFlow241(api.img?.("blade240"),api.img?.("combat"));
  return {rig:poseAtlas(api.img?.("boss240"),id),veil:veil(),hero:{dx:0,dy:0,pace:0,jump:0},party:["",""]};
 }
 function tile(c,img,id,w,offsetY=0){
@@ -382,7 +386,18 @@ function avatar(c,q){
  }else if(q.hurtTimer>.29)action="hurt";
  else if(p.run>.06)action="walk";
  if(q.guard||q.shield)halo(c,1,x,y-75,123,.63);
+ opt.flow241=q.flow241;
+ drawFlow241(c,q.flow241,x,y,q.t,api.lite,false,1.20);
  api.hero(c,x,y,142,face,action,phase,opt);
+ drawFlow241(c,q.flow241,x,y,q.t,api.lite,true,1.20);
+ const cast=q.flow241.cast;
+ if(cast?.holding){
+  const full=cast.charge>=.95;
+  stone(c,x-60,y+11,120,12,night,full?pearl:gold,6);
+  bar(c,x-57,y+14,114,6,cast.charge,full?"#fffbd6":"#ffad5a");
+  gem(c,x-2,y+17,6,gold);gem(c,x+51,y+17,6,gold);
+  text(c,full?"满蓄 · 松开重劈":"蓄力",x,y+45,small,pearl,"center",true);
+ }
  if(q.guard||q.shield){
   const tint=q.guard?"#fbffb7":tones[3];
   ring(c,x,y-70,86,86,tint,3);
@@ -415,11 +430,22 @@ function particles(c,q){
 
 function headers(c,q){
  const {b,p,info:a,pair}=q;
- stone(c,20,18,318,101,night,"#e6cc90",17);
+ stone(c,20,18,318,151,night,"#e6cc90",17);
  text(c,"露弥",44,52,textGold,gold,"left");
  text(c,q.life+" / "+q.vitality,311,52,small,pearl,"right");
  bar(c,43,64,268,11,q.life/q.vitality,"#56dcbd");
  text(c,labels[pair[0]]+"主攻　·　"+labels[pair[1]]+buffs[pair[1]],44,102,small,pearl,"left");
+ const resonance=tones[q.duet.a];
+ text(c,q.duet.name+" · 自动",44,132,tiny,resonance,"left");
+ text(c,(q.duetCD?Math.ceil(q.duetCD)+" 秒　":"")+floor(q.energy)+"%",311,132,tiny,pearl,"right");
+ bar(c,44,143,267,6,q.energy*.01,resonance);
+ if(q.qilin)plate(c,"麒麟星域 · "+(q.domain?"生效中":q.domainCD?Math.ceil(q.domainCD)+" 秒":"破甲或星反唤醒"),180,192,"#d4b3ff",260);
+ const flow=q.flow241,mask=flow.marked(q.mark);
+ if(mask||flow.exposed(q.mark)||q.slow){
+  const state=(mask&1?"火 ":"")+(mask&2?"冰 ":"")+(mask&4?"雷 ":"")+(q.slow?"缓速 ":"")+(flow.exposed(q.mark)?"破甲":"");
+  text(c,state,1020,142,small,"#bafcff","right",true);
+ }
+ if(flow.message>0)text(c,flow.reaction,Math.min(1275,Math.max(p.x,159)),p.y-192,textGold,gold,"center",true);
  stone(c,403,18,634,91,night,a.ink,18);
  text(c,a.name,718,51,"bold 25px STKaiti,KaiTi,serif",pearl);
  text(c,phase[q.stage]+"　"+q.stage+" / "+q.gate,425,51,small,a.ink,"left");
@@ -441,43 +467,107 @@ function headers(c,q){
   const end=q.result?"星印复明":"猎场失利";
   stone(c,508,322,424,108,night,gold,24);
   text(c,end,720,371,large,gold);
-  text(c,q.result?"破坏 "+q.broken+" 处　·　星反 "+q.blocks+" 次":"留意红色预警，命中前按 U",720,407,normal);
+  text(c,q.result?"破坏 "+q.broken+" 处　·　星反 "+q.blocks+" 次":"留意红色预警，命中前按空格闪避",720,407,normal);
  }else if(q.cue){
   const x=720;
   plate(c,commands[q.cue],x,145,rose,242);
   bar(c,x-101,164,202,4,1-q.timer/q.lead,q.timer<.38?gold:rose);
  }else if(q.finisher||q.down){
-  plate(c,q.finisher?"终式　·　摘星":"靠近按 F 处决　"+q.down.toFixed(1)+" 秒",720,145,gold,228);
+  plate(c,q.finisher?"终式　·　星穹斩":"靠近按 Y 处决　"+q.down.toFixed(1)+" 秒",720,145,gold,228);
  }else if(q.labelTime>0)plate(c,q.label,720,145,pearl,Math.max(148,q.label.length*18+32));
 }
+// Shared hit boxes live in huntHotkey. The overlay uses world pixels so
+// the glyphs and their cooldown masks stay aligned at every window size.
+function medal(c,q,x,i,tint,remaining,total,on,focus){
+ const active=on||focus,y=734,r=32,v=sat(remaining/total);
+ if(active&&!q.api.lite)halo(c,glints[q.blade],x,y,66,.38);
+ oval(c,x,y,r+2,r+2,"#111632");
+ ring(c,x,y,r+2,r+2,on?pearl:focus?gold:"#8c745f",on?2.7:1);
+ ring(c,x,y,r,r,tint,2);
+ c.save();c.beginPath();c.arc(x,y,31,0,tau);c.clip();
+ const sheet=i>0&&i<=4&&q.api.img("arts241");
+ if(sheet?.width){
+  const w=sheet.width/4,h=sheet.height/6;
+  c.drawImage(sheet,w*(i-1),h*q.blade,w,h,x-31,y-31,62,62);
+ }else if(i===6){
+  halo(c,0,x,y,37,.48);
+  for(let j=0;j<3;j++){
+   const a=x-14+11*j;
+   c.beginPath();c.moveTo(a-1,y-13);c.lineTo(a+11,y);c.lineTo(a-4,y+12);
+   ink(c,j===2?pearl:j===1?"#a2f7ff":"#4eafff",4);
+  }
+ }else if(i===7){
+  sigil(c,x,y,24,.85,3,.3);
+  gem(c,x,y,18,pearl);
+  line(c,x-12,y+18,x+9,y-16,gold,3);
+ }else{
+  const k=i===5;
+  halo(c,k?2:glints[q.blade],x,y,41,.55);
+  if(k)sigil(c,x,y,27,.9,2,q.t*.5);
+  c.save();c.translate(x,y+25);tile(c,q.api.img("blade240"),q.blade,53);c.restore();
+ }
+ if(v>0){
+  c.fillStyle="#0d132aca";c.beginPath();c.moveTo(x,y);
+  c.arc(x,y,33,-PI/2,tau*v-PI/2);c.fill();
+ }
+ c.restore();
+ if(v>0){
+  c.beginPath();c.arc(x,y,32,tau*v-PI/2,PI*1.5);ink(c,tint,2);
+  if(i!==7)text(c,remaining.toFixed(1),x,y+7,normal,pearl,"center",true);
+ }
+ if(active)gem(c,x+24,y-23,6,pearl);
+ const key=buttons[i],w=i===6?47:24;
+ stone(c,x-31-w/2,740,w,24,active?"#f8e4ac":"#152440",active?pearl:tint,6);
+ text(c,key,x-31,758,tiny,active?"#332238":pearl);
+}
 function controls(c,q){
- stone(c,18,724,281,67,night,gold,11);
+ const w=q.blade,tint=tones241[w],flow=q.flow241,m=meters241[w],r=rites[w];
+ stone(c,18,690,281,104,night,"#9d927c",13);
+ text(c,m.name+"  "+flow.meter+" / "+m.max,34,715,small,tint,"left");
+ const len=133/m.max;
+ for(let j=0;j<m.max;j++)stone(c,149+len*j,704,len-3,7,j<flow.meter?flow.meter===m.max?gold:tint:"#455475",null,3);
  for(let i=0;i<6;i++){
-  const x=24+i*46,chosen=i===q.blade;
-  if(chosen)stone(c,x,729,42,56,"#574372",formColors[i],8);
+  const x=24+i*46,chosen=i===w;
+  if(chosen)stone(c,x,729,42,57,"#433960",tint,8);
   c.save();c.translate(x+21,769);
   tile(c,q.api.img("blade240"),i,36);c.restore();
   text(c,i+1,x+21,783,tiny,chosen?gold:mist);
  }
- const k=rites[q.blade];
- for(let i=0;i<7;i++){
-  const x=312+i*157;
-  let v=1,caption="",sec=0,tint=gold;
-  switch(i){
-   case 0:caption=gearNames[q.blade]+"连斩";tint=formColors[q.blade];break;
-   case 1:caption=k.name;sec=q.cool;v=1-sec/k.cd;tint=formColors[q.blade];break;
-   case 2:caption=q.counter?"乘势追击":"精准格挡";sec=q.guardCD;v=1-sec/.96;break;
-   case 3:caption="闪避";sec=q.dashCD;v=1-sec/.8;break;
-   case 4:caption=q.down?"处决":"击破部位";v=q.down?1:0;break;
-   case 5:caption=q.duet.name;v=q.energy*.01;tint=tones[q.duet.a];break;
-   case 6:caption=q.qilin?"麒麟星域":"麒麟未醒";sec=q.domainCD;v=q.qilin?1-sec/19:0;tint="#c8b4ff";break;
+ const ready=q.down&&hypot(q.b.x-q.p.x,q.b.y-q.p.y)<=246;
+ stone(c,315,690,1104,104,night,"#94897b",15);
+ for(let i=0;i<8;i++){
+  const x=384+i*138,focus=i===q.hoverId;
+  let caption,sec=0,total=1,tone=tint,on=false;
+  if(i>0&&i<5){
+   const id=w*4+i-1;
+   caption=skills241[id].name;sec=flow.cd[id];total=flow.span[id]||skills241[id].cd;
+   on=flow.cast?.id===id;
+  }else if(i===0){
+   caption=q.counter?"乘势追击":gearNames[w]+"连斩";on=!!q.slash;
+  }else if(i===5){
+   caption=r.name;sec=q.cool;total=r.cd;tone=gold;on=!!q.art;
+  }else if(i===6){
+   caption="闪避";sec=q.dashCD;total=.8;tone="#a1eaff";on=!!q.dodge;
+  }else{
+   caption=q.down&&!ready?"靠近首领":"星穹斩";total=1;sec=ready?0:1;tone=gold;on=!!(ready||q.finisher);
   }
-  stone(c,x,724,147,67,v>=1?"#1a2747ef":night,v>=1?tint:"#8191a8",11);
-  text(c,buttons[i],x+14,750,small,v>=1?tint:mist,"left");
-  if(sec||i===5)text(c,sec?sec.toFixed(1)+" 秒":floor(q.energy)+"%",x+134,750,tiny,pearl,"right");
-  text(c,caption,x+72,775,small,v>=1?pearl:mist);
-  bar(c,x+10,781,127,4,v,tint);
+  if(on||focus)stone(c,x-63,695,126,94,"#3b3f63b5",focus?gold:tone,11);
+  medal(c,q,x,i,tone,sec,total,on,focus);
+  text(c,caption,x,786,small,on?gold:sec?mist:pearl);
+  if(i===1||i>=5)line(c,x-69,709,x-69,775,"#e7daab4a",1);
  }
+ if(q.hoverId<1||q.hoverId>4||q.result!==null||q.union)return;
+ const index=w*4+q.hoverId-1,entry=skills241[index];
+ let left=384+138*q.hoverId-226;
+ if(q.p.y>=535&&q.p.x>=left-72&&q.p.x<=left+524)left=q.p.x<720?932:55;
+ const cd=(flow.span[index]||entry.cd);
+ stone(c,left,557,452,122,"#0d1735f7",tint,14);
+ text(c,entry.name,left+21,588,textGold,tint,"left");
+ text(c,"冷却 "+Number(cd.toFixed(2))+" 秒",left+430,587,small,gold,"right");
+ text(c,entry.desc,left+21,615,small,pearl,"left");
+ text(c,m.desc,left+21,642,tiny,mist,"left");
+ text(c,"连携  "+links[w],left+21,667,tiny,gold,"left");
+ text(c,"精通  Lv."+flow.level,left+430,667,tiny,tint,"right");
 }
 export function drawHunt(c,q){
  c.save();c.lineJoin="round";c.lineCap="round";c.textBaseline="alphabetic";

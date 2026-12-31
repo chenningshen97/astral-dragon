@@ -39,6 +39,7 @@ function calm(g){
   g.mobs.length=0;g.hazards.length=0;g.shots.length=0;g.queue.length=0;g.domains.length=0;
   const evolve=g.p.ars.evolve;
   g.p.ars=initArms(g.s);g.p.ars.evolve=evolve;g.p.buddy.burst=null;
+  g.flow241?.reset();g.kLock241=g.kSpan241=g.p.skill=0;
   g.stop();g.darkNight=false;g.clearBossReport();
 }
 function spawnRoom(g){

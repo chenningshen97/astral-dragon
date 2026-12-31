@@ -1,3 +1,5 @@
+import {prepareFlow241,drawFlow241} from "./flowArt241.js";
+import {bakeDummy241,drawDummy241} from "./dummy241.js";
 import {bakeWoodwind} from "./woodwind232.js";
 import {canEve,paintEve222} from "./iceAlly222.js";
 import {returnLight220,paintDepthWorld,paintDanger219,paintDepthBack219} from "./depthArt219.js";
@@ -107,6 +109,7 @@ export async function preload(progress) {
       "astral",
       "nocturne215", "lance215", "lotus215", "eclipse218",
       "combat",
+      "blade240",
       "follow",
       "flare",
     ];
@@ -156,6 +159,8 @@ export async function preload(progress) {
   prepareSky();
   bakeSpring();
   prepareLumi(assets);
+  prepareFlow241(assets.blade240,assets.combat,assets);
+  bakeDummy241();
   prepareActors(assets);
   bakeGarden();
   bakeWeather();
@@ -923,6 +928,7 @@ export class View {
     if (foreground) people.push(p);
     drawResonance(c,p,t,game.cub,fx.lite||lowQuality);
     drawArms(c,p,fx.lite||lowQuality,true);
+    drawFlow241(c,game.flow241,p.x,p.y,t,fx.lite||lowQuality,false);
     for (const o of people) {
       const { x, y } = o;
       const labelLift = o.id === "echo3" ? SHIP_LIFT : 0;
@@ -1039,10 +1045,11 @@ export class View {
           fx.drawDragonSpirit(this, assets, p);
           if (p.bossDive) fx.drawDive(c,p);
           if (s.hp > 0) drawFormation(c, p, t, false, fx.detail);
-          if (!p.ars?.weapon || p.follow) this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
+          if (!game.flow241?.cast&&(!p.ars?.weapon || p.follow)) this.trace.draw(c, p.style, fx.lite, p.tier, this, fx, fx.detail, bladeDt, styleRank);
           paintFinery(this,game,t,false);
           this.rainKit.back(this,game,game.duel?null:climate,t,bladeDt,fx.lite||lowQuality);
           this.rig.draw(c, x, y, {
+            flow241:game.flow241,
             outfit:s.life?.outfit,
             atlas: assets,
             lite: fx.lite || lowQuality,
@@ -1149,33 +1156,12 @@ export class View {
           const dRecoil = (o.recoil || 0) * Math.min(1.5, 0.72 + (o.recoilWeight || 1) * 0.22);
           const dPress = Math.min(0.32, dRecoil * 0.72 + (o.landing || 0));
           const dBend = (o.pushX || 0) * dRecoil * 1.45 + (o.broken > 0 ? Math.sin(t * 9.5) * 0.085 : 0);
-          const pulse = 0.88 + 0.12 * Math.sin(t * 4);
           this.circle(x, y, 36, "#ffd87822", "#ffe394aa", 2, 13);
           c.save();
           c.translate(x, y - dLift);
           c.scale(1 + dPress * 0.55, 1 - dPress * 0.65);
           c.rotate(dBend);
-          // Ornate wooden-gold stand
-          c.fillStyle = "#3a2548";
-          c.strokeStyle = "#f2cb72";
-          c.lineWidth = 2.4;
-          c.beginPath();
-          c.roundRect ? c.roundRect(-22, -78, 44, 72, 10) : c.rect(-22, -78, 44, 72);
-          c.fill();
-          c.stroke();
-          // Crossbar arms
-          c.fillStyle = "#4d3161";
-          c.fillRect(-34, -56, 68, 12);
-          c.strokeRect(-34, -56, 68, 12);
-          // Glowing astral target core
-          c.fillStyle = o.broken ? "#fff3a6" : o.frozen > 0 ? "#8cf3ff" : "#d39bff";
-          c.beginPath();
-          c.moveTo(0, -68);
-          c.lineTo(13 * pulse, -50);
-          c.lineTo(0, -32);
-          c.lineTo(-13 * pulse, -50);
-          c.closePath();
-          c.fill();
+          drawDummy241(c,o,t,fx.lite||lowQuality);
           c.restore();
           if (o.flash) {
             c.save();
@@ -1762,6 +1748,7 @@ export class View {
     }
 
     drawArms(c,p,fx.lite||lowQuality);
+    drawFlow241(c,game.flow241,p.x,p.y,t,fx.lite||lowQuality,true);
     paintDepthWorld(c,game,fx.lite||lowQuality);
     fusionWorld(c,game,fx.lite||lowQuality);
     if(p.buddy?.burst)paintPair(this,assets,game,fx.lite||lowQuality);

@@ -170,7 +170,7 @@ export const TALENT_NODES = Object.freeze([
     parent: "dr_enchant",
     name: "星核爆裂",
     maxRank: 3,
-    desc: (r) => `星落/寒霜新星/龙息命中引爆二次星核爆裂（范围 ${110 + r * 20}，+${r * 28}% 攻击）`,
+    desc: (r) => `星落、断夜或极寒冰棺命中引爆二次星核爆裂（范围 ${110 + r * 20}，+${r * 28}% 攻击）`,
     nextDesc: (r) => `二次星核爆裂伤害提升至 +${(r + 1) * 28}% 攻击`,
   },
   {
@@ -181,8 +181,8 @@ export const TALENT_NODES = Object.freeze([
     parent: "dr_resonance",
     name: "觉醒延长",
     maxRank: 3,
-    desc: (r) => `星龙化身持续时间 +${(r * 0.7).toFixed(1)} 秒，化身蓄能速度 +${r * 15}%`,
-    nextDesc: (r) => `星龙化身持续 +${((r + 1) * 0.7).toFixed(1)} 秒，蓄能 +${(r + 1) * 15}%`,
+    desc: (r) => `四式命中额外蓄能 +${r * 15}%，终式威力 +${r*3.5}%`,
+    nextDesc: (r) => `终式威力 +${(r+1)*3.5}%，蓄能 +${(r + 1) * 15}%`,
   },
   {
     id: "dr_harmony",
@@ -192,8 +192,8 @@ export const TALENT_NODES = Object.freeze([
     parent: "dr_starburst",
     name: "龙魂共振",
     maxRank: 3,
-    desc: (r) => `龙息吐息、断夜与伙伴合击伤害 +${r * 14}%，领域范围 +${r * 12}%`,
-    nextDesc: (r) => `龙息/断夜/合击伤害 +${(r + 1) * 14}%，领域范围 +${(r + 1) * 12}%`,
+    desc: (r) => `断夜与伙伴合击伤害 +${r * 14}%，领域范围 +${r * 12}%`,
+    nextDesc: (r) => `断夜/合击伤害 +${(r + 1) * 14}%，领域范围 +${(r + 1) * 12}%`,
   },
   {
     id: "dr_descent",
@@ -204,7 +204,7 @@ export const TALENT_NODES = Object.freeze([
     isCapstone: true,
     name: "星穹降临",
     maxRank: 1,
-    desc: () => "终极质变：施放星落或龙息时召唤 5 秒「星穹坠落域」，持续降下自动索敌星陨轰击敌人",
+    desc: () => "终极质变：施放星落或断夜时召唤 5 秒「星穹坠落域」，持续降下自动索敌星陨轰击敌人",
     nextDesc: () => "解锁终极机制：技能召唤持续 5 秒的自动索敌星陨领域",
   },
 
@@ -239,7 +239,7 @@ export const TALENT_NODES = Object.freeze([
     parent: "gd_vitality",
     name: "护盾强化",
     maxRank: 3,
-    desc: (r) => `星辉护盾持续 +${(r * 0.35).toFixed(2)} 秒，开启时获得 ${r * 12}% 最大生命吸收盾`,
+    desc: (r) => `巨剑架势减伤持续 +${(r * 0.35).toFixed(2)} 秒，开启时获得 ${r * 12}% 最大生命吸收盾`,
     nextDesc: (r) => `护盾持续 +${((r + 1) * 0.35).toFixed(2)} 秒，吸收盾 ${(r + 1) * 12}%`,
   },
   {

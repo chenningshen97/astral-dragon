@@ -113,7 +113,7 @@ export const DRAGON_STAGES = Object.freeze([
     desc: "紫晶龙角与星穹战甲加身，背后悬浮流转星环，星辰羽翼华丽盛放。",
     visualDesc: "紫晶龙角 · 星穹战甲 · 悬浮星环 · 星辰羽翼与动态长摆",
     abilitiesDesc: [
-      "解锁龙息吐息与范围星域（G 键）",
+      "星穹之力提升攻击、生命与暴击率",
       "四种武器被动全面星穹强化",
       "完美格挡触发龙魂反击冲击波",
     ],
@@ -135,9 +135,9 @@ export const DRAGON_STAGES = Object.freeze([
     desc: "星河龙翼铺展天幕，神圣光环与星辰深瞳辉映，可化为星界神龙降临战场。",
     visualDesc: "原创星河龙翼 · 神圣光环 · 星辰瞳孔 · 多层神装与悬浮待机",
     abilitiesDesc: [
-      "解锁限时「星龙化身」（持续 10 秒，独立蓄能，X 键）",
-      "化身拥有独立真龙攻击动作（星爪 / 龙尾 / 星河吐息）",
-      "展开龙魂领域并解锁最终觉醒剧情",
+      "永夜之力提升攻击与生命",
+      "暴击率与移动速度进一步提升",
+      "解锁最终觉醒剧情",
     ],
     cost: { starlight: 12, moonscale: 10, soulcore: 5, ore: 24, coins: 1800 },
     reqQuest: "aw_ch8",

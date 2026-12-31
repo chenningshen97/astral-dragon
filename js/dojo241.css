@@ -1,0 +1,178 @@
+/* Left-side practice folio. Leave portrait, preview, exit, quest and battle
+   controls in their original places. Nothing intercepts clicks off the panel. */
+body.dojo-open #hud #top #dps-hud,
+body.cutin #hud #dojo241,
+body:not(.sparring) #hud #dojo241{display:none!important}
+#dojo241{
+ --tone:#9deeff;
+ --line:#efce8f4a;
+ --edge:#f0ce91a1;
+ --pearl:#f5f4ff;
+ --dusk:#c8d4ec;
+ --gap:8px;
+ --row:28px;
+ position:absolute;
+ top:calc(var(--top) + 121px);
+ left:var(--left);
+ z-index:4;
+ color:var(--pearl);
+ font:500 13px/1.38 system-ui,"Microsoft YaHei",sans-serif;
+ font-variant-numeric:tabular-nums;
+ pointer-events:none;
+}
+#dojo241 button{
+ display:inline-flex;align-items:center;justify-content:center;
+ min-height:var(--row);gap:4px;white-space:nowrap;
+ padding:0 5px;
+ color:var(--dusk);font-weight:600;
+ border:1px solid #b7deff30;border-radius:6px;
+ background:linear-gradient(165deg,#a3bcee13,#2426464f);
+}
+#dojo241 button[aria-pressed=true],
+#dojo241 .dj-tools button:last-child:active{
+ color:var(--tone);border-color:var(--tone);
+ background:linear-gradient(140deg,color-mix(in srgb,var(--tone) 20%,transparent),transparent);
+ box-shadow:inset 0 0 9px #adebff18;
+}
+#dojo241 button:focus-visible{outline:1px solid #fff1cd;outline-offset:1px}
+#dojo241 button:hover{color:white;border-color:#f7e4ae}
+#dojo241 kbd{
+ position:static;display:inline-grid;place-items:center;min-width:16px;
+ padding:0 3px;transform:none;border-radius:4px;
+ border:1px solid #fff3c55e;background:#121831a6;color:#fff2ca;
+ font:600 11px/1.36 system-ui;
+}
+#dojo241 .dj-invite{margin-top:58px}
+#dojo241 .dj-invite button{
+ font-size:14px;letter-spacing:1px;gap:10px;
+ border-radius:4px 16px 4px 16px;min-height:36px;padding:0 13px;
+ color:#ffdf96;border-color:var(--edge);
+ background:linear-gradient(115deg,#32507df2,#151939f5);
+ box-shadow:var(--etch);text-shadow:0 2px 3px #080a21;
+}
+#dojo241 .dj-invite button::before,
+#dojo241 .dj-head strong::before{content:"✦";color:var(--tone);margin-right:7px}
+#dojo241 .dj-frame{
+ width:clamp(257px,22vw,306px);
+ max-height:calc(100dvh - var(--top) - var(--bottom) - 198px);
+ border-radius:5px 18px 6px 18px;border:1px solid var(--edge);
+ background:
+ radial-gradient(ellipse 78% 45% at -5% -8%,#4881a666,transparent),
+ radial-gradient(ellipse 90% 58% at 103% 120%,#6055a454,transparent),
+ linear-gradient(148deg,#1b2947f7 5%,#111833f2 75%,#20203df5);
+ box-shadow:0 6px 16px #07112c52,inset 0 0 0 3px #12152f90,inset 0 0 0 4px #ffecc115;
+ padding:var(--gap) 12px;
+ pointer-events:auto;overscroll-behavior:contain;
+ overflow:auto;scrollbar-width:thin;scrollbar-color:#ada0cb8f transparent;
+}
+#dojo241 .dj-head,#dojo241 .dj-guide div,#dojo241 .dj-tail{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;
+}
+#dojo241 .dj-head strong{
+ color:var(--tone);
+ font:700 16px/1.35 var(--title,serif);letter-spacing:.5px;
+}
+#dojo241 .dj-head small{font-size:12px;margin-left:auto;color:var(--dusk)}
+#dojo241 .dj-head button,#dojo241 .dj-tail button,#dojo241 .dj-stats button{
+ border:none;background:transparent;min-height:22px;padding:0;
+ font-size:12px;color:#ffe2a2;
+}
+#dojo241 .dj-stats{
+ display:grid;grid-template-columns:1fr 1.23fr 1fr auto;gap:2px;
+ align-items:center;font-size:11px;color:var(--dusk);
+ padding:calc(var(--gap) * .6) 0 0;margin-top:calc(var(--gap) * .6);
+ border-top:1px solid var(--line);
+}
+#dojo241 .dj-stats b{
+ display:block;color:#fff6df;font-size:clamp(13px,1.05vw,16px);
+ overflow-wrap:anywhere;
+}
+#dojo241 .dj-stats div:first-child b{color:var(--tone)}
+#dojo241 .dj-body{display:grid;gap:var(--gap);margin-top:var(--gap)}
+#dojo241 .dj-target,#dojo241 .dj-blades,#dojo241 .dj-tools,#dojo241 .dj-tabs{
+ display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+}
+#dojo241 .dj-blades{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+#dojo241 .dj-blades button{
+ flex-direction:column;gap:0;font-size:11px;
+ padding:3px 0 2px;border-color:transparent;
+ background:linear-gradient(transparent,#9faeea1a);
+}
+#dojo241 .dj-blades button[aria-pressed=true]{border-color:var(--tone)}
+#dojo241 .dj-blades i{
+ display:block;width:100%;aspect-ratio:1;max-width:45px;
+ background:url(../art/blade240.webp) no-repeat;background-size:300% 200%;
+ filter:drop-shadow(0 2px 2px #050a23af);
+}
+#dojo241 .dj-blades button[aria-pressed=true] i{filter:drop-shadow(0 0 4px var(--tone))}
+#dojo241 .dj-blades kbd{
+ position:absolute;inset:0 auto auto 0;padding:0 2px;min-width:13px;font-size:10px;
+ background:#151735e0;
+}
+#dojo241 .dj-tools{grid-template-columns:1.22fr 1fr 1fr}
+#dojo241 .dj-tabs{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+#dojo241 .dj-tabs button{
+ background:transparent;box-shadow:none;border:none;border-radius:0;
+ border-bottom:2px solid transparent;
+}
+#dojo241 .dj-tabs button[aria-pressed=true]{
+ border-bottom-color:#ffdf97;color:#ffe39d;
+ background:linear-gradient(transparent,#ffe2ad14);
+}
+#dojo241 .dj-guide ol{
+ display:grid;gap:3px;margin:0 0 var(--gap);padding:0;
+ list-style:none;
+}
+#dojo241 .dj-guide li{
+ display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:7px;
+ min-height:calc(var(--row) - 3px);padding:2px 8px;
+ color:var(--dusk);border-radius:5px;
+}
+#dojo241 .dj-guide kbd{font-size:12px}
+#dojo241 .dj-guide span{font-size:12px}
+#dojo241 .dj-guide li.next{
+ color:var(--tone);
+ background:linear-gradient(102deg,color-mix(in srgb,var(--tone) 21%,transparent),transparent);
+ box-shadow:inset 2px 0 var(--tone);
+}
+#dojo241 .dj-guide li.next kbd{border-color:var(--tone);color:white}
+#dojo241 .dj-guide .done{color:#9debcd}
+#dojo241 .dj-guide .done span::before{content:"✓ "}
+#dojo241 .dj-guide div span{color:var(--tone)}
+#dojo241 .dj-guide button{
+ padding:0 14px;border-color:#fed98c;color:#372345;
+ border-radius:4px 10px 4px 10px;
+ text-shadow:none;background:linear-gradient(#fff1c0,#efbd67);
+}
+#dojo241 .dj-guide button[aria-pressed=true]{background:#213f59;color:#ffecbe}
+#dojo241 .dj-tail{
+ font-size:11px;color:var(--dusk);padding-top:3px;
+ border-top:1px solid var(--line);
+}
+#dojo241 .dj-chart{
+ height:calc(5 * var(--row) + var(--gap));
+ overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ada0cb8f transparent;
+}
+#dojo241 .dj-chart>span{display:grid;height:100%;place-items:center;color:var(--dusk)}
+#dojo241 .dj-chart>div{
+ display:grid;grid-template-columns:1fr auto 50px;align-items:center;
+ position:relative;padding:4px 4px 6px;font-size:12px;
+ background:linear-gradient(transparent calc(100% - 3px),#9faeea1a 0);
+}
+#dojo241 .dj-chart em{text-align:right;font-style:normal;color:var(--dusk)}
+#dojo241 .dj-chart i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px}
+@media(max-height:745px){
+ #dojo241{--gap:5px;--row:25px}
+ #dojo241 .dj-blades i{max-width:32px}
+}
+@media(max-height:655px){
+ #dojo241{--gap:4px;--row:22px;font-size:12px}
+ #dojo241 .dj-chart>div{padding-block:2px 5px}
+ #dojo241 .dj-blades i{max-width:27px}
+ #dojo241 .dj-guide kbd{font-size:11px}
+}
+@media(max-width:919px),(hover:none){
+ #dojo241{left:auto;right:var(--right);top:calc(var(--top) + 64px)}
+ #dojo241 .dj-frame{max-height:calc(100dvh - var(--top) - 229px)}
+ #dojo241 .dj-invite{margin-top:0}
+}

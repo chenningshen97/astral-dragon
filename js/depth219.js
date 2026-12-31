@@ -88,7 +88,7 @@ export function guide219(s){
   const d=depth(s);
   return `<details style="border:1px solid #78d4de59;border-radius:10px;padding:8px 12px;margin:8px 0;background:linear-gradient(110deg,#12425b88,#20284880);line-height:1.65">
   <summary style="cursor:pointer;color:#9cece8"><b>潮痕图鉴</b>　潮纹鳞 ×${d.scales}　·　鲸梦 ${d.dry} / 12　·　战技与掉落 ▾</summary>
-  <small style="display:block;color:#e0e3fa"><b>Shift + J</b> 挑飞，按 J 追击，连点再补两刀，长按 J 下劈。空中切换 ] 巨剑可重砸。出战白虎会跃起接力。完美格挡 U 后 0.88 秒内按 Y 镜返。<br>
+  <small style="display:block;color:#e0e3fa"><b>长枪 I</b> 挑飞，按 J 追击，连点再补两刀，长按 J 下劈。空中切换 ] 巨剑可重砸。出战白虎会跃起接力。太刀 I 精准格挡后 0.88 秒内按 Y 镜返。<br>
   ${TEMPER.map((t,i)=>'<b style="color:'+TINT[i]+'">'+["4 星剑","5 双刀","6 长枪","7 法杖","[ 太刀","] 巨剑"][i]+' · '+t+'</b>').join('　')}<br>
   从敌人正面穿至背后，闪避收尾时按 J 触发背袭。晶甲守卫和星龙沿用原有背面弱点。完美闪避后按 J 可踏影返刃。<br>
   野外精英佩戴三瓣晶徽，精准斩、重击、蓄力削去一瓣，背袭或反击削去两瓣。全碎后短暂失衡，3.6 秒内普攻、蓄力和突刺增伤 15%。<br>

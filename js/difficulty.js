@@ -417,7 +417,10 @@ export function computeMobStats({
     const storyNovice = !challenge && !isArenaBoss && lv < 5 ? 0.34 : 1.0;
     const minHp = isTrial ? 1800 + rank * 160 : isEvo || isAwaken ? 1600 : 1200;
     const minDmg = isTrial ? 28 + rank * 2 : isEvo || isAwaken ? 26 : 24;
-    const hp = Math.max(minHp, Math.round(bossRefAtk * hpMult * diff.hpMult * novHp * storyNovice));
+    // Keep timed evolution trials, training and casual encounters on their old budgets.
+    const curve241=diff.id==="casual"||isArenaBoss||isEvo||isAwaken?0:Math.min(1,Math.max(0,(lv-4)/20));
+    const endure=1+curve241*(isTrial?1.05:.87);
+    const hp = Math.max(minHp, Math.round(bossRefAtk * hpMult * diff.hpMult * novHp * storyNovice * endure));
     const dmg = Math.max(minDmg, Math.round(refHp * dmgFactor * diff.atkMult * novDmg * (storyNovice < 1 ? 0.85 : 1)));
     const poiseMax = computePoiseMax(type, lv, diff.id);
     const rewardScale = diff.rewardMult * (1 + rank * 0.08);
@@ -478,7 +481,8 @@ export function computeMobStats({
   const expectedCrit=Math.min(.4,Math.max(0,((st.critMult||1.4)-1)*(st.critRate||0)));
   const opening=Math.max(1,st.atk||1)*(1+expectedCrit);
   const reserve=(isElite?5.3:3.9)*opening*diff.hpMult*ramp;
-  const hp = Math.max(36, Math.round(Math.max(rawHp,Math.min(rawHp*1.48,reserve))));
+  const sustain=1+(isElite?1.34:.54)*ramp;
+  const hp = Math.max(36, Math.round(Math.max(rawHp,Math.min(rawHp*1.48,reserve))*sustain));
   const dmg = Math.max(6, Math.round(rawDmg));
   const poiseMax = computePoiseMax(type, lv, diff.id, affixes, isElite);
 

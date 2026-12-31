@@ -20,7 +20,7 @@ export const lessons = Object.freeze([
     coins: 60,
     ore: 2,
     goal: "瞬反命中 3 次 · 星反 2 次",
-    tip: "红圈收紧，变金时向敌人闪避，随即普攻打出瞬反。也可在来招前一刻按护盾触发星反。",
+    tip: "红圈收紧，变金时向敌人闪避，随即普攻打出瞬反。本场借用太刀，来招前 0.32 秒内按 I 触发星反。",
   },
   {
     id: "star",
@@ -148,8 +148,8 @@ export function lessonHint(q, p, m) {
   if (q.id === "wind") return "第二刀后松开再点";
   if (m?.broken) return "点击星穹斩 / 按 Y 处决";
   if (q.id === "star") return q.executed ? "交替技能冲击 S" : "击破金色韧条";
-  if (m?.wind > 0 && m.wind < 0.16) return "现在闪避或护盾！";
-  return q.counters < 3 ? "金圈时闪避再普攻" : "金圈时点护盾";
+  if (m?.wind > 0 && m.wind < 0.16) return "闪避或按 I 星反！";
+  return q.counters < 3 ? "金圈时闪避再普攻" : "金圈时按 I 星反";
 }
 export function tickLesson(g, dt) {
   const q = g.arena.lesson;

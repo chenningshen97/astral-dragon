@@ -404,6 +404,7 @@ export class MultiTouchController {
     }
     if (!stillHeld) {
       btn.classList?.remove("pressed");
+      if(btn.id==="flow3")this.opts.onCommand?.(cancelled?"flowAbort":"flowRelease");
       if (btn.id === "attack") this.holdingAttack = false;
     }
   }
@@ -489,3 +490,6 @@ export const combatKeys = Object.freeze({
   KeyX: "avatar",
   KeyN: "partnerCombo",
 });
+// Physical combat layout. Older scripted lessons still use the named commands.
+export const weaponKeys241=Object.freeze({KeyJ:"attack",KeyK:"skill",KeyY:"execute",
+  Space:"dash",KeyH:"heal",KeyV:"fly",KeyU:"flow0",KeyI:"flow1",KeyO:"flow2",KeyL:"flow3"});

@@ -818,7 +818,7 @@ export const styles = [
     passiveTitle: "龙焰蓄斩（蓄力爆发流）",
     passiveDesc:
       "普攻击退敌人。蓄力 0.35、0.75、1.2 秒分别释放一至三阶燃烧剑气，满蓄引爆地面。星反后 3 秒内开始的下次蓄力提速 60%。",
-    controlHint: "手机端按住普攻键向上拖动蓄力；电脑端按住 L 键蓄力，蓄力中可慢移或闪避取消。",
+    controlHint: "使用巨剑时按住 L 蓄力，松开重劈，蓄力时可慢移或闪避取消。",
   },
   {
     id: "night",
@@ -829,7 +829,7 @@ export const styles = [
     passiveTitle: "浮游灵刃（魔剑召唤流）",
     passiveDesc:
       "普攻命中积攒星剑，星反补充 3 把。上限 6 把，四阶强化后 8 把。第五刀展开剑阵，飞剑依次追击敌人。",
-    controlHint: "普攻或星辉护盾完美格挡积攒星剑，打出五段终结斩发射追击星剑。",
+    controlHint: "普攻或太刀迎击积攒星剑，打出五段终结斩发射追击星剑。",
   },
 ];
 export function weaponStyle(item) {

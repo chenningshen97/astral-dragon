@@ -70,7 +70,7 @@ export function spiritAction(s,id,act){
   }
   if(!v.owned)return "";
   if(act==="follow"){q.active=id===q.active?-1:id;return a.nick+(q.active<0?" 回巢歇息":" 加入旅途");}
-  if(act==="auto"){q.auto=!q.auto;return q.auto?"遇敌自动出招":"按 ` 发动灵技";}
+  if(act==="auto"){q.auto=!q.auto;return q.auto?"遇敌自动出招":"灵技已停用，回到灵兽庭可开启自动施放";}
   if(act==="pet"&&v.pet<=0){v.pet=35;return earn(s,id,5)||a.nick+" 蹭了蹭你的掌心"+(v.xp<300?"　灵契 +5":"");}
   if(act==="feed"&&v.xp<300&&v.food<=0&&s.flowers>(s.stage<3?2:0)){
     s.flowers--;v.food=15;return earn(s,id,15)||a.nick+" 吃掉了一朵铃光花　灵契 +15";

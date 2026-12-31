@@ -1,5 +1,7 @@
 // Rail hunts run in the parent's fixed-step clock. Coordinates are contact
 // points on the floor; both warning art and hit tests read the same masks.
+import {Flow241} from "./flow241.js";
+import {skills241,codes241 as skillCodes} from "./flowData241.js";
 import {getDifficultyPreset} from "./difficulty.js";
 import {masteryCredit,masteryFactor,masteryGain} from "./mastery230.js";
 import {drawHunt,prepareHunt} from "./huntArt240.js";
@@ -26,9 +28,23 @@ export const rites=[
  {name:"居合返月",reach:196,speed:.31,base:48,range:345,cd:4.4,duration:.8,hits:[.53],power:223},
  {name:"裂地崩山",reach:192,speed:.507,base:79,range:295,cd:5.3,duration:.93,hits:[.63],power:263}
 ];
-export const commands={mirror:"月镜 · 看金色真身",sweep:"横扫 · 退至圈外",moon:"月蚀 · 留在内圈",lava:"熔火 · 躲避落石",dive:"俯冲 · 侧向闪避",snare:"缠足 · 小心根须",bloom:"回春 · 格挡阻止治疗",gulp:"潜沙 · 远离漩涡",dust:"沙暴 · 避开风道",rift:"星隙 · 避开十字",meteor:"星陨 · 持续移动",eclipse:"吞界 · 穿过裂隙"};
+// K keeps its original strike timings and trajectory. Changing blades
+// never buys back either a K or a form-specific skill cooldown.
+for(const r of rites){
+ r.cd=Math.round(r.cd*1150)/1000;
+ r.power*=1.35;
+}
+const fullLife=[20700,31700,37500,42300,48200,76500];
+export const hudKeys241=["KeyJ","KeyU","KeyI","KeyO","KeyL","KeyK","Space","KeyY"];
+export function huntHotkey(x,y){
+ if(y<690||y>806)return null;
+ if(x>=22&&x<298&&y>=723)return "Digit"+(1+Math.floor((x-22)/46));
+ const i=Math.floor((x-315)/138);
+ return i>=0&&i<hudKeys241.length?hudKeys241[i]:null;
+}
+export const commands={mirror:"月镜 · 避开光束与分身",sweep:"横扫 · 退至圈外",moon:"月蚀 · 留在内圈",lava:"熔火 · 躲避落石",dive:"俯冲 · 侧向闪避",snare:"缠足 · 小心根须",bloom:"汲血 · 闪开阻止治疗",gulp:"潜沙 · 远离漩涡",dust:"沙暴 · 避开风道",rift:"星隙 · 避开十字",meteor:"星陨 · 持续移动",eclipse:"吞界 · 穿过裂隙"};
 const CHROMA=["#9efbe2","#bcdfff","#ffb47d","#d1a6ff"];
-const delayKeys=["inv","guard","dodge","guardCD","dashCD","cool","wait","flash","quake","labelTime","switchCD","root","brave","counter","skillFlash","down","lock","clash","ward","shield","domainCD","domain","finisher","pause","petJump"];
+const delayKeys=["inv","guard","dodge","evade","openTime","resist","duetCD","slow","dashCD","cool","wait","flash","quake","labelTime","switchCD","root","brave","counter","down","lock","clash","ward","shield","domainCD","domain","finisher","pause","petJump"];
 const prealloc=(n)=>Array.from({length:n},()=>({age:0,life:0}));
 function hazard(){return {x:0,y:0,r:0,inner:0,beam:false,dx:0,dy:0,len:0};}
 export function danger240(a,p){
@@ -52,11 +68,12 @@ export class Hunt240{
   // A bounded share of existing training keeps early saves viable without
   // turning late-game sets into a one-hit win. Story HP is never borrowed.
   const growth=log2(1+(this.level-1)/6);
-  this.hp=this.max=round(4590*(1+.19*region+(this.id===5?1.08:0))*this.diff.hpMult*(1+.082*growth));
+  this.hp=this.max=round((fullLife[region]||fullLife[0])*this.diff.hpMult*(1+.092*growth));
   this.vitality=this.life=round(154+growth*5);
   this.power=1+.10*growth;
+  const plate=round((region===5?3050:2470+region*197)*this.diff.poiseMult*(1+.09*growth));
   this.limbs=this.info.parts.map((name,i)=>({name,x:this.b.x,y:this.b.y,
-    hp:round(687*this.diff.poiseMult*(1+.09*growth)),max:round(687*this.diff.poiseMult*(1+.09*growth)),flash:0,i}));
+    hp:plate,max:plate,flash:0,i}));
   this.pools=prealloc(7);this.masks=Array.from({length:6},hazard);
   this.zones=0;this.stage=1;this.age=this.t=this.elapsed=this.timer=this.sequence=this.cycle=0;
   this.petTimer=1.7;this.petTurn=0;this.after=null;this.walk=null;this.follow=false;this.cue="";this.lead=0;this.next=1.24;
@@ -66,11 +83,62 @@ export class Hunt240{
   this.shards=prealloc(168);this.nums=prealloc(14);this.si=this.ni=0;
   this.effects=0;this.hits=this.blocks=this.executions=this.broken=0;
   for(const k of delayKeys)this[k]=0;
+  // Each limb is an aim point on the *same* enemy. One proxy retains the
+  // elemental and reaction state when a limb breaks or the hero moves.
+  this.direction={x:0,y:0};
+  this.mark={x:0,y:0,r:42,hp:this.hp,max:this.max,boss:true,face:-1};
+  this.targets=[this.mark];
+  this.hoverId=-1;this.pointerCode=null;
+  this.flow241=new Flow241({
+   s:api.s,player:()=>this.p,weapon:()=>this.blade,targets:()=>this.targets,boss:()=>true,
+   direction:()=>this.direction,
+   move:(x,y)=>{this.p.x=clamp(x,76,1364);this.p.y=clamp(y,337,683);this.target();},
+   strike:(m,power,cast,effect)=>this.skillHit(power,cast,effect),
+   sound:(kind,id)=>this.api.sound?.(kind,id),
+   heal:f=>{this.life=min(this.vitality,this.life+round(f*this.vitality));},
+   canCast:()=>this.canCast(),
+   onStart:cast=>{
+    this.castAim=this.aim;this.slash=null;this.wait=0;
+    if(abs(cast.dx)>.02)this.p.face=cast.dx<0?-1:1;
+    this.note(skills241[cast.id].name,.84);
+   }
+  });
   this.note("走近金色印记，长按 J 击破"+this.limbs[0].name,2.8);
   this.target();
  }
  sound(key){this.api.sound?.(key);}
- blur(){this.follow=false;this.walk=null;this.keys=Object.create(null);}
+ blur(){
+  this.follow=false;this.walk=null;this.keys=Object.create(null);
+  this.pointerCode=null;this.hoverId=-1;
+  this.flow241.release(3);
+ }
+ canCast(){
+  return this.result===null&&!this.dodge&&!this.finisher&&!this.art&&!this.lock&&!this.union;
+ }
+ skillHit(power,cast,effect){
+  if(this.lock||this.result!==null)return false;
+  const slot=cast?.slot,blade=cast?.w??this.blade;
+  const heavy=!!(effect?.critical||power>=3.6||slot===3&&power>=1.4);
+  // Normalize multi-cut styles by swing cadence; massive weapons still
+  // land heavier hits. A launcher deals poise damage without moving a boss.
+  const base=35+.25*rites[blade].base;
+  const poise=min(4,max(.25,effect?.breakPower||1));
+  this.strike(base*power,this.aim,heavy,true,poise,blade,true);
+  if(this.result!==null||this.lock)return;
+  if(effect?.slow)this.slow=max(this.slow,min(2.4,effect.slow));
+  if(effect?.stun&&!this.resist){
+   this.pause=max(this.pause,min(.65,effect.stun));
+   this.resist=6;
+  }
+ }
+ aimKeys(){
+  this.direction.x=+!!this.keys.KeyD-+!!this.keys.KeyA;
+  this.direction.y=+!!this.keys.KeyS-+!!this.keys.KeyW;
+ }
+ useSlot(i){
+  this.aimKeys();this.target();
+  return this.flow241.start(i);
+ }
  note(label,d=1.25){this.label=label;this.labelTime=d;}
  target(){
   const {b,p}=this;
@@ -81,16 +149,30 @@ export class Hunt240{
    const r=dist(p,part);
    if(part.hp>0&&r<near&&!this.down){aim=part;near=r;}
   }
+  // A dash can carry Lumi past the boss between the two strike beats.
+  // Keep the original part until the technique ends or that part breaks.
+  if(this.flow241.cast&&this.castAim?.hp&&!this.down)aim=this.castAim;
   this.aim=aim;
+  this.mark.x=aim.x;this.mark.y=aim.y;this.mark.hp=this.hp;this.mark.face=b.face;
   return dist(aim,p);
  }
  key(code,down){
-  if(!down){this.keys[code]=false;return;}
+  const slot=skillCodes.indexOf(code);
+  if(!down){this.keys[code]=false;if(slot>=0)this.flow241.release(slot);return;}
   if(this.result!==null||this.keys[code])return;
   this.keys[code]=true;
   if(this.union||this.finisher||this.lock)return;
+  if(slot>=0){
+   this.useSlot(slot);
+   return;
+  }
   const {p,b}=this;
   if(code==="Space"&&!this.dashCD){
+   if(!this.flow241.cancel(false))return;
+   this.evade=.255;this.dangerOnDash=false;
+   if(this.cue&&this.timer<=.255)for(let i=0;i<this.zones;i++){
+    if(danger240(this.masks[i],p))this.dangerOnDash=true;
+   }
    const x=+!!this.keys.KeyD-+!!this.keys.KeyA,y=+!!this.keys.KeyS-+!!this.keys.KeyW;
    const n=hypot(x,y)||1;
    this.dx=x||y?x/n:(b.x>p.x?-1:1);this.dy=y/n;
@@ -100,19 +182,9 @@ export class Hunt240{
    return;
   }
   if(this.dodge)return;
-  if(code==="KeyU"&&!this.guardCD){
-   this.guard=.38;this.guardCD=.96;this.sound("ring219");return;
-  }
-  if(code==="KeyR"&&!this.art){
-   if(this.energy<100)return this.note("命中或精准格挡，积攒合鸣");
-   this.union={age:0,hit:0,duration:this.api.lite?1.1:2.18};
-   this.energy=0;this.slash=null;this.sound("nianFuse");return;
-  }
-  if(code==="KeyV"&&this.qilin&&!this.domainCD){
-   this.domain=5.2;this.domainCD=19;this.rain=0;this.sound("bellCall");return;
-  }
-  if(code==="KeyF"&&this.down){
-   if(dist(p,b)>246)return this.note("靠近倒地的首领，按 F 处决");
+  if(this.flow241.cast)return;
+  if((code==="KeyF"||code==="KeyY")&&this.down){
+   if(dist(p,b)>246)return this.note("靠近倒地的首领，按 Y 处决");
    this.finisher=.8;this.down=0;this.art=this.slash=null;
    this.fx=p.x;this.fy=p.y;this.doneHit=false;this.sound("ring219");return;
   }
@@ -120,7 +192,7 @@ export class Hunt240{
   if(/^Digit[1-6]$/.test(code)&&!this.switchCD){
    const next=Number(code.slice(-1))-1;
    if(next!==this.blade){
-    this.api.d.blade=this.blade=next;
+    this.api.d.blade=this.blade=next;this.flow241.sync();
     this.switchCD=.32;this.slash=null;this.sound("bellPet");
     this.note(rites[next].name,.9);
    }
@@ -142,8 +214,9 @@ export class Hunt240{
   if(this.target()>r.reach){if(!this.labelTime)this.note("接近金色印记再攻击",.82);return;}
   this.p.face=this.aim.x>this.p.x?1:-1;
   this.chain=(this.chain+1)%5;
-  this.slash={age:0,duration:r.speed,hit:false,aim:this.aim,k:this.blade,flip:this.p.face,chain:this.chain};
-  this.wait=r.speed;
+  const duration=r.speed/this.flow241.haste;
+  this.slash={age:0,duration,hit:false,aim:this.aim,k:this.blade,flip:this.p.face,chain:this.chain};
+  this.wait=duration;
  }
  spray(x,y,n,color){
   for(let i=0;i<(this.api.lite?min(n,5):n);i++){
@@ -166,31 +239,35 @@ export class Hunt240{
  end(ok){
   if(this.result!==null)return;
   this.result=ok;this.final=ok?1.1:1.48;this.clearCast();
-  this.art=this.slash=null;this.blur();this.sound(ok?"level":"heart219");
+  this.mark.hp=0;this.art=this.slash=null;this.blur();this.sound(ok?"level":"heart219");
  }
- strike(amount,item=this.aim,heavy=false,hero=false){
+ strike(amount,item=this.aim,heavy=false,hero=false,poise=1,blade=this.blade,skill=false){
   if(this.result!==null||this.lock)return;
   const {s}=this.api,aim=item?.hp>0?item:this.b;
-  const power=masteryFactor(s,this.blade,this.hp/this.max,dist(this.p,aim)>150,!!this.counter,heavy,this.pair[0],this.life<this.vitality*.5);
+  const power=masteryFactor(s,blade,this.hp/this.max,dist(this.p,aim)>150,!!this.counter,heavy||skill,this.pair[0],this.life<this.vitality*.5);
   const breakable=aim!==this.b&&!this.down;
-  let hit=round(amount*this.power*power*(this.down?1.5:this.brave?1.18:1));
+  const exposed=hero&&!skill&&this.flow241.exposed(this.mark);
+  const hurt=this.down||this.finisher?1.5:this.openTime?1.22:1;
+  let hit=round(amount*this.power*power*hurt*(this.brave?1.18:1)*(exposed?1.18:1));
   if(hero){
-   masteryCredit(s,this.blade);
-   this.energy=min(100,this.energy+(heavy?3:4.5)*masteryGain(s,this.blade));
+   masteryCredit(s,blade);
+   this.energy=min(100,this.energy+(heavy?3:4.5)*masteryGain(s,blade));
    this.hits++;
   }
   if(breakable){
-   aim.hp=max(0,aim.hp-hit);aim.flash=.15;
+   aim.hp=max(0,aim.hp-round(hit*poise));aim.flash=.15;
    if(!aim.hp){
     this.broken++;this.down=2.9;this.clearCast();this.next=1.25;
-    this.note(aim.name+"已破　·　靠近按 F 处决",2.9);
+    this.note(aim.name+"已破　·　靠近按 Y 处决",2.9);
+    if(!this.limbs.some(a=>a.hp))this.openTime=12;
+    this.callQilin();
     this.spray(aim.x,aim.y,33,this.info.ink);this.sound("break219");this.quake=.17;
    }
   }
   const limit=round(this.max*(1-this.stage/this.gate));
-  hit=min(this.hp-limit,hit);this.hp-=hit;
+  hit=min(this.hp-limit,hit);this.hp-=hit;this.mark.hp=this.hp;
   this.flash=heavy?.134:.087;this.quake=max(this.quake,heavy?.09:.029);
-  if(hero)this.hold=heavy?.033:.017;
+  if(hero)this.hold=heavy?.046:skill?.012:.017;
   this.feedback(aim.x+((this.ni*43)%60-30),aim.y-95,hit,heavy?"#ffdd87":"#fff7df",heavy);
   this.spray(aim.x,aim.y-37,heavy?16:5,heavy?"#ffdc8b":"#b4f5ff");
   if(this.hp===0)return this.end(true);
@@ -201,27 +278,57 @@ export class Hunt240{
    this.sound("surf219");
   }
  }
- hurt(power,pool=false){
-  if(this.result!==null||this.inv||this.hurtTimer)return;
-  if(this.guard){
-   this.guard=0;this.counter=1.65;this.blocks++;this.energy=min(100,this.energy+24);
-   this.hold=.071;this.inv=.36;this.note("星反　·　精准格挡");
-   this.spray(this.p.x,this.p.y-45,21,"#f2ffca");this.sound("steel219");
-   this.strike(119,this.aim,true);return;
-  }
-  const dmg=max(1,round(power*this.diff.atkMult*(this.shield?.47:1)*(this.art?.k===5?.55:1)));
-  this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=.11;
-  if(!pool&&this.cue==="snare")this.root=.74;
-  this.feedback(this.p.x,this.p.y-138,"−"+dmg,"#ff8e95",true);
-  this.sound("heart219");if(!this.life)this.end(false);
+ callQilin(){
+  if(!this.qilin||this.domainCD||this.result!==null)return;
+  this.domain=5.2;this.domainCD=19;this.rain=0;this.sound("bellCall");
  }
-
- pointer(x,y){
-  if(this.result!==null)return;
-  if(y>723){
-   const code=x<305?"Digit"+(1+clamp(Math.floor((x-19)/47),0,5)):
-     ["KeyJ","KeyK","KeyU","Space","KeyF","KeyR","KeyV"][Math.floor((x-312)/157)];
-   if(code){this.key(code,true);this.key(code,false);}
+ perfect(block){
+  this.counter=1.65;this.energy=min(100,this.energy+(block?24:16));
+  this.life=min(this.vitality,this.life+(block?12:7));
+  this.hold=.056;this.inv=.36;
+  if(block)this.blocks++;
+  else this.flow241.dodge();
+  this.callQilin();
+  this.note(block?"星反　·　精准格挡":"瞬身　·　完美闪避",.93);
+  this.spray(this.p.x,this.p.y-45,21,"#f2ffca");this.sound("steel219");
+ }
+ hurt(power,pool=false){
+  if(this.result!==null||this.inv||this.hurtTimer)return false;
+  if(this.guard){
+   this.guard=0;this.perfect(true);
+   this.strike(119,this.aim,true);return false;
+  }
+  const amount=power*this.diff.atkMult*(this.shield?.47:1)*(this.art?.k===5?.55:1);
+  const barrier=this.flow241.cast?.id===21;
+  const counter=this.flow241.cast?.id===17;
+  const after=this.flow241.defend(amount,this.mark);
+  if(after<=0){
+   if(counter)this.perfect(true);
+   return false;
+  }
+  const dmg=max(1,round(after));
+  this.life=max(0,this.life-dmg);this.hurtTimer=.49;this.quake=barrier?.035:.11;
+  if(!pool&&this.cue==="snare"&&!barrier)this.root=.74;
+  this.feedback(this.p.x,this.p.y-138,"−"+dmg,barrier?"#ffe59e":"#ff8e95",true);
+  this.sound(barrier?"steel219":"heart219");if(!this.life)this.end(false);
+  return !barrier;
+ }
+ hover(x,y){
+  this.hoverId=hudKeys241.indexOf(huntHotkey(x,y));
+ }
+ pointer(x,y,down=true){
+  if(this.pointerCode){
+   this.key(this.pointerCode,false);
+   this.pointerCode=null;
+  }
+  if(!down||this.result!==null)return;
+  if(y>=690){
+   const code=huntHotkey(x,y);
+   if(code){
+    this.key(code,true);
+    if(code==="KeyJ"||code==="KeyL")this.pointerCode=code;
+    else this.key(code,false);
+   }
    return;
   }
   if(hypot(x-this.b.x,y-(this.b.y-137))<176){
@@ -310,13 +417,17 @@ export class Hunt240{
    b.y=clamp(a.y+(a.beam?a.dy*a.len:0),395,640);
    this.target();
   }
-  const reflect=hit&&this.guard&&!(this.inv||this.hurtTimer);
-  if(cue==="bloom"&&this.limbs[1].hp&&!reflect){
-   const heal=min(round(this.max*.032),round(this.max*(1-(this.stage-1)/this.gate))-this.hp);
-   if(heal>0){this.hp+=heal;this.feedback(b.x,b.y-221,"+"+heal,"#8affba",true);}
+  const precise=this.evade>0&&(hit||this.dangerOnDash);
+  this.evade=0;this.dangerOnDash=false;
+  if(precise)this.perfect(false);
+  this.timer=0;this.next=(1.34-.12*this.stage+.075*min(this.limbs.length,this.broken))*this.diff.cadenceMult;
+  const drained=hit&&this.hurt((cue==="gulp"||cue==="eclipse"?35:22)+this.stage*2);
+  // A bloom must actually drain Lumi. Walking, dodging or guarding out
+  // of it prevents healing for every weapon, without a compulsory parry.
+  if(cue==="bloom"&&this.limbs[1].hp&&drained&&this.result===null){
+   const heal=min(round(this.max*.017),round(this.max*(1-(this.stage-1)/this.gate))-this.hp);
+   if(heal>0){this.hp+=heal;this.mark.hp=this.hp;this.feedback(b.x,b.y-221,"+"+heal,"#8affba",true);}
   }
-  this.timer=0;this.next=(1.34-.12*this.stage+.075*this.broken)*this.diff.cadenceMult;
-  if(hit)this.hurt((cue==="gulp"||cue==="eclipse"?35:22)+this.stage*2);
   this.cue="";
  }
  move(h){
@@ -326,22 +437,22 @@ export class Hunt240{
   const go=this.follow?this.aim:this.walk;
   if(go&&!r){
    r=dist(p,go);
-   if(r<(this.follow?rites[this.blade].reach*.74:6)){dx=dy=0;this.walk=null;}
+   if(r<(this.follow?(this.down?144:rites[this.blade].reach*.74):6)){dx=dy=0;this.walk=null;}
    else{dx=go.x-p.x;dy=go.y-p.y;}
   }
   if(r){dx/=r;dy/=r;}
-  const speed=this.root?0:this.slash?225:331;
+  const speed=this.root?0:(this.slash?225:331)*this.flow241.moveScale;
   const q=1-Math.exp(-h*33);
   p.vx+=(dx*speed-p.vx)*q;p.vy+=(dy*speed-p.vy)*q;
   if(this.dodge){p.x+=this.dx*1040*h;p.y+=this.dy*1040*h;}
   else {p.x+=p.vx*h;p.y+=p.vy*h;}
   p.run=min(1,hypot(p.vx,p.vy)/331);
-  if(dx&&!this.slash&&!this.art)p.face=dx<0?-1:1;
+  if(dx&&!this.slash&&!this.art&&!this.flow241.cast)p.face=dx<0?-1:1;
   p.stride=(p.stride+h*3.2*p.run)%1;
-  if(!this.cue&&!this.down&&!this.lock&&!this.clash){
+  if(!this.cue&&!this.down&&!this.lock&&!this.clash&&!this.pause){
    const angle=Math.atan2(p.y-b.y,p.x-b.x),distance=dist(b,p);
    const factor=this.id===2?.38:this.id===1?1.4:1;
-   const move=distance>208?(81+13*this.stage)*factor:0;
+   const move=distance>208?(81+13*this.stage)*factor*(this.slow?.58:1):0;
    b.x+=cos(angle)*move*h;b.y+=sin(angle)*move*h;
    if(abs(p.x-b.x)>112)b.face=p.x>b.x?1:-1;
    b.run=move;
@@ -358,8 +469,11 @@ export class Hunt240{
     a.hit=true;
     const d=dist(a.aim,p);
     if(d<=r.reach+35){
-     const critical=this.counter>0||a.chain===0,pierce=a.k===2&&d>169;
-     this.strike(r.base*(critical?1.46:1)*(pierce?1.32:1),a.aim,critical,true);
+     const critical=this.counter>0||a.chain===0||a.k===1&&Math.random()<this.flow241.meter*.022,pierce=a.k===2&&d>169;
+     const back=a.k===1&&this.b.face*(this.p.x-this.b.x)<0;
+     if(pierce||a.k!==2)this.flow241.gain(a.k===5?2:1);
+     this.strike(r.base*(critical?1.46:1)*(pierce?1.32:back?1.25:1),a.aim,critical,true,pierce?1.68:a.k===5?1.35:1);
+     if(a.k===1)this.flow241.assist(this.mark,.42);
      this.counter=0;this.sound(critical?"break219":"steel219");
     }
    }
@@ -382,7 +496,7 @@ export class Hunt240{
    while(f.hit<r.hits.length&&u>=r.hits[f.hit]){
     const big=++f.hit===r.hits.length;
     const mult=k===4&&this.counter?1.82:k===2?1+min(.35,dist(aim,f)*.0007):1;
-    this.strike(r.power*mult,aim,big,true);this.sound(big?"break219":"steel219");
+    this.strike(r.power*mult,aim,big,true,1.45,k);this.sound(big?"break219":"steel219");
     if(k===4)this.counter=0;
    }
    if(u>=1)this.art=null;
@@ -447,13 +561,26 @@ export class Hunt240{
   if(this.finisher){
    if(!this.doneHit&&this.finisher<.43){
     this.doneHit=true;this.inv=.8;this.quake=.18;this.sound("break219");
-    this.executions++;this.strike(271,this.b,true);this.energy=min(100,this.energy+17);
+    this.executions++;this.life=min(this.vitality,this.life+14);this.strike(520,this.b,true);this.energy=min(100,this.energy+17);
    }
    return;
   }
+  if(!this.openTime&&!this.down&&!this.cue&&!this.lock&&this.limbs.every(a=>!a.hp)){
+   // Temporary exposure ends after twelve seconds. A fresh armour layer
+   // gives every phase further chances to break parts and execute.
+   for(const a of this.limbs)a.hp=a.max;
+   this.note("星甲重铸　·　再破金色印记");
+  }
+  if(this.energy>=100&&!this.duetCD&&!this.cue&&!this.down&&!this.art&&!this.slash&&!this.dodge&&!this.lock&&!this.flow241.cast){
+   this.union={age:0,hit:0,duration:this.api.lite?1.1:2.18};
+   this.energy=0;this.duetCD=22;this.sound("nianFuse");return;
+  }
   this.move(h);
   if(this.lock)return;
-  if(!this.wait&&!this.dodge&&!this.art&&(this.keys.KeyJ||this.follow))this.attack();
+  this.aimKeys();
+  this.flow241.step(h);
+  if(this.lock||this.result!==null)return;
+  if(!this.wait&&!this.dodge&&!this.art&&!this.flow241.cast&&(this.keys.KeyJ||this.follow))this.attack();
   this.hitsStep(h);
   if(this.result!==null||this.lock)return;
   this.companions(h);

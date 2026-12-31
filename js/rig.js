@@ -1,3 +1,4 @@
+import {flowCell241,flowPose241} from "./flowPose241.js";
 import {Flow232} from "./living232.js";
 import {FINISH_AT, FINISH_CELS, FINISH_LEAN, FINISH_LIFT} from "./forge217.js";
 import {Acting,fitActor,drawAtelier,dressFlourish,drawLooseEnds,returnLight,breath} from "./atelier.js";
@@ -1230,6 +1231,7 @@ export class LumiRig {
     this.wings = new WingRig();
     this.silkLeft = new Streamer(-1);
     this.silkRight = new Streamer(1);
+    this.action241={};this.cel241={};
     this.sprite = {
       sheet: "lumi",
       index: 4,
@@ -1783,7 +1785,17 @@ export class LumiRig {
       lite = false,
       styleRank = -1,
     } = opts;
-    const sp = this.sprite;
+    // Pose into a render-only copy, never feed a technique frame back to
+    // locomotion, aerial follow-through or the original K/execute sampler.
+    const flow=opts.flow241,tech=!!(flow?.cast&&atlas?.combat&&!this.dead);
+    const sp=tech?Object.assign(this.cel241,this.sprite):this.sprite;
+    const cue=tech&&flowPose241(flow,this.time,this.action241);
+    if(tech){
+      pickFrame(sp,"combat",cue.index);
+      sp.base=1;sp.motion=cue.index;sp.fx="technique";sp.blink=false;
+      sp.lift=cue.rise*scale;sp.shift=cue.dx*face*scale;sp.tilt=cue.tilt*face;
+      sp.squashY=cue.sy;sp.alpha=1;sp.row="side";
+    }
     const image = atlas && costumeSheet(sp.sheet, atlas[sp.sheet], opts.outfit);
     if (!image || !image.width) return;
     const stg = clamp(Number(appearance) || 1, 1, 5);
@@ -1879,7 +1891,7 @@ export class LumiRig {
     c.restore();
     c.save();
     c.rotate(sp.tilt);
-    c.scale(flip * s * (RIG_BASE_CELL / CELL_REF), s * sp.squashY * (RIG_BASE_CELL / CELL_REF));
+    c.scale(flip * s * (tech?cue.sx:1) * (RIG_BASE_CELL / CELL_REF), s * sp.squashY * (RIG_BASE_CELL / CELL_REF));
     c.translate(-sp.ax, -sp.ay);
     if (flash > 0.04) c.globalAlpha *= 0.72;
     if (sp.alpha < 1) c.globalAlpha *= sp.alpha;
@@ -1897,7 +1909,8 @@ export class LumiRig {
         (this.state === "Idle" || this.state === "Blink" || this.state === "Stop" || this.state === "Interact");
       if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
       const loose = !lite && drawLooseEnds(c,image,this,sp,silhouettes[sp.index]);
-      drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon, drawn);
+      if(tech)flowCell241(c,image,sp,flow,cue,lite);
+      else drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon, drawn);
       if (loose) c.restore();
       if (planted) {
         c.restore(); c.save(); c.clip(foot);

@@ -405,7 +405,7 @@ export function sagaPanel(s,btn){
   }).join("");
   return '<div class="sagaJournal2"><div class="sagaBanner2" style="background-image:var(--tint),url(./art/realm'+(goal.zone-7)+'.webp)">'+
     pages+'<div class="sagaMeter2"><i style="width:'+starts*100/total+'%"></i></div>'+endings+'</div>'+
-    '<h3>旅伴</h3><p>默契 60 按 '+skill(s,"KeyN")+' 合击。好感 40 后，攒满默契可与小满或青羽联手施放三人终结技。好感 60 开放入住，80 解锁服装。</p>'+
+    '<h3>旅伴</h3><p>默契 60 后，收招时自动合击。好感 40 后，攒满默契可与小满或青羽联手施放三人终结技。好感 60 开放入住，80 解锁服装。</p>'+
     '<div class="threadGrid2">'+ALLIES.map((_,i)=>friendCard(s,i,action)).join("")+'</div>'+
     '<h3>沿途委托　'+sideCount(a)+' / 36</h3><p>达成六件委托，且四位旅伴好感均达 40，可在终章作出第三种选择。</p><div class="sagaTales2">'+tales+'</div></div>';
 }

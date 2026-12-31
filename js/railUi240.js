@@ -99,8 +99,8 @@ function panels(w){
    '<div class="keysR">'+words.map((word,j)=>btn("pick:"+j,word,steps.slice(0,w.beat).includes(j)?"selected":"",j+1)).join("")+'</div>'+
    line("已连通　"+w.beat+" / "+steps.length+"　　·　　"+(w.fails>=2?"伙伴已标出正确顺序":"顺序出错会从头开始")),"第 "+numbers[i]+" 站　/　"+r[0]);
  }
- case "fight":return paged(r[3],line("打破弱点使它倒地。红色预警即将命中时招架，积攒共鸣发动组合技。")+
-   line("J 连击　　K 觉醒　　U 招架　　空格 闪避　　F 处决")+line("1–6 切换武器　　R 双灵合击"+(d.hatched===3?"　　V 星辰领域":""))+
+ case "fight":return paged(r[3],line("打破弱点使它倒地。预警即将命中时闪避，积攒共鸣自动发动组合技。")+
+   line("J 连击　 K 觉醒　 UIOL 专属技　 空格 闪避　 Y 处决")+line("1–6 切换武器　　双灵自动合击"+(d.hatched===3?"　　自动星辰领域":""))+
    row(proceed("hunt","迎战")+btn("pack","调整双灵")+btn("gear","更换武器")),companions[d.pair[0]]+"　×　"+companions[d.pair[1]]);
  case "gear":return paged("六兵觉醒",'<div class="weaponsR">'+weapons.map((z,j)=>btn("weapon:"+j,'<span style="background-position:'+(j%3*50)+'% '+(j>2?100:0)+'%"></span>'+z,j===d.blade?"selected":"",j+1)).join("")+'</div>'+
    title(rites[d.blade].name)+line(moves[d.blade]+"。讨伐时按 K 施展，切换武器保留冷却。")+row(proceed("return","携带"+weapons[d.blade])),"猎场兵器谱");

@@ -53,7 +53,9 @@
     <link rel="stylesheet" href="./js/veil232.css" />
     <link rel="stylesheet" href="./js/hidden232.css" />
     <link rel="stylesheet" href="./js/rail240.css" />
-    <title>铃谷纪行 · 星轨归乡 | 2.4.0</title>
+    <title>铃谷纪行 · 六武流派 | 2.4.1</title>
+    <link rel="stylesheet" href="./js/dojo241.css" />
+    <link rel="stylesheet" href="./js/flowHud241.css" />
   </head>
   <body>
     <canvas id="scene" aria-label="铃谷纪行，点地面移动，点人物对话"></canvas>
@@ -188,7 +190,7 @@
         <button
           class="action art evo-btn"
           id="breath"
-          data-game="breath"
+          disabled aria-hidden="true"
           aria-label="龙息吐息"
           title="龙息吐息与星域 · G"
           hidden
@@ -204,7 +206,7 @@
         <button
           class="action art evo-btn"
           id="avatar"
-          data-game="avatar"
+          disabled aria-hidden="true"
           aria-label="星龙化身"
           title="星龙化身 · X"
           hidden
@@ -220,7 +222,7 @@
         <button
           class="action art evo-btn"
           id="combo"
-          data-game="partnerCombo"
+          disabled aria-hidden="true"
           aria-label="伙伴合击"
           title="伙伴双人合击 · N"
           hidden
@@ -236,7 +238,7 @@
         <button
           class="action art"
           id="guard"
-          data-game="guard"
+          disabled aria-hidden="true"
           aria-label="星辉护盾"
           title="星辉护盾 · 0 龙息"
         >
@@ -251,7 +253,7 @@
         <button
           class="action art"
           id="frost"
-          data-game="frost"
+          disabled aria-hidden="true"
           aria-label="寒霜新星"
           title="寒霜新星 · 25 龙息"
         >
@@ -266,7 +268,7 @@
         <button
           class="action art"
           id="pierce"
-          data-game="pierce"
+          disabled aria-hidden="true"
           aria-label="龙影突袭"
           title="龙影突袭 · 15 龙息"
         >
@@ -284,8 +286,13 @@
         <button id="dash" class="action" data-game="dash" aria-label="闪避">
           <i data-i="9"></i><strong></strong><kbd>空格</kbd>
         </button>
+        <button id="flowMeter241" data-action="school241" aria-label="查看六武流派"><span id="tag241"></span><span id="rail241"></span><b id="amount241"></b><em id="caption241"></em><kbd>R</kbd></button>
+        <button type="button" id="flow0" data-game="flow0" class="action rune241"><i class="seal241" style="--col:0%"></i><u></u><strong></strong><kbd>U</kbd><span class="tip241"></span></button>
+        <button type="button" id="flow1" data-game="flow1" class="action rune241"><i class="seal241" style="--col:33.333333333333336%"></i><u></u><strong></strong><kbd>I</kbd><span class="tip241"></span></button>
+        <button type="button" id="flow2" data-game="flow2" class="action rune241"><i class="seal241" style="--col:66.66666666666667%"></i><u></u><strong></strong><kbd>O</kbd><span class="tip241"></span></button>
+        <button type="button" id="flow3" data-game="flow3" class="action rune241"><i class="seal241" style="--col:100%"></i><u></u><strong></strong><kbd>L</kbd><span class="tip241"></span></button>
         <button id="skill" class="action" data-game="skill" aria-label="星落">
-          <i data-i="10"></i><em id="mana" hidden></em><strong></strong
+          <i data-i="10"></i><u id="mark241"></u><em id="mana" hidden></em><strong></strong
           ><kbd id="spellKey">K</kbd>
         </button>
         <button
@@ -335,7 +342,7 @@
     <div id="popup" hidden></div>
     <div id="toast" hidden></div>
     <div id="load">
-      <div id="cloudTitle"><small>星 轨 归 乡　　 /　　 2.4.0</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
+      <div id="cloudTitle"><small>六 武 流 派　　 /　　 2.4.1</small><h1>铃谷纪行</h1><em>风 起 铃 谷</em></div>
       <div id="loading">正在唤醒铃兰小镇…</div>
     </div>
     <input type="file" accept=".json" hidden id="file" />

@@ -132,6 +132,9 @@ export function duelHit(g,m,d,source,meta){
   const rear=m.duel?.boss ? (p.x-m.x)*m.duel.fx+(p.y-m.y)*m.duel.fy<-15 : (p.x-m.x)*m.face>10;
   if(m.duel&&rear)d*=1.17;
   if(m.duel?.boss&&m.broken)d*=1.28;
+  const thrust=source==="pierce"||meta?.slot241===0&&(w===2||w===4);
+  const chill=source==="frost"||w===3&&meta?.slot241===1;
+  const draw=source==="charge"||w===4&&meta?.slot241===3&&meta.finisher;
   const strong=meta?.finisher||source==="parry"||source==="charge"||source==="plunge";
   const counter=source==="parry"||meta?.counter;
   if(rank>0&&source!=="duet"){
@@ -164,7 +167,7 @@ export function duelHit(g,m,d,source,meta){
           d*=1.2;
           if(rank>=2){m.sunder=4;m.sunderAmp=.22;}
         }
-        if(rank===3&&source==="pierce")queue(g,m,d*.35,3);
+        if(rank===3&&thrust)queue(g,m,d*.35,3);
         break;
       case 5:
         if(rank>=2&&strong){
@@ -181,12 +184,12 @@ export function duelHit(g,m,d,source,meta){
         }
         break;
       case 8:
-        if(source==="charge"&&p.exactCharge)queue(g,m,d*.38,0);
-        if(rank>=2&&source==="charge")m.slow=max(m.slow||0,2);
+        if(draw&&(meta?.finisher||p.exactCharge))queue(g,m,d*.38,0);
+        if(rank>=2&&draw)m.slow=max(m.slow||0,2);
         if(rank>=3&&counter){p.cool=0;p.dashCharges=max(1,p.dashCharges||0);}
         break;
       case 9:
-        if(source==="pierce"){
+        if(thrust){
           queue(g,m,d*.24,2,.12);
           if(rank>=3)for(const o of g.mobs)if(o!==m&&o.hp>0&&dist(o,m)<226)queue(g,o,d*.33,2);
         }
@@ -205,9 +208,9 @@ export function duelHit(g,m,d,source,meta){
         break;
     }
     let element=ELEMENT_OF[tree];
-    if(source==="frost")element=0;
+    if(chill)element=0;
     if(source==="breath")element=1;
-    if(source==="pierce"&&tree!==5&&w!==4)element=3;
+    if(thrust&&tree!==5&&w!==4)element=3;
     d*=absorb(g,m,element,tree,rank);
   }
   // One forged heirloom may resonate at a time, and only while wielding its form.
@@ -221,7 +224,7 @@ export function duelHit(g,m,d,source,meta){
       p.energy=min(100,p.energy+6);r.sigil=.4;
       flare(g,m,"龙吟",2,45);
     }
-    if(w===4&&source==="charge")queue(g,m,d*.39,0,.30);
+    if(w===4&&draw)queue(g,m,d*.39,0,.30);
     if(w===5&&m.broken)d*=1.6;
     if(w===3&&source==="spell"&&!r.sigil){
       r.sigil=.34;
@@ -233,17 +236,17 @@ export function duelHit(g,m,d,source,meta){
     }
   }
   const pet=g.s.sky.pet;
-  if(pet===0&&strong||pet===1&&source==="frost"||pet===2&&counter&&!r.moon||
+  if(pet===0&&strong||pet===1&&chill||pet===2&&counter&&!r.moon||
      pet===3&&rear||pet===4&&strong&&r.sap!==g.swingSerial||
      pet===5&&strong&&r.wind!==g.swingSerial)cloudProc(g,true);
   if(pet===0&&strong)d*=1.14;
-  if(pet===1&&source==="frost")m.slow=3;
+  if(pet===1&&chill)m.slow=3;
   if(pet===2&&counter&&!r.moon){heal(g,.05);r.moon=2;}
   if(pet===3&&rear)d*=1.12;
   if(pet===4&&strong&&r.sap!==g.swingSerial){p.energy=min(100,p.energy+6);r.sap=g.swingSerial;}
   if(pet===5&&strong&&r.wind!==g.swingSerial){p.skill=max(0,p.skill-.52);r.wind=g.swingSerial;}
   // Release timing is measured against charged seconds, independent of monitor refresh.
-  if(source==="charge"&&p.exactCharge){d*=1.4;flare(g,m,"弦月",1,135);}
+  if(source==="charge"&&p.exactCharge||meta?.timed241){d*=1.4;flare(g,m,"弦月",1,135);}
   if(m.duel?.boss&&m.phase<3){
     const gate=m.phase===1?.65:.3;
     d=min(d,max(1,m.hp-Math.floor(m.max*gate)));

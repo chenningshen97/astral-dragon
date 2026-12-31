@@ -81,6 +81,7 @@ export function clearBreak(m) {
   }
 }
 export function breakForce(src, meta) {
+  if(meta?.break241)return meta.break241;
   if(meta?.form===5&&src==="spell")return 33;
   if(meta?.form===5&&src==="sword")return meta.finisher?43:25;
   if(meta?.form===5&&src==="charge")return 31+16*(meta.chargeTier||0);

@@ -1,3 +1,6 @@
+import {book241,hud241} from "./flowHud241.js";
+import {choose241} from "./flowData241.js";
+import {dojo241} from "./dojo241.js";
 import {starAction220} from "./stars220.js";
 import {sunZone,sunLabel,sunPanel,sunAction} from "./sunBoss220.js";
 import {bakeSun} from "./sunBoss220Art.js";
@@ -124,7 +127,7 @@ import {
 import { DIFFICULTY_IDS, WORLD_DIFFICULTIES, getDifficultyPreset } from "./difficulty.js";
 import { FramePacer, FIXED_DT } from "./perf.js";
 import {
-  combatKeys,
+  weaponKeys241 as combatKeys,
   installLongPressGuard,
   MultiTouchController,
 } from "./input.js";
@@ -826,6 +829,7 @@ function renderBossSummaryHtml(rep) {
 function cloudEnv(){return {g:game,show,close,note,save,panel,assets,btn,active};}
 let sunResult=null,tideResult=null,huntResult=null;
 function events(event, ...args) {
+  if(event==="flow241"){fxAudio(...args);return;}
   if(event==="sun220"){
     view.reset();hud(true);sunResult=args[0];
     return show("sunPage",sunPanel(s,sunResult));
@@ -932,6 +936,7 @@ function resetInput() {
     game.buf = 0;
     game.p.queuedArt = null;
     game.command("chargeCancel");
+    if(game.flow241?.cast?.holding)game.flow241.cancel(true);
   }
   keys = {};
   inputCtrl.resetAll();
@@ -1469,7 +1474,7 @@ function renderSettingsPanel() {
   return (
     row(
       15,
-      "星轨归乡　2.4.0",
+      "六武流派　2.4.1",
       intent.guest?"临时试玩 · 请导出进度":"自动保存在当前浏览器 · 存档 " + slot,
       btn("sky:keys","按键与界面") + btn("photo", "拍照") + btn("help", "操作") + btn("saveNow2","保存"),
     ) +
@@ -1681,11 +1686,14 @@ function panel(id, key, fromRoad=false) {
       break;
     case "journal230":
       title="旅程手记";body=journal230(s,key||0);break;
+    case "school241":
+      title="六武流派　·　武学谱";
+      body=book241(game.s,key??game.p.ars.weapon,keyLabel,!!game.arena);break;
     case "mastery230":
       title="六兵精通";body=masteryPanel(s,key?.form??game.p.ars.weapon);break;
     case "gear":
       title = "龙裔装备";
-      body = '<button class="open217" data-action="mastery230">六兵精通　·　武技谱　›</button>'+renderGearPanel();
+      body = '<button class="open217" data-action="school241">六武流派　·　研习与变招　›</button><button class="open217" data-action="mastery230">六兵精通　·　武技谱　›</button>'+renderGearPanel();
       break;
     case "fish0":
     case "fish1":
@@ -1895,7 +1903,7 @@ function panel(id, key, fromRoad=false) {
       body = [
         "【1.9.9 山海共鸣】",
         "M 打开行旅图。选地标按 Q 导航，右键立路标。区域详图保留探索标记和任务手记。从铃兰小镇东南的山海古道出发。进入新地图后，点上方提示能走向下一个目标。秘径按 W 前进，A、D 侧移穿过两圈星光。旗阵守住 8 秒并击退敌人，之后能召唤龙君。",
-        "4 星剑　5 双刀　6 长枪　7 法杖　[ 太刀　] 巨剑。J 连招，命中后 0.8 秒内换武衔接，U 完美格挡后接 J。K 放武技，龙息满时 K 或 R 放断夜。骑乘中 V 腾空或着陆，K 踏焰冲击。合击后 10 秒进入焰冠。",
+        "4 星剑　5 双刀　6 长枪　7 法杖　[ 太刀　] 巨剑。J 连招，命中后 0.8 秒内换武衔接，U I O L 随兵器换招。K 放武技，龙息满时 K 放必杀。骑乘中 V 腾空或着陆，K 踏焰冲击。合击后 10 秒进入焰冠。",
         "按 8 陪小年兽追逐，9 抛绣球，金圈时再按 9 接住。在月林或青篁溪找到月隐温泉，按 F 泡脚。打开相册查看同行回忆。回家走进阁楼布置新房间，拍照后可装裱挂墙。",
         "【1.9.6 万物有灵】",
         "按 F4 看望小年兽。守岁首胜后可以喂食、听铃、改变性格。跟随时按 1 贴贴，雨天站一会儿，它会躲进翅膀下。亲密 30 解锁 3 铃火同心，攻击附近目标两次，冷却 18 秒，高兴、吃饱都有加成。满 90 按 2 骑乘，攻击或闪避自动下骑。离线不扣饱腹。",
@@ -1924,17 +1932,17 @@ function panel(id, key, fromRoad=false) {
         "【星辉觉醒 · 核心战斗机制】",
         "✦ 独立处决「星穹斩」：敌人金色韧性条归零破韧后，右侧弹出限时「星穹斩」紫金按钮（桌面按 Y 键）。普通攻击点按与长按均不会误触处决，可自由选择继续连招或主动处决。",
         "✦ 山海拾遗：世界地图或原野按 H。左右键翻阅四灵卷，Tab 切换逐风奇遇，Enter 导航，抵达后按 F 互动。隐境中按 K 借用灵技，Esc 原路返回。",
-        "✦ 四象灵契：F8 打开灵兽庭，选择神兽并结缘。按 = 在安全地带抱抱，灵技用数字 1 左侧的反引号键。攻击、完美闪避或星反积满共鸣后，靠近目标按减号键释放合体技。可在合体技页切换精简演出。",
+        "✦ 四象灵契：F8 打开灵兽庭，选择神兽并结缘。按 = 在安全地带抱抱，灵技可设为自动。攻击、完美闪避或星反积满共鸣后，靠近目标收招时自动发动合体技。可在合体技页切换精简演出。",
         "✦ 龙眠古境：在世界地图找到龙眠古境。Q 引路，F 调查，M 打开探索手记。在龙门挑战蚀月古龙时，Q 改为切换部位。",
         "✦ 空中追击连招：第二剑「逆月上挑」挑飞普通敌人后，出现青色风环时松开普攻再点按即可升空追击；空中继续点按最多追加两斩，长按可提前下劈，闪避随时取消。",
         "✦ 完美闪避与瞬反：受击瞬间按羽毛/空格闪避触发慢动作、空间折射与原地紫影；攻击者头顶亮起「✦ 瞬反」且普攻钮亮起紫金边时点按普攻，瞬身掠过并留剑痕打出双倍交叉反击。",
-        "✦ 星辉护盾与星反：U 键开启护盾（免费，冷却 6 秒），前 0.2 秒精准格挡触发「星反」，震退敌人、回 24 龙息并激活当前武器专属强化（叠霜/铃舞重置闪避/快速蓄力/补三把星剑）。",
+        "✦ 六武流派　按 R 查看 24 招与分支。太刀 I 在受击前格挡可触发镜返，巨剑 L 可按住蓄力。",
         "✦ 战斗风格评分（C→SSS）与觉醒视觉：交替使用精准连斩、挑空、瞬反、星反、技能与处决并保持无伤可提升评分（3.4 秒未接招重置，受击扣分）。达 S 级激活「龙吟觉醒」武器流光与脚下星纹；达 SS 级激活「星穹觉醒」动态翼骨紫金流光与星空翼膜；达 SSS 级唤醒「永夜龙魂」星龙虚影（纯视觉表现，不破坏平衡）。S/SS/SSS 击杀野怪额外获 5%/9%/12% 经验与 1/2/3 星矿。",
         "✦ Boss 破韧与战绩结算：打空 Boss 金色韧性条触发中心碎裂与短暂电影慢镜，击败首领后展示本次真实战绩卡（统计耗时、实际伤害、连击、闪避、星反、破韧、处决与受击，全程零伤获「无伤征服」金徽）。",
         "【基础操作与系统】",
         "点击地面移动，点击角色、地标或宝箱自动走近互动。左下支持浮动/固定双模式摇杆，支持三指同时移动、连斩与放技能。",
-        "长按剑或 J 五段连斩，护手金星亮起时精准衔接增伤 35%、削韧 +25%。I 寒霜新星（打断减速）、O 龙影突袭（推摇杆定向贯穿）、R 满龙息释放 2.5 秒武器专属必杀、H 喝药。",
-        "五阶龙族进化解锁二段闪避、低空飞行(V)/空中突袭、龙息星域(G)与限时星龙化身(X)；伙伴羁绊满 8 级解锁双人合击(N)；设置可切换四档世界难度、画质、帧率（最高 120 FPS）、减弱特效与独立音乐/音效音量。",
+        "J 五段连斩，U I O L 释放兵器专属四式。K 满龙息施放必杀，Y 星穹斩，空格闪避，H 喝药。",
+        "V 飞行探索，F8 拜访灵兽庭。可在设置调整世界难度、画质、帧率（最高 120 FPS）、特效与声音。",
         "星庭试剑点左上武器名可切换武器、品质、难度、四类训练目标（含无限血木桩与实时 DPS）及「风起 / 镜闪 / 断星」三项剑技试炼。",
       ]
         .map((x) => "<p>" + x + "</p>")
@@ -2094,7 +2102,7 @@ function panel(id, key, fromRoad=false) {
         `<div class="row" style="border:1px solid ${curW.hue};border-radius:10px;padding:8px 10px;margin:6px 0;background:#132138cc"><div><b style="color:${curW.hue}">${curW.name} · ${curW.passiveTitle}</b><small style="display:block;margin-top:3px">${curW.passiveDesc}</small><small style="display:block;color:#a8d4ff;margin-top:2px">操作：${curW.controlHint}</small></div></div>` +
         `<div class="row"><div><b>音乐音量 (${Math.round((settings.musicVolume ?? 0.8) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.musicVolume ?? 0.8}" data-setting="musicVolume"></div>` +
         `<div class="row"><div><b>音效音量 (${Math.round((settings.sfxVolume ?? 0.9) * 100)}%)</b></div><input class="ctrl-range" type="range" min="0" max="1" step="0.05" value="${settings.sfxVolume ?? 0.9}" data-setting="sfxVolume"></div>` +
-        "<p>U 护盾反震 · I 霜环打断 · O 定向突袭 · L 龙刃蓄力。点左上武器随时换剑或切换训练目标。</p>" +
+        "<p>U I O L 四式随武器切换。T 连招训练 · 8 重置 · 9 半速 · 0 无冷却。</p>" +
         options(
           btn("close", "继续战斗", true),
           btn("resetDps", "重置统计"),
@@ -2145,6 +2153,19 @@ function act(id) {
   if(id==="journal230")return panel("journal230",0);
   if(id.startsWith("journal:"))return panel("journal230",Number(id.slice(8))||0);
   if(id==="expand230"){expanded230=!expanded230;return hud(true);}
+  if(id==="school241"||id.startsWith("school241:")){
+    if(scene.running||festivalGame)return;
+    const w=Number(id.split(":")[1]??game.p.ars.weapon);
+    if(Number.isInteger(w)&&w>=0&&w<6)return panel("school241",w);
+    return;
+  }
+  if(active==="school241"&&id.startsWith("path241:")){
+    const [,w,k,v]=id.split(":").map(Number);
+    if(!game.arena&&choose241(game.s,w,k,v)){
+      game.flow241.refresh();save();fxAudio("flowReady",4*w);panel("school241",w);
+    }
+    return;
+  }
   if(id==="mastery230")return panel("mastery230");
   if(active==="mastery230"&&id.startsWith("mst:")){
     const form=masteryAction(s,id.slice(4));save();return panel("mastery230",{form});
@@ -2192,7 +2213,7 @@ function act(id) {
         roam.blur();roam.save();spiritRoad=roam;
       }else if(inChallenge()||game.inCombat()||game.parade||game.p.attack)return note("先回到安全地带，再拜访灵兽庭");
       game.stop();
-      spiritRoom=new SpiritPanel(s,assets,popup,show,save,fxAudio,settings.reducedFx||view.vfx.lite,keyLabel(s,"Backquote"),keyLabel(s,"Minus"));
+      spiritRoom=new SpiritPanel(s,assets,popup,show,save,fxAudio,settings.reducedFx||view.vfx.lite,"自动","自动");
     }else if(active==="spirits"){
       if(a==="leave")return close();
       spiritRoom.act(a);
@@ -3176,7 +3197,7 @@ const inputCtrl = new MultiTouchController({
   buttons: [...document.querySelectorAll("[data-game]")],
   getSettings: () => settings,
   isBlocked: () => !ready || !!active,
-  canCharge: () => !scene.running && !game?.p.follow && game?.activeWeaponStyle?.().id === "flame",
+  canCharge: () => false,
   onCommand: (cmd, dir) => {
     if (!scene.running) game?.command(cmd, dir || direction());
   },
@@ -3197,6 +3218,7 @@ window.onkeydown = (e) => {
   if(prologue){if(!mod){e.preventDefault();prologue.key(e.code,e.repeat);}return;}
   if(!mod&&!active&&!storyGame&&e.code==="KeyP"&&e.shiftKey){e.preventDefault();if(!e.repeat)act("journal230");return;}
   const k=active||festivalGame||mod?e.code:s?.sky?.keymap[e.code]||e.code;
+  if(!mod&&!active&&!scene.running&&dojo241.key(game,k,e.repeat)){e.preventDefault();return;}
   if(!mod&&!active&&k==="KeyQ"&&huntZone(game)){
     e.preventDefault();if(!e.repeat)aimHunt(game.duel.lord);return;
   }
@@ -3280,10 +3302,9 @@ window.onkeydown = (e) => {
   if(festivalGame && k==="Escape"){e.preventDefault();return pauseNian();}
   if(festivalGame && !combatKeys[k] && !["KeyA","KeyD","KeyW","KeyS"].includes(k) && !k.startsWith("Arrow"))return;
   if(!scene.running&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
-    if(k==="KeyJ"&&e.shiftKey){e.preventDefault();game.command("rise",direction());return;}
+    if(k==="KeyR"&&!festivalGame){e.preventDefault();return act("school241");}
     if(k==="Equal"){e.preventDefault();if(!e.repeat)act("sp:bond");return;}
-    if(k==="Minus"){e.preventDefault();if(!e.repeat)act("sp:fusion");return;}
-    if(k==="F8"||k==="Backquote"){e.preventDefault();return act(k==="F8"?"sp:open":"sp:cast");}
+    if(k==="F8"){e.preventDefault();return act("sp:open");}
     if(k==="BracketLeft"||k==="BracketRight")return act("weapon199:"+(k==="BracketLeft"?4:5));
     if(/^Digit[4-7]$/.test(k))return act("weapon199:"+(+k.at(-1)-4));
     if(k==="Digit8"||k==="Digit9")return act("play199:"+k.at(-1));
@@ -3332,7 +3353,7 @@ window.onkeyup = (e) => {
   const keyUp=festivalGame?e.code:(s?.sky?.keymap[e.code]||e.code);
   keys[keyUp] = false;
   if (keyUp === "KeyL" && !active && ready && !scene.running) {
-    game?.command("chargeRelease", direction());
+    game?.command("flowRelease", direction());
   }
 };
 window.onblur = ()=>{if(prologue)prologue.keys={};resetInput();pauseNian();};
@@ -3430,6 +3451,9 @@ function textNian(cue,n){
 }
 let expanded230=false;
 function hud(force = false) {
+  dojo241.sync(game,!!active,scene.running);
+  game.lite241=settings.reducedFx||view?.vfx?.lite;
+  hud241(game,keyLabel);
   const sCur = game.s;
   const player = game.p,
     a1 = game.arena;
@@ -3440,12 +3464,12 @@ function hud(force = false) {
   const full = player.energy >= 100;
   const den=sCur.spirits;
   el("spiritHud").hidden=!!(game.nian||game.parade||a1||game.run199||game.crossing||game.traverse2||game.trial||game.evoTrial||game.room2);
-  el("spSkill").hidden=den.active<0;
+  el("spSkill").hidden=true;
   const unionBar=el("fusion218");
   unionBar.hidden=den.active<0;
   if(den.active>=0){
     const pct=den.resonance;
-    text("fusion218",(pct===100?UNIONS[den.active].name:"共鸣 "+pct+"%")+"　"+keyLabel(sCur,"Minus"));
+    text("fusion218",(pct===100?UNIONS[den.active].name:"共鸣 "+pct+"%")+"　自动");
     const shield=game.guard218>0?game.shield218:0;
     if(unionBar.dataset.ward!==String(shield)){
       unionBar.dataset.ward=shield;
@@ -3529,18 +3553,18 @@ function hud(force = false) {
   el("skill").classList.toggle("charged", full);
   el("skill").style.setProperty("--energy", player.energy * 3.6 + "deg");
   el("mana").hidden = !a1 && !player.energy;
-  text("mana", full ? "断夜" : player.energy + "%");
+  text("mana", full ? "必杀" : player.energy + "%");
   el("attack").classList.toggle("charging", !!player.charging);
   for (const [id, value] of [
     ["dash", player.cool],
-    ["skill", full ? 0 : player.skill],
+    ["skill",game.kLock241>0?game.kLock241:full ? 0 : player.skill],
   ]) {
     const str = value > 0 ? value.toFixed(1) : "";
     const node = $("#" + id + " strong");
     if (node.textContent !== str) node.textContent = str;
   }
 
-  text("spellKey", keyLabel(sCur,full?"KeyR":"KeyK"));
+  text("spellKey", keyLabel(sCur,"KeyK"));
   for (const id of artIds) {
     const button = el(id),
       left = player.cooldowns[id],
@@ -3557,7 +3581,7 @@ function hud(force = false) {
 
   // Collapse non-essential bottom menu while actively fighting
   const inCombat = !!(
-    a1 ||
+    game.flow241.cast || a1 ||
     (game.mobs.length &&
       (player.chain > 0 || player.streak > 0 || player.attack > 0))
   );
@@ -4049,7 +4073,7 @@ function frame(now) {
   if (film.video && !view.vfx.lite && !film.active && film.selected !== game.p.ars.weapon)
     film.prepare(game.p.ars.weapon);
   film.update(now, !!active || document.hidden);
-  const speed = view.vfx.timeScale;
+  const speed = view.vfx.timeScale * dojo241.speed(game);
   const stepInfo = pacer.advance(
     now,
     !document.hidden,
@@ -4112,6 +4136,7 @@ function frame(now) {
       for (let i = 0; i < stepInfo.steps && !active; i++) {
         const before=game.nian?.action,breaks=game.nian?.breaks;
         const inUnion=!!game.fusion218;
+        dojo241.step(game);
         game.tick(FIXED_DT, input);
         if(inUnion)continue;
         if(game.nian){

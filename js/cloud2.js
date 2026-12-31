@@ -63,7 +63,7 @@ function journal(s,key,btn,waiting){
  if(key==="guild")return intro("云上公会　　 /　　 累计 "+a.jobs.reduce((x,y)=>x+y,0)+" 次",jobHint(s),"交付每份委托可得 80 经验、160 星币、2 星墨。",a.contract>=0?cmd("jobGo","前往目标",true)+cmd("job:-1","放弃委托"):"")+
  grid(errands.map((n,j)=>card(n,["讨伐异兽，野外或武殿均可。","护送药师到指定岛屿的东南路口。","前往指定岛屿，寻找遗珍、密藏或采集当地物产。"][j],cmd("job:"+j,"接受 · 已完成 "+a.jobs[j]+" 次",false,a.contract>=0))).join(""))+
  '<p>每分钟在西南方出现一场奇遇。'+(i>=0?"当前为「"+events[worldEvent(s)]+"」。":"")+'商队用 40 星币换 3 星墨，陨星与兽潮可获得材料。</p>'+cmd("eventGo","赶往奇遇");
- if(key==="keys")return hudOptions(a,cmd)+'<p>'+(waiting?"正在调整「"+controls[waiting]+"」。按列表内任意键与它对换，Esc 取消。":"点选动作，再按列表内的另一个键即可互换。只影响场景操作，菜单内沿用默认按键。")+'</p><div class="keys2">'+Object.keys(controls).map(k=>cmd("key:"+k,controls[k]+" <kbd>"+label(s,k)+"</kbd>",k===waiting)).join("")+'</div>'+cmd("default","恢复默认按键");
+ if(key==="keys")return hudOptions(a,cmd)+'<p>'+(waiting?"正在调整「"+controls[waiting]+"」。按列表内任意键与它对换，Esc 取消。":"点选动作，再按列表内的另一个键即可互换。只影响场景操作，菜单内沿用默认按键。")+'</p><div class="keys2">'+Object.keys(controls).filter(k=>controls[k]!=="备用键").map(k=>cmd("key:"+k,controls[k]+" <kbd>"+label(s,k)+"</kbd>",k===waiting)).join("")+'</div>'+cmd("default","恢复默认按键");
  return "";
 }
 function cover(s){
