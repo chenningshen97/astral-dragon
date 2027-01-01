@@ -1,6 +1,7 @@
 // World-space effect pass shared by field, dojo and hunts. Events stay in the
 // combat pool; curves are functions of age and seed, even during hit stop.
 import {ink,baseInk,white,gold,TAU,sat,ease,windowed,glow,line,stroke,oval,ring,gem,glint,ray,blade,phantom} from "./flowInk241.js";
+import {spearStrike,spearArc} from "./spearStorm250.js";
 const {PI,cos,sin,min,max,abs,atan2,hypot,sqrt}=Math;
 const HALF=PI*.5;
 const hues=[3,4,5,9,2,0,7,6,5];
@@ -108,42 +109,6 @@ function arc(c,k,r,h,a,w){
  glint(c,r*cos(.82),r*sin(.82),9,white);
  c.restore();
 }
-function thunder(c,e,u,lite){
- const big=e.n===1,seed=e.seed,hit=sin(u*PI);
- const flash=(1-ease(u,.21,.84))*(.91-.37*sin(u*9)**2);
- c.save();c.globalAlpha*=flash;
- if(flash>.01){
-  if(!lite){
-   glow(c,0,0,-153,big?72:36,.40,6.3);
-   ray(c,4,0,-3,HALF,big?612:391,big?28:12);
-  }
-  bolt(c,4,seed,u,1090,big?6:3.14,lite);
-  if(!lite&&big){
-   c.translate(0,-18);c.rotate(.16);
-   bolt(c,2,seed+11,u,332,2,lite);
-   c.rotate(-.37);bolt(c,8,seed+47,u,233,1.7,lite);
-  }
- }
- c.restore();
- const s=big?1.78:1;
- const x=(14+62*sqrt(u))*s;
- c.save();c.globalAlpha*=1-ease(u,.29,1);
- glow(c,2,0,-12,73*s,.61,.54);
- ring(c,0,0,x,x*.29,ink[2][2],2.62*(1-u));
- ring(c,0,0,x*.88,x*.23,white,1.31*(1-u));
- if(!lite){
-  // Radial ground currents re-strike after the main flash.
-  c.save();c.scale(1,.35);c.rotate(seed);
-  for(let j=0;j<(big?5:3);j++){
-   c.rotate(2.41);
-   bolt(c,j%2?4:2,seed+j,u,x*(.73+.39*hit),1.44,true);
-  }
-  c.restore();
- }
- glint(c,0,-16,(21+flash*19)*s*(1-u),white,.38);
- shards(c,4,seed,u,79*s,big?19:7,lite);
- c.restore();
-}
 function plunge(c,e,u,lite,art){
  const d=ease(u,0,.47),r=63+(e.n===1?154:182)*d;
  if(e.n>1&&!lite){
@@ -199,8 +164,10 @@ function orbit(c,f,x,y,t,lite,front,ratio){
    const xx=58*cos(a),yy=-37+33*sin(a*2);
    glow(c,4,xx,yy,31,.55);glint(c,xx,yy,8,j?white:gold);
    if(!lite){
-    c.save();c.translate(xx,yy);c.rotate(.62*cos(a));
-    bolt(c,4,j+((t*9)|0),.41,46,1.44,true);c.restore();
+    const b=a-.65;
+    c.save();c.globalAlpha*=.57+.25*cos(6*t+j);
+    spearArc(c,58*cos(b),-37+33*sin(b*2),xx,yy,j*79,t,.81,true,4*cos(a));
+    c.restore();
    }
   }
   c.restore();
@@ -504,11 +471,7 @@ function molten(c,e,u,lite,front,rift){
 }
 function painted(c,e,u,impact,trail){
  const kind=e.kind;
- if(kind==="thunder"){
-  const scale=e.n===1?158:89;
-  stamp(c,impact[5],0,-16,u*.4,scale,scale,.84*(1-u));
-  stamp(c,trail[2],0,-113,HALF,252,39,.64*(1-u));
- }else if(kind==="magic"||kind==="overload"){
+ if(kind==="magic"||kind==="overload"){
   const s=118+u*143;
   stamp(c,impact[hues[e.n]],0,-46,u*.52,s,s,windowed(u,.18,.28,.45,.84)*.72);
  }else if(kind==="quake"||kind==="rift"){
@@ -528,7 +491,7 @@ function dispatch(c,e,u,front,lite,ratio,art){
   case "galaxy":galaxy(c,e,u,lite,front);break;
   case "blood":case "moon":crimson(c,e,u,lite,front,art,e.kind==="moon");break;
   case "plunge":if(!front)plunge(c,e,u,lite,art);break;
-  case "thunder":if(front)thunder(c,e,u,lite);break;
+  case "thunder":if(front)spearStrike(c,e,u,lite);break;
   case "magic":case "overload":
    if(e.kind==="overload"){
     c.scale(1.13,1.13);
@@ -571,7 +534,12 @@ export function drawExtreme244(c,f,x,y,t,lite,front,ratio,art,impact,trail){
   const u=sat(1-e.life/e.max);
   c.save();c.translate(e.x,e.y);c.scale(ratio,ratio);
   c.globalAlpha*=1-ease(u,.59,1);
-  if(strike)c.globalAlpha*=crowded?.41:lite?.54:.87;
+  if(strike){
+   // On a flurry let the new contact lead. The old ion trails can
+   // linger, but never paint four full-energy strokes over the dragon.
+   const fade=e.seed<f.extreme.seed?ease(u,.12,.28):0;
+   c.globalAlpha*=crowded?.21:lite?.47:.96-.57*fade;
+  }
   if(e.kind==="guard"&&player?.dx<0)c.scale(-1,1);
   if(front&&!lite&&!crowded)painted(c,e,u,impact,trail);
   dispatch(c,e,u,front,lite||crowded,ratio,art);

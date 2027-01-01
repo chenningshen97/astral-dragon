@@ -3,6 +3,7 @@ import {tuning242} from "./tempo242.js";
 import {flowPose241} from "./flowPose241.js";
 import {skills241} from "./flowData241.js";
 import {drawExtreme244} from "./extremeArt244.js";
+import {spearArc} from "./spearStorm250.js";
 import {drawAscend250} from "./ascendArt250.js";
 export {flowPose241};
 const {sin,cos,PI,min,max,abs,atan2,hypot,floor,sqrt}=Math;
@@ -578,6 +579,14 @@ function lance(c,s,x,y,p,t,front){
    const alpha=windowed(p,.31,.46,.59,.74);
    if(alpha>0){
     c.save();c.globalAlpha*=alpha;
+    if(!lite&&p<.6){
+     const gather=1-ease(p,.4,.57);
+     c.save();c.globalAlpha*=1-ease(p,.52,.6);
+     for(let d=-1;d<=1;d+=2){
+      spearArc(c,px+d*(57+78*gather),tip-137,px,tip-5,47+d,p,1.36,false,31*d,d===1);
+     }
+     c.restore();
+    }
     cut(c,2,px,tip-315,px,tip,43,1);
     blade(c,2,px,tip-231,PI/2,231,false,1.13);
     c.restore();

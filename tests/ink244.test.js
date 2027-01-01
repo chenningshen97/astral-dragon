@@ -18,7 +18,7 @@ function canvas(){
    if(method==="arc"||method==="ellipse")assert.ok(values[2]>=0);
    if(method==="ellipse")assert.ok(values[3]>=0);
    if(method==="translate")this.anchors.push(values);
-   if(method==="lineTo"&&values[1]===-1090)this.bolts++;
+   if(method==="lineTo"&&values[1]===-1090){this.bolts++;this.skyAlpha=this.globalAlpha;}
    for(const v of values)if(typeof v==="number"){
     assert.ok(Number.isFinite(v),method);
     this.signature=(Math.imul(31,this.signature)+Math.round(v*100))|0;
@@ -87,4 +87,42 @@ test("Repeated hits reuse all 48 slots and keep every trunk while shedding secon
  assert.ok(high.ops>lite.ops);
  assert.ok(!high.anchors.some(([x,y])=>x===111&&y===241));
  assert.ok(high.anchors.some(([x,y])=>x===182&&y===241));
+});
+
+test("长枪落雷 · 白芯对齐延迟伤害，只有完整重雷保留回闪",()=>{
+ function frame(n,age,lite=false){
+  const f=rig(2),c=canvas();
+  f.extreme.show(f,"thunder",{x:409,y:301},n);
+  const hit=f.extreme.fx[0];
+  hit.life-=age;
+  Object.freeze(hit);
+  render(c,f,lite);
+  c.verify();
+  assert.equal(c.bolts,1);
+  return c;
+ }
+ const leader=frame(1,0),main=frame(1,.042),low=frame(1,.095),echo=frame(1,.133);
+ assert.ok(main.skyAlpha>leader.skyAlpha&&main.skyAlpha>echo.skyAlpha);
+ assert.ok(echo.skyAlpha>low.skyAlpha);
+ assert.ok(frame(0,.133).skyAlpha<frame(0,.095).skyAlpha);
+ assert.ok(frame(1,.133,true).skyAlpha<=frame(1,.095,true).skyAlpha);
+ assert.ok(frame(1,.042,true).ops<main.ops/2);
+ assert.equal(frame(1,.042).signature,main.signature);
+});
+
+test("长枪落雷 · 连刺保留每个落点，让较早的电光平滑退场",()=>{
+ const f=rig(2),c=canvas(),powers=[];
+ const draw=c.lineTo;
+ c.lineTo=function(x,y){
+  if(y===-1090)powers.push(this.globalAlpha);
+  draw.call(this,x,y);
+ };
+ for(let i=0;i<3;i++){
+  f.extreme.show(f,"thunder",{x:210+i*5,y:190});
+  f.extreme.fx[i].life*=1-(.25-.05*i);
+ }
+ render(c,f,false);
+ c.verify();
+ assert.equal(c.bolts,3);
+ assert.ok(powers[0]<powers[1]&&powers[1]<powers[2]);
 });

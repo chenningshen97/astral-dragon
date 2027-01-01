@@ -1,6 +1,7 @@
 // World-space choreography for both playfields. Every stroke is reconstructed
 // from the event's remaining time, never the refresh rate or a random draw.
 import {TAU,white,gold,sat,ease,windowed,ink,baseInk,glow,line,stroke,oval,ring,gem,glint,ray,blade,phantom} from "./flowInk241.js";
+import {spearArc} from "./spearStorm250.js";
 const {sin,cos,PI,max,min,hypot,atan2,abs}=Math;
 const spellInk=[4,5,3];
 
@@ -181,17 +182,21 @@ function fork(c,k,x,y,tx,ty,seed,width,lite){
 // same curve a fraction of a second later, giving the neck a travelling wave.
 function dragon(c,e,u,sx,sy,lite,front,art,impact){
  const dive=ease(u,0,.186),swim=ease(u,.186,.64);
- const seed=e.seed+((u*22)|0);
+ const seed=e.seed;
  const side=sx>0?-1:1;
  if(front){
-  if(u<.49){
-   c.save();c.globalAlpha*=1-ease(u,.22,.49);
-   fork(c,2,-side*84,-390,0,-26,seed,2.35,lite);
-   if(!lite)fork(c,4,side*44,-186,side*93,-20,seed+3.9,1.42,lite);
-   c.restore();
-  }
   burst(c,2,(u-.145)*1.46,lite,e.seed,145,impact);
   return;
+ }
+ if(u<.49){
+  c.save();c.globalAlpha*=windowed(u,0,.065,.23,.49);
+  // Flash along the two horns in the rear pass. Keep both the spear
+  // and Lumi's silhouette readable even if the dragon lands on her.
+  const tip=-332+266*dive+18*swim;
+  const reach=61+35*swim;
+  spearArc(c,side*53,tip-231,-side*reach,tip+23,seed,u,1.76,lite,55*side);
+  if(!lite)spearArc(c,side*22,tip-173,side*(reach+12),tip+28,seed+3,u,1.21,false,-48*side,true);
+  c.restore();
  }
  const dx=-sx,dy=-sy,h=hypot(dx,dy)||1;
  if(u>.123){
@@ -200,7 +205,8 @@ function dragon(c,e,u,sx,sy,lite,front,art,impact){
   const x=sx+dx/h*p*travel,y=sy+dy/h*p*travel;
   c.save();c.globalAlpha*=windowed(u,.123,.183,.31,.59);
   ray(c,2,x,y,atan2(dy,dx),travel*p,56);
-  fork(c,2,sx,sy-12,x,y-12,seed+17,1.66,lite);
+  spearArc(c,sx,sy-12,x,y-12,seed+17,u,1.66,lite,8);
+  if(!lite)spearArc(c,sx,sy-12,x,y-12,seed+55,u,.94,false,-15,true);
   c.restore();
  }
  const tipX=side*(48*(dive-1)+26*swim),tipY=-332+266*dive+18*swim;
@@ -521,13 +527,13 @@ function finish(c,e,u,dir,sky,lite,front,art,impact,trail){
    const a=sky?PI/2-dir*.16:dir>0?-.093:PI+.093;
    const dx=cos(a),dy=sin(a),dist=(sky?289:174)*(release-1)+71*follow;
    const x=dist*dx,y=dist*dy-51;
-   const seed=e.seed+((u*22)|0);
-   fork(c,2,x-234*dx,y-234*dy,x+111*dx,y+111*dy,seed,2.89,lite);
+   const seed=e.seed;
+   spearArc(c,x-234*dx,y-234*dy,x+111*dx,y+111*dy,seed,u,2.24,lite,-18);
    glow(c,2,x,y,128,.61);
    stamp(c,art[0],x,y,a,327,148,1);
    if(!lite){
     for(let i=-1;i<=1;i+=2){
-     fork(c,2,x+61*dx,y+61*dy,x+156*dx+i*63*dy,y+156*dy-i*63*dx,seed+i,1.38,lite);
+     spearArc(c,x+61*dx,y+61*dy,x+156*dx+i*63*dy,y+156*dy-i*63*dx,seed+i,u,1.35,false,i*12,i===1);
     }
    }
    break;
