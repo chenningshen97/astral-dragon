@@ -8,7 +8,7 @@ const gold="#ffcf6c",cream="#fff3bc",rose="#ff4475",plum="#640e42",petal="#ff95b
 // Sample an angled, tapered stroke between two points of a figure eight.
 // All projected path coordinates live in a single render-only scratch array.
 const edge=new Float32Array(25*4);
-function sweep(c,hand,phase,reach,h,width,span,heat,lite,finish){
+function sweep(c,hand,phase,reach,h,width,span,heat,lite,finish,t){
  const n=lite?10:22;
  let tx=0,ty=0;
  for(let i=0;i<=n;i++){
@@ -23,6 +23,22 @@ function sweep(c,hand,phase,reach,h,width,span,heat,lite,finish){
  }
  c.save();c.scale(hand,1);c.rotate(finish?-.33:-.14);
  c.lineCap="round";c.lineJoin="round";
+ // A low, wind-swept crown of flame on the outside of the strand.
+ // Both the roots and tangents come from the current wrist trajectory.
+ if(heat>=1&&!lite){
+  for(let j=28;j<=76;j+=16){
+   const x=edge[j],y=edge[j+1],a=atan2(y-edge[j-3],x-edge[j-4]);
+   const height=11+6*sin(j+8*t+hand);
+   c.save();c.translate(x,y);c.rotate(a);c.scale(1,height/16);
+   c.beginPath();c.moveTo(6,3);
+   c.bezierCurveTo(1,-10,-12,-5,-19,-16);
+   c.bezierCurveTo(-21,-8,-11,-7,-9,2);
+   c.closePath();c.fillStyle=plum;c.fill();
+   c.beginPath();c.moveTo(5,2);c.quadraticCurveTo(-4,-4,-14,-11);
+   c.quadraticCurveTo(-8,-5,-7,3);c.fillStyle=rose;c.fill();
+   c.restore();
+  }
+ }
  for(let layer=0;layer<(lite?1:2);layer++){
   const inset=layer?.39:1;
   c.beginPath();c.moveTo(edge[0],edge[1]);
@@ -46,6 +62,17 @@ function sweep(c,hand,phase,reach,h,width,span,heat,lite,finish){
   stroke(c,hand===1?gold:rose,.95);
   glow(c,hand===1?8:1,x,y,23+heat*22,.58);
   ray(c,hand===1?8:1,x,y,a,27+heat*12,7);
+  if(heat>=.2){
+   c.save();c.translate(x,y);c.rotate(a);
+   const count=heat>=1?5:3;
+   for(let j=0;j<count;j++){
+    const v=(t*2.95+j*.618+.5*hand+1)%1;
+    const k=sin(PI*v),dx=-v*(26+6*j),dy=v*((j%2?1:-1)*(15+4*j)+12*v);
+    ray(c,8,dx,dy,(j%2?-.51:.57),13*k,4.8*k);
+    glint(c,dx,dy,3.6*k,cream,.54);
+   }
+   c.restore();
+  }
  }
  c.translate(x,y);c.rotate(a-PI*.5);glint(c,0,0,6+4*heat,cream,.4);
  c.restore();
@@ -78,6 +105,9 @@ export function silk245(c,f,x,y,lite){
  if(f?.weapon!==1||!d||!(d.end>0||d.count>0||d.flash>0))return;
  lite=lite||tuning242.lite;
  const finish=d.end>0,n=(finish?d.last:d.count)||0;
+ // A hundred-link cash-out already has its own foreground flower.
+ // Keep the release readable when the cast also has a lingering echo.
+ if(finish&&n>=100&&f.ascend)return;
  const t=f.clock||0,v=finish?1-sat(d.end/.6):1-sat((d.flash||0)/.19);
  const heat=sat(n/50),lift=sat(n/12);
  const pulse=finish?sin(PI*sqrt(v)):1-ease(v,.1,1);
@@ -102,6 +132,22 @@ export function silk245(c,f,x,y,lite){
   if(!lite)glow(c,1,0,0,39,.73);
   c.restore();
  }
+ // Leave two hairline cuts on the last confirmed stroke. The leading
+ // one follows the wrist, then its sibling catches up and crosses it.
+ if(!finish&&n>=30&&pulse>.01&&!lite){
+  c.save();c.rotate(a-lean);c.translate(71+14*ease(v),0);
+  for(let i=0;i<2;i++){
+   const fade=windowed(v,i*.13,.19+i*.13,.41+i*.13,1);
+   if(!fade)continue;
+   c.save();c.rotate(swing*(i?-.72:1.07));c.globalAlpha*=fade;
+   const h=47+17*v;
+   c.beginPath();c.moveTo(-h,3);c.quadraticCurveTo(11,-6,h,0);
+   c.quadraticCurveTo(11,-1,-h,3);c.fillStyle=i?cream:rose;c.fill();
+   stroke(c,i?gold:plum,.73);glint(c,h*(ease(v,i*.13,.51+i*.13)*2-1),-1,7,cream);
+   c.restore();
+  }
+  c.restore();
+ }
  const side=cos(a)<0?-1:1;
  // Narrow silk persists between inputs, while the leading edge crosses
  // on impact. An increasing combo does not increase the flash frequency.
@@ -112,10 +158,10 @@ export function silk245(c,f,x,y,lite){
   const span=finish?2.98:1.87+.39*lift+.52*attack;
   const phase=p+j*.28+(finish?0:attack*.27);
   const w=finish?3+9*pulse:2.2+1.3*lift+2*heat+3*attack;
-  sweep(c,j,phase,r+attack*11,47+7*lift+attack*14,w,span,heat,lite,finish);
+  sweep(c,j,phase,r+attack*11,47+7*lift+attack*14,w,span,heat,lite,finish,t);
  }
  if(!lite){
-  const num=finish?4+Math.floor(heat*2):n>=30?3:n>=16?2:n>=6?1:0;
+  const num=finish?4+Math.floor(heat*2):n>=50?3:n>=30?2:n>=20?1:0;
   for(let i=0;i<num;i++){
    const hand=i%2?-1:1;
    const a=i*2.52+t*2.6;

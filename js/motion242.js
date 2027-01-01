@@ -4,6 +4,7 @@ import {strikes} from "./combat.js";
 import {bladePose, drawHeldBlade} from "./heldBlade.js";
 import {paintForging} from "./forgeArt217.js";
 import {blade,ink,baseInk,ease,sat,windowed,ray,glow,glint,gem,ring,line,TAU} from "./flowInk241.js";
+import {mantle251} from "./fault251.js";
 import {tuning242} from "./tempo242.js";
 const {PI,sin,cos,min,max,hypot,abs}=Math;
 
@@ -130,23 +131,35 @@ export const reach242=k=>form[k][5];
 // Keep a taper all the way to the glancing edge. The contour is a sweep
 // about the actual wrist, not a circular decal at the player's feet.
 function edge(c,id,length,arc,width,side,lite,pass){
- const hue=ink[id];
+ const hue=ink[id],frost=id===0,dual=id===1;
  c.save();c.scale(1,side);
- const r=length*1.02;
- c.beginPath();c.arc(0,0,r,-arc,0);
- for(let j=14;j>=0;j--){
-  const q=j/14,a=(q-1)*arc,h=r-width*q*(.45+.82*sin(q*PI));
-  c.lineTo(cos(a)*h,sin(a)*h);
+ const r=length*1.02,filaments=lite?2:4,a0=c.globalAlpha;
+ // A sharp outside edge and a softer stepped colour separation toward the wrist.
+ for(let k=0;k<filaments;k++){
+  const trim=k===0?1:k===1?.77:k===2?.52:.32;
+  const w=k===0?width:k===1?width*.52:k===2?width*.19:2.3;
+  const radius=r-(k===3?width*.37:0);
+  c.globalAlpha=a0*(k===0?.41:k===1?.8:.96);
+  c.beginPath();c.arc(0,0,radius,-trim*arc,0);
+  for(let j=10;j>=0;j--){
+   const q=j*.1,a=(q-1)*trim*arc,h=radius-w*q*(.42+sin(q*PI));
+   c.lineTo(cos(a)*h,sin(a)*h);
+  }
+  c.closePath();c.fillStyle=k===3?(dual?"#ffcf78":hue[2]):hue[k+1];c.fill();
  }
- c.closePath();c.fillStyle=hue[1]+"81";c.fill();
- c.beginPath();c.arc(0,0,r-width*.18,-arc*.8,0);c.lineWidth=width*.23;c.strokeStyle=hue[2];c.stroke();
- c.beginPath();c.arc(0,0,r,-arc*.63,0);c.strokeStyle=hue[3];c.lineWidth=2.3;c.stroke();
+ c.globalAlpha=a0;
+ c.beginPath();c.arc(0,0,r,-arc*.48,0);c.strokeStyle=hue[3];c.lineWidth=1.6;c.stroke();
  if(!lite){
-  c.beginPath();c.arc(0,0,r+width*.31,-arc*.72,-arc*.12);c.lineWidth=1.4;c.strokeStyle=hue[2];c.stroke();
   for(let j=0;j<6;j++){
-   const t=(j+pass)*.16,angle=-arc*t,d=r+width*(.48+.65*sin(j*27))*t;
-   if(j&1)glint(c,d*cos(angle),d*sin(angle),7*(1-t),hue[3]);
-   else gem(c,d*cos(angle),d*sin(angle),6*(1-t),hue[2]);
+   const t=(j*.167+pass*.3)%1,angle=-arc*t,d=r+width*(.35+.65*sin(j*27))*t;
+   const x=d*cos(angle),y=d*sin(angle),life=sin(PI*t);
+   if(frost){
+    c.save();c.translate(x,y);c.rotate(angle);
+    gem(c,0,0,11*life,hue[2],.41);gem(c,-1,0,8*life,hue[3],.28);c.restore();
+   }else{
+    ray(c,id,x,y,angle+PI*.5,(dual?30:19)*life,dual?4:8);
+    if(j%2===1)glint(c,x,y,5*life,dual?"#ffd387":hue[3]);
+   }
   }
  }
  c.restore();
@@ -170,7 +183,16 @@ function spearWake(c,k,l,u,lite){
 function casting(c,id,len,u,lite){
  const cx=len*.76,r=37+17*u;
  c.save();c.translate(cx,0);c.scale(.58,1);
- ring(c,0,0,r,r,ink[id][2],3);
+ ring(c,0,0,r,r,ink[id][2],2);
+ if(!lite){
+  ring(c,0,0,r*.87,r*.87,"#fff1cb",1);
+  for(let j=0;j<3;j++){
+   const a=j*TAU/3-u*PI*.6;
+   c.beginPath();c.arc(0,0,r+6,a-.74,a);
+   c.strokeStyle=ink[id][3];c.lineWidth=1.3;c.stroke();
+   glint(c,(r+6)*cos(a),(r+6)*sin(a),7,ink[id][3]);
+  }
+ }
  c.rotate(u*TAU*.44);
  for(let j=0;j<6;j++){
   c.rotate(PI/3);
@@ -222,11 +244,26 @@ export function equipped242(c,sp,p,pose,k,id,pitch,len,pull,drawn,alpha,progress
   else if(k===4){
    ray(c,6,len+25,0,0,len,17);
    ray(c,8,len*.97,-9,.055,len*.78,8);
+   if(!lite){
+    const q=sin(PI*progress),x=len*(.61+.49*progress);
+    line(c,x-len*.6,-6,x,0,"#c9f4ff",1.2);
+    glint(c,x,0,12*q,"#fff4fa",1.82);
+    for(let i=0;i<3;i++){
+     const b=i+progress*4;
+     c.save();c.translate(len*(.9-.19*i),sin(b)*24*q);c.rotate(b);
+     gem(c,0,0,6*q,"#ffb9d6",.43);c.restore();
+    }
+   }
   }else{
    const arc=k===1?1.33:k===5?1.69:.93;
    const direction=pose?.flip||side[k];
    edge(c,id,len,arc*(.65+.69*progress),k===5?44:k===1?19:26,direction,lite,progress);
   }
+  c.restore();
+ }
+ if(k===5&&pose?.charge>0){
+  c.save();c.globalAlpha*=sat(fx*gain);
+  mantle251(c,len,sat(pose.charge),lite);
   c.restore();
  }
  if(custom){

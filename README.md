@@ -1,6 +1,13 @@
-# 铃谷纪行 · 万象神兵　2.5.0
+# 铃谷纪行 · 万象神兵　2.5.1
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.5.0)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.5.0#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.5.0)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.5.1)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.5.1#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.5.1)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.5.1　六武流光
+
+- 双刀连舞逐步点亮金火、幻蝶与交叉刀痕。百连后按 L，分身追斩，末击绽开三层红莲。
+- 太刀以月光标出拔刀与收鞘，格挡后满月映樱，无念追斩的三道残月与命中同步。
+- 星剑飞剑成扇，沿弧线归阵。法杖区分三元素、九种组合及三大禁咒。巨剑蓄力悬石，落刃后两道地裂冷却成余烬。
+- 长枪保留原版落雷。这次只更新视觉演出，连招窗口、伤害和冷却保持不变。
 
 ## 2.5.0　万象神兵
 

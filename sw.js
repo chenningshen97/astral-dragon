@@ -1,4 +1,4 @@
-const name = 'bellvale:' + self.registration.scope + ':40574a13210c60';
+const name = 'bellvale:' + self.registration.scope + ':296f51094d607d';
 const files = [
   "./battle.html",
   "./index.html",
@@ -332,6 +332,7 @@ const files = [
   "./js/ascend250.js",
   "./js/ascendArt250.js",
   "./js/assets150.js",
+  "./js/astral251.js",
   "./js/atelier.js",
   "./js/audio.js",
   "./js/aurora.js",
@@ -391,6 +392,7 @@ const files = [
   "./js/eden221.css",
   "./js/eden221.js",
   "./js/edenArt221.js",
+  "./js/element251.js",
   "./js/encounters.js",
   "./js/engine.js",
   "./js/estate.js",
@@ -407,6 +409,7 @@ const files = [
   "./js/extremeArt244.js",
   "./js/fair240.js",
   "./js/fairState240.js",
+  "./js/fault251.js",
   "./js/festival.css",
   "./js/festival.js",
   "./js/festivalView.js",
@@ -478,6 +481,7 @@ const files = [
   "./js/huntArt240.js",
   "./js/huntMarionette240.js",
   "./js/huntUnion240.js",
+  "./js/iai251.js",
   "./js/iceAlly222.js",
   "./js/impact.js",
   "./js/impact212.js",
@@ -496,6 +500,7 @@ const files = [
   "./js/lionArt.js",
   "./js/living232.js",
   "./js/lotus215.js",
+  "./js/lotus251.js",
   "./js/manor240.js",
   "./js/manorArt240.js",
   "./js/manorState240.js",

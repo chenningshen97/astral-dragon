@@ -1,6 +1,8 @@
 // World-space effect pass shared by field, dojo and hunts. Events stay in the
 // combat pool; curves are functions of age and seed, even during hit stop.
 import {ink,baseInk,white,gold,TAU,sat,ease,windowed,glow,line,stroke,oval,ring,gem,glint,ray,blade,phantom} from "./flowInk241.js";
+import {runes251} from "./element251.js";
+import {iai251} from "./iai251.js";
 import {spearStrike,spearArc} from "./spearStorm250.js";
 const {PI,cos,sin,min,max,abs,atan2,hypot,sqrt}=Math;
 const HALF=PI*.5;
@@ -14,49 +16,6 @@ function stamp(c,image,x,y,a,w,h,v){
  c.drawImage(image,-w*.5,-h*.5,w,h);c.restore();
 }
 
-// The lightning roots never drift off the physical contact. Two offset
-// return strokes reuse the trunk with different branch tips and thickness.
-function bolt(c,k,seed,u,h,weight,lite){
- const width=weight*(1-.76*u),swim=sin(u*11+seed)*.13;
- const dx=h*.126*hash(seed),steps=lite?7:h>300?22:10;
- const p=ink[k],a=c.globalAlpha;
- c.beginPath();c.moveTo(0,0);
- for(let i=1;i<=steps;i++){
-  const s=i/steps,z=s*h,base=seed+11*i;
-  const x=dx*s+min(h*.11,68)*sqrt(s)*(hash(base)+swim*hash(base+27));
-  const y=i===steps?-h:-z*(1+hash(base+2)*.32/i);
-  c.lineTo(x,y);
-  if(!lite&&i%4===2&&i<steps){
-   const d=min(h*.21,84)*(hash(base-1)<0?-1:1);
-   const b=abs(d)*(.61+.38*hash(base+33));
-   // Fine streamers diverge toward the target instead of crossing the trunk.
-   c.moveTo(x,y);c.lineTo(x+d*.32,y+b*.68);
-   c.lineTo(x+d*.71,y+b*.55);c.lineTo(x+d,y+b*1.59);
-   c.moveTo(x,y);
-  }
- }
- c.globalAlpha=a*.24;stroke(c,p[0],width*4.2);
- c.globalAlpha=a*.61;stroke(c,p[1],width*2.6);
- c.globalAlpha=a;stroke(c,p[2],width*1.43);
- stroke(c,white,width*.56);
- if(!lite&&h>300){
-  // Fine wisps diverge from the first few segments. Keep the last third
-  // transparent so the burst remains readable through rapid successive hits.
-  c.beginPath();
-  for(let i=1;i<=6;i+=2){
-   const s=i/steps,z=s*h,base=seed+11*i;
-   const x=dx*s+min(h*.11,68)*sqrt(s)*(hash(base)+swim*hash(base+27));
-   const y=-z*(1+hash(base+2)*.32/i),j=hash(base+3)<0?-1:1;
-   c.moveTo(x,y);
-   for(let b=1;b<=9;b++){
-    c.lineTo(x+j*(b*10+hash(base-b)*11),y+b*7+hash(base+b)*14);
-   }
-  }
-  c.globalAlpha=a*.42;stroke(c,p[2],2.7);
-  c.globalAlpha=a*.83;stroke(c,p[3],.87);
-  c.globalAlpha=a;
- }
-}
 // Oblique perspective in one local plane, highlights graduate through
 // navy, jewel tones and warm white to stand out even on light paving.
 function seal(c,k,r,phase,count,lite){
@@ -222,135 +181,6 @@ function crystal(c,k,x,y,a,w,h){
  glow(c,k,0,-h*.53,h*.44,.48,1.1);
  c.restore();
 }
-function spell(c,e,u,lite,front){
- const n=e.n,k=hues[n],d=ease(u,0,.46),r=42+116*d;
- if(!front){
-  glow(c,k,0,-26,r*1.21,.84,.64);
-  seal(c,k,r,u*(n===5?.3:1.42),n===1?6:8,lite);
-  if(!lite)shards(c,k,e.seed,(u+.022)%1,r*.93,13,false);
- }
- switch(n){
-  case 0:{ // Fire — off-axis meteor shower with uneven fall times.
-   const count=lite?3:7;
-   for(let i=0;i<count;i++){
-    if((i%2===0)!==front)continue;
-    const v=sat((u-i*.058)*2.3);
-    if(!v||v===1)continue;
-    const fall=(1-v*v)*327;
-    const x=fall*.58+hash(i+e.seed)*96,y=-fall+hash(i*5+3)*37;
-    c.save();c.globalAlpha*=windowed(v,0,.14,.91,1);
-    ray(c,3,x,y,2.088,225,74);
-    ray(c,8,x,y,2.088,137,23);
-    glow(c,7,x,y,58,.91);oval(c,x,y,14,14,gold);
-    glint(c,x,y,21,white);c.restore();
-   }
-   break;
-  }
-  case 1:{ // Ice — hexagonal bloom, alternating long and short spears.
-   const count=lite?6:12;
-   for(let i=0;i<count;i++){
-    const a=(i+.5)*TAU/count;
-    if((sin(a)>0)!==front)continue;
-    const x=cos(a)*r*.76,y=sin(a)*r*.26;
-    const h=(front?48:103)*(1+.28*hash(i))*ease(u,i*.017,.25+i*.017);
-    crystal(c,4,x,y,.42*cos(a),h*.21,h);
-    glint(c,x+sin(.42*cos(a))*h,y-h*.92,7,white);
-   }
-   break;
-  }
-  case 2:{ // Lightning — sequential discharges on rotating contact points.
-   if(!front)break;
-   for(let i=0;i<(lite?2:4);i++){
-    const v=(u-i*.138)*2.13;
-    if(v<0||v>=1)continue;
-    c.save();c.translate(sin(i*3.83)*116,cos(i*3.83)*21);
-    c.globalAlpha*=1-v;
-    bolt(c,5,e.seed+i*19,v,683,3.7,lite);
-    glow(c,5,0,-30,66,.94);glint(c,0,-18,42);
-    c.restore();
-   }
-   break;
-  }
-  case 3:{ // Chaos — colliding orbital rings crush into one starburst.
-   c.translate(0,-74);
-   if(!front){
-    for(let i=0;i<3;i++){
-     ring(c,0,0,176-138*d,32,ink[i+3][2],2,i*PI/3+2*u);
-    }
-    oval(c,0,0,48-23*d,48-23*d,"#28103fd9");
-    ring(c,0,0,47-22*d,47-22*d,gold,2.6);
-   }else{
-    c.rotate(-u*1.12);c.globalAlpha*=ease(u,.18,.48);
-    for(let i=0;i<8;i++){
-     c.rotate(PI/4);ray(c,3+i%3,0,0,HALF,(i%2?116:220)*d,28);
-    }
-    glow(c,9,0,0,144,.91);glint(c,0,0,58,white);
-   }
-   break;
-  }
-  case 4:{ // Aurora — bands travel with a delayed second wave crest.
-   for(let i=0;i<(lite?2:4);i++){
-    if((i%2===0)!==front)continue;
-    const a=i*1.63+u*5;
-    c.save();c.translate(0,-31-i*19);c.scale(1,.37);c.rotate(a);
-    arc(c,i===1?5:i===2?4:2,r,r,0,78);
-    c.restore();
-   }
-   break;
-  }
-  case 5:{ // Temporal lock — ticking astrolabe briefly locks, then shatters.
-   if(front)break;
-   c.translate(0,-91);c.rotate(-.14);
-   const clock=104-19*d;
-   ring(c,0,0,clock,clock,ink[0][0],6);ring(c,0,0,clock,clock,gold,2.33);
-   ring(c,0,0,clock-14,clock-14,ink[0][2],1);
-   glow(c,0,0,0,clock,.72);
-   for(let i=0;i<12;i++){
-    c.rotate(PI/6);gem(c,0,clock-7,i%3?4:12,i%3?white:gold);
-   }
-   const a=PI*d*1.53+ease(u,.69,.99)*2;
-   ray(c,8,0,0,a,clock*.87,13);ray(c,4,0,0,a*.32,clock*.6,10);
-   glint(c,0,0,17);
-   break;
-  }
-  case 6:{ // Columns of fire race inward under orange lightning.
-   for(let i=-3;i<=3;i++){
-    if((i%2===0)!==front)continue;
-    const v=sat((u-(3-abs(i))*.071)*1.38);
-    const h=sin(PI*sqrt(v))*(179-26*abs(i));if(h<1)continue;
-    const x=i*42,y=(i%2)*17;
-    ray(c,7,x,y,HALF,h,84);ray(c,8,x,y,HALF,h*.64,32);
-    if(!i||!lite){
-     c.save();c.translate(x,y);bolt(c,3,e.seed+i,v,h*1.36,2.73,lite);c.restore();
-    }
-   }
-   break;
-  }
-  case 7:{ // Alternating fire/ice lotus petals, with parallax between planes.
-   const count=lite?6:10;
-   for(let i=0;i<count;i++){
-    const a=(i+.5)*TAU/count+u*.49;
-    if((sin(a)>0)!==front)continue;
-    const h=(front?89:145)*(.16+.84*d);
-    crystal(c,i%2?4:3,cos(a)*r*.22,sin(a)*r*.14,cos(a)*d*1.18,h*.25,h);
-   }
-   if(front)glint(c,0,-49,23,white);
-   break;
-  }
-  case 8:{ // Thunder prison — six separate chains meet above the captive.
-   for(let i=0;i<6;i++){
-    const a=i*PI/3+u*.88;
-    if((sin(a)>0)!==front)continue;
-    const x=cos(a)*r*.72,y=sin(a)*r*.27,h=183+y;
-    c.save();c.translate(x,y);c.rotate(-atan2(x,h));
-    bolt(c,i%2?5:4,e.seed+i*11,u,hypot(x,h),2.42,true);
-    gem(c,0,0,11,gold);c.restore();
-   }
-   if(!front){glow(c,5,0,-183,77,.91);glint(c,0,-183,33);}
-   break;
-  }
- }
-}
 function chase(c,e,u,ratio,air,lite){
  const x=(e.sx-e.x)/ratio,y=(e.sy-e.y)/ratio+(air?43:0),len=hypot(x,y);
  const k=air?2:0,a=len>6?atan2(-y,-x):e.angle;
@@ -416,34 +246,6 @@ function crimson(c,e,u,lite,front,art,moon){
  c.restore();
  if(front&&!lite)shards(c,1,e.seed,u,r,13,false,true);
 }
-function iai(c,e,u,lite,front,final){
- const n=final?3:max(1,e.n);
- if(!front){
-  glow(c,6,0,-64,125,.69);
-  if(final){
-   ring(c,0,-97,91,91,ink[6][0],4);
-   ring(c,0,-97,91,91,gold,2);
-   for(let i=0;i<5;i++){
-    const a=TAU*i/5+u*.45;
-    ring(c,sin(a)*52,-97-cos(a)*52,18,42,ink[6][2],1.73,a);
-   }
-  }
-  return;
- }
- shards(c,6,e.seed,u,final?206:103,final?26:11,lite,true);
- c.translate(0,-49);
- for(let i=0;i<n;i++){
-  const v=(u-i*.136)*1.37;if(v<=0||v>=1)continue;
-  const a=e.angle+(i===0?-.47:i===1?.46:.03),d=ease(v,0,.19);
-  const reach=final?258:111;
-  c.save();c.globalAlpha*=1-ease(v,.2,.81);c.rotate(a);
-  const x=reach*(2*d-1);
-  line(c,-reach,0,x,0,"#291352c9",8*(1-v));
-  ray(c,6,x,0,0,2*d*reach,19*(1-v));
-  line(c,-reach,0,x,0,white,2.14*(1-v));
-  glint(c,x,0,23,white);c.restore();
- }
-}
 function molten(c,e,u,lite,front,rift){
  const q=rift?5:min(5,max(1,e.n)),r=(63+q*34)*(.24+.76*ease(u,0,.41));
  if(!front){
@@ -477,8 +279,6 @@ function painted(c,e,u,impact,trail){
  }else if(kind==="quake"||kind==="rift"){
   const s=kind==="rift"?294:186;
   stamp(c,impact[7],0,-26,u,s,s,windowed(u,0,.09,.2,.69)*.81);
- }else if(kind==="sakura"||kind==="parry"){
-  stamp(c,trail[6],0,-52,e.angle+.04,kind==="sakura"?439:212,57,windowed(u,.18,.44,.58,.86)*.9);
  }else if(kind==="galaxy"){
   stamp(c,impact[0],0,-41,u*.42,214,214,windowed(u,.29,.43,.56,.92)*.76);
  }else if(kind==="moon"||kind==="blood"){
@@ -497,8 +297,8 @@ function dispatch(c,e,u,front,lite,ratio,art){
     c.scale(1.13,1.13);
     if(front)shards(c,hues[e.n],e.seed,u,182,21,lite);
    }
-   spell(c,e,u,lite,front);break;
-  case "parry":case "sakura":iai(c,e,u,lite,front,e.kind==="sakura");break;
+   runes251(c,e,u,lite,front);break;
+  case "parry":case "sakura":iai251(c,e,u,lite,front,e.kind==="sakura");break;
   case "guard":
    if(front){
     c.translate(0,-58);c.rotate(e.angle);

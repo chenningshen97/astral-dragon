@@ -3,8 +3,13 @@ import {tuning242} from "./tempo242.js";
 import {flowPose241} from "./flowPose241.js";
 import {skills241} from "./flowData241.js";
 import {drawExtreme244} from "./extremeArt244.js";
+import {pressure251} from "./fault251.js";
 import {spearArc} from "./spearStorm250.js";
 import {drawAscend250} from "./ascendArt250.js";
+import {lotusDance251,prepareLotus251} from "./lotus251.js";
+import {moon251,prepareIai251} from "./iai251.js";
+import {prepareAstral251,judgment251} from "./astral251.js";
+import {staffCast251,stormLink251} from "./element251.js";
 export {flowPose241};
 const {sin,cos,PI,min,max,abs,atan2,hypot,floor,sqrt}=Math;
 // Shared stage scratch, overwritten for each draw. Never advance timers in draw().
@@ -153,22 +158,6 @@ function pierce(c,k,x,y,a,r,phase,amp,spread=1){
  }
  c.restore();
 }
-// Petals tumble around a curved draft; individual pages are linked to the cut.
-function petals(c,x,y,u,r,count=17){
- if(u<=0||u>=1)return;
- const a=c.globalAlpha;
- for(let i=0;i<count;i+=lite?3:1){
-  const q=i*2.4+u*.43,v=.72+.33*sin(i*5.74),s=r*v*(.4+u*.6);
-  c.save();c.translate(x+s*cos(q),y+sin(q)*s*.64+r*(u*u*.67-.28));c.rotate(q-u*3.8);
-  c.scale(.62+.42*cos(i*1.72+u*5),v);
-  c.globalAlpha=a*sin(PI*sqrt(u));
-  c.beginPath();c.moveTo(0,9);c.quadraticCurveTo(-12,-2,-3,-11);c.lineTo(0,-7);c.lineTo(3,-11);
-  c.quadraticCurveTo(9,-1,0,9);c.fillStyle=i%2?"#f47aaf":"#fff0f1";c.fill();
-  line(c,0,9,0,-5,i%2?"#ffdbe8":"#ffb0d4",1.4);
-  c.restore();
- }
-}
-
 // Persistent companions occupy two planes of the scene. An orbit disappears
 // when its projectile is consumed, not a fixed number of seconds after birth.
 function swords(c,f,x,y,t,front){
@@ -178,7 +167,7 @@ function swords(c,f,x,y,t,front){
   const a=t*2.67+i*TAU/count,v=sin(a);
   if(front!==(v>0))continue;
   const xx=x+cos(a)*r,yy=y-(64-entry*26)*scale+v*40;
-  const len=52+v*9,angle=-1.13+v*.22+cos(a)*.33;
+  const len=(52+v*9)*(f.ascend?.stock>=6?.74:1),angle=-1.13+v*.22+cos(a)*.33;
   c.globalAlpha=alpha*(front?.84:.64)*sat(f.blades*4)*(.1+.9*entry);
   glow(c,0,xx,yy,43,.7);blade(c,0,xx,yy,angle,len,false,1.1);
   glint(c,xx+cos(angle)*len,yy+sin(angle)*len,5+2*v,white);
@@ -233,7 +222,7 @@ function soften250(c,f,s,front){
  for(let i=0;i<pool.length;i++){
   const e=pool[i];
   if(e.life>0&&e.kind==="art"&&e.w===s.w){
-   c.globalAlpha*=1-windowed(e.max-e.life,0,.08,e.max-.17,e.max)*(front?.42:.71);
+   c.globalAlpha*=1-windowed(e.max-e.life,0,.08,e.max-.17,e.max)*(front?(s.w===0?.13:.42):.71);
    break;
   }
  }
@@ -269,10 +258,13 @@ function layers(c,f,x,y,t,front){
   }
   switch(s.w){
    case 0:stars(c,s,x,y,p,t,front);break;
-   case 1:crimson(c,s,x,y,p,t,front,f.weave);break;
+   case 1:
+    if(f.ascend&&s.slot===3&&s.bank243>=100&&s.beats)lotusDance251(c,s,p,front,lite,scale);
+    else crimson(c,s,x,y,p,t,front,f.weave);
+    break;
    case 2:lance(c,s,x,y,p,t,front);break;
    case 3:elements(c,s,x,y,p,t,front);break;
-   case 4:moon(c,s,x,y,p,t,front);break;
+   case 4:moon251(c,s,x,y,p,t,front,lite,scale,f);break;
    case 5:earth(c,s,x,y,p,t,front);break;
   }
   if(front&&s.slot===3&&!s.holding&&s.branch)
@@ -349,7 +341,8 @@ function stars(c,s,x,y,p,t,front){
     for(let j=-1;j<=1;j+=2)
      cut(c,8,px+j*17,py-271,px,py,19,.8,j*84);
    }
-   blade(c,0,px-cos(rot)*length,py-sin(rot)*length,rot,length,false,big?1.56:1,big?.69:0);
+   if(big)judgment251(c,px,py,length,v,lite);
+   else blade(c,0,px-cos(rot)*length,py-sin(rot)*length,rot,length);
    if(jumbo||!lite)flare(c,0,px,py,19,1);
    c.restore();
    if(v>=0){
@@ -621,107 +614,19 @@ function spire(c,k,x,y,h,w,angle,alpha){
  }
  c.restore();
 }
-function lightning(c,x,y,z,b,seed,power){
- if(power<=.005)return;
- c.save();c.globalAlpha*=power;
- let a=x,d=y;
- const count=lite?7:17;
- if(y<b-181){
-  // A suspended relay glyph grounds the upper end on zoomed-out maps.
-  if(!lite)seal(c,5,x,y,46,seed*.04,.72,5,.33);
-  flare(c,5,x,y,17,.87);
- }
- for(let j=1;j<=count;j++){
-  const v=j/count,s=sin(seed+j*4.97)*.51+cos(seed+j*1.14)*.7,w=cos(seed+j*5.12);
-  const xx=x+(z-x)*v+(j===count?0:s*19),yy=y+(b-y)*v+(j===count?0:w*19);
-  if(!lite){
-   line(c,a,d,xx,yy,"#6822e888",14);
-   if(j%3===0){
-    const dx=a+s*53,dy=d+w*46;
-    line(c,a,d,dx,dy,"#c8a8ff",2);
-    line(c,dx,dy,dx+27*w,dy+24,"#ffe9ff",1);
-   }
-  }
-  line(c,a,d,xx,yy,ink[5][2],6+2*s);
-  line(c,a,d,xx,yy,white,2.5+s);
-  a=xx;d=yy;
- }
- c.restore();
-}
 function elements(c,s,x,y,p,t,front){
- const k=min(5,3+s.slot),tx=s.tx,ty=s.ty,h=51*scale,r=s.radius;
+ const k=min(5,3+s.slot),tx=s.tx,ty=s.ty,r=s.radius;
  if(!front){
   seal(c,k,x,y,61,t*1.54,windowed(p,0,.18,.59,.98)*.7,s.slot+4);
   if(s.slot!==0)seal(c,k,tx,ty,r*ease(p,0,.26),-t*1.31,windowed(p,0,.24,.64,1.15)*.87,6,.48);
  }
- if(s.slot===0){
-  const v=(p-.58)/.72;
-  if(front){
-   const u=ease(p,.06,.58),q=sin(PI*u),px=x+(tx-x)*u,py=y-h+(ty-y+15)*u-q*72;
-   const a=atan2(ty-y+15-72*PI*cos(PI*u),tx-x);
-   const alpha=windowed(p,0,.17,.58,.74);
-   c.save();c.globalAlpha*=alpha;c.translate(px,py);c.rotate(a);
-   if(!lite){
-    brush(c,trail[3],-71,0,0,229,78,1);
-    for(let i=0;i<9;i++){
-     const age=(p*3+i*.271)%1;
-     ray(c,i%3?3:8,-age*128,32*sin(i*1.53+p*11),.3*sin(i),24,6*(1-age));
-    }
-   }
-   ray(c,3,11,0,0,142,64);
-   glow(c,3,0,0,83,.95);
-   oval(c,0,0,23,17,"#ea3914");oval(c,2,0,18,15,"#ffce47");
-   oval(c,3,0,12,11,white);
-   brush(c,impact[3],0,0,p*10,84,84,.91);c.restore();
-   flare(c,3,tx,ty-32,45,windowed(p,.5,.58,.64,.88));
-   scatter(c,3,tx,ty-45,v,118,1.17,24);
-   brush(c,impact[3],tx,ty-39,p*2,192,192,windowed(v,0,.16,.32,.91));
-  }else{
-   wave(c,3,tx,ty,v,r*1.14);
-   if(v>0&&v<1)for(let i=0;i<6;i++)
-    cut(c,i%2?3:8,tx,ty,tx+82*cos(i*2.4),ty-(72+96*sin(i*4)**2)*sqrt(v),22,1-v,22*sin(i*47));
-  }
- }else if(s.slot===1){
-  const u=ease(p,.21,.43),v=(p-.4)/.91;
-  const n=lite?7:11;
-  for(let i=0;i<n;i++){
-   const a=TAU*i/n+.41;
-   if((sin(a)>0)!==front)continue;
-   const height=(front?.46:1)*u*(91+76*cos(i*15.57+.44)**2);
-   const xx=tx+cos(a)*r*.74,yy=ty+sin(a)*r*.33;
-   spire(c,4,xx,yy,height,13+13*u,.37*cos(a),windowed(p,.19,.43,.64,1.13)*(front?.78:1));
-  }
-  if(front){
-   scatter(c,4,tx,ty-59,v,r*1.13,.86,27);
-   wave(c,4,tx,ty,v,r);
-   if(!lite){
-    flare(c,4,tx,ty-86,24,windowed(p,.36,.44,.48,.64));
-    brush(c,impact[4],tx,ty-46,p*.31,182,156,windowed(p,.29,.4,.45,.81)*.88);
-   }
-  }
- }else if(s.slot===2){
-  const beats=s.beats||skills241[14].hits;
-  for(let i=0;i<3;i++){
-   const v=(p-beats[i]+.06)/.319,xx=tx+(i-1)*57;
-   if(v<=0||v>=1)continue;
-   const pulse=windowed(v,0,.11,.24,.9),z=floor(v*5)+i*1.89;
-   if(front){
-    lightning(c,xx+(i-1)*71,ty-308,xx,ty-21,z,pulse);
-    brush(c,impact[5],xx,ty-39,z*.08,213,178,pulse);
-    flare(c,5,xx,ty-39,29,pulse);
-    scatter(c,5,xx,ty-31,v,92,.94,12);
-   }else{
-    wave(c,5,xx,ty,v,r*.64);
-    if(!lite)for(let j=-1;j<=1;j+=2)
-     lightning(c,xx,ty-21,tx+j*142,ty-21-51*i,z+j,pulse*.57);
-   }
-  }
- }else{
+ if(s.slot<3)staffCast251(c,s,x,y,p,front,lite,scale);
+ else{
   const v=ease(p,.17,.5);
   cyclone242(c,tx,ty,r,(p-.42)/.88,front);
   if(!front){
    wave(c,5,tx,ty,(p-.48)/.6,r);wave(c,8,tx,ty,(p-.69)/.57,r*1.16);
-   if(p>.51&&p<.87)lightning(c,tx,ty-325,tx,ty-36,t*.97,windowed(p,.51,.57,.66,.87));
+   if(p>.51&&p<.87)stormLink251(c,tx,ty-325,tx,ty-36,23,p,lite);
   }
   for(let i=0;i<3;i++){
    const b=p*6.25+i*TAU/3;
@@ -742,68 +647,6 @@ function elements(c,s,x,y,p,t,front){
   }
  }
 }
-function moon(c,s,x,y,p,t,front){
- const d=s.dx<0?-1:1,h=45*scale,a=atan2(s.dy,s.dx);
- if(s.slot===0){
-  if(!front){
-   phantom(c,13,s.x,s.y,d,113*scale,-.07*d,.61*(1-ease(p,0,.8)));
-   petals(c,s.x+s.dx*91,s.y+s.dy*91-h,p*.83,163,22);
-  }else{
-   crescent(c,6,x,y-h,a-.36*d,116,.84,2.63,18,windowed(p,.11,.42,.56,.87),d>0);
-   cut(c,6,s.x,s.y-8,x+s.dx*72,y-h*1.54,16,windowed(p,.1,.4,.56,1.12),-28*d);
-  }
- }else if(s.slot===1){
-  const alpha=windowed(p,0,.14,.66,.82),cy=y-h-18,r=s.parried?112:86;
-  if(!front){
-   seal(c,6,x,cy,r,t*.68,alpha,5,.95);
-   brush(c,ornament[2],x,cy,t*.08,1.61*r,1.61*r,alpha*.84);
-   crescent(c,6,x,cy,-2.11,r*.88,1,3.26,27,alpha);
-   for(let i=0;i<3;i++)wave(c,6,x,y,(p+.31*i)%1,128);
-  }else{
-   const v=windowed(p,.71,.8,.83,1.09);
-   if(s.parried)flare(c,8,x+d*48,cy,32,alpha);
-   const R=s.parried?263:141;
-   crescent(c,6,x,y-h,a,R,.85,2.88,25,v,true);
-   cross(c,s.parried?8:6,x,y-h,a-.39*d,R,(p-.71)/.55,20);
-   petals(c,x,y-h,p-.29,R,20);
-  }
- }else if(s.slot===2){
-  const beats=s.beats||skills241[18].hits,bx=x+s.dx*101,by=y+s.dy*101-h;
-  if(front)for(let i=0;i<beats.length;i++){
-   const v=(p-beats[i]+.058)/.286;
-   cross(c,i===8?8:6,bx+19*cos(i*2.71),by+sin(i*5.32)*36,.2+i*1.4, i===8?158:119,v,22,cos(i*5.79)*53);
-  }
-  else{
-   petals(c,bx,by,p*.79,181,27);
-   orbitCut(c,6,bx,by,125,p*TAU*1.74,false,windowed(p,.03,.23,.66,.95),17,-.74);
-  }
- }else{
-  const xx=s.x+s.dx*s.reach*.5,yy=s.y+s.dy*s.reach*.5-h;
-  if(!front)cherry242(c,xx,yy,p,d);
-  if(!front){
-   const v=windowed(p,0,.22,.69,.94);
-   brush(c,ornament[2],s.x,s.y-h-49,t*.07,152,152,v*.86);
-   crescent(c,6,s.x,s.y-h-49,-2.54,80,.92,3.86,17,v);
-   petals(c,xx,yy,p*.78,s.reach*.69,28);
-   phantom(c,13,s.x,s.y,d,113*scale,-.11*d,.61*windowed(p,.31,.37,.5,.69));
-  }else{
-   const v=windowed(p,.34,.44,.49,.76);
-   flare(c,6,s.x+d*13,s.y-h,24,windowed(p,.06,.28,.31,.5),a);
-   cross(c,6,xx,yy,a,s.reach*.59,(p-.355)/.44,8,2);
-   cut(c,6,s.x,s.y-h,s.x+s.dx*s.reach,s.y-h+s.dy*s.reach,6,v);
-   flare(c,8,x+14*d,y-h*.55,24,windowed(p,.69,.8,.84,.93),.12);
-   const beats=s.beats||skills241[19].hits;
-   for(let j=1;j<beats.length;j++){
-    const u=p-beats[j]+.021;
-    cross(c,j===1?6:8,xx,yy,a+(.36-j*.24)*d,240,u/.45,26,d*18);
-    if(!lite)shards242(c,6,xx,yy,u/.44,196,14,a);
-    scatter(c,6,xx,yy,u/.55,197,.52,22,0,j+1);
-   }
-   petals(c,xx,yy,p-.44,s.reach*.61);
-  }
- }
-}
-
 // A crack branches at stable, unequal intervals and lights from the centre.
 // The glowing inlay dies faster than the broken edge.
 function fault(c,x,y,a,r,p){
@@ -940,6 +783,7 @@ let bundle=null;
 const rows=[0,2,1,2,0,3,1,2,2,3];
 export function prepareFlow241(blade,combat,art){
  prepareInk(blade,combat);
+ prepareIai251();prepareAstral251();prepareLotus251();
  if(!art?.thrust?.width||!art.impacts?.width||!globalThis.document?.createElement||art===bundle)return;
  bundle=art;
  const cuts=[38,202,376,558,749];
@@ -1083,34 +927,10 @@ function cyclone242(c,x,y,r,u,front){
  c.restore();
 }
 
-// The saya clicks at .81. Only the thin draw line is visible before that
-// beat. The five petals then open around the delayed wound, not the hero.
-function cherry242(c,x,y,u,d){
- const v=(u-.8)/.428;if(v<0||v>=1)return;
- const radius=136*(1-(1-v)**4);
- c.save();c.translate(x,y);c.rotate(d*(.17+v*.48));
- c.globalAlpha*=windowed(v,0,.109,.52,.97)*.93;
- glow(c,6,0,0,radius,.6);
- for(let j=0;j<5;j++){
-  c.rotate(TAU*.2);
-  const h=radius,w=.64*h;
-  c.beginPath();c.moveTo(0,0);
-  c.bezierCurveTo(-w,-.39*h,-w*.66,-1.03*h,-w*.18,-h);
-  c.lineTo(0,-.88*h);c.lineTo(.18*w,-h);
-  c.bezierCurveTo(.66*w,-1.03*h,w,-.39*h,0,0);
-  c.fillStyle="#b11f6946";c.fill();stroke(c,"#ffb2d3",2.8);
-  if(!lite){
-   c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-.21*w,-.58*h,0,-.75*h);stroke(c,gold,1.3);
-   glint(c,0,-.78*h,7,white);
-   ray(c,6,0,-.82*h,-PI*.5,.96*h,.35*h);
-  }
- }
- c.restore();
-}
-
 // Low sunlight on suspended chunks of basalt. A full charge levitates
 // the stones; there is deliberately no new camera motion in the draw pass.
 function basalt242(c,x,y,charge,age){
+ pressure251(c,x,y,charge,age,lite);
  const lift=ease(charge,.28,.92);
  if(lift<.001)return;
  const n=lite?5:11;

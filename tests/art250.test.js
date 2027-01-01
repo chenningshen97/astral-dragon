@@ -196,3 +196,54 @@ test("原野与猎场将招式、武器和元素传给同一限幅通道，处�
   keys.forEach((key,i)=>{if(original[i]===undefined)delete globalThis[key];else globalThis[key]=original[i];});
  }
 });
+
+test("六武流光 · 百连、三种禁咒及进阶技双向锚定，不消耗计时或改变战斗状态",()=>{
+ const sets=[[1,"coda",100],[1,"art",50],[0,"art",12],[3,"art",0],[3,"art",1],[3,"art",2],
+  [4,"art",1],[4,"parry",1],[5,"art",2],[5,"art",3]];
+ const paths=new Set();
+ for(const [w,kind,n] of sets){
+  const f=field(w),e=f.ascend.show(f,kind,target,n);
+  let full=0,low=0,trace="";
+  for(const reverse of [false,true])for(let j=0;j<32;j++){
+   e.tx=reverse?-111:target.x;
+   e.life=e.max*(1-j/32);
+   const before={...e},a=render(f,false,1.2),b=render(f,true,1.2);
+   assert.deepEqual(e,before);
+   assert.equal(render(f,false,1.2).hash,a.hash);
+   assert.ok(a.anchors.some(([x,y])=>x===e.tx&&y===target.y));
+   full+=a.operations;low+=b.operations;
+   trace+=a.hash+".";
+  }
+  assert.ok(full>low,kind+" "+w+" / "+n);
+  paths.add(trace);
+  f.ascend.reset();assert.equal(render(f).operations,0);
+ }
+ assert.equal(paths.size,sets.length);
+});
+
+test("百连红莲 · 仅在百连触发新花阵，命中后的绽放不依赖存留的施法姿势",()=>{
+ const f=field(1);f.ascend.moon=7;
+ f.weave={count:50};const base=render(f).hash;
+ f.weave.count=99;assert.equal(render(f).hash,base);
+ f.weave.count=100;const bloom=render(f);
+ assert.notEqual(bloom.hash,base);
+ f.weave.count=1e6;assert.equal(render(f).operations,bloom.operations);
+ f.weave.count=0;f.ascend.moon=0;
+ const e=f.ascend.show(f,"coda",target,100);
+ const start=render(f);e.life=e.max*.67;
+ assert.notEqual(render(f).hash,start.hash);
+ e.life=0;assert.equal(render(f).operations,0);
+});
+
+test("万剑归宗 · 十二条剑路相异，在追加伤害时到达同一目标",()=>{
+ const f=field(0),starts=new Set(),ends=[];
+ for(let n=0;n<12;n++){
+  const e=f.ascend.show(f,"flight",target,n);
+  e.life=e.max-.085;starts.add(render(f).hash);
+  e.life=e.max-.255;
+  const {anchors}=render(f);
+  assert.ok(anchors.some(([x,y])=>Math.abs(x)<.01&&Math.abs(y+38)<.01));
+  ends.push(e.life);e.life=0;
+ }
+ assert.equal(starts.size,12);assert.ok(ends.every(x=>x>0));
+});

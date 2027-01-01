@@ -1,6 +1,11 @@
 // World-space choreography for both playfields. Every stroke is reconstructed
 // from the event's remaining time, never the refresh rate or a random draw.
 import {TAU,white,gold,sat,ease,windowed,ink,baseInk,glow,line,stroke,oval,ring,gem,glint,ray,blade,phantom} from "./flowInk241.js";
+import {lotusBloom251,lotusCourt251} from "./lotus251.js";
+import {stillMoon251,evade251,finishIai251} from "./iai251.js";
+import {rack251,flight251,starGate251} from "./astral251.js";
+import {calamity251,stormLink251} from "./element251.js";
+import {fault251} from "./fault251.js";
 import {spearArc} from "./spearStorm250.js";
 const {sin,cos,PI,max,min,hypot,atan2,abs}=Math;
 const spellInk=[4,5,3];
@@ -49,73 +54,6 @@ function burst(c,k,v,lite,seed,r,impact){
  c.restore();
 }
 
-// Twelve places in a halo above Lumi. The odd and even swords fan out
-// symmetrically and follow independent quadratic paths into the marked foe.
-function rack(c,n,t,lite){
- const a=c.globalAlpha;
- const depth=lift(n);
- c.globalAlpha*=.64+.19*depth;
- for(let i=0;i<n;i++){
-  const s=i%2?1:-1,j=i>>1,h=.26+j*.37+.048*sin(1.7*t+.38*j);
-  const x=s*sin(h)*70,y=-91-cos(h)*62+2*sin(t*3+j);
-  const len=24+depth*5+2*cos(3.7*t-1.15*j);
-  const tipX=x+s*len*sin(h),tipY=y-len*cos(h);
-  line(c,x,y,tipX,tipY,ink[0][0],3.25);
-  line(c,x,y,tipX,tipY,ink[0][2],1.66);
-  blade(c,0,x,y,h*s-PI*.5,len,false,1.38,.46);
-  if(!lite)glow(c,0,tipX,tipY,16,.53);
-  glint(c,tipX,tipY,3.1+depth*2,gold);
- }
- c.globalAlpha=a;
-}
-function lift(n){return ease(n,3,12);}
-function flight(c,e,u,sx,sy,lite){
- const j=e.n>>1,sign=e.n%2?1:-1,h=.26+j*.37;
- const x=sx+sign*sin(h)*79,y=sy-90-cos(h)*70;
- const cx=x*.57+sign*(76+14*j),cy=min(-138,y)-90+10*j;
- const v=ease(u,0,.78);
- const px=(1-v)*((1-v)*x+2*v*cx),py=(1-v)*((1-v)*y+2*v*cy)-42*v*v;
- const a=atan2((cy-y)*(1-v)+(-42-cy)*v,(cx-x)*(1-v)-cx*v);
- const len=(57+12*sin(PI*v))*(1-ease(u,.76,.94));
- if(len>1){
-  const b=max(0,v-.58),ax=(1-b)*((1-b)*x+2*b*cx),ay=(1-b)*((1-b)*y+2*b*cy)-42*b*b;
-  // Subdivide the very same curve, tapering the width at its tail.
-  const dx=ax+(v-b)*((cx-x)*(1-b)-cx*b),dy=ay+(v-b)*((cy-y)*(1-b)-(42+cy)*b);
-  c.beginPath();c.moveTo(ax,ay);c.quadraticCurveTo(dx,dy,px+sin(a)*5,py-cos(a)*5);
-  c.quadraticCurveTo(dx+sign*7,dy+7,ax,ay);c.fillStyle="#619affaa";c.fill();
-  ray(c,0,px,py,a,len*1.63,20);
-  blade(c,0,px-cos(a)*len,py-sin(a)*len,a,len,false,1.34,.55);
-  glint(c,px,py,lite?5:9);
- }
- if(u>.66){
-  const p=windowed(u,.66,.8,.85,1);
-  glow(c,0,0,-42,65,.8*p);glint(c,0,-42,27*p,gold);
-  if(!lite)line(c,0,-42,cos(a)*43*p,sin(a)*43*p-42,white,2*p);
- }
-}
-function starGate(c,e,u,sx,sy,lite,front,art,impact){
- const landing=(.295+.047*(max(4,min(12,e.n))-1))/e.max;
- if(front){burst(c,0,(u-landing+.016)*3.14,lite,e.seed,148,impact);return;}
- c.save();c.translate(sx,sy-97);
- const r=73+19*ease(u,0,.34),a=c.globalAlpha;
- c.globalAlpha*=windowed(u,0,.1,landing-.12,landing+.14);
- glow(c,0,0,0,164,.53);
- stamp(c,art[1],0,0,u*1.5,2.15*r,2.15*r,.91);
- ring(c,0,0,r,r,ink[0][2],2);
- for(let i=0;i<12;i++){
-  const p=i*TAU/12-u;
-  glint(c,cos(p)*r,sin(p)*r,5+3*cos(15*u+i),i%2?gold:white);
- }
- c.globalAlpha=a;c.restore();
- if(!lite&&u>landing-.14&&u<landing+.28){
-  const v=ease(u,landing-.14,landing);
-  c.globalAlpha*=1-ease(u,landing+.052,landing+.28);
-  const height=288*(1-v);
-  ray(c,0,0,-28-height,PI/2,281,59);
-  blade(c,0,0,-222-height,PI/2,196,false,1.2,.87);
- }
-}
-
 // Suspended double-ring field, counterrotating jewels and a fine crescent.
 function moonCourt(c,t,life,lite){
  c.globalAlpha*=ease(life,0,.5)*(.66+.056*sin(3*t));
@@ -131,21 +69,21 @@ function moonCourt(c,t,life,lite){
   c.quadraticCurveTo(37,83,0,108);c.fillStyle="#f4577c";c.fill();
  }
 }
-function lunar(c,e,u,lite,front,art,impact,finale){
+function lunar(c,e,u,lite,front,art,impact){
  if(front){
-  const count=finale?6:2;
+  const count=2;
   for(let i=0;i<count;i++){
-   const v=(u-i*(finale?.093:.179)-.055)*3.05;
+   const v=(u-i*.179-.055)*3.05;
    if(v<0||v>1)continue;
    const s=i%2?1:-1;
    c.save();c.globalAlpha*=windowed(v,0,.18,.39,1);
-   cut(c,i>3?8:1,0,-47,s*(.68-.24*ease(v)),248+71*v,18*(1-v)+4,s*(66-137*v));
+   cut(c,1,0,-47,s*(.68-.24*ease(v)),248+71*v,18*(1-v)+4,s*(66-137*v));
    c.restore();
   }
-  burst(c,finale?8:1,(u-(finale?.63:.33))*(finale?2.68:1.49),lite,e.seed,finale?191:131,impact);
+  burst(c,1,(u-.33)*1.49,lite,e.seed,131,impact);
   return;
  }
- const r=(finale?94:65)*(.48+.52*ease(u,.01,.25));
+ const r=65*(.48+.52*ease(u,.01,.25));
  c.translate(0,-92-49*ease(u,0,.64));
  glow(c,1,0,0,r*1.82,.61);
  const open=windowed(u,0,.23,.52,.97);
@@ -165,19 +103,6 @@ function lunar(c,e,u,lite,front,art,impact,finale){
  if(!lite)fragments(c,1,u,17,r*2,e.seed,142);
 }
 
-// Electric branches hold their noise for 1/24 s; random per-frame positions
-// are particularly harsh on high refresh displays.
-function fork(c,k,x,y,tx,ty,seed,width,lite){
- const dx=tx-x,dy=ty-y,h=hypot(dx,dy)||1;
- const count=lite?5:10;
- c.beginPath();c.moveTo(x,y);
- for(let i=1;i<count;i++){
-  const s=i/count,jitter=sin(PI*s)*(sin(seed*3.1+i*29.8)+cos(i*12.8-seed))*min(.064,20/h);
-  c.lineTo(x+dx*s-dy*jitter,y+dy*s+dx*jitter);
- }
- c.lineTo(tx,ty);
- stroke(c,ink[k][1],width*3);stroke(c,ink[k][2],width*1.92);stroke(c,white,width);
-}
 // The crest follows the head. Scales farther up the wake pass through the
 // same curve a fraction of a second later, giving the neck a travelling wave.
 function dragon(c,e,u,sx,sy,lite,front,art,impact){
@@ -270,172 +195,6 @@ function spire(c,x,y,a,w,h,fire,lite=true){
  }
  c.restore();
 }
-function calamity(c,e,u,lite,front,art,impact,variant=e.n){
- const k=spellInk[variant]??4;
- // Four ice fronts, six prison discharges or three meteors. Their contacts
- // are phase-locked to the same 180ms onset and 190ms spacing as damage.
- const count=variant===0?4:variant===1?6:3;
- if(!front){
-  c.save();c.scale(1,.34);
-  const r=(variant===0?237:180)*(.43+.57*ease(u,0,.26));
-  c.globalAlpha*=windowed(u,0,.08,.55,.92);
-  glow(c,k,0,0,r*1.2,.58);
-  ring(c,0,0,r,r,ink[k][0],4.25);
-  ring(c,0,0,r,r,ink[k][2],2.1);
-  for(let j=0;j<8;j++){
-   const a=j*TAU/8-u*2;
-   gem(c,r*cos(a),r*sin(a),10,j%2?white:gold,1.05);
-  }
-  c.restore();
- }
- for(let j=0;j<count;j++){
-  const t=u*1.55-.18-.19*j,side=j%2?1:-1;
-  if(variant===0){
-   if(front||t<-.054||t>.73)continue;
-   const d=48+49*j,h=.42+.58*windowed(t,-.04,.058,.24,.58);
-   c.save();c.globalAlpha*=windowed(t,-.052,.026,.34,.73);
-   for(let s=-1;s<=1;s+=2){
-    const x=d*s;
-    const y=14*sin(j*5.2);
-    spire(c,x,y,s*(.22+.12*j),21*h,(142-j*12)*h,false,lite);
-    if(!lite){
-     spire(c,x-s*16,y+6,s*(.09+.06*j),12*h,(81-j*6)*h,false);
-     glint(c,x+s*(6+16*j),y-125*h-18*t,8,ink[4][3]);
-    }
-    glint(c,x+24*s,y-64*h,10*h);
-    glow(c,4,x,y,78,.7,.43);
-   }
-   c.restore();
-  }else if(variant===1){
-   if(front||t<-.11||t>.32)continue;
-   const a=j*TAU/6-.6,x=cos(a)*153,y=-253+sin(a)*43;
-   const seed=((t+1)*24|0)+e.seed;
-   c.save();c.globalAlpha*=windowed(t,-.11,0,.095,.32);
-   glow(c,5,x,y,84,.79);
-   gem(c,x,y,19,"#6e42dc");gem(c,x,y,12,white);
-   fork(c,5,x,y,0,-22,seed,3.36,lite);
-   if(!lite)fork(c,5,x*.52,y*.55,x*.83,22,seed+8,1.58,lite);
-   c.restore();
-  }else{
-   if(front||t<-.18||t>.24)continue;
-   const v=ease(t,-.18,.003),x=side*(117*(1-v)+(j===2?0:47)),y=-318*(1-v)-24;
-   const r=j===2?73:49;
-   c.save();c.globalAlpha*=windowed(t,-.18,-.14,.05,.24);
-   const a=PI*.5+side*.33;
-   ray(c,3,x,y,a,278,112);
-   ray(c,8,x,y,a,244,57);
-   glow(c,7,x,y,r*1.45,.8);
-   stamp(c,art[3],x,y,side*t*4,2.2*r,2.2*r,.96);
-   // Molten basalt rotates under the corona, with a small chip in its wake.
-   c.save();c.translate(x,y);c.rotate(side*t*5.1);
-   spire(c,-r*.31,r*.48,.52,r*.42,r*1.1,true,lite);
-   if(!lite){
-    spire(c,-r*.44,-r*.32,-.49,r*.16,r*.35,true);
-    glow(c,7,0,0,r,.74);
-    fragments(c,7,(t+.18)*2.36,10,87,e.seed+j,-126);
-   }
-   c.restore();
-   c.restore();
-  }
- }
- if(front){
-  const age=u*1.55-.18;
-  if(age>0&&age<count*.19){
-   const beat=1-(age%.19)/.19;
-   glint(c,0,-41,13+21*beat,ink[k][3]);
-   glow(c,k,0,-41,98,.49*beat);
-  }
-  burst(c,k,(age-.19*(count-1))/.44,lite,e.seed,variant===0?184:155,impact);
- }
-}
-
-// Frozen dial. The seconds hand stalls at the first counter, slips out of
-// phase, then the twelve hours fly away as cherry petals when time resumes.
-function stillMoon(c,e,u,dir,lite,front,art,impact,trail){
- if(front){
-  for(let i=0;i<3;i++){
-   const v=(u-.071-.11*i)*3.16;if(v<=0||v>=1)continue;
-   const a=dir*(i===2?.028:i===1?-.43:.38);
-   c.save();c.globalAlpha*=windowed(v,0,.09,.45,1);
-   const len=i===2?418:280;
-   stamp(c,trail[6],0,-52,a,len,46,.74);
-   cut(c,6,0,-52,a,len*(.69+.31*ease(v,0,.25)),(i===2?18:10)*(1-v)+1,9*(1-v));
-   const x=(ease(v,0,.33)-.5)*len*dir;
-   glint(c,x*cos(a),-52+x*sin(a),19*(1-v),white,.37);
-   c.restore();
-  }
-  burst(c,6,(u-.29)*1.4,lite,e.seed,144,impact);
-  return;
- }
- const r=90+25*ease(u,.34,.79),time=ease(u,0,.094)+ease(u,.48,.91)*2.4;
- c.translate(0,-72);
- const spread=ease(u,.46,.98);
- c.save();c.globalAlpha*=windowed(u,0,.052,.375,.54);
- oval(c,0,0,r,r,"#22133b90");
- stamp(c,art[2],0,0,.2,1.89*r,1.89*r,.58);
- ring(c,0,0,r,r,gold,1.8);
- line(c,0,0,r*.84*cos(time-2),r*.84*sin(time-2),gold,2.2);
- line(c,0,0,r*.49*cos(time+1),r*.49*sin(time+1),ink[6][0],2.45);
- c.restore();
- for(let i=0;i<(lite?6:12);i++){
-  const a=i*TAU/(lite?6:12)+time*.21;
-  const x=cos(a)*(r+82*spread),y=sin(a)*(r+24*spread)+82*spread;
-  c.save();c.translate(x,y);c.rotate(a+PI*.5+spread*(6+3*cos(i)));
-  gem(c,0,0,11,ink[6][1],.33);gem(c,0,0,9,i%3?ink[6][2]:gold,.27);
-  if(!lite){
-   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-10,-5,-8,-16,0,-11);
-   c.bezierCurveTo(9,-15,7,-3,0,0);c.fillStyle="#ffe3f8";c.fill();
-  }
-  c.restore();
- }
- if(!lite){
-  const transit=ease(u,.076,.415);
-  phantom(c,u<.12?13:u<.295?9:3,dir*(260*transit-131),63,dir,122,.076*dir,
-   .39*windowed(u,0,.07,.324,.53));
- }
-}
-function fault(c,e,u,dir,lite,front,impact,wide){
- const r=wide?225:177,open=ease(u,.03,.27);
- if(front){
-  burst(c,7,(u-.063)*1.66,lite,e.seed,r*.68,impact);
-  if(u>.23)burst(c,8,(u-.236)*1.31,lite,e.seed+4,r,impact);
-  return;
- }
- const n=lite?5:9;
- c.save();c.scale(1,.38);
- glow(c,7,0,0,r*open,.6);
- for(let i=0;i<n;i++){
-  const a=i*TAU/n+e.seed*.12;
-  const len=r*(.58+.48*abs(cos(i*1.36)))*open;
-  c.save();c.rotate(a);
-  c.beginPath();c.moveTo(0,0);c.lineTo(len*.34,14);c.lineTo(len*.46,1);
-  c.lineTo(len*.61,9);c.lineTo(len*.86,-5);c.lineTo(len,0);
-  stroke(c,"#30172f",12);stroke(c,ink[7][1],7);stroke(c,ink[7][3],2.5);
-  c.restore();
- }
- c.restore();
- for(let j=0;j<3;j++){
-  const v=u-.048*j;
-  if(v<0)continue;
-  const d=(59+44*j)*ease(v,0,.12);
-  const h=windowed(v,0,.109,.18,.71)*(wide?133:96)*(1-.15*j);
-  for(let s=-1;s<=1;s+=2){
-   spire(c,d*s,6*sin(j*4),s*(.37+.18*j),h*.243,h,true,lite);
-   if(!lite)glow(c,7,d*s,-1,h*.86,.69,.35);
-  }
- }
- if(!lite){
-  // Detached scoria follows ballistic arcs and comes back to the ground.
-  for(let i=0;i<10;i++){
-   const v=sat((u-.115*abs(cos(i*4.7)))*1.28),side=i%2?1:-1;
-   if(!v||v===1)continue;
-   const p=v*(1-v),dx=dir*side*(48+(77+65*abs(cos(i+e.seed)))*v);
-   const dy=-p*(346+322*abs(sin(2.8*i+e.seed)));
-   spire(c,dx,dy,side*(v*7+i),7,9+34*p,true);
-  }
- }
-}
-
 // A perfect evade leaves a tint of the active weapon. No full-screen veil:
 // incoming telegraphs remain visible through the brief counter window.
 function parry(c,w,u,front,lite){
@@ -456,6 +215,7 @@ function parry(c,w,u,front,lite){
 // Six distinct conclusions, with separate motion paths for a grounded
 // execution and a plunging Sky Slash. The screen edge is never the origin.
 function finish(c,e,u,dir,sky,lite,front,art,impact,trail){
+ if(e.w===4)return finishIai251(c,e,u,dir,sky,lite,front);
  const w=e.w,k=baseInk[w],hit=sky?.137:.093;
  const release=ease(u,0,hit),follow=ease(u,hit,.68);
  if(front){
@@ -466,7 +226,7 @@ function finish(c,e,u,dir,sky,lite,front,art,impact,trail){
   if(age<.62){
    const power=1-ease(age,.29,.62);
    c.save();c.globalAlpha*=power;
-   const a=sky?(PI*.5-dir*(w===4?.54:.12)):dir*(w===4?.04:w===5?.57:-.22);
+   const a=sky?PI*.5-dir*.12:dir*(w===5?.57:-.22);
    if(w===1){
     for(let s=-1;s<=1;s+=2){
      cut(c,s===1?1:8,0,-49,s*(sky?.98:.52),265,12,s*(37+110*follow));
@@ -477,7 +237,7 @@ function finish(c,e,u,dir,sky,lite,front,art,impact,trail){
      glint(c,cos(h)*98,sin(h)*98-58,19+3*j,ink[spellInk[j]][2]);
     }
    }else{
-    cut(c,k,0,-44,a,w===4?415:w===5?301:234,w===5?29:w===4?9:15,w===5?-81:4);
+    cut(c,k,0,-44,a,w===5?301:234,w===5?29:15,w===5?-81:4);
     if(!lite)stamp(c,trail[k],0,-44,a,309,55,.57);
    }
    c.restore();
@@ -546,22 +306,11 @@ function finish(c,e,u,dir,sky,lite,front,art,impact,trail){
     const hue=spellInk[i];
     glow(c,hue,x,y,98,.8);
     if(i===0)spire(c,x-sin(u*4.3)*32,y+cos(u*4.3)*32,u*4.3,20,72,false,lite);
-    else if(i===1)fork(c,5,x,y,0,-42,e.seed+(u*23|0),2.6,lite);
+    else if(i===1)stormLink251(c,x,y,0,-42,e.seed,u,lite,2.6);
     else stamp(c,art[3],x,y,u*7.1,77,77,.95);
     ring(c,x,y,38,38,ink[hue][2],2);
     glint(c,x,y,23,white);
    }
-   break;
-  }
-  case 4:{
-   const a=sky?PI*.5-dir*.54:dir*.04;
-   stamp(c,art[2],0,-104,u*.13,167,167,.84);
-   const offset=dir*(release*178-96);
-   phantom(c,u<hit*.5?13:sky?10:3,sky?offset*.57:offset,-(sky?128:18)*(1-release),dir,134,-.12*dir,.52);
-   for(let j=-1;j<=1;j+=2){
-    cut(c,6,0,-55,a+j*(.17+.09*release),245+113*release,8-5*release,j*63);
-   }
-   if(!lite)fragments(c,6,u,25,181,e.seed,171);
    break;
   }
   case 5:{
@@ -571,7 +320,7 @@ function finish(c,e,u,dir,sky,lite,front,art,impact,trail){
    blade(c,5,x-cos(a)*202,y-sin(a)*202,a,202,false,1.2,.54);
    if(u>hit){
     c.globalAlpha=envelope;
-    fault(c,e,(u-hit)/(1-hit),dir,lite,false,impact,sky);
+    fault251(c,e,(u-hit)/(1-hit),dir,lite,false,sky,true);
    }
    break;
   }
@@ -586,8 +335,9 @@ export function drawAscend250(c,f,x,y,t,lite,front,ratio,art,impact,trail){
   c.save();c.translate(x,y);c.scale(ratio,ratio);
   if(f.weapon===0){
    if(f.blades>0)c.globalAlpha*=.59;
-   rack(c,min(12,a.stock),t,lite);
+   rack251(c,min(12,a.stock),t,lite);
   }
+  else if(f.weave?.count>=100)lotusCourt251(c,t,a.moon,lite);
   else moonCourt(c,t,a.moon,lite);
   c.restore();
  }
@@ -599,16 +349,22 @@ export function drawAscend250(c,f,x,y,t,lite,front,ratio,art,impact,trail){
   const sx=(e.x-e.tx)/ratio,sy=(e.y-e.ty)/ratio,dir=sx>0?-1:1;
   c.save();c.translate(e.tx,e.ty);c.scale(ratio,ratio);
   c.globalAlpha*=(lite?.71:1)*(1-ease(u,kind==="flight"?.89:.64,1));
-  if(kind==="flight")flight(c,e,u,sx,sy,lite);
-  else if(kind==="parry")parry(c,w,u,front,lite);
+  if(kind==="flight")flight251(c,e,u,sx,sy,lite);
+  else if(kind==="parry"){
+   if(w===4)evade251(c,e,u,lite,front);
+   else parry(c,w,u,front,lite);
+  }
   else if(kind==="sky"||kind==="execute")finish(c,e,u,dir,kind==="sky",lite,front,art,impact,trail);
   else switch(w){
-   case 0:starGate(c,e,u,sx,sy,lite,front,art,impact);break;
-   case 1:lunar(c,e,u,lite,front,art,impact,kind==="coda");break;
+   case 0:starGate251(c,e,u,sx,sy,lite,front);break;
+   case 1:
+    if(kind==="coda")lotusBloom251(c,e,u,lite,front);
+    else lunar(c,e,u,lite,front,art,impact);
+    break;
    case 2:dragon(c,e,u,sx,sy,lite,front,art,impact);break;
-   case 3:calamity(c,e,u,lite,front,art,impact);break;
-   case 4:stillMoon(c,e,u,dir,lite,front,art,impact,trail);break;
-   case 5:fault(c,e,u,dir,lite,front,impact,e.n>=3);break;
+   case 3:calamity251(c,e,u,lite,front);break;
+   case 4:stillMoon251(c,e,u,dir,lite,front);break;
+   case 5:fault251(c,e,u,dir,lite,front,e.n>=3);break;
   }
   c.restore();
  }
