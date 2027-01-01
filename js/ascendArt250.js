@@ -337,8 +337,14 @@ export function drawAscend250(c,f,x,y,t,lite,front,ratio,art,impact,trail){
    if(f.blades>0)c.globalAlpha*=.59;
    rack251(c,min(12,a.stock),t,lite);
   }
-  else if(f.weave?.count>=100)lotusCourt251(c,t,a.moon,lite);
-  else moonCourt(c,t,a.moon,lite);
+  else {
+   // L banks the chain on its first frame. Carry the lotus through the
+   // last cut instead of reverting to the 50-chain seal for one cast.
+   const bank=f.cast?.bank243||0;
+   if(bank)c.globalAlpha*=1-ease(f.cast.u,.74,.98);
+   if(bank>=100||f.weave?.count>=100)lotusCourt251(c,t,a.moon,lite);
+   else moonCourt(c,t,a.moon,lite);
+  }
   c.restore();
  }
  if(!pool)return;

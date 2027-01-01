@@ -186,8 +186,10 @@ export function starGate251(c,e,u,sx,sy,lite,front){
   glow(c,0,0,-36,135,flash*.95);
   glint(c,0,-36,flash*68,white,1.56);
  }
- const count=lite?8:18;
+ const count=18;
  for(let i=0;i<count;i++){
+  // Four matching crystals on each side, with their original height seeds.
+  if(lite&&(i%9)%2===0)continue;
   const a=i*TAU/count+.12,dy=sin(a),dx=cos(a);
   if((dy>0)!==front)continue;
   const j=.59+.36*cos(i*7.1+e.seed)**2,d=radius*j;

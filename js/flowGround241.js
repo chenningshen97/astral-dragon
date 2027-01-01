@@ -5,6 +5,7 @@ import {move} from "./world.js";
 import {beginFusion} from "./pact218.js";
 import {strikes,clearDodge} from "./combat.js";
 const {min,max,hypot,round}=Math;
+const queuedK=4; // The same one-action buffer as U/I/O/L, cleared on cancel.
 const boss=m=>m.post242==="armor"||m.post242==="sentry"||giant(m)||m.type===7||!!m.duel?.boss;
 export function ground241(g){
  const p=g.p,meta={};
@@ -90,6 +91,12 @@ export function flowStep241(g,dt,st){
  const f=g.flow241,p=g.p;
  g.stats241=st;g.kLock241=min(p.skill,max(0,g.kLock241-dt));
  f.step(dt);
+ if(f.queue===queuedK&&(!f.cast||f.cast.hits===f.cast.beats.length)){
+  // Re-enter the normal command path after damage and resource gains. A
+  // rejected command must neither force a cast nor retry on a future frame.
+  g.command(f.kCommand,f.kDirection);
+  if(f.queue===queuedK)f.queue=-1;
+ }
  if(f.cast){p.peace=0;p.drawn=1;}
  if(!g.arena&&!g.nian&&!g.ko&&!g.run199&&!g.trial&&!g.evoTrial&&!g.parade&&!g.room2&&g.s.spirits?.resonance===100&&g.s.spirits.active>=0&&
     !f.cast&&!p.buddy?.pose&&!p.follow&&!p.cast&&!p.art&&!p.dash&&!p.attack&&!p.charging&&!p.mounted&&!p.flying&&
@@ -101,7 +108,7 @@ export function flowStep241(g,dt,st){
 export function flowCommand241(g,name,dir){
  const f=g.flow241,p=g.p;
  if(name==="flowRelease")return f.release();
- if(name==="flowAbort"){f.extreme.pending=null;if(f.cast?.holding)f.cancel(true);if(f.queue===3)f.queue=-1;return;}
+ if(name==="flowAbort"){f.extreme.pending=null;if(f.cast?.holding)f.cancel(true);if(f.queue===3||f.queue===queuedK)f.queue=-1;return;}
  if(/^flow[0-3]$/.test(name)){
   if(g.echo2?.seal>0&&!(name==="flow1"&&p.ars.weapon>=4)){g.note("封术中 · 可用普攻、招架或闪避");return false;}
   if(p.mounted||p.flying){g.note("落地、下骑后使用六武技");return false;}
@@ -116,16 +123,29 @@ export function flowCommand241(g,name,dir){
   return f.start(slot);
  }
  if(name==="attack"&&f.extreme.input(f,-1,dir))return true;
- if(name==="dash"||name==="skill"||name==="ultimate"||name==="execute")f.extreme.input(f,name==="dash"?-3:name==="execute"?-4:4);
+ if(name==="skill"||name==="ultimate"){
+  const c=f.cast;
+  if(g.kLock241>0||c&&c.u<.76)return false;
+  // Leave the engine's short cooldown buffer and air special intact. An
+  // unavailable K never consumes a weave or clears a pending follow-up.
+  const techniqueBlocked=p.ars.weapon&&(p.ars.skill?.life>0||p.dash||p.follow||p.charging||p.dragonForm||p.flying);
+  if(p.cast||p.art||p.energy<100&&(name==="ultimate"||p.skill>0||techniqueBlocked))
+   return c?false:undefined;
+  const wait=c&&c.hits<c.beats.length;
+  if(f.queue!==queuedK||wait)f.extreme.input(f,4); // Record physical key-down only.
+  if(wait){
+   f.queue=queuedK;f.queuedRelease=false;
+   f.kCommand=name;f.kDirection=dir&&{x:dir.x,y:dir.y};
+   return true;
+  }
+  if(c)f.cancel(true);
+  if(f.weapon===1)f.weave.drop();
+  return;
+ }
+ if(name==="dash"||name==="execute")f.extreme.input(f,name==="dash"?-3:-4);
  if(f.weapon===1){
   if(name==="attack"&&f.weave.press(f,-1,dir))return true;
-  if(name==="skill"||name==="ultimate"||name==="dash"||name==="execute"||name==="rise"||name==="chargeStart")f.weave.drop();
- }
- if(name==="skill"||name==="ultimate"){
-  if(g.kLock241>0)return false;
-  if(f.cast&&f.cast.u<.76)return false;
-  if(f.cast&&(!p.skill||p.energy>=100))f.cancel(true);
-  if(f.cast)return false;
+  if(name==="dash"||name==="execute"||name==="rise"||name==="chargeStart")f.weave.drop();
  }
  if(name==="attack")f.rhythm.press(f,-1,p.attack,p.total);
  if(!f.cast)return;

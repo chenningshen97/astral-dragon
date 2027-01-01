@@ -201,8 +201,9 @@ function seam(c,x,y,a,len,warm,open,lite){
    line(c,start,0,dist,0,warm>.45?rose:ice,2.4);
    if(!lite)line(c,start,0,dist,0,white,.9);
   }
-  if(open>0&&!lite){
-   for(let i=0;i<11;i++){
+  if(open>0){
+   // Keep the moving ends of the fracture after the line has vanished.
+   for(let i=lite?1:0;i<11;i+=lite?4:1){
     const t=sat(open*1.82-i*.046);
     if(!t||t>=1)continue;
     const dx=dist*(i+.5)/11+12*t,y=(i%2?1:-1)*t*(42+23*cos(i*9.32+s));

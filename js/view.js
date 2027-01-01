@@ -204,6 +204,13 @@ export function translateImpact(c, o, isGiant, lite) {
   );
 }
 
+function poolActive(pool) {
+  if (pool) for (let i = 0; i < pool.length; i++) {
+    if (pool[i].life > 0 || pool[i].tail > 0) return true;
+  }
+  return false;
+}
+
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
@@ -233,7 +240,33 @@ export class View {
     if (dprChanged) this.resize();
   }
 
+  // Particle pressure changes within a flurry. It can thin dust and ambient
+  // layers immediately, but must not redraw a half-finished move as a
+  // different silhouette. Only the sustained preset changes weapon detail.
+  weaponLite(flow, p) {
+    const low = this.preset.id === "low";
+    const serial = flow?.cast?.serial;
+    if (!flow || this.weaponFlow !== flow || this.weaponId !== flow.weapon || this.vfx.lite) {
+      this.weaponFlow = flow;
+      this.weaponId = flow?.weapon;
+      this.weaponLow = low;
+    } else if (low !== this.weaponLow) {
+      // Keep the same choice through the contact and its trailing effects.
+      // For a continuous combo apply a pending change on the next move.
+      const newMove = serial != null && serial !== this.weaponSerial;
+      if (newMove || !(flow.cast || flow.echo || flow.flash > 0 ||
+          p.attack || p.follow || p.cast || p.art || p.charging || p.ars?.skill?.life > 0 ||
+          poolActive(flow.extreme?.fx) || poolActive(flow.ascend?.fx) ||
+          poolActive(p.ars?.blooms) || poolActive(p.ars?.bolts))) {
+        this.weaponLow = low;
+      }
+    }
+    this.weaponSerial = serial;
+    return this.vfx.lite || this.weaponLow;
+  }
+
   reset() {
+    this.weaponFlow = null;
     this.friendZoom=0;
     this.center = null;
     this.vfx.reset();
@@ -654,6 +687,7 @@ export class View {
     fx.update(dt);
     const styleRank = p.rating?.rank ?? -1;
     const lowQuality = this.preset.id === "low" || fx.adaptive221;
+    const weaponLite = this.weaponLite(game.flow241, p);
     fx.syncStyleRank(styleRank, p, dt, lowQuality, s.hp <= 0);
     if (styleRank >= 4 && p.run && !fx.lite && !lowQuality && p.dragonForm <= 0 && dt > 0) {
       this._runDustT = (this._runDustT || 0) + dt;
@@ -934,9 +968,9 @@ export class View {
     people.sort((a,b)=>(a.depth??a.y)-(b.depth??b.y));
     if (foreground) people.push(p);
     drawResonance(c,p,t,game.cub,fx.lite||lowQuality);
-    drawArms(c,p,fx.lite||lowQuality,true);
-    weaveSilk243(c,game.flow241,p.x,p.y,fx.lite||lowQuality);
-    drawFlow241(c,game.flow241,p.x,p.y,t,fx.lite||lowQuality,false);
+    drawArms(c,p,weaponLite,true);
+    weaveSilk243(c,game.flow241,p.x,p.y,weaponLite);
+    drawFlow241(c,game.flow241,p.x,p.y,t,weaponLite,false);
     for (const o of people) {
       const { x, y } = o;
       const labelLift = o.id === "echo3" ? SHIP_LIFT : 0;
@@ -1057,7 +1091,7 @@ export class View {
           paintFinery(this,game,t,false);
           this.rainKit.back(this,game,game.duel?null:climate,t,bladeDt,fx.lite||lowQuality);
           this.rig.draw(c, x, y, {
-            flow241:game.flow241,
+            flow241:game.flow241, weaponLite,
             outfit:s.life?.outfit,
             atlas: assets,
             lite: fx.lite || lowQuality,
@@ -1760,8 +1794,8 @@ export class View {
       this.circle(b.x, b.y - 24, 4, "#fff8a7");
     }
 
-    drawArms(c,p,fx.lite||lowQuality);
-    drawFlow241(c,game.flow241,p.x,p.y,t,fx.lite||lowQuality,true);
+    drawArms(c,p,weaponLite);
+    drawFlow241(c,game.flow241,p.x,p.y,t,weaponLite,true);
     paintDepthWorld(c,game,fx.lite||lowQuality);
     fusionWorld(c,game,fx.lite||lowQuality);
     if(p.buddy?.burst)paintPair(this,assets,game,fx.lite||lowQuality);

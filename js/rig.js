@@ -1917,9 +1917,10 @@ export class LumiRig {
         (this.state === "Idle" || this.state === "Blink" || this.state === "Stop" || this.state === "Interact");
       if (planted) { c.save(); c.clip(standingMask, "evenodd"); }
       const loose = !lite && drawLooseEnds(c,image,this,sp,silhouettes[sp.index]);
-      if(tech)flowCell241(c,image,sp,flow,cue,lite,opts.player);
-      else if(this.cutting242)hand242(c,image,sp,opts.player,this.stroke242,lite,weaponStyle,opts.outfit?.weapon,flow?.extreme?.cosmetic);
-      else drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, lite, opts.outfit?.weapon, drawn);
+      const weaponLite = opts.weaponLite ?? lite;
+      if(tech)flowCell241(c,image,sp,flow,cue,weaponLite,opts.player);
+      else if(this.cutting242)hand242(c,image,sp,opts.player,this.stroke242,weaponLite,weaponStyle,opts.outfit?.weapon,flow?.extreme?.cosmetic);
+      else drawLumiCell(c, image, sp.sheet, sp.index, false, weaponStyle, opts.player, weaponLite, opts.outfit?.weapon, drawn);
       if (loose) c.restore();
       if (planted) {
         c.restore(); c.save(); c.clip(foot);

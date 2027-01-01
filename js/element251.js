@@ -69,7 +69,7 @@ function debris(c,k,t,r,seed,lite){
 
 // Amber molten channels run between rotating dark plates. The tongues
 // trailing the stone curl independently, instead of scaling with its spin.
-function comet(c,x,y,a,r,t,lite){
+function comet(c,x,y,a,r,t,lite,small=false){
  c.save();c.translate(x,y);c.rotate(a);
  glow(c,7,-r*.75,0,3.42*r,.66,.64);
  ray(c,3,r*.47,0,0,r*6.47,r*2.44);
@@ -87,9 +87,12 @@ function comet(c,x,y,a,r,t,lite){
  oval(c,0,0,r,r,"#a52417");
  oval(c,0,0,.9*r,.9*r,"#ff8e17");
  oval(c,0,0,.77*r,.77*r,"#fff8a4");
- for(let i=0;i<(lite?4:7);i++){
-  c.rotate(lite?PI/2:TAU/7);
-  const f=r*(.37+.13*sin(t*15+3*i)),d=lite?.73:.41;
+ // Small meteors always use the four-plate silhouette. Keep the angular
+ // speed and individual plate phases of the larger meteor on both paths.
+ for(let i=0;i<(small?4:7);i++){
+  c.rotate(small?PI/2:TAU/7);
+  if(lite&&!small&&(i===1||i===4||i===6))continue;
+  const f=r*(.37+.13*sin(t*15+3*i)),d=small?.73:.41;
   c.beginPath();c.moveTo(f,.06*r);c.lineTo(.62*r,-r*d);
   c.lineTo(.95*r,-r*d*.44);c.lineTo(r,.11*r);
   c.lineTo(.75*r,r*d*.83);c.closePath();
@@ -158,9 +161,9 @@ function prism(c,x,y,ang,h,w,t,lite,fire=false){
 }
 
 function frost(c,u,r,n,lite,front){
- const limit=lite?6:n,base=c.globalAlpha;
- for(let i=0;i<limit;i++){
-  const a=TAU*(i+.45)/limit;
+ const base=c.globalAlpha;
+ for(let i=0;i<n;i+=lite?2:1){
+  const a=TAU*(i+.45)/n;
   if((sin(a)>0)!==front)continue;
   const t=u-.016*(i%5),s=ease(t,0,.18)*(1-ease(t,.56,.89));
   if(!s)continue;
@@ -175,12 +178,13 @@ function frost(c,u,r,n,lite,front){
 
 // Violet leaders first travel out along the rim, then jump inward to
 // the victim. All contact points remain fixed as the current oscillates.
-function arc(c,x,y,tx,ty,seed,t,lite,w=2,fire=false){
+function arc(c,x,y,tx,ty,seed,t,lite,w=2,fire=false,count=18){
  const dx=tx-x,dy=ty-y,len=hypot(dx,dy);
  if(len<2)return;
- const count=lite?7:18,mag=min(16,len*.11);
+ // Short links between pillars use seven segments even on the full path.
+ const sparse=lite&&count===18,mag=min(16,len*.11);
  c.beginPath();c.moveTo(x,y);
- for(let j=1;j<count;j++){
+ for(let j=sparse?2:1;j<count;j+=sparse?3:1){
   const f=j/count,d=mag*sin(f*PI)*(sin(j*31.97+seed)+.55*cos(seed*3+j*7.1)+sin(t*44+j)*.34);
   const px=x+dx*f+d*dy/len,py=y+dy*f-d*dx/len;
   c.lineTo(px,py);
@@ -205,7 +209,7 @@ function discharge(c,x,y,d,t,seed,lite,front){
  if(!front){
   glow(c,5,0,-22,98,.64,.62);
   if(!lite)for(let s=-1;s<=1;s+=2){
-   arc(c,0,-21,118*s,-19+11*cos(seed),seed+s,t,true,1.09);
+   arc(c,0,-21,118*s,-19+11*cos(seed),seed+s,t,true,1.09,false,7);
    glint(c,118*s,-19+11*cos(seed),12);
   }
  }else{
@@ -233,7 +237,7 @@ function prison(c,t,front,lite,seed,long){
   const strength=windowed(beat,-.068,0,.074,.29);
   const yy=y-h,xx=x*1.08;
   c.globalAlpha=alpha*open*(.61+.39*strength)*(front?.72:1);
-  if(!lite)arc(c,xx,yy,1.08*r*cos(a+PI/3),r*.33*sin(a+PI/3)-h,seed+j,t,true,1.15);
+  if(!lite)arc(c,xx,yy,1.08*r*cos(a+PI/3),r*.33*sin(a+PI/3)-h,seed+j,t,true,1.15,false,7);
   arc(c,x,y,xx,yy,seed+j*13,t,lite,.91+strength*.71);
   gem(c,x,y,11,gold);gem(c,xx,yy,19,"#150537",.65);gem(c,xx,yy,16,"#9655eb");
   glint(c,xx,yy,9+12*strength);glow(c,5,xx,yy,58,.36+strength*.43);
@@ -286,7 +290,7 @@ function shower(c,t,seed,front,lite,large){
    if(age<.091){
     const fall=1-ease(age,-.19,.008);
     c.save();c.globalAlpha*=windowed(age,-.19,-.105,0,.091);
-    comet(c,offset+side*fall*154,y-339*fall-.58*r,PI*.5+.428*side,r,t+j,lite||!large);
+    comet(c,offset+side*fall*154,y-339*fall-.58*r,PI*.5+.428*side,r,t+j,lite||!large,!large);
     c.restore();
    }
    if(!large)eruption(c,offset,y,age/.36,66,seed+j,true);
@@ -396,8 +400,10 @@ export function runes251(c,e,u,lite,front){
    }
    break;
   case 7:{
-   const n=lite?6:12;
+   const n=12;
    for(let i=0;i<n;i++){
+    // Three ice/fire pairs. Dropping every other point would turn all six to fire.
+    if(lite&&(i%4===1||i%4===2))continue;
     const a=TAU*(i+.5)/n+u*.57;if((sin(a)>0)!==front)continue;
     const d=ease(u,.02,.27),h=(front?76:148)*(.25+.75*d);
     prism(c,cos(a)*21,sin(a)*9,cos(a)*d*1.28,h*.97,h*.23,u,lite,i%2===0);

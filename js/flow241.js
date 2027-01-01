@@ -7,6 +7,10 @@ const {min,max,hypot,abs}=Math, clamp=x=>max(0,min(1,x));
 const norm=(x,a,b)=>{const v=clamp((x-a)/(b-a));return v*v*(3-2*v);};
 const bladeTimes=[.25,.65], lastTimes=[.43,.62,.78], rainTimes=[.25,.30,.35,.40,.45,.50,.55,.60,.65,.70,.75,.80], giantTimes=[.62];
 const alive=m=>m&&m.hp>0&&!(m.phaseInv>0||m.spawnInv>0)&&!m.gone;
+// A normal hand-off can start only after the last scheduled beat, even on
+// a miss. Keep the old early-input window and the explicit cancel routes.
+const linkAt=c=>c.slot===3?.89:.77;
+const canLink=c=>!c||c.u>=linkAt(c)&&c.hits===c.beats.length;
 export class Flow241{
  constructor(adapter){
   this.a=adapter;this.ascend=new Ascend250();this.extreme=new Extreme244();this.rhythm=new Rhythm242();this.weave=new Weave243();
@@ -91,7 +95,9 @@ export class Flow241{
   return true;
  }
  buffer(slot){
-  this.queue=slot;this.until=this.clock+.19;this.queuedRelease=false;return true;
+  const c=this.cast;
+  const wait=c?max(0,c.beats[c.beats.length-1]-max(c.u,linkAt(c)))*c.duration:0;
+  this.queue=slot;this.until=this.clock+.19+wait;this.queuedRelease=false;return true;
  }
  release(slot=3,auto=false){
   if(this.queue===slot)this.queuedRelease=true;
@@ -108,7 +114,7 @@ export class Flow241{
   this.sync();const w=this.weapon,id=w*4+slot,q=skills241[id],old=this.cast;
   const linked=w===1&&this.weave.ticket===slot, dance=linked&&slot<2;
   if((!variant&&!dance&&this.cd[id]>.19)||old?.holding)return false;
-  if(!variant&&!linked&&(this.cd[id]>0||!this.a.canCast()||old&&old.u<(old.slot===3?.89:.77)))return this.buffer(slot);
+  if(!variant&&!linked&&(this.cd[id]>0||!this.a.canCast()||!canLink(old)))return this.buffer(slot);
   this.refresh();const p=this.a.player(),c=this.buf,s=this.a.s;
   const m=this.target(p.x,p.y,max(226,q.reach+q.radius*.71));
   const aim=this.a.direction()||p.dir||p;
@@ -344,10 +350,10 @@ export class Flow241{
    while(this.cast===c&&c.hits<c.beats.length&&c.u>=c.beats[c.hits]){c.hits++;this.beat(c);}
    if(this.cast===c&&c.u>=1){this.echo=c;this.cast=null;this.moveScale=1;}
   }
-  if(this.queue>=0){
+  if(this.queue>=0&&this.queue<4){
    if(this.clock>this.until){this.queue=-1;return;}
    const k=this.queue,r=this.queuedRelease;
-   if(this.cd[this.weapon*4+k]<=0&&this.a.canCast()&&(!this.cast||this.cast.u>=(this.cast.slot===3?.89:.77))){
+   if(this.cd[this.weapon*4+k]<=0&&this.a.canCast()&&canLink(this.cast)){
     this.start(k);if(r)this.release(k);
    }
   }

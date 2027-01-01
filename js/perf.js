@@ -198,11 +198,19 @@ export class FramePacer {
 
     // Hysteresis auto-degrade: quality first, then FPS (only in auto mode for FPS).
     const budgetMs = 1000 / this.effectiveTarget;
-    // Don't blame rendering load if browser itself is simply v-synced at 60Hz cleanly.
+    // A stable display cap is distinct from sustained rendering stalls.
     const browserCappedCleanly =
-      Math.abs(rafHz - 60) < 4 && p95Ms < 19.2 && this.effectiveTarget > 60;
+      (Math.abs(rafHz - 60) < 4 && p95Ms < 19.2 && this.effectiveTarget > 60) ||
+      (Math.abs(rafHz - 90) < 2 && p95Ms < 12 && this.effectiveTarget > 90);
 
-    if (!browserCappedCleanly && p95Ms > budgetMs * 1.32) {
+    // A 165 Hz panel can present 124 draws/s as alternating 6 and 12 ms
+    // intervals. Waiting for that second refresh is not a rendering stall.
+    // Only excuse the extra interval when throughput and the tail agree.
+    const onCadence =
+      drawFps >= this.effectiveTarget * .965 &&
+      p95Ms <= budgetMs * 1.12 + (rafHz > this.effectiveTarget * 1.15 ? rafAvg : 0) &&
+      p99Ms <= budgetMs * 2.1;
+    if (!browserCappedCleanly && !onCadence && p95Ms > budgetMs * 1.32) {
       this.overloadTimer += dtSec;
       this.headroomTimer = 0;
       if (this.overloadTimer >= 2.5) {
@@ -219,19 +227,19 @@ export class FramePacer {
           }
         }
       }
-    } else if (p95Ms < budgetMs * 0.8) {
+    } else if (onCadence || browserCappedCleanly) {
+      // At native refresh even a perfect frame takes a whole interval.
+      // Requiring 80% of it made a temporary downgrade permanent.
       this.overloadTimer = Math.max(0, this.overloadTimer - dtSec * 0.5);
       this.headroomTimer += dtSec;
       if (this.headroomTimer >= 6.0) {
         this.headroomTimer = 0;
         const baseIdx = QUALITY_ORDER.indexOf(this.baseQuality);
         const curIdx = QUALITY_ORDER.indexOf(this.effectiveQuality);
-        if (this.fpsMode === "auto" && this.effectiveTarget < 120) {
-          const fIdx = AUTO_FPS_STEPS.indexOf(this.effectiveTarget);
-          if (fIdx > 0 && rafHz >= AUTO_FPS_STEPS[fIdx - 1] - 10) {
-            this.effectiveTarget = AUTO_FPS_STEPS[fIdx - 1];
-            this.degradedReason = "";
-          }
+        const fIdx = AUTO_FPS_STEPS.indexOf(this.effectiveTarget);
+        if (this.fpsMode === "auto" && fIdx > 0 && rafHz >= AUTO_FPS_STEPS[fIdx - 1] - 10) {
+          this.effectiveTarget = AUTO_FPS_STEPS[fIdx - 1];
+          this.degradedReason = curIdx < baseIdx ? "负载偏高，已自动降低画质" : "";
         } else if (curIdx < baseIdx) {
           this.effectiveQuality = QUALITY_ORDER[curIdx + 1];
           if (curIdx + 1 === baseIdx) this.degradedReason = "";
@@ -239,6 +247,7 @@ export class FramePacer {
       }
     } else {
       this.overloadTimer = Math.max(0, this.overloadTimer - dtSec * 0.25);
+      this.headroomTimer = 0;
     }
 
     this.stats = {

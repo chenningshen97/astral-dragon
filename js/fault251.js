@@ -127,9 +127,9 @@ export function fault251(c,e,u,dir,lite,front,wide,finish=false){
  const r=wide?232:183,t=finish?u:u*e.max;
  if(!front){
   const first=ease(t,0,.133),second=ease(t,.265,.41);
-  const heat=1-ease(t,.33,.77),n=lite?5:10;
+  const heat=1-ease(t,.33,.77),n=10;
   c.save();c.scale(1,.39);
-  for(let i=0;i<n;i++){
+  for(let i=0;i<n;i+=lite?2:1){
    const p=i*TAU/n+sin(3*i+e.seed)*.15,len=r*(.63+.45*cos(i*1.51)**2)*(.66*first+.34*second);
    if(len<3)continue;
    c.save();c.rotate(p);seam(c,i,len,heat,3+2*sin(i),lite);c.restore();

@@ -116,6 +116,13 @@ function orbit(c,f,x,y,t,lite,front,ratio){
   if(!front){
    glow(c,2,0,-47,96,.51);
    seal(c,2,62+4*cos(t*6),t*1.24,5,lite);
+   // The ground arc drains over the actual six-second buff.
+   c.save();c.scale(1,.35);
+   const remaining=sat(g.thunder/6),a=-HALF+TAU*remaining;
+   c.beginPath();c.arc(0,0,75,-HALF,a);
+   stroke(c,"#0a4268b8",6);stroke(c,g.thunder<1?gold:"#90ffff",3);
+   glint(c,75*cos(a),75*sin(a),6,white,.72);
+   c.restore();
   }
   for(let j=0;j<3;j++){
    const a=t*3.2+j*2.094;
@@ -285,13 +292,13 @@ function painted(c,e,u,impact,trail){
   stamp(c,trail[1],0,-26,u*1.32-.58,kind==="moon"?335:203,33,.48*(1-u));
  }
 }
-function dispatch(c,e,u,front,lite,ratio,art){
+function dispatch(c,e,u,front,lite,ratio,art,crowded){
  switch(e.kind){
   case "sword":case "air":if(front)chase(c,e,u,ratio,e.kind==="air",lite);break;
   case "galaxy":galaxy(c,e,u,lite,front);break;
   case "blood":case "moon":crimson(c,e,u,lite,front,art,e.kind==="moon");break;
   case "plunge":if(!front)plunge(c,e,u,lite,art);break;
-  case "thunder":if(front)spearStrike(c,e,u,lite);break;
+  case "thunder":if(front)spearStrike(c,e,u,lite,crowded);break;
   case "magic":case "overload":
    if(e.kind==="overload"){
     c.scale(1.13,1.13);
@@ -338,11 +345,11 @@ export function drawExtreme244(c,f,x,y,t,lite,front,ratio,art,impact,trail){
    // On a flurry let the new contact lead. The old ion trails can
    // linger, but never paint four full-energy strokes over the dragon.
    const fade=e.seed<f.extreme.seed?ease(u,.12,.28):0;
-   c.globalAlpha*=crowded?.21:lite?.47:.96-.57*fade;
+   c.globalAlpha*=crowded?.52-.25*fade:lite?.85-.46*fade:.96-.57*fade;
   }
   if(e.kind==="guard"&&player?.dx<0)c.scale(-1,1);
   if(front&&!lite&&!crowded)painted(c,e,u,impact,trail);
-  dispatch(c,e,u,front,lite||crowded,ratio,art);
+  dispatch(c,e,u,front,lite||crowded,ratio,art,crowded);
   c.restore();
  }
 }

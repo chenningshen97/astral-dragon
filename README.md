@@ -1,6 +1,13 @@
-# 铃谷纪行 · 万象神兵　2.5.1
+# 铃谷纪行 · 万象神兵　2.5.2
 
-[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.5.1)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.5.1#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.5.1)　·　[Windows 体验版构建说明](desktop/README.md)
+[进入游戏](https://chenningshen97.github.io/astral-dragon/?v=2.5.2)　·　[直达星落大陆](https://chenningshen97.github.io/astral-dragon/play.html?v=2.5.2#rail)　·　[读取存档](https://chenningshen97.github.io/astral-dragon/?menu=load&v=2.5.2)　·　[Windows 体验版构建说明](desktop/README.md)
+
+## 2.5.2　连招与特效修复
+
+- 修复部分高刷新率屏幕上帧率达标仍会自动降画质的问题。持续高负载仍会降档，帧率稳定后逐档恢复。短时粒子过多时，主角手中武器和招式主体保持连贯。
+- 长枪的天雷附枪以脚下光弧显示剩余时间。天龙坠或长枪 K 命中后有 6 秒附雷，每累计 6 道落雷触发雷龙。精简档仍可辨认雷芯、分叉和落点。
+- 双刀百连结算时保留莲纹至终舞收招。精简档保留红莲三层绽放与太刀收鞘碎光，星剑、法杖和巨剑的冰晶、电弧、地裂在不同画质下对齐。
+- 修复普通接招截断太刀、巨剑末击的情况。提前按下可用的 K 会等待已排定的尾击，冷却中的无效按键不会清掉双刀连舞。主动闪避、空追和技能数值保持原样。
 
 ## 2.5.1　六武流光
 

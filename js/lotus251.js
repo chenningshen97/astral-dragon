@@ -169,6 +169,8 @@ function tier(c,layer,u,lite){
  const outer=layer===0,lip=layer===2;
  const count=lip?2:outer?3:2;
  for(let j=-count;j<=count;j++){
+  // Keep 12 of 17 petals in lite, with all three opening beats intact.
+  if(lite&&(outer?abs(j)===2:lip?abs(j)===1:j===0))continue;
   const k=abs(j)/count,delay=layer*.046+k*.024;
   const growth=ease(u,delay,.186+delay);
   if(growth<.001)continue;
@@ -233,7 +235,7 @@ export function lotusBloom251(c,e,u,lite,front){
   c.restore();
   glow(c,1,0,-71,202,.5);
   tier(c,0,u,lite);
-  if(!lite)tier(c,1,u,lite);
+  tier(c,1,u,lite);
   glow(c,8,0,-26,139,.62,.67);
   if(!lite)for(let i=-4;i<=4;i++){
    const t=ease(u,.06,.34),h=t*(94+18*cos(2*i));

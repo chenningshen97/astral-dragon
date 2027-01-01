@@ -262,7 +262,7 @@ function layers(c,f,x,y,t,front){
     if(f.ascend&&s.slot===3&&s.bank243>=100&&s.beats)lotusDance251(c,s,p,front,lite,scale);
     else crimson(c,s,x,y,p,t,front,f.weave);
     break;
-   case 2:lance(c,s,x,y,p,t,front);break;
+   case 2:lance(c,s,x,y,p,t,front,f.extreme?.thunder>0);break;
    case 3:elements(c,s,x,y,p,t,front);break;
    case 4:moon251(c,s,x,y,p,t,front,lite,scale,f);break;
    case 5:earth(c,s,x,y,p,t,front);break;
@@ -523,7 +523,7 @@ function wyrm(c,x,y,h,q,v,flip){
  }
  c.restore();
 }
-function lance(c,s,x,y,p,t,front){
+function lance(c,s,x,y,p,t,front,charged){
  const d=s.dx<0?-1:1,h=44*scale,a=atan2(s.dy,s.dx);
  if(s.slot===0){
   if(front)pierce(c,2,x-s.dx*144,y-h-s.dy*144,a,289,p*2.82,windowed(p,0,.17,.76,1.05),1.64);
@@ -553,6 +553,13 @@ function lance(c,s,x,y,p,t,front){
    cut(c,i%3?2:8,25,0,len,end,21,b,-end*.47);
    c.globalAlpha*=b*.76;
    blade(c,2,len-151,end-151*sin(r),r,151);
+   // Keep a jade edge when the buff ends between beats. Sky strikes
+   // still require a confirmed hit.
+   ray(c,2,len,end,r,93,10);
+   if(charged){
+    spearArc(c,len-106,end-106*sin(r),len,end,13+i*7,v,1.25,true,i%2?8:-8);
+    glint(c,len,end,8,white,1.42);
+   }
    if(!lite)scatter(c,2,len,end,v,45,.98,6,18,i);
    c.restore();
   }
@@ -751,9 +758,9 @@ function earth(c,s,x,y,p,t,front){
    if(p<.38)basalt242(c,x,y,power*(1-ease(p,.21,.38)),s.held||0);
    if(!lite)shards242(c,7,tx,ty-9,v,r*1.16,21,-.22);
    if(power===1)brush(c,ornament[3],tx,ty-75,p*3,243,243,windowed(p,.08,.35,.45,.76)*.73);
-   const count=lite?5:7+s.stage;
+   const count=7+s.stage;
    c.save();c.translate(tx,ty);c.scale(1,.58);
-   for(let i=0;i<count;i++)fault(c,0,0,i*TAU/count+.27,r*(1+sin(i*64)*.18),v);
+   for(let i=0;i<count;i+=lite?2:1)fault(c,0,0,i*TAU/count+.27,r*(1+sin(i*64)*.18),v);
    c.restore();
    wave(c,7,tx,ty,v/.8,r);wave(c,8,tx,ty,(p-.62)/.65,r*1.18);
   }else{
